@@ -75,7 +75,7 @@ export default {
  },
  async scheduled(event,env,ctx){
   if(!env.MARKET_SNAPSHOT)return;
-  if(isolatedProbeEnabled(env)&&event.cron==='0 */2 * * *'){
+  if(isolatedProbeEnabled(env)&&['* * * * *','0 */2 * * *'].includes(event.cron)){
    ctx.waitUntil((async()=>{
     const r=await env.MARKET_SNAPSHOT.get(env.MARKET_SNAPSHOT.idFromName('personal-public-currency-v1')).fetch('https://internal.invalid/internal/probe-once',{method:'POST'});
     const result=await r.json();
