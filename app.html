@@ -15883,10 +15883,13 @@ if($("invReceiptHint")){$("invReceiptHint").textContent='No file selected';$("in
 await loadAll();
 window.refreshInvestmentReceiptFlagsV3304?.();
 }
+let marketCryptoTickerV294=null;
 async function fetchCryptoPrices(){
   const symbolMap={BTC:"BTCUSDT",ETH:"ETHUSDT",SOL:"SOLUSDT",BNB:"BNBUSDT",XRP:"XRPUSDT",DOGE:"DOGEUSDT",ADA:"ADAUSDT",TRX:"TRXUSDT"};
   const applyRows=(rows,label)=>{
     const bySymbol=Object.fromEntries((rows||[]).map(x=>[String(x.symbol||""),x]));
+    // Read-only Market snapshot from this existing response; leave Investment prices untouched.
+    marketCryptoTickerV294=Object.freeze({receivedAt:Date.now(),rows:Object.freeze(rows.filter(x=>typeof x?.symbol==='string'&&x.symbol.endsWith('USDT')).map(x=>Object.freeze({symbol:x.symbol,lastPrice:x.lastPrice,priceChangePercent:x.priceChangePercent,closeTime:x.closeTime,count:x.count})))});
     livePrices=Object.fromEntries(Object.entries(symbolMap).map(([k,s])=>{
       const d=bySymbol[s];
       return [k,d?{price:Number(d.lastPrice),change:Number(d.priceChangePercent||0)}:null];
