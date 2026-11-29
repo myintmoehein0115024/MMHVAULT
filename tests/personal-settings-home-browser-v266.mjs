@@ -4,6 +4,23 @@ import {readFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
 
+ // Cloud-account reference guard: exercise actual production code with mock paginated reads.
+ {
+  const start=app.indexOf('  async function preserveUsedCloudAccounts(owner,cloud){'),end=app.indexOf('  // V11.7: do not allow',start);
+  assert.ok(start>=0&&end>start);
+  const make=new Function('uid','MMHVAULT_CONFIG_OWNER','window','MMHVAULT_CONFIG','safeConfig','sameAccount','mmhPersonalReadAllV191','mmhVaultAccountKeyV192','mmhVaultRebuildConfigArrays','mmhVaultRefreshAccountSelectors','mmhVaultRefreshDashboardAccountOverviewV449',app.slice(start,end)+';return preserveUsedCloudAccounts');
+  const owner='fixture-a',local={accounts:[{id:'a',name:'A'}]},win={__mmhSessionEpochV1239:1};let current=owner,mode='ok',calls=[],renders=0;
+  const fields={transactions:'to_account',investments:'source_account',custom_investments:'source_account',recurring_transactions:'from_account',crypto_wallet_movements:'to_wallet',life_fund_allocations:'source_account_name'};
+  const all=Object.keys(fields),remote={config:{accounts:[...local.accounts,...all.map((name,i)=>({id:'ref'+i,name})),{id:'acc_bath',name:'Baht'},{id:'unused',name:'Unused'}]}};
+  const read=async(table,requested)=>{assert.equal(requested,owner);calls.push(table);if(mode==='error'&&table==='investments')throw Error('fixture offline');if(mode==='epoch')win.__mmhSessionEpochV1239++;if(mode==='edit')local.accounts=[{id:'edit',name:'Edited'}];return [{user_id:mode==='foreign'?'fixture-b':owner,[fields[table]]:table.toUpperCase()}]};
+  const run=make(()=>current,owner,win,local,x=>x,(a,b)=>a.id===b.id,read,x=>String(x||'').trim().toLowerCase(),()=>renders++,()=>{},()=>{});
+  assert.equal(await run(owner,remote),true);assert.deepEqual(calls,all);assert.deepEqual(local.accounts.map(a=>a.id),['a',...all.map((_,i)=>'ref'+i),'acc_bath']);assert.equal(renders,1);
+  for(const scenario of ['foreign','epoch','edit','error']){local.accounts=[{id:'a',name:'A'}];mode=scenario;if(mode==='error')await assert.rejects(run(owner,remote));else assert.equal(await run(owner,remote),false);assert.deepEqual(local.accounts.map(a=>a.id),[scenario==='edit'?'edit':'a']);}
+  calls=[];mode='ok';assert.equal(await run(owner,{config:{accounts:local.accounts}}),true);assert.equal(calls.length,0);
+  current='fixture-b';assert.equal(await run(owner,remote),false);assert.equal(calls.length,0);
+  console.log('PASS: cloud account references across six Personal sources; foreign owner, read failure, epoch and concurrent local edit blocked; no conflict no reads');
+ }
+
  // Cold-session guard: actual production helper and sync single-flight wrapper.
  {
   const select=(from,to)=>{const start=app.indexOf(from),end=app.indexOf(to,start+1);assert.ok(start>=0&&end>start);return app.slice(start,end)};
