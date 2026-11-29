@@ -131,7 +131,22 @@ for(const key of ['MARKET_PROBE_ONCE','MARKET_PROBE_DIAGNOSTIC_ONCE','MARKET_PRO
 assert.equal(publicReadAllowed('GET','/v1/currencies','',null),false);
 assert.equal(publicReadAllowed('GET','/v1/currencies','','null'),false);
 let cacheReads=0;
-const readEnv={...env,MARKET_SNAPSHOT:{idFromName(name){assert.equal(name,'personal-public-currency-v1');return name},get(){return {fetch:async(input,options)=>{assert.equal(input,'https://internal.invalid/internal/snapshot');assert.equal(options,undefined);cacheReads++;return new Response(JSON.stringify({version:1,base:'MMK',quotes:{}}),{headers:{'Content-Type':'application/json'}})}}}};
+const readEnv={
+ ...env,
+ MARKET_SNAPSHOT:{
+  idFromName(name){assert.equal(name,'personal-public-currency-v1');return name},
+  get(){
+   return {
+    async fetch(input,options){
+     assert.equal(input,'https://internal.invalid/internal/snapshot');
+     assert.equal(options,undefined);
+     cacheReads++;
+     return new Response(JSON.stringify({version:1,base:'MMK',quotes:{}}),{headers:{'Content-Type':'application/json'}});
+    }
+   };
+  }
+ }
+};
 const browserRead=new Request('https://fixture.invalid/v1/currencies',{headers:{Origin:'https://mmhvault.com'}});
 assert.equal((await worker.fetch(browserRead,{...readEnv,MARKET_PUBLICATION_ALLOWED:'false'})).status,503);
 assert.equal((await worker.fetch(new Request('https://fixture.invalid/v1/currencies'),readEnv)).status,404);
