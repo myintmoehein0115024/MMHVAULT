@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 await import('../market-snapshot/currency-snapshot.test.mjs');
 await import('../market-snapshot/snapshot-cache.test.mjs');
 await import('../market-snapshot/market-worker.test.mjs');
+await import('../market-snapshot/client-reader.test.mjs');
 import {readFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
