@@ -3,6 +3,30 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
+ // Clean-session regression: exercise the real Overview listener and scheduler, no cloud access.
+ {
+  const source=app.match(/<script\b[^>]*id="mmhvault-premium-finance-v500-script"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(source);
+  const select=(from,to)=>{const start=source.indexOf(from),end=source.indexOf(to,start+1);assert.ok(start>=0&&end>start);return source.slice(start,end)};
+  const scheduler=select('let dashboardRenderTimerV790=','function wrapRender()');
+  const handler=select("window.addEventListener('mmhvault:config-cloud-synced'","window.addEventListener('mmhvault:market-updated'");
+  const visibility=select("window.addEventListener('mmhvault:page-visible',()=>{if(pageActive()&&dashboardDirtyV159)","window.addEventListener('mmhvault:personal-display-currency-changed'");
+  const make=new Function('window','setTimeout','clearTimeout','requestAnimationFrame','pageActive','overviewOwnerV265','render',scheduler+handler+visibility+';return {schedule:scheduleDashboardRenderV790}');
+  let next=0,active=true,owner='fixture-a';const queued=new Map(),listeners=new Map(),renders=[];
+  const queue=fn=>{queued.set(++next,fn);return next};
+  const flush=()=>{for(let n=0;queued.size&&n<10;n++){const jobs=[...queued];queued.clear();for(const [,fn] of jobs)fn()}assert.equal(queued.size,0)};
+  const send=(name,userId)=>listeners.get(name)?.({detail:{userId}});
+  const api=make({addEventListener:(name,fn)=>listeners.set(name,fn)},queue,id=>queued.delete(id),queue,()=>active,()=>owner,force=>renders.push(force));
+  api.schedule(0,false);flush();assert.deepEqual(renders,[false]);
+  // A fresh session's account configuration arrives after the records.
+  send('mmhvault:config-cloud-synced','fixture-a');flush();assert.deepEqual(renders,[false,true]);
+  send('mmhvault:config-cloud-synced','fixture-b');flush();assert.deepEqual(renders,[false,true]);
+  owner='';send('mmhvault:config-cloud-synced','');flush();assert.deepEqual(renders,[false,true]);
+  owner='fixture-a';active=false;send('mmhvault:config-cloud-synced',owner);flush();assert.deepEqual(renders,[false,true]);
+  active=true;send('mmhvault:page-visible',owner);flush();assert.deepEqual(renders,[false,true,true]);
+  console.log('PASS: Overview clean-session account config arrival forces full owner-scoped render, inactive page deferred');
+ }
+
 const external=readFileSync(new URL('../css/mmhvault-settings-life-p928.css',import.meta.url),'utf8');
 const final=app.match(/<style id="mmhvault-personal-settings-home-v266">([\s\S]*?)<\/style>/)?.[1];
 const grouping=app.match(/<script id="mmhvault-settings-template-groups-v7">([\s\S]*?)<\/script>/)?.[1];
