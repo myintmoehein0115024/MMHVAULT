@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import worker,{marketEnabled,publicReadAllowed,fetchCurrencyOnly,isolatedProbeEnabled,probeCurrencyOnce} from './market-worker.mjs';
+import worker,{MarketSnapshot,marketEnabled,publicReadAllowed,fetchCurrencyOnly,isolatedProbeEnabled,probeCurrencyOnce} from './market-worker.mjs';
 const env={MARKET_PUBLICATION_ALLOWED:'true',MARKET_SCHEDULE_ENABLED:'true',MARKET_QUOTA_VERIFIED:'true',MARKET_CURRENCY_API_KEY:'synthetic-key'};
 assert.equal(marketEnabled(env),true);
 for(const key of ['MARKET_PUBLICATION_ALLOWED','MARKET_SCHEDULE_ENABLED','MARKET_QUOTA_VERIFIED'])assert.equal(marketEnabled({...env,[key]:'false'}),false);
@@ -158,3 +158,40 @@ const reads=await Promise.all(Array.from({length:30},()=>worker.fetch(browserRea
 assert.ok(reads.every(r=>r.status===200));
 assert.equal(cacheReads,30);
 console.log('PASS: cross-origin read-only route rejects missing/foreign origins, refresh requests and conflicting probe modes');
+
+// Twenty-one artificial codes/values exercise capacity, not the provider's real currency list.
+const fixtureCodes=['USD','THB','CNY','EUR','SGD','MYR','JPY','GBP','KRW','AED','TWD','AUD','NZD','CAD','HKD','INR','MOP','PHP','KHR','VND','LAK'];
+const fullStore=probeStore();
+const fullEnv={...env};
+const instance=new MarketSnapshot({storage:fullStore},fullEnv);
+fullEnv.MARKET_SNAPSHOT={idFromName:name=>name,get:()=>({fetch:(input,options)=>instance.fetch(new Request(input,options))})};
+const actualFetch=globalThis.fetch;
+let upstreamRequests=0;
+try{
+ globalThis.fetch=async(url,options)=>{
+  assert.equal(url,'https://setlive.myanmarnode.com/api/v1/market-prices/currencies');
+  assert.equal(options.headers['X-API-Key'],'synthetic-key');
+  upstreamRequests++;
+  const at=new Date().toISOString();
+  return new Response(JSON.stringify({result:1,data:fixtureCodes.map((code,i)=>({series:{kind:'currency',code,unit:'unit',quote_type:'two_way',quote_currency:'MMK'},quote:{recorded_at:at,buy:100+i,sell:110+i,buy_change:i%3-1,sell_change:0},stale:false}))}),{headers:{'Content-Type':'application/json'}});
+ };
+ assert.equal((await worker.fetch(browserRead,fullEnv)).status,503);
+ const pending=[];
+ await worker.scheduled({cron:'* * * * *'},fullEnv,{waitUntil:p=>pending.push(p)});
+ assert.equal(pending.length,0);
+ await worker.scheduled({cron:'0 */2 * * *'},fullEnv,{waitUntil:p=>pending.push(p)});
+ await Promise.all(pending);
+ assert.equal(upstreamRequests,1);
+ const snapshots=await Promise.all(Array.from({length:30},async()=>{const res=await worker.fetch(browserRead,fullEnv);assert.equal(res.status,200);assert.equal(res.headers.get('Access-Control-Allow-Origin'),'https://mmhvault.com');return res.json()}));
+ assert.equal(upstreamRequests,1);
+ for(const snap of snapshots){
+  assert.deepEqual(Object.keys(snap.quotes).sort(),[...fixtureCodes].sort());
+  assert.equal(snap.quotes.USD.buy,100);
+  assert.equal(snap.quotes.LAK.sell,130);
+  assert.equal(snap.stale,false);
+  assert.equal(JSON.stringify(snap).includes('synthetic-key'),false);
+  assert.deepEqual(snap,snapshots[0]);
+ }
+ assert.equal(fullStore.entries.get('attemptSlots').length,1);
+}finally{globalThis.fetch=actualFetch}
+console.log('PASS: synthetic 21-currency scheduled Worker to shared cache to 30 identical public-read responses; no real network');
