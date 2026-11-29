@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {refreshMarketSnapshot,readMarketSnapshot} from './snapshot-cache.mjs';
+import {refreshMarketSnapshot,readMarketSnapshot,MAX_ROLLING_ATTEMPTS} from './snapshot-cache.mjs';
 import {SNAPSHOT_INTERVAL_MS} from './currency-snapshot.mjs';
 const now=Date.parse('2026-01-02T12:00:00Z');
 const state=new Map();let tail=Promise.resolve();
@@ -33,3 +33,33 @@ const final=later+2*SNAPSHOT_INTERVAL_MS;
 assert.equal((await refreshMarketSnapshot({store,now:final,fetchMarket:async()=>payload(final)})).status,'updated');
 assert.equal((await readMarketSnapshot({store,now:final})).stale,false);
 console.log('PASS: synthetic cache scheduling and stale fallback');
+
+function isolatedStore(){const entries=new Map();let tail=Promise.resolve();return {entries,transaction(fn){const p=tail.then(()=>fn({get:async k=>entries.get(k),put:async(k,v)=>entries.set(k,v)}));tail=p.catch(()=>{});return p}}}
+const rolling=isolatedStore();let budgetCalls=0;
+for(let i=0;i<MAX_ROLLING_ATTEMPTS;i++){
+ const at=now+i*SNAPSHOT_INTERVAL_MS;
+ assert.equal((await refreshMarketSnapshot({store:rolling,now:at,fetchMarket:async()=>{budgetCalls++;return payload(at)}})).status,'updated');
+}
+assert.equal(budgetCalls,372);
+assert.equal(rolling.entries.get('attemptSlots').length,372);
+const boundary=now+(MAX_ROLLING_ATTEMPTS-1)*SNAPSHOT_INTERVAL_MS;
+assert.equal((await refreshMarketSnapshot({store:rolling,now:boundary,fetchMarket:async()=>{budgetCalls++;return payload(boundary)}})).status,'already-attempted');
+const renew=boundary+SNAPSHOT_INTERVAL_MS;
+assert.equal((await refreshMarketSnapshot({store:rolling,now:renew,fetchMarket:async()=>{budgetCalls++;return payload(renew)}})).status,'updated');
+assert.equal(rolling.entries.get('attemptSlots').length,372);
+assert.equal(budgetCalls,373);
+for(let i=0;i<30;i++)await readMarketSnapshot({store:rolling,now:renew});
+assert.equal(budgetCalls,373);
+const paused=isolatedStore();let pauseCalls=0;
+await refreshMarketSnapshot({store:paused,now,fetchMarket:async()=>{pauseCalls++;return payload(now)}});
+assert.equal((await refreshMarketSnapshot({store:paused,now:next,fetchMarket:async()=>{pauseCalls++;throw Error('private rate limit')},classifyFailure:()=> 'rate-limit'})).status,'quota-paused');
+assert.equal(paused.entries.get('attemptSlots').length,2);
+assert.equal((await refreshMarketSnapshot({store:paused,now:next+32*24*3600000,fetchMarket:async()=>{pauseCalls++;return payload(now)}})).status,'quota-paused');
+assert.equal(pauseCalls,2);
+assert.equal((await readMarketSnapshot({store:paused,now:next})).stale,true);
+assert.equal((await readMarketSnapshot({store:paused,now:next})).quotes.USD.buy,100);
+const broken=isolatedStore();broken.entries.set('lastAttempt',Math.floor(now/SNAPSHOT_INTERVAL_MS)-1);
+assert.equal((await refreshMarketSnapshot({store:broken,now,fetchMarket:async()=>{throw Error('must not call')}})).status,'quota-state-unavailable');
+const invalid=isolatedStore();invalid.entries.set('attemptSlots',[0,0]);invalid.entries.set('lastAttempt',0);
+assert.equal((await refreshMarketSnapshot({store:invalid,now,fetchMarket:async()=>{throw Error('must not call')}})).status,'quota-state-unavailable');
+console.log('PASS: rolling 31-day budget, failed attempts counted, persistent rate-limit pause, stale read-only fallback and fail-closed ledger');
