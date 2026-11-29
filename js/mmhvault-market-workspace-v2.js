@@ -658,15 +658,16 @@ style.textContent+='\n#exchange[data-market-v2-mounted] .mv280-delta{display:blo
 html body #exchange#exchange[data-market-v2-mounted]>.mv280-convert-head{grid-row:2!important;grid-column:1/-1!important;display:grid;gap:8px;min-width:0}
 html body #exchange#exchange[data-market-v2-mounted]>.mv280-convert-head[hidden],html body #exchange#exchange[data-market-v2-mounted] .mv277-actions>[hidden],html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated[hidden]{display:none!important}
 html body #exchange#exchange[data-market-v2-mounted] .mv280-convert-head .mv277-toolbar{border-bottom:1px solid var(--mv74-line);border-radius:12px}
-html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-heading{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}
-html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated{color:var(--uv-muted,var(--mv74-muted));font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-heading{display:flex;flex-wrap:nowrap;align-items:baseline;justify-content:flex-start;gap:8px;min-width:0}
+html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-heading h2{flex:none;white-space:nowrap}
+html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated{color:var(--mv74-muted);color:color-mix(in srgb,var(--mv74-text) 72%,var(--mv74-muted));font-size:clamp(11px,2.8vw,13px);font-weight:400;line-height:1.35;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
 html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated[data-stale=true]{color:var(--mv74-gold)}
 html body #exchange#exchange[data-market-v2-mounted] .mv275-board :is(th,td){background:transparent!important;box-shadow:none!important;color:var(--uv-text,var(--mv74-text));font-variant-numeric:tabular-nums}
 html body #exchange#exchange[data-market-v2-mounted] .mv275-board thead th,html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name small{color:var(--uv-muted,var(--mv74-muted))!important}
 html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name strong{color:var(--uv-text,var(--mv74-text))!important;font-weight:600!important}
 html body #exchange#exchange[data-market-v2-mounted] .mv275-board th:first-child{width:44%}
 html body #exchange#exchange[data-market-v2-mounted] .mv275-board tbody tr:hover{background:var(--uv-raised,var(--mv74-raised))!important}
-@media(max-width:480px){html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-heading{gap:2px;flex-direction:column;align-items:flex-start}html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated{font-size:10px}}
+@media(max-width:480px){html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-heading{gap:6px}html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated{font-size:11px}html body #exchange#exchange[data-market-v2-mounted][data-market-view=market] .mv277-toolbar:has(.mv280-fx-updated:not([hidden])){flex-wrap:wrap}html body #exchange#exchange[data-market-v2-mounted][data-market-view=market] .mv277-toolbar:has(.mv280-fx-updated:not([hidden])) .mv280-fx-heading{flex:1 1 100%}html body #exchange#exchange[data-market-v2-mounted][data-market-view=market] .mv277-toolbar:has(.mv280-fx-updated:not([hidden])) .mv277-actions{margin-inline-start:auto}}
 `;document.head.append(style);head.after(nav,fxConvertHead,converter,surface);page.dataset.marketV2Mounted='yes';
 for(const event of ['mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:asia-rates-updated','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','languagechange'])window.addEventListener(event,paint);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)readMarketDisplaySnapshot()});
