@@ -295,6 +295,8 @@ try{
    assert.equal(await nav.locator('[aria-selected=true]').count(),1);
    assert.equal(await root.getAttribute('data-market-view'),'market');
    assert.equal(await root.locator('.exchange-converter-panel').isVisible(),false);
+   assert.equal(await root.getAttribute('data-gold-workspace'),kind==='gold'?'yes':'no');
+   assert.equal(await panel.locator('.mv283-gold-toolbar').isVisible(),kind==='gold');
    if(kind==='currency'){
     const board=panel.locator('.mv275-board'),ticker=panel.locator('.mv275-ticker'),dialog=panel.locator('.mv275-history-dialog');
     assert.ok(await board.isVisible());assert.ok(await ticker.isVisible());
@@ -334,6 +336,10 @@ try{
    const dims=await cards.evaluate(e=>{const r=e.getBoundingClientRect();return {fits:r.left>=-1&&r.right<=innerWidth+1,columns:getComputedStyle(e).gridTemplateColumns.split(' ').length}});
    assert.ok(dims.fits,JSON.stringify({width,light,lang,kind,dims}));
    assert.equal(dims.columns,width<=850?2:4);
+   if(kind==='gold'){
+    const layout=await root.evaluate(e=>{const nav=e.querySelector('.mv2-nav'),head=e.querySelector('.mv283-gold-toolbar'),cards=e.querySelector('.mv274-category-cards'),title=head.querySelector('h2'),back=head.querySelector('button'),a=nav.getBoundingClientRect(),b=head.getBoundingClientRect(),d=cards.getBoundingClientRect(),t=title.getBoundingClientRect(),k=back.getBoundingClientRect(),probe=document.createElement('div');probe.style.backgroundColor='var(--uv-card)';e.append(probe);const card=getComputedStyle(probe).backgroundColor;probe.style.backgroundColor='var(--uv-bg)';const canvas=getComputedStyle(probe).backgroundColor;probe.remove();return {fits:Math.abs(a.left-b.left)<=2&&Math.abs(a.right-b.right)<=2&&Math.abs(b.left-d.left)<=2&&Math.abs(b.right-d.right)<=2,header:t.right<=k.left+1&&k.width>=34&&k.height>=34&&back.textContent==='←'&&!!back.getAttribute('aria-label'),theme:getComputedStyle(head).backgroundColor===card&&getComputedStyle(e).backgroundColor===canvas&&getComputedStyle(cards.firstElementChild).backgroundColor===card}});
+    assert.ok(layout.fits&&layout.header&&layout.theme,JSON.stringify({width,light,lang,layout}));
+   }
    if(kind==='all')assert.equal(await panel.locator('.mv274-snapshot-row').count(),5);
    if(kind==='oil'){assert.equal(await panel.locator('.mv274-energy-group').count(),2);assert.deepEqual(await cards.locator('.mv2-value').allTextContents(),Array(6).fill('—'))}
   }
@@ -350,6 +356,9 @@ try{
   assert.equal(await root.getAttribute('data-market-detail'),'instrument');
   assert.equal(await panel.locator('.mv2-history svg').count(),0);
   assert.ok(await panel.locator('.mv2-history').isVisible());
+  assert.ok(await panel.locator('.mv283-gold-toolbar').isVisible());
+  await panel.locator('.mv283-gold-toolbar .mv2-back').click();assert.equal(await root.getAttribute('data-market-detail'),'category');assert.ok(await panel.locator('.mv274-category-cards').isVisible());
+  await panel.locator('.mv283-gold-toolbar .mv2-back').click();assert.equal(await root.getAttribute('data-gold-workspace'),'no');assert.equal(await panel.locator('.mv283-gold-toolbar').isVisible(),false);
   mountedCases++;
  }
  // Mount the real converter UI with a synthetic session, never production data.
@@ -384,6 +393,8 @@ try{
  // Reproduce the old outer black workspace independently of the inner card.
  await page.evaluate(()=>{const root=document.getElementById('exchange'),main=document.createElement('main');main.className='wrap';root.before(main);main.append(root);const old=document.createElement('style');old.textContent='html body.mmh-workspace-active:not(.auth-page-active) main.wrap.wrap.wrap.wrap.wrap.wrap.wrap{background:#0a0a0a!important;background-image:linear-gradient(#111,#000)!important}';document.head.append(old)});
  for(const light of [false,true]){await page.evaluate(light=>document.body.classList.toggle('light',light),light);await root.locator('[data-mv2-section=currency]').click();const canvas=await page.evaluate(()=>{const main=document.querySelector('main.wrap'),root=document.getElementById('exchange'),probe=document.createElement('div');probe.style.backgroundColor='var(--uv-bg,#19212e)';document.body.append(probe);const expected=getComputedStyle(probe).backgroundColor;probe.remove();return {expected,main:getComputedStyle(main).backgroundColor,body:getComputedStyle(document.body).backgroundColor,page:getComputedStyle(root).backgroundColor,image:getComputedStyle(main).backgroundImage}});assert.ok(canvas.main===canvas.expected&&canvas.body===canvas.expected&&canvas.page===canvas.expected&&canvas.image==='none',JSON.stringify({light,canvas}));}
+ for(const light of [false,true]){await page.evaluate(light=>document.body.classList.toggle('light',light),light);await root.locator('[data-mv2-section=gold]').click();const canvas=await page.evaluate(()=>{const main=document.querySelector('main.wrap'),root=document.getElementById('exchange'),probe=document.createElement('div');probe.style.backgroundColor='var(--uv-bg,#19212e)';document.body.append(probe);const expected=getComputedStyle(probe).backgroundColor;probe.remove();return {expected,main:getComputedStyle(main).backgroundColor,body:getComputedStyle(document.body).backgroundColor,page:getComputedStyle(root).backgroundColor,image:getComputedStyle(main).backgroundImage}});assert.ok(canvas.main===canvas.expected&&canvas.body===canvas.expected&&canvas.page===canvas.expected&&canvas.image==='none',JSON.stringify({light,canvas}));}
+ console.log('PASS: V2.0.83 Gold-only shared V2 canvas, full-width header, responsive frame and back navigation');
  console.log('PASS: V2.0.82 shared outer workspace canvas, full-width subviews and currency identity geometry');
  console.log('PASS: V2.0.81 integrated rate mode disabled state, synthetic valid/invalid/duplicate save and owner reset; no production calls');
  console.log('PASS: V2.0.78 real converter UI with synthetic session, 24 '+engine+' cases, no production calls');
