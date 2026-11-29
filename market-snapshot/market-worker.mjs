@@ -10,7 +10,8 @@ export function marketEnabled(env){
  return env.MARKET_PUBLICATION_ALLOWED==='true'&&env.MARKET_SCHEDULE_ENABLED==='true'&&env.MARKET_QUOTA_VERIFIED==='true';
 }
 export function isolatedProbeEnabled(env){
- return (env.MARKET_PROBE_ONCE==='true'&&env.MARKET_PROBE_DIAGNOSTIC_ONCE!=='true'||env.MARKET_PROBE_ONCE==='false'&&env.MARKET_PROBE_DIAGNOSTIC_ONCE==='true')&&env.MARKET_PUBLICATION_ALLOWED==='false'&&env.MARKET_SCHEDULE_ENABLED==='false'&&env.MARKET_QUOTA_VERIFIED==='true';
+ const flags=[env.MARKET_PROBE_ONCE,env.MARKET_PROBE_DIAGNOSTIC_ONCE,env.MARKET_PROBE_REPAIR_ONCE];
+ return flags.filter(v=>v==='true').length===1&&flags.every(v=>v===undefined||v==='false'||v==='true')&&(env.MARKET_PROBE_ONCE==='true'||env.MARKET_PROBE_ONCE==='false')&&env.MARKET_PUBLICATION_ALLOWED==='false'&&env.MARKET_SCHEDULE_ENABLED==='false'&&env.MARKET_QUOTA_VERIFIED==='true';
 }
 // Allowlisted diagnostics only: never store provider response bodies, headers or raw errors.
 const FAILURE_CODES=new Set(['disabled','authentication','permission','rate-limit','http-client','http-server','http-other','transport','request-init','timeout','redirect','content-type','body','body-limit','json','shape']);
@@ -38,12 +39,15 @@ export async function fetchCurrencyOnly(env,request=fetch){
  return payload;
 }
 // Claim once persistently before requesting. A failure never resets the claim.
-export async function probeCurrencyOnce({store,fetchMarket,now=Date.now(),diagnostic=false}){
+export async function probeCurrencyOnce({store,fetchMarket,now=Date.now(),diagnostic=false,repair=false}){
  const originalKey='isolated-probe-v280-once';
- const key=diagnostic===true?'isolated-probe-v280-diagnostic-once':originalKey;
+ const diagnosticKey='isolated-probe-v280-diagnostic-once';
+ if(diagnostic===true&&repair===true)return {status:'already-attempted'};
+ const key=repair===true?'isolated-probe-v280-repair-once':diagnostic===true?diagnosticKey:originalKey;
  const claimed=await store.transaction(async tx=>{
   if(await tx.get(key))return false;
-  if(diagnostic===true&&(await tx.get(originalKey))?.status!=='upstream-unavailable')return false;
+  if((diagnostic===true||repair===true)&&(await tx.get(originalKey))?.status!=='upstream-unavailable')return false;
+  if(repair===true){const previous=await tx.get(diagnosticKey);if(previous?.status!=='upstream-unavailable'||previous.reason!=='transport')return false;}
   await tx.put(key,{status:'attempted',at:new Date(now).toISOString()});
   return true;
  });
@@ -67,7 +71,7 @@ export class MarketSnapshot {
  async fetch(request){
   const url=new URL(request.url);
   if(request.method==='POST'&&url.pathname==='/internal/probe-once'&&isolatedProbeEnabled(this.env)){
-   return reply(await probeCurrencyOnce({store:this.ctx.storage,fetchMarket:()=>fetchCurrencyOnly(this.env),diagnostic:this.env.MARKET_PROBE_DIAGNOSTIC_ONCE==='true'}));
+   return reply(await probeCurrencyOnce({store:this.ctx.storage,fetchMarket:()=>fetchCurrencyOnly(this.env),diagnostic:this.env.MARKET_PROBE_DIAGNOSTIC_ONCE==='true',repair:this.env.MARKET_PROBE_REPAIR_ONCE==='true'}));
   }
   if(request.method==='POST'&&url.pathname==='/internal/scheduled'&&marketEnabled(this.env)){
    // This method is reachable only through the private Durable Object binding.
