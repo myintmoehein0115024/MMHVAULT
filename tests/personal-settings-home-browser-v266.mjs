@@ -359,7 +359,7 @@ try{
   assert.equal(await panel.locator('.mv2-history svg').count(),0);
   assert.ok(await panel.locator('.mv2-history').isVisible());
   assert.ok(await panel.locator('.mv283-gold-toolbar').isVisible());
-  await panel.locator('.mv283-gold-toolbar .mv2-back').click();assert.equal(await root.getAttribute('data-market-detail'),'category');assert.ok(await panel.locator('.mv274-category-cards').isVisible());
+  assert.ok(await panel.locator('.mv283-gold-toolbar .mv2-back').isVisible(),'Gold detail back must be restored after Exchange tab');await panel.locator('.mv283-gold-toolbar .mv2-back').click();assert.equal(await root.getAttribute('data-market-detail'),'category');assert.ok(await panel.locator('.mv274-category-cards').isVisible());
   await nav.locator('[data-mv2-section=all]').click();assert.equal(await root.getAttribute('data-gold-workspace'),'no');assert.equal(await panel.locator('.mv283-gold-toolbar').isVisible(),false);
   mountedCases++;
  }
@@ -377,6 +377,13 @@ try{
 
  await goldBase.click();await goldPicker.waitFor({state:'visible'});assert.ok(await goldPicker.locator('.ap-currency-section-v2').count());assert.ok(await goldPicker.evaluate(e=>{const a=e.getBoundingClientRect(),b=document.getElementById('exchange').getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.right<=innerWidth+1}));
  await goldPicker.locator('input').fill('THB');await goldPicker.locator('[data-ap-currency=THB]').click();await goldPicker.waitFor({state:'hidden'});assert.match(await goldBase.textContent(),/THB/);assert.equal(await goldQuote.locator('.mv2-value').textContent(),nativePrice);assert.match(await goldQuote.locator('.mv284-gold-reference').textContent(),/THB/);
+ // Use a synthetic, valid USD cache to verify reference multiplication, then expire it.
+ const cacheBefore=await page.evaluate(()=>localStorage.getItem('mmhvault-public-asia-fx-v10'));
+ await page.evaluate(()=>{const now=Math.floor(Date.now()/1000);localStorage.setItem('mmhvault-public-asia-fx-v10',JSON.stringify({result:'success',base_code:'USD',rates:{USD:1,THB:35,MMK:5000},time_last_update_unix:now-60,time_next_update_unix:now+3600}));dispatchEvent(new Event('mmhvault:market-updated'))});
+ assert.match(await goldQuote.locator('.mv284-gold-reference').textContent(),/Reference conversion.*70,000 THB/);assert.equal(await goldQuote.locator('.mv2-value').textContent(),nativePrice);
+ await page.evaluate(()=>{const cache=JSON.parse(localStorage.getItem('mmhvault-public-asia-fx-v10'));cache.time_next_update_unix=Math.floor(Date.now()/1000)-1;localStorage.setItem('mmhvault-public-asia-fx-v10',JSON.stringify(cache));dispatchEvent(new Event('mmhvault:market-updated'))});
+ assert.match(await goldQuote.locator('.mv284-gold-reference').textContent(),/No verified reference conversion.*THB/);
+ await page.evaluate(raw=>{if(raw===null)localStorage.removeItem('mmhvault-public-asia-fx-v10');else localStorage.setItem('mmhvault-public-asia-fx-v10',raw);dispatchEvent(new Event('mmhvault:market-updated'))},cacheBefore);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mmhvault_market_base_v276_fixture-market-a')),null);
  await goldBase.click();await goldPicker.waitFor({state:'visible'});await page.evaluate(()=>{currentSessionUser={id:'fixture-market-b'};dispatchEvent(new Event('mmhvault:config-owner-changed'))});await goldPicker.waitFor({state:'hidden'});assert.match(await goldBase.textContent(),/SGD/);
  await page.evaluate(()=>{currentSessionUser={id:'fixture-market-a'};dispatchEvent(new Event('mmhvault:config-owner-changed'))});assert.match(await goldBase.textContent(),/THB/);
@@ -395,6 +402,11 @@ try{
  const mockConverter=`const ASIA_CURRENCIES_V1=[{code:'USD',en:'US Dollar',zh:'美元',flag:'🇺🇸'},{code:'MMK',en:'Myanmar Kyat',zh:'缅元',flag:'🇲🇲'},{code:'THB',en:'Thai Baht',zh:'泰铢',flag:'🇹🇭'},{code:'JPY',en:'Japanese Yen',zh:'日元',flag:'🇯🇵'}];const canonicalPairV1=x=>x;window.__fxFixture={owner:'fixture-converter',pairs:[],writes:[]};const createExchangeV2SessionV1=()=>({state:()=>({status:'ready',user_id:window.__fxFixture.owner,pairs:window.__fxFixture.pairs.filter(p=>p.user_id===window.__fxFixture.owner)}),quote:()=>({available:false,reason:'missing'}),refresh:async()=>{},clear:()=>{},add:async args=>{const p={...args,user_id:window.__fxFixture.owner,version:1,source:'manual'};window.__fxFixture.writes.push(p);window.__fxFixture.pairs.push(p)}});`;
  await page.addScriptTag({content:mockConverter+converterModule+";window.mountFixtureConverter=mountExchangeV2V1;"});
  await page.evaluate(()=>{const root=document.getElementById('mmhExchangeV2StagingRoot');root.replaceChildren();delete root.dataset.exchangeV2Mounted;window.fixtureConverter=window.mountFixtureConverter({root,db:{},integrated:true});root.hidden=false});
+ // Confirm the actual integrated converter (not only the legacy placeholder) opens within Gold.
+ await goldRoot.locator('[data-mv2-section=gold]').click();await goldRoot.locator('.mv284-gold-convert').click();
+ const goldFx=goldRoot.locator('#mmhExchangeV2StagingRoot');assert.ok(await goldFx.locator('.fxv2-panel').first().isVisible());assert.equal(await goldFx.locator('.fxv2-panel').nth(1).isVisible(),false);
+ assert.ok(await goldFx.evaluate(e=>{const a=e.closest('#exchange').querySelector('.mv280-convert-head').getBoundingClientRect(),b=e.querySelector('.fxv2-panel').getBoundingClientRect();return Math.abs(a.left-b.left)<=2&&Math.abs(a.right-b.right)<=2}));
+ await goldRoot.locator('.mv280-convert-head .mv281-fx-home').click();assert.equal(await goldRoot.getAttribute('data-gold-workspace'),'yes');await goldRoot.locator('[data-mv2-section=currency]').click();
  for(const width of [320,390,768,1440])for(const light of [false,true])for(const lang of ['en','zh','my']){
   await page.setViewportSize({width,height:800});
   await page.evaluate(([light,lang])=>{document.body.classList.toggle('light',light);document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);dispatchEvent(new Event('mmhvault-language-change'))},[light,lang]);
