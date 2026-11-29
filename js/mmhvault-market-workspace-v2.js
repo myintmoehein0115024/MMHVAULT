@@ -708,6 +708,14 @@ html body #exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .m
 html body #exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv2-detail-row>*{min-width:0;overflow-wrap:anywhere}
 @media(max-width:480px){html body #exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv274-category-cards .mv2-card{padding:10px!important}html body #exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv274-extra-block{padding:10px!important}}
 `;
+style.textContent+=`
+/* Override legacy light-theme generic buttons only within the Gold frame. */
+html body #exchange#exchange#exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv283-gold-toolbar,html body #exchange#exchange#exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv274-category-cards .mv2-card,html body #exchange#exchange#exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv274-extra-block,html body #exchange#exchange#exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv2-detail-rows,html body #exchange#exchange#exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv2-history{background:var(--uv-card)!important;background-image:none!important;color:var(--uv-text)!important;border-color:var(--uv-line)!important;box-shadow:none!important}
+html body #exchange#exchange#exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv283-gold-toolbar h2{color:var(--uv-text)!important}
+html body #exchange#exchange#exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes] .mv283-gold-toolbar .mv2-back{background:var(--uv-card)!important;color:var(--uv-accent)!important;border-color:var(--uv-line)!important}
+html body #exchange#exchange#exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes]>.mv2-nav button{background:transparent!important;background-image:none!important;color:var(--uv-text)!important;border-color:transparent!important;box-shadow:none!important}
+html body #exchange#exchange#exchange#exchange[data-market-v2-mounted][data-gold-workspace=yes]>.mv2-nav button[aria-selected=true]{background:var(--uv-raised)!important;background-image:none!important;color:var(--uv-accent)!important;border-color:var(--uv-line)!important}
+`;
 document.head.append(style);head.after(nav,fxConvertHead,converter,savedRates,surface);page.dataset.marketV2Mounted='yes';
 for(const event of ['mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:asia-rates-updated','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','languagechange'])window.addEventListener(event,paint);
 window.addEventListener('mmhvault-language-change',paint);window.addEventListener('mmhvault:config-owner-changed',()=>{closeFx();closeBasePicker()});
