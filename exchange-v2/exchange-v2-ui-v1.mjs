@@ -165,6 +165,13 @@ html body #exchange#exchange[data-market-v2-mounted] .fxv2 .fxv2-inline-picker s
 html body #exchange#exchange[data-market-v2-mounted] .fxv2 .fxv2-options{overflow:auto;min-height:0;max-height:250px}
 html body #exchange#exchange[data-market-v2-mounted] .fxv2 .fxv2-options button{display:flex!important;width:100%!important;justify-content:space-between!important;align-items:center!important;background:transparent!important;color:var(--fx-text)!important;border:0!important;box-shadow:none!important;min-height:36px!important;height:auto!important;padding:6px 8px!important;text-align:start!important;font-size:12px!important}
 html body #exchange#exchange[data-market-v2-mounted] .fxv2 .fxv2-options button:is([aria-pressed=true],[aria-selected=true]){background:var(--fx-raised)!important;color:var(--fx-accent)!important}
+
+/* Integrated Personal Saved Rates page: same protected editor, inline only for new entries. */
+.fxv2[data-unified-accounting=yes] .fxv2-panel[data-saved-pane=add] :is([data-v2-list],[data-v2-saved-search],[data-v2-previous]){display:none!important}
+html body #exchange#exchange[data-exchange-subview=saved] .fxv2[data-unified-accounting=yes] .fxv2-dialog[data-inline-add=yes]{position:static!important;inset:auto!important;margin:8px 0 0!important;width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important;background:transparent!important}
+html body #exchange#exchange[data-exchange-subview=saved] .fxv2-dialog[data-inline-add=yes] .fxv2-dialog-head{display:none!important}
+html body #exchange#exchange[data-exchange-subview=saved] .fxv2-dialog[data-inline-add=yes] .fxv2-dialog-body{padding:4px 0!important;overflow:visible!important}
+html body #exchange#exchange[data-exchange-subview=saved] .fxv2-dialog[data-inline-add=yes] .fxv2-dialog-foot{padding:10px 0 0!important;background:transparent!important}
 `;
 export function mountExchangeV2V1({root,db,getLegacyRates=()=>null,getPreviousRates=()=>null,getMarketRates=()=>({}),onPairsChanged=()=>{},integrated=false}={}){
  if(!root||typeof root.querySelector!=='function')throw Error('A dedicated Exchange V2 root is required');
@@ -181,7 +188,7 @@ export function mountExchangeV2V1({root,db,getLegacyRates=()=>null,getPreviousRa
  <div class="fxv2-result" role="status" aria-live="polite"><div class="fxv2-label" data-v2-t="result"></div><div class="fxv2-value" data-v2-value>—</div><div class="fxv2-note" data-v2-note></div></div><div class="fxv2-auto-slot" data-v2-auto-slot></div></section>
  <section class="fxv2-panel"><div class="fxv2-heading"><h2 data-v2-t="saved"></h2><button type="button" class="fxv2-primary" data-v2-action="add" data-v2-t="add"></button></div>
  <div class="fxv2-status" data-v2-status role="status" aria-live="polite"></div><input type="search" class="fxv2-input fxv2-saved-search" data-v2-saved-search autocomplete="off" hidden><div class="fxv2-list" data-v2-list></div><p class="fxv2-accounting-note" data-v2-accounting-note></p><details class="fxv2-accounting-note" data-v2-previous hidden><summary data-v2-t="previous"></summary><p data-v2-previous-text></p></details></section>`;
- root.append(shell);
+ root.append(shell);const savedPanel=shell.children[1];const savedSubview=()=>integrated&&root.closest('#exchange')?.dataset.exchangeSubview==='saved';let savedRecords=false;
  const editor=document.createElement('dialog');editor.className='fxv2-dialog';editor.setAttribute('aria-labelledby','fxv203-editor-title');
  editor.innerHTML=`<div class="fxv2-dialog-head"><h2 id="fxv203-editor-title" data-v2-editor-title></h2><button type="button" class="fxv2-small" data-v2-action="cancel">×</button></div><div class="fxv2-dialog-body"><div data-v2-edit-fields><div class="fxv2-fields saved"><label><span class="fxv2-label" data-v2-t="base"></span><button type="button" class="fxv2-picker" data-v2-pick="base"></button></label><label><span class="fxv2-label" data-v2-t="quote"></span><button type="button" class="fxv2-picker" data-v2-pick="quote"></button></label></div><label class="fxv2-amount"><span class="fxv2-label" data-v2-t="price"></span><input type="number" inputmode="decimal" min="0" step="any" class="fxv2-input" data-v2-rate></label></div><div data-v2-delete-fields hidden><strong data-v2-delete-pair></strong><p class="fxv2-note" data-v2-t="deleteNote"></p></div><div class="fxv2-status" data-v2-editor-status role="status" aria-live="polite"></div></div><div class="fxv2-dialog-foot"><button type="button" class="fxv2-small" data-v2-action="cancel" data-v2-t="cancel"></button><button type="button" class="fxv2-primary" data-v2-action="save"></button></div>`;
  const picker=document.createElement('div');picker.className='fxv2-inline-picker mmh-shared-currency-v3';picker.hidden=true;picker.setAttribute('role','group');
@@ -202,6 +209,7 @@ export function mountExchangeV2V1({root,db,getLegacyRates=()=>null,getPreviousRa
  function updateLabels(){
    for(const e of root.querySelectorAll('[data-v2-t]'))e.textContent=tr(e.dataset.v2T);
    for(const e of root.querySelectorAll('[data-v2-pick]')){e.textContent=btnText(state[e.dataset.v2Pick])+' ⌄';e.setAttribute('aria-expanded',String(!picker.hidden&&state.selected===e.dataset.v2Pick));e.disabled=state.loading||(!!state.edit&&['base','quote'].includes(e.dataset.v2Pick))}
+   if(savedSubview()){const b=find('[data-v2-action="add"]'),names={en:'View saved records',zh:'查看已保存记录',my:'သိမ်းထားသော မှတ်တမ်းများ'};b.textContent=savedRecords?'+':'▤';b.title=savedRecords?tr('add'):names[locale()]||names.en;b.setAttribute('aria-label',b.title)}else{const b=find('[data-v2-action="add"]');b.removeAttribute('title');b.removeAttribute('aria-label')}
    find('[data-v2-action="refresh"]').textContent=tr('refresh');
    find('[data-v2-action="swap"]').setAttribute('aria-label',tr('swap'));
    picker.setAttribute('aria-label',tr('search'));
@@ -246,7 +254,7 @@ export function mountExchangeV2V1({root,db,getLegacyRates=()=>null,getPreviousRa
  }
  function closePicker(restore=false){const trigger=state.selected?find('[data-v2-pick="'+state.selected+'"]'):null;if(picker.hasAttribute('popover')){try{picker.hidePopover()}catch(_){}picker.removeAttribute('popover')}picker.hidden=true;state.selected=null;trigger?.setAttribute('aria-expanded','false');if(picker.parentNode!==root)root.append(picker);if(restore===true&&!trigger?.disabled)trigger?.focus({preventScroll:true})}
  function closeEditor(force=false){
-   if(state.loading&&!force)return;closePicker();if(editor.open)editor.close();
+   if(state.loading&&!force)return;closePicker();if(editor.open)editor.close();if(editor.dataset.inlineAdd==='yes'){delete editor.dataset.inlineAdd;root.append(editor)}
    state.edit=null;state.confirm=null;state.editorOwner='';find('[data-v2-rate]').value='';status('',true);
  }
  function openEditor(mode,row){
@@ -258,9 +266,12 @@ export function mountExchangeV2V1({root,db,getLegacyRates=()=>null,getPreviousRa
    state.base=row?.base_code||state.from;state.quote=row?.quote_code||(state.from===state.to?'JPY':state.to);
    if(state.base===state.quote)state.quote=state.base==='USD'?'MMK':'USD';
    find('[data-v2-rate]').value=mode==='edit'?String(row.rate):'';status('',true);updateLabels();
+   if(mode==='add'&&savedSubview()){savedRecords=false;savedPanel.dataset.savedPane='add';if(editor.open)editor.close();editor.dataset.inlineAdd='yes';savedPanel.append(editor);editor.show();updateLabels();return}
    if(!editor.open)editor.showModal();
    if(mode!=='delete')find('[data-v2-rate]').focus();
  }
+ function syncSavedPane(){if(!savedSubview()||state.loading)return;savedPanel.dataset.savedPane=savedRecords?'records':'add';if(!savedRecords&&!editor.open&&session.state().status==='ready')openEditor('add');updateLabels()}
+ function toggleSavedPane(){if(state.loading)return;closeEditor(true);savedRecords=!savedRecords;syncSavedPane()}
  function drawOptions(){
  const box=find('[data-v2-options]'),search=find('[data-v2-search]'),select=picker.querySelector('select');box.replaceChildren();select.replaceChildren();
  for(const c of marketCurrencyOptionsV203('',locale())){const o=document.createElement('option');o.value=c.code;o.textContent=c.code;select.append(o)}select.value=state[state.selected];
@@ -291,7 +302,7 @@ export function mountExchangeV2V1({root,db,getLegacyRates=()=>null,getPreviousRa
    const stamp=state.generation;
    try{if(await withBusy(()=>session.refresh()))status('')}
    catch(_){if(stamp===state.generation&&!state.destroyed)status(tr('unavailable'))}
-   if(!state.destroyed){updateSaved();updateConversion()}
+   if(!state.destroyed){updateSaved();updateConversion();syncSavedPane()}
  }
  async function save(){
    if(state.loading||!editor.open)return;
@@ -309,13 +320,13 @@ export function mountExchangeV2V1({root,db,getLegacyRates=()=>null,getPreviousRa
        const args={base_code:state.base,quote_code:state.quote,rate};
        task=state.edit?()=>session.update({...args,version:state.edit.version}):()=>session.add(args);done='success';
      }
-     if(await withBusy(task)){closeEditor(true);const message=tr(done);let notified=false;try{if(typeof window.MMHUI?.toast==='function'){window.MMHUI.toast(message,{title:'MMHVAULT',type:'success'});notified=true}}catch(_){}status(notified?'':message)}
+     if(await withBusy(task)){const inline=editor.dataset.inlineAdd==='yes';closeEditor(true);if(inline&&savedSubview()){savedRecords=true;syncSavedPane()}const message=tr(done);let notified=false;try{if(typeof window.MMHUI?.toast==='function'){window.MMHUI.toast(message,{title:'MMHVAULT',type:'success'});notified=true}}catch(_){}status(notified?'':message)}
    }catch(_){if(stamp===state.generation&&!state.destroyed)status(tr('error'),editor.open)}
    if(!state.destroyed){updateSaved();updateConversion()}
  }
  for(const b of root.querySelectorAll('[data-v2-pick]'))b.addEventListener('click',()=>openPicker(b.dataset.v2Pick));
  for(const b of root.querySelectorAll('[data-v2-action]'))b.addEventListener('click',()=>{
-   switch(b.dataset.v2Action){case 'refresh':void reload();break;case 'swap':[state.from,state.to]=[state.to,state.from];updateLabels();break;case 'add':openEditor('add');break;case 'save':void save();break;case 'close':closePicker();break;case 'cancel':closeEditor();break}
+   switch(b.dataset.v2Action){case 'refresh':void reload();break;case 'swap':[state.from,state.to]=[state.to,state.from];updateLabels();break;case 'add':if(savedSubview())toggleSavedPane();else openEditor('add');break;case 'save':void save();break;case 'close':closePicker();break;case 'cancel':if(editor.dataset.inlineAdd==='yes'&&savedSubview())toggleSavedPane();else closeEditor();break}
  });
  
  find('[data-v2-saved-search]').addEventListener('input',()=>{find('[data-v2-list]').scrollTop=0;updateSaved()});
@@ -324,12 +335,12 @@ export function mountExchangeV2V1({root,db,getLegacyRates=()=>null,getPreviousRa
    dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
    dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()});
  }
- const ownerChanged=()=>{state.generation++;find('[data-v2-saved-search]').value='';session.clear();closeEditor(true);status(tr('notReady'));updateSaved();updateConversion();if(state.loading)state.pendingReload=true;else void reload()};
+ const ownerChanged=()=>{state.generation++;savedRecords=false;find('[data-v2-saved-search]').value='';session.clear();closeEditor(true);status(tr('notReady'));updateSaved();updateConversion();if(state.loading)state.pendingReload=true;else void reload()};
  const dataLoaded=()=>{if(state.loading||editor.open){updateSaved();updateConversion();return}void reload()};
  const langChanged=()=>{updateLabels();updateSaved()};
  const marketChanged=()=>{updateConversion();updatePrevious()};
  const pageChanged=()=>{if(root.closest('#exchange')&&!root.closest('#exchange').classList.contains('active'))closeEditor(true)};
- const viewChanged=e=>{if(e.detail?.view!=='convert')closeEditor(true)};
+ const viewChanged=e=>{if(!integrated){if(e.detail?.view!=='convert')closeEditor(true);return}closeEditor(true);savedRecords=false;if(savedSubview())syncSavedPane();else delete savedPanel.dataset.savedPane};
  const listeners=[['mmhvault:config-owner-changed',ownerChanged],['mmhvault-language-change',langChanged],['mmhvault:data-loaded',dataLoaded],['mmhvault:exchange-reference-updated',marketChanged],['mmhvault:page-visible',pageChanged],['mmhvault:market-view-changed',viewChanged]];
  for(const [event,fn] of listeners)window.addEventListener(event,fn);
  updateLabels();void reload();
