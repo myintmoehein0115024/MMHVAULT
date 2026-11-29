@@ -3,9 +3,23 @@
 import {MAX_ATTEMPTS,INTERVAL_MS} from './crypto-budget.mjs';
 import {refreshQuoteSnapshot,readQuoteSnapshot} from './crypto-snapshot-cache.mjs';
 import {normalizePublicQuotes} from './crypto-quote-normalize.mjs';
+// Credit mode is conservative: allowance is the verified net dedicated budget after other usage;
+// maxCreditsPerRefresh bounds ALL charges (including retries) for every attempt in the rolling window,
+// including prior attempts. No mid-window reduction of the ceiling unless historical costs are verified.
+// The atomic attempt ledger then enforces the derived cap. Never infer a provider's actual credit cost.
+export function resolveQuoteAttemptLimit(policy={}){
+ const cap=policy.verifiedBudget;
+ if(!Number.isSafeInteger(cap)||cap<1||cap>MAX_ATTEMPTS)return 0;
+ const hasCredits=['verifiedCreditAllowance','maxCreditsPerRefresh','creditCeilingVerified'].some(key=>Object.prototype.hasOwnProperty.call(policy,key));
+ if(policy.quotaUnit===undefined||policy.quotaUnit==='attempts')return hasCredits?0:cap;
+ if(policy.quotaUnit!=='credits'||policy.creditCeilingVerified!==true)return 0;
+ const allowance=policy.verifiedCreditAllowance,cost=policy.maxCreditsPerRefresh;
+ if(!Number.isSafeInteger(allowance)||allowance<1||!Number.isSafeInteger(cost)||cost<1)return 0;
+ return Math.min(cap,Math.floor(allowance/cost));
+}
 export function createQuoteCacheService({store,fetchQuotes,allowedSymbols,policy={},clock=Date.now}={}){
  const symbols=new Set(allowedSymbols instanceof Set?allowedSymbols:[]);
- const limit=policy.verifiedBudget;
+ const limit=resolveQuoteAttemptLimit(policy);
  const enabled=policy.publicationAllowed===true&&policy.quotaVerified===true&&policy.scheduleEnabled===true&&Number.isSafeInteger(limit)&&limit>0&&limit<=MAX_ATTEMPTS&&symbols.size>0&&symbols.size<=100&&typeof store?.transaction==='function'&&typeof fetchQuotes==='function';
  return Object.freeze({
   async refreshScheduled(){
