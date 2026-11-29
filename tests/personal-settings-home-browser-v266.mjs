@@ -315,6 +315,8 @@ try{
     assert.equal(await dialog.locator('svg,canvas').count(),0);
     assert.equal(await dialog.locator('tbody tr').count(),1);
     const d=await dialog.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height<=innerHeight});assert.ok(d);
+    assert.ok(await dialog.evaluate(e=>{const head=e.querySelector('header'),a=head.querySelector('h2').getBoundingClientRect(),b=head.querySelector('button').getBoundingClientRect();return getComputedStyle(head).display==='grid'&&a.right<=b.left+1&&b.width>=34&&b.height>=34&&getComputedStyle(e.querySelector('table')).tableLayout==='fixed'}));
+    assert.ok(await board.locator('.mv275-trend').first().evaluate(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return ['grid','inline-grid'].includes(s.display)&&s.alignItems==='center'&&s.justifyItems==='center'&&r.width>=24&&r.height>=24}));
     await dialog.locator('header button').click();assert.equal(await dialog.isVisible(),false);
     await page.waitForFunction(()=>document.activeElement?.dataset.fxTrend==='USD');
     await board.locator('[data-fx-trend=THB]').click();await dialog.waitFor({state:'visible'});await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
@@ -336,6 +338,7 @@ try{
   assert.equal(await root.getAttribute('data-market-view'),'convert');
   assert.equal(await panel.isVisible(),false);
   assert.equal(await root.locator('.exchange-converter-panel').isVisible(),true);
+  const convertHead=root.locator('.mv280-convert-head');assert.ok(await convertHead.isVisible());assert.ok(await convertHead.locator('.mv275-ticker').isVisible());assert.ok(await convertHead.locator('.mv277-toolbar h2').isVisible());assert.equal(await convertHead.locator('.mv277-icon').isVisible(),false);assert.equal(await convertHead.locator('.mv277-base-trigger').isVisible(),false);assert.ok(await convertHead.locator('.mv274-convert').isVisible());
   await root.locator('.mv274-convert').click();
   assert.equal(await panel.isVisible(),true);
   await nav.locator('[data-mv2-section="gold"]').click();
