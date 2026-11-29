@@ -1,5 +1,9 @@
 // V2.0.66 isolated Settings overview cascade QA; synthetic profile only, no production requests.
 import assert from 'node:assert/strict';
+// Market-specific unit tests execute in the existing isolated Personal CI runner.
+await import('../market-snapshot/currency-snapshot.test.mjs');
+await import('../market-snapshot/snapshot-cache.test.mjs');
+await import('../market-snapshot/market-worker.test.mjs');
 import {readFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
