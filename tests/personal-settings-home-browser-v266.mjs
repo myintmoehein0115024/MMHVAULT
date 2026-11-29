@@ -418,9 +418,11 @@ try{
   const longRow=marketBoard.locator('tr[data-fx-code=USD]');
   const longLayout=await longRow.evaluate(row=>{const cells=[...row.querySelectorAll('td')];return {fits:cells.every(cell=>{const bounds=cell.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(cell);return [...range.getClientRects()].every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1)}),wrap:[...row.querySelectorAll('.mv280-delta')].every(e=>getComputedStyle(e).whiteSpace==='normal'),count:cells.length}});
   assert.ok(longLayout.fits&&longLayout.wrap&&longLayout.count===3,JSON.stringify({width,light,lang,longLayout}));
-  const format=n=>new Intl.NumberFormat(lang==='zh'?'zh-CN':lang==='my'?'my':'en',{maximumFractionDigits:8}).format(n);
-  assert.equal(await longRow.locator('td').nth(0).textContent(),format(fullSnapshot.quotes.USD.buy));
-  assert.equal(await longRow.locator('td').nth(1).textContent(),format(fullSnapshot.quotes.USD.sell));
+  // Chromium and Node may ship different ICU numbering defaults for Burmese.
+  // Compare using the mounted browser's own locale formatter, and verify the UI locale separately.
+  assert.deepEqual(await marketBoard.locator('thead th').allTextContents(),{en:['Currency','Buy','Sell','Change'],zh:['币种','买入','卖出','涨跌'],my:['ငွေကြေး','ဝယ်','ရောင်း','ပြောင်းလဲမှု']}[lang]);
+  const expectedPrices=await page.evaluate(({lang,values})=>{const fmt=new Intl.NumberFormat(lang==='zh'?'zh-CN':lang==='my'?'my':'en',{maximumFractionDigits:8});return values.map(n=>fmt.format(n))},{lang,values:[fullSnapshot.quotes.USD.buy,fullSnapshot.quotes.USD.sell]});
+  assert.deepEqual((await longRow.locator('td').allTextContents()).slice(0,2),expectedPrices);
   assert.ok(await marketBoard.evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
   // CSS grid items blockify inline-grid to grid; check layout and actual usable size, not the inline outer display keyword.
   const trendLayout=await marketBoard.locator('.mv275-trend').first().evaluate(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {display:s.display,width:r.width,height:r.height,alignItems:s.alignItems,justifyItems:s.justifyItems}});
