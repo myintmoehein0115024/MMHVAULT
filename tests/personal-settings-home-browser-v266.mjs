@@ -368,6 +368,8 @@ try{
  assert.equal(await marketBoard.getAttribute('data-fx-base'),'MMK');
  const updated=page.locator('#exchange .mv280-fx-updated');
  assert.ok(await updated.isVisible());
+ const assertAdjacentUpdated=async()=>assert.ok(await updated.evaluate(e=>{const t=e.previousElementSibling,r=e.getBoundingClientRect(),h=t.getBoundingClientRect(),style=getComputedStyle(e);return t.tagName==='H2'&&r.left>=h.right&&r.left-h.right<=12&&r.top<h.bottom&&r.right<=innerWidth+1&&Number(style.fontWeight)<600}),'Updated must sit immediately to the right of the title');
+ await assertAdjacentUpdated();
  const refreshedAt=await updated.getAttribute('datetime');
  assert.ok(Number.isFinite(Date.parse(refreshedAt)));
  assert.match(await updated.textContent(),/Updated/);
@@ -387,6 +389,7 @@ try{
  }
  await page.locator('#exchange .mv274-convert').click();
  assert.ok(await page.locator('#exchange .mv280-convert-head .mv275-ticker').isVisible());
+ await assertAdjacentUpdated();
  assert.equal(await updated.getAttribute('datetime'),refreshedAt);
  assert.ok(await updated.isVisible());
  await page.locator('#exchange .mv274-convert').click();
