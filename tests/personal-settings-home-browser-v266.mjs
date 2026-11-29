@@ -334,7 +334,14 @@ try{
    const dims=await cards.evaluate(e=>{const r=e.getBoundingClientRect();return {fits:r.left>=-1&&r.right<=innerWidth+1,columns:getComputedStyle(e).gridTemplateColumns.split(' ').length}});
    assert.ok(dims.fits,JSON.stringify({width,light,lang,kind,dims}));
    assert.equal(dims.columns,width<=850?2:4);
-   if(kind==='all')assert.equal(await panel.locator('.mv274-snapshot-row').count(),5);
+   if(kind==='all'){
+    assert.equal(await panel.locator('.mv274-snapshot-row').count(),5);
+    const visual=await cards.locator('.mv2-card').evaluateAll(es=>es.map(e=>({center:getComputedStyle(e).textAlign,display:getComputedStyle(e).display,height:e.getBoundingClientRect().height,glow:getComputedStyle(e,'::after').backgroundImage})));
+    assert.ok(visual.every(v=>v.center==='center'&&v.display==='grid'&&v.glow.includes('linear-gradient')));
+    assert.ok(Math.max(...visual.map(v=>v.height))-Math.min(...visual.map(v=>v.height))<=1,'summary cards must have consistent heights');
+    assert.ok(await panel.locator('.mv274-snapshot-row').evaluateAll(es=>es.every(e=>getComputedStyle(e).borderTopWidth==='0px'&&getComputedStyle(e,'::after').display==='none')),'snapshot rows use one integrated panel, not nested cards');
+    assert.ok(await nav.locator('[aria-selected=true]').evaluate(e=>getComputedStyle(e).backgroundImage==='none'),'selected tab must use shared theme instead of legacy gold gradient');
+   }
    if(kind==='oil'){assert.equal(await panel.locator('.mv274-energy-group').count(),2);assert.deepEqual(await cards.locator('.mv2-value').allTextContents(),Array(6).fill('—'))}
   }
   await nav.locator('[data-mv2-section="currency"]').click();
