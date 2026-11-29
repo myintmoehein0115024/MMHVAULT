@@ -13,6 +13,8 @@ export async function refreshQuoteSnapshot({store,now,verifiedBudget,fetchQuotes
  }
  if(!snapshot||!Number.isSafeInteger(snapshot.asOf)||snapshot.asOf<0||snapshot.asOf>now||!Array.isArray(snapshot.quotes)||!snapshot.quotes.length)return 'invalid-snapshot';
  return store.transaction(async tx=>{
+  const budget=await tx.get('crypto-budget-v1');
+  if(!budget||budget.version!==1||budget.paused!==false||!Array.isArray(budget.attempts)||budget.attempts.at(-1)!==now)return 'superseded';
   const old=await tx.get(KEY);
   if(old&&old.asOf>=snapshot.asOf)return 'older-snapshot';
   await tx.put(KEY,{version:1,asOf:snapshot.asOf,fetchedAt:now,quotes:snapshot.quotes});
