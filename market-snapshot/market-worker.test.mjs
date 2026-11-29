@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {marketEnabled,publicReadAllowed,fetchCurrencyOnly,isolatedProbeEnabled,probeCurrencyOnce} from './market-worker.mjs';
+import worker,{marketEnabled,publicReadAllowed,fetchCurrencyOnly,isolatedProbeEnabled,probeCurrencyOnce} from './market-worker.mjs';
 const env={MARKET_PUBLICATION_ALLOWED:'true',MARKET_SCHEDULE_ENABLED:'true',MARKET_QUOTA_VERIFIED:'true',MARKET_CURRENCY_API_KEY:'synthetic-key'};
 assert.equal(marketEnabled(env),true);
 for(const key of ['MARKET_PUBLICATION_ALLOWED','MARKET_SCHEDULE_ENABLED','MARKET_QUOTA_VERIFIED'])assert.equal(marketEnabled({...env,[key]:'false'}),false);
@@ -126,3 +126,20 @@ assert.equal((await repair(repaired)).status,'already-attempted');
 assert.equal((await probeCurrencyOnce({store:repaired,now,repair:true,diagnostic:true,fetchMarket:async()=>{repairCalls++;return testPayload}})).status,'already-attempted');
 assert.equal(repairCalls,1);
 console.log('PASS: repaired transport verification requires both prior failures, one isolated attempt and unchanged historical claims');
+
+for(const key of ['MARKET_PROBE_ONCE','MARKET_PROBE_DIAGNOSTIC_ONCE','MARKET_PROBE_REPAIR_ONCE'])for(const value of ['true','unexpected'])assert.equal(marketEnabled({...env,[key]:value}),false);
+assert.equal(publicReadAllowed('GET','/v1/currencies','',null),false);
+assert.equal(publicReadAllowed('GET','/v1/currencies','','null'),false);
+let cacheReads=0;
+const readEnv={...env,MARKET_SNAPSHOT:{idFromName(name){assert.equal(name,'personal-public-currency-v1');return name},get(){return {fetch:async(input,options)=>{assert.equal(input,'https://internal.invalid/internal/snapshot');assert.equal(options,undefined);cacheReads++;return new Response(JSON.stringify({version:1,base:'MMK',quotes:{}}),{headers:{'Content-Type':'application/json'}})}}}};
+const browserRead=new Request('https://fixture.invalid/v1/currencies',{headers:{Origin:'https://mmhvault.com'}});
+assert.equal((await worker.fetch(browserRead,{...readEnv,MARKET_PUBLICATION_ALLOWED:'false'})).status,503);
+assert.equal((await worker.fetch(new Request('https://fixture.invalid/v1/currencies'),readEnv)).status,404);
+assert.equal((await worker.fetch(new Request('https://fixture.invalid/v1/currencies',{headers:{Origin:'https://other.invalid'}}),readEnv)).status,404);
+assert.equal((await worker.fetch(new Request('https://fixture.invalid/v1/currencies?refresh=1',{headers:{Origin:'https://mmhvault.com'}}),readEnv)).status,404);
+assert.equal((await worker.fetch(new Request('https://fixture.invalid/internal/scheduled',{method:'POST',headers:{Origin:'https://mmhvault.com'}}),readEnv)).status,404);
+assert.equal(cacheReads,0);
+const reads=await Promise.all(Array.from({length:30},()=>worker.fetch(browserRead,readEnv)));
+assert.ok(reads.every(r=>r.status===200));
+assert.equal(cacheReads,30);
+console.log('PASS: cross-origin read-only route rejects missing/foreign origins, refresh requests and conflicting probe modes');
