@@ -23746,21 +23746,38 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     return !!aName&&!!bName&&(aName===bName||(['baht','bath'].includes(aName)&&['baht','bath'].includes(bName)));
   }
   async function preserveUsedCloudAccounts(owner,cloud){
-    // An owner-scoped local account list may be incomplete on a new/incognito device.
-    // Keep configured accounts with historical transactions; do not restore unrelated deleted accounts.
+    // A partial device must not erase cloud accounts referenced by Personal records.
+    // Reuse the existing paginated owner-scoped reader; run only on account-list conflict.
+    const epoch=Number(window.__mmhSessionEpochV1239)||0;
+    const sameSession=()=>uid()===owner&&MMHVAULT_CONFIG_OWNER===owner&&(Number(window.__mmhSessionEpochV1239)||0)===epoch;
+    if(!owner||!sameSession())return false;
+    const snapshot=JSON.stringify(MMHVAULT_CONFIG);
     const local=safeConfig(MMHVAULT_CONFIG),remote=safeConfig(cloud?.config);
     const missing=remote.accounts.filter(a=>!local.accounts.some(b=>sameAccount(a,b)));
     if(!missing.length)return true;
-    const result=await db.from('transactions').select('from_account,to_account').eq('user_id',owner);
-    if(result.error)throw result.error;
-    if(uid()!==owner||MMHVAULT_CONFIG_OWNER!==owner)return false;
-    const referenced=new Set((result.data||[]).flatMap(t=>[t.from_account,t.to_account]).filter(Boolean).map(v=>String(v).trim().toLowerCase()));
-    const protectedAccounts=missing.filter(a=>a.id==='acc_bath'||referenced.has(String(a.name).trim().toLowerCase()));
+    const sources=[
+      ['transactions',['from_account','to_account']],
+      ['investments',['source_account']],
+      ['custom_investments',['source_account']],
+      ['recurring_transactions',['from_account','to_account']],
+      ['crypto_wallet_movements',['from_wallet','to_wallet']],
+      ['life_fund_allocations',['source_account_name']]
+    ];
+    const batches=await Promise.all(sources.map(([table])=>mmhPersonalReadAllV191(table,owner)));
+    if(!sameSession()||JSON.stringify(MMHVAULT_CONFIG)!==snapshot)return false;
+    const referenced=new Set();
+    for(let i=0;i<sources.length;i++){
+      const rows=batches[i];
+      if(!Array.isArray(rows)||rows.some(row=>row?.user_id!==owner))return false;
+      for(const row of rows)for(const field of sources[i][1]){
+        const key=mmhVaultAccountKeyV192(row[field]);if(key)referenced.add(key);
+      }
+    }
+    const protectedAccounts=missing.filter(a=>a.id==='acc_bath'||referenced.has(mmhVaultAccountKeyV192(a.name)));
     if(protectedAccounts.length){
       MMHVAULT_CONFIG.accounts=[...local.accounts,...protectedAccounts];
       mmhVaultRebuildConfigArrays();
-      try{mmhVaultRefreshAccountSelectors();mmhVaultRefreshDashboardAccountOverviewV449()}catch(_e){}
-      console.warn('[MMHVAULT] Cloud sync preserved historical accounts:',protectedAccounts.map(a=>a.name));
+      try{mmhVaultRefreshAccountSelectors();mmhVaultRefreshDashboardAccountOverviewV449();window.mmhvaultForceRenderAllV34421?.('protected-cloud-accounts')}catch(_e){}
     }
     return true;
   }
