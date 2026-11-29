@@ -342,6 +342,15 @@ try{
   assert.equal(await root.getAttribute('data-market-view'),'convert');
   assert.equal(await panel.isVisible(),false);
   assert.equal(await root.locator('.exchange-converter-panel').isVisible(),true);
+  const convertHeader=root.locator('.mv280-convert-head');
+  assert.ok(await convertHeader.isVisible());
+  assert.ok(await convertHeader.locator('.mv275-ticker').isVisible());
+  assert.ok(await convertHeader.locator('.mv277-toolbar h2').isVisible());
+  assert.equal(await convertHeader.locator('.mv277-icon').isVisible(),false);
+  assert.equal(await convertHeader.locator('.mv277-base-trigger').isVisible(),false);
+  assert.equal(await convertHeader.locator('.mv274-convert').textContent(),'←');
+  assert.equal(await convertHeader.locator('.mv277-actions button:visible').count(),1);
+  assert.ok(await convertHeader.evaluate(e=>{const r=e.getBoundingClientRect(),t=e.querySelector('.mv277-toolbar').getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&t.bottom<=innerHeight}));
   await root.locator('.mv274-convert').click();
   assert.equal(await panel.isVisible(),true);
   await nav.locator('[data-mv2-section="gold"]').click();
@@ -357,6 +366,12 @@ try{
  await page.locator('#exchange [data-mv2-section=currency]').click();
  const marketBoard=page.locator('#exchange .mv275-board');
  assert.equal(await marketBoard.getAttribute('data-fx-base'),'MMK');
+ const updated=page.locator('#exchange .mv280-fx-updated');
+ assert.ok(await updated.isVisible());
+ const refreshedAt=await updated.getAttribute('datetime');
+ assert.ok(Number.isFinite(Date.parse(refreshedAt)));
+ assert.match(await updated.textContent(),/Updated/);
+ assert.match(await page.locator('#exchange .mv275-track').textContent(),/USD\/MMK/);
  assert.deepEqual(await marketBoard.locator('tr[data-fx-code=USD] td').allTextContents(),['100','110','Buy +2Sell -3']);
  assert.equal(await marketBoard.locator('tr[data-fx-code=USD] [data-direction=up]').count(),1);
  assert.equal(await marketBoard.locator('tr[data-fx-code=USD] [data-direction=down]').count(),1);
@@ -367,7 +382,16 @@ try{
   await page.evaluate(lang=>{document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);dispatchEvent(new Event('mmhvault-language-change'))},lang);
   assert.equal(await marketBoard.locator('tr[data-fx-code=USD]').getAttribute('data-fx-quote-state'),'available');
   assert.ok(await marketBoard.evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
+  assert.equal(await updated.getAttribute('datetime'),refreshedAt);
+  assert.ok(await updated.isVisible());
  }
+ await page.locator('#exchange .mv274-convert').click();
+ assert.ok(await page.locator('#exchange .mv280-convert-head .mv275-ticker').isVisible());
+ assert.equal(await updated.getAttribute('datetime'),refreshedAt);
+ assert.ok(await updated.isVisible());
+ await page.locator('#exchange .mv274-convert').click();
+ assert.ok(await updated.isVisible());
+ assert.equal(await updated.getAttribute('datetime'),refreshedAt);
  await page.evaluate(()=>{localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'USD'}));dispatchEvent(new Event('mmhvault:data-loaded'))});
  assert.equal(await marketBoard.getAttribute('data-fx-base'),'USD');
  assert.ok((await marketBoard.locator('tbody td').allTextContents()).every(x=>x==='—'));
