@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {marketEnabled,publicReadAllowed,fetchCurrencyOnly} from './market-worker.mjs';
+import {marketEnabled,publicReadAllowed,fetchCurrencyOnly,isolatedProbeEnabled,probeCurrencyOnce} from './market-worker.mjs';
 const env={MARKET_PUBLICATION_ALLOWED:'true',MARKET_SCHEDULE_ENABLED:'true',MARKET_QUOTA_VERIFIED:'true',MARKET_CURRENCY_API_KEY:'synthetic-key'};
 assert.equal(marketEnabled(env),true);
 for(const key of ['MARKET_PUBLICATION_ALLOWED','MARKET_SCHEDULE_ENABLED','MARKET_QUOTA_VERIFIED'])assert.equal(marketEnabled({...env,[key]:'false'}),false);
@@ -17,3 +17,30 @@ await assert.rejects(fetchCurrencyOnly(env,async()=>new Response('unavailable',{
 await assert.rejects(fetchCurrencyOnly(env,async()=>new Response('{}',{headers:{'Content-Type':'application/json'}})));
 await assert.rejects(fetchCurrencyOnly(env,async()=>new Response('x'.repeat(262145),{headers:{'Content-Type':'application/json'}})));
 console.log('PASS: isolated worker guard and synthetic transport');
+
+const probeEnv={...env,MARKET_PROBE_ONCE:'true',MARKET_PUBLICATION_ALLOWED:'false',MARKET_SCHEDULE_ENABLED:'false'};
+assert.equal(isolatedProbeEnabled(probeEnv),true);
+assert.equal(marketEnabled(probeEnv),false);
+for(const key of ['MARKET_PROBE_ONCE','MARKET_QUOTA_VERIFIED'])assert.equal(isolatedProbeEnabled({...probeEnv,[key]:'false'}),false);
+for(const key of ['MARKET_PUBLICATION_ALLOWED','MARKET_SCHEDULE_ENABLED'])assert.equal(isolatedProbeEnabled({...probeEnv,[key]:'true'}),false);
+assert.equal(publicReadAllowed('POST','/internal/probe-once','',''),false);
+const now=Date.parse('2026-01-02T12:00:00Z'),time=new Date(now).toISOString();
+const testPayload={result:1,data:[{series:{kind:'currency',code:'USD',unit:'unit',quote_type:'two_way',quote_currency:'MMK'},quote:{recorded_at:time,buy:100,sell:110},stale:false}]};
+function probeStore(){const entries=new Map();let tail=Promise.resolve();return {entries,transaction(fn){const p=tail.then(()=>fn({get:async k=>entries.get(k),put:async(k,v)=>entries.set(k,v)}));tail=p.catch(()=>{});return p}}}
+const store=probeStore();let attempts=0;
+const invoke=()=>probeCurrencyOnce({store,now,fetchMarket:async()=>{attempts++;return testPayload}});
+const result=await Promise.all(Array.from({length:30},invoke));
+assert.equal(attempts,1);
+assert.equal(result.filter(x=>x.status==='validated').length,1);
+assert.equal(result.filter(x=>x.status==='already-attempted').length,29);
+assert.equal((await probeCurrencyOnce({store,now:now+86400000,fetchMarket:async()=>{attempts++;return testPayload}})).status,'already-attempted');
+assert.equal(attempts,1);
+assert.equal(store.entries.size,1);
+assert.deepEqual([...store.entries.values()][0],{status:'validated',count:1,asOf:time,at:time});
+const failing=probeStore();let failures=0;
+const fail=()=>probeCurrencyOnce({store:failing,now,fetchMarket:async()=>{failures++;throw Error('sensitive raw error')}});
+assert.equal((await fail()).status,'upstream-unavailable');
+assert.equal((await fail()).status,'already-attempted');
+assert.equal(failures,1);
+assert.equal([...failing.entries.values()][0].status,'upstream-unavailable');
+console.log('PASS: isolated one-attempt probe, no publication, persistent no-retry guard and metadata-only result');
