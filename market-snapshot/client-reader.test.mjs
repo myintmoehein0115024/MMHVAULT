@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../js/mmhvault-market-workspace-v2.js',import.meta.url),'utf8');
 const slice=(a,b)=>{const start=source.indexOf(a),end=source.indexOf(b,start+1);assert.ok(start>=0&&end>start);return source.slice(start,end)};
-assert.ok(source.includes('const MARKET_SNAPSHOT_URL=null;'),'candidate must not activate the public endpoint');
+const declaration=source.match(/^const MARKET_SNAPSHOT_URL=(.*);$/m)?.[1];
+assert.ok(declaration,'fixed endpoint declaration required');
+const endpointFor=new Function('location','return '+declaration);
+assert.equal(endpointFor({origin:'https://mmhvault.com'}),'https://mmhvault-personal-market-snapshot.myintmoehein0115024.workers.dev/v1/currencies');
+for(const origin of ['https://fixture.invalid','http://mmhvault.com','https://www.mmhvault.com','null'])assert.equal(endpointFor({origin}),null);
 const code=slice('function validateMarketDisplaySnapshot','const FX_SNAPSHOT_COPY=')+slice('function fxSnapshotRow','function fxSnapshotPrice');
 const make=new Function('endpoint','transport','clock',`
  const MARKET_SNAPSHOT_URL=endpoint;
@@ -28,4 +32,4 @@ assert.equal(calls,1);assert.equal(reader.paintCount(),1);assert.equal(reader.sn
 assert.equal(reader.read(),undefined);
 clock.now+=300000;mode='older';await reader.read();assert.equal(reader.snapshot().asOf,time);assert.equal(reader.paintCount(),1);
 clock.now+=300000;mode='error';await reader.read();assert.equal(reader.snapshot().asOf,time);assert.equal(calls,3);
-console.log('PASS: disabled market client, credential-free read, active-view guard, deduplication, validation, older and failed snapshot retention');
+console.log('PASS: fixed official-origin market client, credential-free read, active-view guard, deduplication, validation, older and failed snapshot retention');
