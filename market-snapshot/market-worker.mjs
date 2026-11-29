@@ -10,7 +10,7 @@ export function marketEnabled(env){
  return env.MARKET_PUBLICATION_ALLOWED==='true'&&env.MARKET_SCHEDULE_ENABLED==='true'&&env.MARKET_QUOTA_VERIFIED==='true';
 }
 export function isolatedProbeEnabled(env){
- return env.MARKET_PROBE_ONCE==='true'&&env.MARKET_PUBLICATION_ALLOWED==='false'&&env.MARKET_SCHEDULE_ENABLED==='false'&&env.MARKET_QUOTA_VERIFIED==='true';
+ return (env.MARKET_PROBE_ONCE==='true'&&env.MARKET_PROBE_DIAGNOSTIC_ONCE!=='true'||env.MARKET_PROBE_ONCE==='false'&&env.MARKET_PROBE_DIAGNOSTIC_ONCE==='true')&&env.MARKET_PUBLICATION_ALLOWED==='false'&&env.MARKET_SCHEDULE_ENABLED==='false'&&env.MARKET_QUOTA_VERIFIED==='true';
 }
 // Allowlisted diagnostics only: never store provider response bodies, headers or raw errors.
 const FAILURE_CODES=new Set(['disabled','authentication','permission','rate-limit','http-client','http-server','http-other','transport','content-type','body','body-limit','json','shape']);
@@ -35,10 +35,12 @@ export async function fetchCurrencyOnly(env,request=fetch){
  return payload;
 }
 // Claim once persistently before requesting. A failure never resets the claim.
-export async function probeCurrencyOnce({store,fetchMarket,now=Date.now()}){
- const key='isolated-probe-v280-once';
+export async function probeCurrencyOnce({store,fetchMarket,now=Date.now(),diagnostic=false}){
+ const originalKey='isolated-probe-v280-once';
+ const key=diagnostic===true?'isolated-probe-v280-diagnostic-once':originalKey;
  const claimed=await store.transaction(async tx=>{
   if(await tx.get(key))return false;
+  if(diagnostic===true&&(await tx.get(originalKey))?.status!=='upstream-unavailable')return false;
   await tx.put(key,{status:'attempted',at:new Date(now).toISOString()});
   return true;
  });
@@ -62,7 +64,7 @@ export class MarketSnapshot {
  async fetch(request){
   const url=new URL(request.url);
   if(request.method==='POST'&&url.pathname==='/internal/probe-once'&&isolatedProbeEnabled(this.env)){
-   return reply(await probeCurrencyOnce({store:this.ctx.storage,fetchMarket:()=>fetchCurrencyOnly(this.env)}));
+   return reply(await probeCurrencyOnce({store:this.ctx.storage,fetchMarket:()=>fetchCurrencyOnly(this.env),diagnostic:this.env.MARKET_PROBE_DIAGNOSTIC_ONCE==='true'}));
   }
   if(request.method==='POST'&&url.pathname==='/internal/scheduled'&&marketEnabled(this.env)){
    // This method is reachable only through the private Durable Object binding.
