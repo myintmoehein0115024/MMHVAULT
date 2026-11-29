@@ -1028,7 +1028,9 @@ html body #exchange#exchange#exchange#exchange#exchange[data-exchange-workspace=
 style.textContent+=`
 /* V2.0.91: allow page scrolling over complete eight-row boards. No nested scroll trap. */
 html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted][data-market-detail=category] :is(.mv275-board-host,.mv2-detail-rows){max-height:none!important;height:auto!important;min-height:0!important;overflow:visible!important;overscroll-behavior:auto!important;touch-action:pan-y!important}
-html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted][data-market-detail=category] .mv275-board-host{overflow:clip!important}
+html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted][data-market-detail=category] .mv275-board-host{overflow:visible!important;overscroll-behavior-x:auto!important;overscroll-behavior-y:auto!important}
+html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mv275-board thead th:first-child{border-top-left-radius:11px}
+html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mv275-board thead th:last-child{border-top-right-radius:11px}
 html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mv275-board-host :is(table,tbody,tr,th,td){touch-action:pan-y!important;overscroll-behavior:auto!important}
 html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] :is(.mv275-board,.mv285-purity-table) tbody :is(th,td){background:transparent!important;background-image:none!important;box-shadow:none!important}
 html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] :is(.mv275-board,.mv285-purity-table) thead th{background:var(--uv-raised)!important;background-image:none!important;color:var(--uv-muted)!important}
@@ -1064,6 +1066,16 @@ html body #exchange#exchange#exchange#exchange#exchange#exchange[data-crypto-wor
 html body #exchange#exchange#exchange#exchange#exchange#exchange[data-crypto-workspace=yes] .mv288-crypto-toolbar .mv2-search{grid-row:2;grid-column:1/-1}
 html body #exchange#exchange#exchange#exchange#exchange#exchange[data-energy-workspace=yes] .mv2-detail-rows{grid-template-columns:minmax(0,1fr)}
 }
+`;
+style.textContent+=`
+html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted][data-market-detail=category] .mv277-toolbar h2{flex:1 1 auto;min-width:100px!important;overflow-wrap:normal!important;word-break:normal!important}
+@media(max-width:850px){
+html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted][data-market-detail=category] .mv277-toolbar{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:start;gap:8px!important;padding:8px 10px!important;height:auto!important;max-height:none!important}
+html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted][data-market-detail=category] .mv277-toolbar h2{width:100%!important;max-width:none!important;min-width:0!important}
+html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted][data-market-detail=category] .mv277-toolbar .mv277-actions{display:flex!important;flex-wrap:wrap!important;width:100%!important;min-width:0!important;margin:0!important;justify-content:flex-end;gap:5px!important}
+html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted][data-market-detail=category] .mv277-toolbar .mv2-search{flex:1 1 120px!important;width:auto!important;min-width:0!important}
+}
+@media(max-width:480px){html body #exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted][data-market-detail=category] .mv277-toolbar .mv2-search{flex:1 1 100%!important;width:100%!important}}
 `;
 document.head.append(style);head.after(nav,fxConvertHead,converter,savedRates,surface,goldCalc);page.dataset.marketV2Mounted='yes';
 for(const event of ['mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:asia-rates-updated','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','languagechange'])window.addEventListener(event,paint);
