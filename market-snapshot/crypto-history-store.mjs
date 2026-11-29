@@ -5,14 +5,15 @@ export const HISTORY_SCHEMA=`CREATE TABLE IF NOT EXISTS crypto_history_observati
  source TEXT NOT NULL, symbol TEXT NOT NULL, at INTEGER NOT NULL,
  price REAL NOT NULL, fetched_at INTEGER NOT NULL, conflict INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(source,symbol,at)
-) WITHOUT ROWID`;
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS crypto_history_expiry_v1 ON crypto_history_observations_v1(source,at);`;
 export function createHistoryStore({transaction,allowedSymbols,policy={},clock=Date.now}={}){
  const symbols=new Set(allowedSymbols instanceof Set?allowedSymbols:[]);
  const source=policy.source,maxAge=policy.maxRetentionMs;
  const validSymbol=s=>typeof s==='string'&&/^[A-Z0-9]{2,20}USDT$/.test(s)&&s!=='USDTUSDT'&&symbols.has(s);
  const enabled=policy.retentionAllowed===true&&policy.publicationAllowed===true&&typeof source==='string'&&source.trim().length>0&&source.length<=100&&Number.isSafeInteger(maxAge)&&maxAge>0&&maxAge<=MAX_AGE&&symbols.size>0&&symbols.size<=100&&[...symbols].every(validSymbol)&&typeof transaction==='function';
  const validNow=now=>Number.isSafeInteger(now)&&now>=maxAge;
- const prune=(tx,now)=>tx.run('DELETE FROM crypto_history_observations_v1 WHERE source=? AND at<?',source,now-maxAge);
+ const prune=(tx,now)=>tx.run('DELETE FROM crypto_history_observations_v1 INDEXED BY crypto_history_expiry_v1 WHERE source=? AND at<?',source,now-maxAge);
  return Object.freeze({
   async append(snapshot){
    if(!enabled)return false;
