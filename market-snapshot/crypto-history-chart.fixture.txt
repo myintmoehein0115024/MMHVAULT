@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Offline chart QA</title><body><h1>Synthetic test only</h1><section id="chart" style="max-width:640px"></section><output id="result">PENDING</output><script type="module">
+import {renderQuoteHistoryChart} from './crypto-history-chart.mjs';
+const box=document.getElementById('chart'),result=document.getElementById('result');
+let count=0;const check=(ok,msg)=>{if(!ok)throw Error(msg);count++};
+try{
+ const day=86400000,now=40*day,source='fixture-only',symbol='TESTUSDT',policy={retentionAllowed:true,publicationAllowed:true,source};
+ const row=(time,price)=>({version:1,source,asOf:time,fetchedAt:time,quotes:[{symbol,unit:'USDT',price,at:time}]});
+ const base={snapshots:[row(now-30*day,2),row(now-7*day,3),row(now-day,4),row(now,5)],symbol,source,range:'24H',now,policy};
+ for(const lang of ['en','zh','my'])for(const [range,n] of [['24H',2],['7D',3],['30D',4]]){
+  check(renderQuoteHistoryChart(box,{...base,range},lang),'render');
+  check(box.querySelectorAll('circle').length===n,'point count');
+  check(box.querySelectorAll('path').length===1&&!box.querySelector('polyline'),'no interpolation');
+  check(box.querySelector('svg').getAttribute('aria-label').includes(range),'range label');
+  check([...box.querySelectorAll('circle')].every(p=>Number(p.getAttribute('cx'))>=16&&Number(p.getAttribute('cx'))<=624&&Number(p.getAttribute('cy'))>=16&&Number(p.getAttribute('cy'))<=204),'bounds');
+  check(box.querySelector('circle title').textContent.includes('USDT'),'unit');
+ }
+ check(!renderQuoteHistoryChart(box,{...base,policy:{}}),'disabled');
+ check(!box.querySelector('svg'),'no unauthorized chart');
+ check(!renderQuoteHistoryChart(box,{...base,range:'30D',snapshots:base.snapshots.slice(-2)}),'partial');
+ check(!box.querySelector('svg'),'no incomplete chart');
+ check(renderQuoteHistoryChart(box,{...base,snapshots:[row(now-day,1),row(now,1)]}),'flat');
+ check([...box.querySelectorAll('circle')].every(p=>p.getAttribute('cy')==='110'),'flat center');
+ result.textContent=`PASS ${count}`;
+}catch(error){result.textContent='FAIL '+error.message;throw error}
+</script></body></html>
