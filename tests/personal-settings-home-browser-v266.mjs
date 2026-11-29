@@ -404,7 +404,7 @@ try{
  const fixtureCodes=['USD','THB','CNY','EUR','SGD','MYR','JPY','GBP','KRW','AED','TWD','AUD','NZD','CAD','HKD','INR','MOP','PHP','KHR','VND','LAK'];
  const {normalizeCurrencySnapshot}=await import('../market-snapshot/currency-snapshot.mjs');
  const fixtureTime=new Date().toISOString();
- const fullSnapshot=normalizeCurrencySnapshot({result:1,data:fixtureCodes.map((code,i)=>({series:{kind:'currency',code,unit:'unit',quote_type:'two_way',quote_currency:'MMK'},quote:{recorded_at:fixtureTime,buy:100+i,sell:110+i,buy_change:i%3-1,sell_change:0},stale:false}))});
+ const fullSnapshot=normalizeCurrencySnapshot({result:1,data:fixtureCodes.map((code,i)=>({series:{kind:'currency',code,unit:'unit',quote_type:'two_way',quote_currency:'MMK'},quote:{recorded_at:fixtureTime,buy:i===0?123456.12345678:100+i,sell:i===0?234567.12345678:110+i,buy_change:i===0?12345.12345678:i%3-1,sell_change:i===0?-12345.12345678:0},stale:false}))});
  assert.equal(Object.keys(fullSnapshot.quotes).length,21);
  await page.evaluate(snapshot=>{localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'MMK'}));window.__setFixtureMarketSnapshot(snapshot);dispatchEvent(new Event('mmhvault:data-loaded'))},fullSnapshot);
  for(const width of [320,390,1440])for(const light of [false,true])for(const lang of ['en','zh','my']){
@@ -415,6 +415,12 @@ try{
   assert.ok(await marketBoard.locator('tr[data-fx-code=KWD]').count());
   assert.deepEqual(await marketBoard.locator('tr[data-fx-code=KWD] td').allTextContents(),['—','—','—']);
   assert.equal(await updated.getAttribute('datetime'),fullSnapshot.fetchedAt);
+  const longRow=marketBoard.locator('tr[data-fx-code=USD]');
+  const longLayout=await longRow.evaluate(row=>{const cells=[...row.querySelectorAll('td')];return {fits:cells.every(cell=>{const bounds=cell.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(cell);return [...range.getClientRects()].every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1)}),wrap:[...row.querySelectorAll('.mv280-delta')].every(e=>getComputedStyle(e).whiteSpace==='normal'),count:cells.length}});
+  assert.ok(longLayout.fits&&longLayout.wrap&&longLayout.count===3,JSON.stringify({width,light,lang,longLayout}));
+  const format=n=>new Intl.NumberFormat(lang==='zh'?'zh-CN':lang==='my'?'my':'en',{maximumFractionDigits:8}).format(n);
+  assert.equal(await longRow.locator('td').nth(0).textContent(),format(fullSnapshot.quotes.USD.buy));
+  assert.equal(await longRow.locator('td').nth(1).textContent(),format(fullSnapshot.quotes.USD.sell));
   assert.ok(await marketBoard.evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
   // CSS grid items blockify inline-grid to grid; check layout and actual usable size, not the inline outer display keyword.
   const trendLayout=await marketBoard.locator('.mv275-trend').first().evaluate(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {display:s.display,width:r.width,height:r.height,alignItems:s.alignItems,justifyItems:s.justifyItems}});
