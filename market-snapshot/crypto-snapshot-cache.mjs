@@ -1,23 +1,26 @@
 // Offline snapshot orchestration. No provider endpoint, credentials or deployment.
 import {claimQuoteRefresh,pauseQuoteRefresh,INTERVAL_MS} from './crypto-budget.mjs';
 const KEY='crypto-public-snapshot-v1';
-export async function refreshQuoteSnapshot({store,now,verifiedBudget,fetchQuotes,normalize}){
+export async function refreshQuoteSnapshot({store,now,verifiedBudget,fetchQuotes,normalize,clock=()=>now}){
  const claim=await claimQuoteRefresh(store,now,verifiedBudget);
  if(claim!=='claimed')return claim;
- let snapshot;
+ let snapshot,receivedAt;
  try{
-  snapshot=normalize(await fetchQuotes(),now);
+  const rows=await fetchQuotes();
+  receivedAt=clock();
+  if(!Number.isSafeInteger(receivedAt)||receivedAt<now||receivedAt-now>30000)return 'invalid-clock';
+  snapshot=normalize(rows,receivedAt);
  }catch(e){
   if(e?.status===429||e?.status===418){await pauseQuoteRefresh(store);return 'paused'}
   return 'upstream-unavailable';
  }
- if(!snapshot||!Number.isSafeInteger(snapshot.asOf)||snapshot.asOf<0||snapshot.asOf>now||!Array.isArray(snapshot.quotes)||!snapshot.quotes.length)return 'invalid-snapshot';
+ if(!snapshot||!Number.isSafeInteger(snapshot.asOf)||snapshot.asOf<0||snapshot.asOf>receivedAt||!Array.isArray(snapshot.quotes)||!snapshot.quotes.length)return 'invalid-snapshot';
  return store.transaction(async tx=>{
   const budget=await tx.get('crypto-budget-v1');
   if(!budget||budget.version!==1||budget.paused!==false||!Array.isArray(budget.attempts)||budget.attempts.at(-1)!==now)return 'superseded';
   const old=await tx.get(KEY);
   if(old&&old.asOf>=snapshot.asOf)return 'older-snapshot';
-  await tx.put(KEY,{version:1,asOf:snapshot.asOf,fetchedAt:now,quotes:snapshot.quotes});
+  await tx.put(KEY,{version:1,asOf:snapshot.asOf,fetchedAt:receivedAt,quotes:snapshot.quotes});
   return 'updated';
  });
 }
