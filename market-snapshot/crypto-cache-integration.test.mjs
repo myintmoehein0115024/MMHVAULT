@@ -30,3 +30,23 @@ assert.equal((await createQuoteReadInterface({service})(req())).status,503);
 assert.equal((await handle(new Request('https://fixture.invalid/v1/crypto-reference?refresh=1'))).status,404);
 assert.equal(calls,2);
 console.log('Integrated offline cache: 15 assertions passed');
+
+ // Credit-weighted policy regression: these are illustrative fixture units, not a provider tariff.
+ state=new Map([['crypto-budget-v1',{version:1,paused:false,attempts:[]}]]);
+ now=WINDOW_MS;calls=0;limited=false;
+ const creditPolicy={publicationAllowed:true,quotaVerified:true,scheduleEnabled:true,verifiedBudget:5,quotaUnit:'credits',creditCeilingVerified:true,verifiedCreditAllowance:11,maxCreditsPerRefresh:5};
+ const creditService=policy=>createQuoteCacheService({store,allowedSymbols:new Set(['TESTUSDT']),policy,clock:()=>now,fetchQuotes:async()=>{calls++;return [{symbol:'TESTUSDT',lastPrice:'1',priceChangePercent:'0',closeTime:now,count:1}]}});
+ assert.equal(await creditService({...creditPolicy,creditCeilingVerified:false}).refreshScheduled(),'disabled');
+ assert.equal(calls,0);
+ const weighted=creditService(creditPolicy);
+ const weightedResults=await Promise.all(Array.from({length:30},()=>weighted.refreshScheduled()));
+ assert.equal(weightedResults.filter(x=>x==='updated').length,1);
+ assert.equal(calls,1);
+ now+=INTERVAL_MS;
+ assert.equal(await weighted.refreshScheduled(),'updated');
+ now+=INTERVAL_MS;
+ assert.equal(await weighted.refreshScheduled(),'exhausted');
+ assert.equal(calls,2);
+ assert.equal((await weighted.readPublic()).quotes[0].price,1);
+ assert.equal(calls,2);
+ console.log('Weighted credit cap: 9 fixture assertions passed');
