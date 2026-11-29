@@ -1,0 +1,55 @@
+// Isolated Personal market-only backend candidate. No deployment configuration.
+// A single dedicated Durable Object stores the latest currency snapshot.
+// No account access, no ledger access, no client credentials, no user-triggered refresh.
+import {refreshMarketSnapshot,readMarketSnapshot} from './snapshot-cache.mjs';
+export const MARKET_ORIGIN='https://mmhvault.com';
+const CURRENCY_ENDPOINT='https://setlive.myanmarnode.com/api/v1/market-prices/currencies';
+const MAX_BYTES=262144;
+export function marketEnabled(env){
+ return env.MARKET_PUBLICATION_ALLOWED==='true'&&env.MARKET_SCHEDULE_ENABLED==='true'&&env.MARKET_QUOTA_VERIFIED==='true';
+}
+export async function fetchCurrencyOnly(env,request=fetch){
+ if(!marketEnabled(env)||typeof env.MARKET_CURRENCY_API_KEY!=='string'||!env.MARKET_CURRENCY_API_KEY.trim())throw new Error('disabled');
+ const response=await request(CURRENCY_ENDPOINT,{method:'GET',headers:{'X-API-Key':env.MARKET_CURRENCY_API_KEY,'Accept':'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw new Error('unavailable');
+ if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')||''))throw new Error('unexpected content type');
+ const reader=response.body?.getReader();
+ if(!reader)throw new Error('empty response');
+ const chunks=[];let size=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES)throw new Error('response too large');chunks.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+ const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+ const payload=JSON.parse(new TextDecoder().decode(bytes));
+ if(!Array.isArray(payload?.data))throw new Error('unexpected currency response');
+ return payload;
+}
+export function publicReadAllowed(method,path,search,origin){
+ return method==='GET'&&path==='/v1/currencies'&&!search&&(!origin||origin===MARKET_ORIGIN);
+}
+const publicHeaders={'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':MARKET_ORIGIN,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:publicHeaders});
+export class MarketSnapshot {
+ constructor(ctx,env){this.ctx=ctx;this.env=env}
+ async fetch(request){
+  const url=new URL(request.url);
+  if(request.method==='POST'&&url.pathname==='/internal/scheduled'&&marketEnabled(this.env)){
+   // This method is reachable only through the private Durable Object binding.
+   const result=await refreshMarketSnapshot({store:this.ctx.storage,fetchMarket:()=>fetchCurrencyOnly(this.env)});
+   return reply(result);
+  }
+  if(request.method!=='GET'||url.pathname!=='/internal/snapshot'||!marketEnabled(this.env))return reply({status:'unavailable'},503);
+  const snapshot=await readMarketSnapshot({store:this.ctx.storage});
+  return snapshot?reply(snapshot):reply({status:'unavailable'},503);
+ }
+}
+export default {
+ async fetch(request,env){
+  const url=new URL(request.url);
+  if(!publicReadAllowed(request.method,url.pathname,url.search,request.headers.get('Origin')))return reply({status:'not-found'},404);
+  if(!marketEnabled(env)||!env.MARKET_SNAPSHOT)return reply({status:'unavailable'},503);
+  return env.MARKET_SNAPSHOT.get(env.MARKET_SNAPSHOT.idFromName('personal-public-currency-v1')).fetch('https://internal.invalid/internal/snapshot');
+ },
+ async scheduled(event,env,ctx){
+  if(event.cron!=='0 */2 * * *'||!marketEnabled(env)||!env.MARKET_SNAPSHOT)return;
+  ctx.waitUntil(env.MARKET_SNAPSHOT.get(env.MARKET_SNAPSHOT.idFromName('personal-public-currency-v1')).fetch('https://internal.invalid/internal/scheduled',{method:'POST'}));
+ }
+};
