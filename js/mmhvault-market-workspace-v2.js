@@ -275,9 +275,10 @@ let fxDialogCode=null,fxOrigin=null,fxTickerKey='';
 // Read-only normalized market snapshot. No live reader enabled until data rights,
 // free entitlement, shared cache and secure endpoint are verified.
 let marketDisplaySnapshot=null;
-// Disabled until isolated service and exact activation approval.
-// Only a reviewed fixed HTTPS endpoint may be configured; no credentials or user input.
-const MARKET_SNAPSHOT_URL=null;
+// Release candidate only: backend remains disabled until explicit activation approval.
+// Fixed HTTPS read-only endpoint, limited to the official Personal website origin.
+// No secret, user input, or client-side upstream refresh.
+const MARKET_SNAPSHOT_URL=location.origin==='https://mmhvault.com'?'https://mmhvault-personal-market-snapshot.myintmoehein0115024.workers.dev/v1/currencies':null;
 let marketReadInFlight=null,marketReadAttempt=0;
 function validateMarketDisplaySnapshot(value,now=Date.now()){
  if(value?.version!==1||value.base!=='MMK'||typeof value.stale!=='boolean'||!value.quotes||typeof value.quotes!=='object'||Array.isArray(value.quotes))return null;
