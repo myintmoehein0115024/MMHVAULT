@@ -2,14 +2,18 @@
 // A single dedicated Durable Object stores the latest currency snapshot.
 // No account access, no ledger access, no client credentials, no user-triggered refresh.
 import {refreshMarketSnapshot,readMarketSnapshot} from './snapshot-cache.mjs';
+import {normalizeCurrencySnapshot} from './currency-snapshot.mjs';
 export const MARKET_ORIGIN='https://mmhvault.com';
 const CURRENCY_ENDPOINT='https://setlive.myanmarnode.com/api/v1/market-prices/currencies';
 const MAX_BYTES=262144;
 export function marketEnabled(env){
  return env.MARKET_PUBLICATION_ALLOWED==='true'&&env.MARKET_SCHEDULE_ENABLED==='true'&&env.MARKET_QUOTA_VERIFIED==='true';
 }
+export function isolatedProbeEnabled(env){
+ return env.MARKET_PROBE_ONCE==='true'&&env.MARKET_PUBLICATION_ALLOWED==='false'&&env.MARKET_SCHEDULE_ENABLED==='false'&&env.MARKET_QUOTA_VERIFIED==='true';
+}
 export async function fetchCurrencyOnly(env,request=fetch){
- if(!marketEnabled(env)||typeof env.MARKET_CURRENCY_API_KEY!=='string'||!env.MARKET_CURRENCY_API_KEY.trim())throw new Error('disabled');
+ if(!(marketEnabled(env)||isolatedProbeEnabled(env))||typeof env.MARKET_CURRENCY_API_KEY!=='string'||!env.MARKET_CURRENCY_API_KEY.trim())throw new Error('disabled');
  const response=await request(CURRENCY_ENDPOINT,{method:'GET',headers:{'X-API-Key':env.MARKET_CURRENCY_API_KEY,'Accept':'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
  if(!response.ok)throw new Error('unavailable');
  if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')||''))throw new Error('unexpected content type');
@@ -22,6 +26,24 @@ export async function fetchCurrencyOnly(env,request=fetch){
  if(!Array.isArray(payload?.data))throw new Error('unexpected currency response');
  return payload;
 }
+// Claim once persistently before requesting. A failure never resets the claim.
+export async function probeCurrencyOnce({store,fetchMarket,now=Date.now()}){
+ const key='isolated-probe-v280-once';
+ const claimed=await store.transaction(async tx=>{
+  if(await tx.get(key))return false;
+  await tx.put(key,{status:'attempted',at:new Date(now).toISOString()});
+  return true;
+ });
+ if(!claimed)return {status:'already-attempted'};
+ let result;
+ try{
+  const snap=normalizeCurrencySnapshot(await fetchMarket(),now);
+  result=snap?{status:'validated',count:Object.keys(snap.quotes).length,asOf:snap.asOf}:{status:'invalid-snapshot'};
+ }catch{result={status:'upstream-unavailable'}}
+ // Only metadata, never raw quotes, credentials or upstream error bodies.
+ await store.transaction(tx=>tx.put(key,{...result,at:new Date(now).toISOString()}));
+ return result;
+}
 export function publicReadAllowed(method,path,search,origin){
  return method==='GET'&&path==='/v1/currencies'&&!search&&(!origin||origin===MARKET_ORIGIN);
 }
@@ -31,6 +53,9 @@ export class MarketSnapshot {
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(request){
   const url=new URL(request.url);
+  if(request.method==='POST'&&url.pathname==='/internal/probe-once'&&isolatedProbeEnabled(this.env)){
+   return reply(await probeCurrencyOnce({store:this.ctx.storage,fetchMarket:()=>fetchCurrencyOnly(this.env)}));
+  }
   if(request.method==='POST'&&url.pathname==='/internal/scheduled'&&marketEnabled(this.env)){
    // This method is reachable only through the private Durable Object binding.
    const result=await refreshMarketSnapshot({store:this.ctx.storage,fetchMarket:()=>fetchCurrencyOnly(this.env)});
@@ -49,7 +74,16 @@ export default {
   return env.MARKET_SNAPSHOT.get(env.MARKET_SNAPSHOT.idFromName('personal-public-currency-v1')).fetch('https://internal.invalid/internal/snapshot');
  },
  async scheduled(event,env,ctx){
-  if(event.cron!=='0 */2 * * *'||!marketEnabled(env)||!env.MARKET_SNAPSHOT)return;
+  if(!env.MARKET_SNAPSHOT)return;
+  if(isolatedProbeEnabled(env)&&event.cron==='0 */2 * * *'){
+   ctx.waitUntil((async()=>{
+    const r=await env.MARKET_SNAPSHOT.get(env.MARKET_SNAPSHOT.idFromName('personal-public-currency-v1')).fetch('https://internal.invalid/internal/probe-once',{method:'POST'});
+    const result=await r.json();
+    console.log('market-currency-probe',result.status,Number.isInteger(result.count)?result.count:0);
+   })());
+   return;
+  }
+  if(event.cron!=='0 */2 * * *'||!marketEnabled(env))return;
   ctx.waitUntil(env.MARKET_SNAPSHOT.get(env.MARKET_SNAPSHOT.idFromName('personal-public-currency-v1')).fetch('https://internal.invalid/internal/scheduled',{method:'POST'}));
  }
 };
