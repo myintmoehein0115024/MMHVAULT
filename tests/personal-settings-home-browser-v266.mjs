@@ -398,6 +398,24 @@ try{
  await page.evaluate(()=>{localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'USD'}));dispatchEvent(new Event('mmhvault:data-loaded'))});
  assert.equal(await marketBoard.getAttribute('data-fx-base'),'USD');
  assert.ok((await marketBoard.locator('tbody td').allTextContents()).every(x=>x==='—'));
+ // Full capacity test: 21 artificial currency codes, not the actual SetLive coverage list.
+ const fixtureCodes=['USD','THB','CNY','EUR','SGD','MYR','JPY','GBP','KRW','AED','TWD','AUD','NZD','CAD','HKD','INR','MOP','PHP','KHR','VND','LAK'];
+ const {normalizeCurrencySnapshot}=await import('../market-snapshot/currency-snapshot.mjs');
+ const fixtureTime=new Date().toISOString();
+ const fullSnapshot=normalizeCurrencySnapshot({result:1,data:fixtureCodes.map((code,i)=>({series:{kind:'currency',code,unit:'unit',quote_type:'two_way',quote_currency:'MMK'},quote:{recorded_at:fixtureTime,buy:100+i,sell:110+i,buy_change:i%3-1,sell_change:0},stale:false}))});
+ assert.equal(Object.keys(fullSnapshot.quotes).length,21);
+ await page.evaluate(snapshot=>{localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'MMK'}));window.__setFixtureMarketSnapshot(snapshot);dispatchEvent(new Event('mmhvault:data-loaded'))},fullSnapshot);
+ for(const width of [320,390,1440])for(const light of [false,true])for(const lang of ['en','zh','my']){
+  await page.setViewportSize({width,height:800});
+  await page.evaluate(([light,lang])=>{document.body.classList.toggle('light',light);document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);dispatchEvent(new Event('mmhvault-language-change'))},[light,lang]);
+  const codes=await marketBoard.locator('tr[data-fx-quote-state=available]').evaluateAll(rows=>rows.map(row=>row.dataset.fxCode));
+  assert.deepEqual(codes.sort(),[...fixtureCodes].sort());
+  assert.ok(await marketBoard.locator('tr[data-fx-code=KWD]').count());
+  assert.deepEqual(await marketBoard.locator('tr[data-fx-code=KWD] td').allTextContents(),['—','—','—']);
+  assert.equal(await updated.getAttribute('datetime'),fullSnapshot.fetchedAt);
+  assert.ok(await marketBoard.evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
+ }
+ console.log('PASS: full 21-currency synthetic capacity, remaining unsupported currencies preserved, 18 responsive locale/theme cases; '+engine);
  await page.evaluate(()=>{window.__setFixtureMarketSnapshot(null);localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'MMK'}));dispatchEvent(new Event('mmhvault:data-loaded'))});
  console.log('PASS: V2.0.80 synthetic Market quote display, deltas, missing and stale state, locale layout, base isolation; '+engine);
  // Mount the real converter UI with a synthetic session, never production data.
