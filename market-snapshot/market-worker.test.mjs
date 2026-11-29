@@ -44,3 +44,25 @@ assert.equal((await fail()).status,'already-attempted');
 assert.equal(failures,1);
 assert.equal([...failing.entries.values()][0].status,'upstream-unavailable');
 console.log('PASS: isolated one-attempt probe, no publication, persistent no-retry guard and metadata-only result');
+
+const failuresByStatus=[[401,'authentication'],[403,'permission'],[429,'rate-limit'],[404,'http-client'],[503,'http-server']];
+for(const [status,reason] of failuresByStatus){
+ const t=probeStore();
+ const result=await probeCurrencyOnce({store:t,now,fetchMarket:()=>fetchCurrencyOnly(probeEnv,async()=>new Response('sensitive upstream body',{status}))});
+ assert.deepEqual(result,{status:'upstream-unavailable',reason});
+ assert.equal(JSON.stringify([...t.entries.values()]).includes('sensitive'),false);
+}
+for(const [reason,request] of [
+ ['transport',async()=>{throw Error('sensitive transport error')}],
+ ['content-type',async()=>new Response('sensitive text')],
+ ['json',async()=>new Response('sensitive malformed JSON',{headers:{'Content-Type':'application/json'}})],
+ ['shape',async()=>new Response('{"private":"sensitive"}',{headers:{'Content-Type':'application/json'}})],
+ ['body-limit',async()=>new Response('x'.repeat(262145),{headers:{'Content-Type':'application/json'}})]
+]){
+ const t=probeStore();
+ const result=await probeCurrencyOnce({store:t,now,fetchMarket:()=>fetchCurrencyOnly(probeEnv,request)});
+ assert.deepEqual(result,{status:'upstream-unavailable',reason});
+ assert.equal(JSON.stringify([...t.entries.values()]).includes('sensitive'),false);
+}
+assert.equal([...failing.entries.values()][0].reason,'unknown');
+console.log('PASS: allowlisted failure classification, no raw upstream data');
