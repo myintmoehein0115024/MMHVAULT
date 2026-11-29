@@ -34,7 +34,7 @@ console.log('Integrated offline cache: 15 assertions passed');
  // Credit-weighted policy regression: these are illustrative fixture units, not a provider tariff.
  state=new Map([['crypto-budget-v1',{version:1,paused:false,attempts:[]}]]);
  now=WINDOW_MS;calls=0;limited=false;
- const creditPolicy={publicationAllowed:true,quotaVerified:true,scheduleEnabled:true,verifiedBudget:5,quotaUnit:'credits',creditCeilingVerified:true,verifiedCreditAllowance:11,maxCreditsPerRefresh:5};
+ const creditPolicy={publicationAllowed:true,quotaVerified:true,scheduleEnabled:true,verifiedBudget:5,quotaUnit:'credits',creditCeilingVerified:true,verifiedCreditAllowance:11,verifiedDailyCreditAllowance:11,maxCreditsPerRefresh:5};
  const creditService=policy=>createQuoteCacheService({store,allowedSymbols:new Set(['TESTUSDT']),policy,clock:()=>now,fetchQuotes:async()=>{calls++;return [{symbol:'TESTUSDT',lastPrice:'1',priceChangePercent:'0',closeTime:now,count:1}]}});
  assert.equal(await creditService({...creditPolicy,creditCeilingVerified:false}).refreshScheduled(),'disabled');
  assert.equal(calls,0);
@@ -50,3 +50,29 @@ console.log('Integrated offline cache: 15 assertions passed');
  assert.equal((await weighted.readPublic()).quotes[0].price,1);
  assert.equal(calls,2);
  console.log('Weighted credit cap: 9 fixture assertions passed');
+
+// Daily cap is checked atomically before any simulated upstream work; use synthetic credits only.
+state=new Map([['crypto-budget-v1',{version:1,paused:false,attempts:[]}]]);
+now=WINDOW_MS;calls=0;
+const dailyPolicy={...creditPolicy,verifiedBudget:5,verifiedCreditAllowance:25,verifiedDailyCreditAllowance:5};
+assert.equal(await creditService({...dailyPolicy,verifiedDailyCreditAllowance:undefined}).refreshScheduled(),'disabled');
+assert.equal(await creditService({...dailyPolicy,verifiedDailyCreditAllowance:4}).refreshScheduled(),'disabled');
+assert.equal(await creditService({...dailyPolicy,verifiedDailyCreditAllowance:1.5}).refreshScheduled(),'disabled');
+assert.equal(calls,0);
+const dailyService=creditService(dailyPolicy);
+const dailyResults=await Promise.all(Array.from({length:30},()=>dailyService.refreshScheduled()));
+assert.equal(dailyResults.filter(x=>x==='updated').length,1);
+assert.equal(calls,1);
+now+=INTERVAL_MS;
+assert.equal(await dailyService.refreshScheduled(),'daily-exhausted');
+assert.equal(calls,1);
+assert.equal((await dailyService.readPublic()).quotes[0].price,1);
+now=WINDOW_MS+86400000-1;
+assert.equal(await dailyService.refreshScheduled(),'daily-exhausted');
+now++;
+assert.equal(await dailyService.refreshScheduled(),'updated');
+assert.equal(calls,2);
+now+=INTERVAL_MS;
+assert.equal(await dailyService.refreshScheduled(),'daily-exhausted');
+assert.equal(calls,2);
+console.log('Daily credit cap: 14 fixture assertions passed');
