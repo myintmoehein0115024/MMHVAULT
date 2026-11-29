@@ -14789,6 +14789,27 @@ function setDataLoadingV384(show,sub="Syncing your private cloud records."){
 }
 function setDataErrorV384(message=""){lastLoadErrorV384=message||"";const box=$("dataErrorBannerV384"),msg=$("dataErrorMsgV384");if(msg)msg.textContent=message||"";if(box)box.classList.toggle("show",!!message);}
 function retryLoadAllV384(){setDataErrorV384("");return loadAll({force:true});}
+function mmhVaultLocalConfigEnvelopeV281(owner){
+  try{
+    if(!owner)return {state:'invalid',config:null};
+    const raw=localStorage.getItem(mmhVaultConfigKey(owner));
+    if(raw===null)return {state:'missing',config:null,raw};
+    const x=JSON.parse(raw);
+    if(!x||typeof x!=='object'||Array.isArray(x)||(x.ownerId!=null&&x.ownerId!==owner)||
+       !Array.isArray(x.accounts)||x.accounts.some(a=>!a||typeof a!=='object'||typeof a.name!=='string'||!a.name.trim())||
+       (x.updatedAt!=null&&!Number.isFinite(Date.parse(x.updatedAt))))return {state:'invalid',config:null,raw};
+    return {state:'valid',config:x,raw};
+  }catch(_){return {state:'invalid',config:null}}
+}
+async function mmhVaultConfigReadyForRecordLoadV281(owner,epoch){
+  if(!owner||currentSessionUser?.id!==owner||MMHVAULT_CONFIG_OWNER!==owner||Number(window.__mmhSessionEpochV1239)!==epoch)return false;
+  try{
+    if(mmhVaultLocalConfigEnvelopeV281(owner).state==='invalid')return false;
+    // Even a valid-looking partial cache must finish the first cloud sync in this session.
+    const ready=await window.MMHConfigCloudSyncV122?.hydrateForRecordLoad?.(owner);
+    return ready===true&&currentSessionUser?.id===owner&&MMHVAULT_CONFIG_OWNER===owner&&Number(window.__mmhSessionEpochV1239)===epoch;
+  }catch(_){return false}
+}
 async function loadAll(opts={}){
   const requestedOwner=currentSessionUser?.id||'';
   const requestedEpoch=Number(window.__mmhSessionEpochV1239)||0;
@@ -14822,8 +14843,13 @@ async function loadAll(opts={}){
       if(!quietPresentation)window.mmhV2LoadStage?.(85,'preparing');
       transactions=a.data||[];investments=b.data||[];window.transactions=transactions;window.investments=investments;window.mmhWalletMovementsV174=w.data||[];window.mmhWalletDataOwnerV191=loadOwner;window.mmhCustomInvestRecords=c.data||[];window.mmhCustomInvestLoaded=true;
       window.__mmhReportInvestmentSourceV265={owner:loadOwner,epoch:loadEpoch,rows:window.investments,moves:window.mmhWalletMovementsV174};
-      mmhVaultRecoverOwnedLegacyConfigV1(loadOwner);
-      mmhVaultRestoreReferencedBuiltinAccountsV1(loadOwner);
+      // Never persist reconstructed accounts on a cold device before cloud config is read.
+      const configReady=await mmhVaultConfigReadyForRecordLoadV281(loadOwner,loadEpoch);
+      if(currentSessionUser?.id!==loadOwner||Number(window.__mmhSessionEpochV1239)!==loadEpoch)return {ok:false,errors:['Session changed']};
+      if(configReady){
+        mmhVaultRecoverOwnedLegacyConfigV1(loadOwner);
+        mmhVaultRestoreReferencedBuiltinAccountsV1(loadOwner);
+      }
       window.mmhGoldFxReadyV1=!r.error&&!!r.data;
       if(r.error){console.warn("Exchange rates load skipped",r.error);optionalErrors.push("Exchange Rates: "+r.error.message);}else if(r.data)rates=r.data;window.rates=rates;
       if(!r.error){window.__mmhExchangeRawRatesV2={owner:loadOwner,row:r.data||null};try{window.MMHExchangeEffectiveFXV2?.recompute(false);}catch(_){}}
@@ -23706,7 +23732,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const tz=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(_){return'UTC'}};
   const lang=()=>localStorage.getItem('mmhvault_language_v3363')||'en';
   const parseTime=v=>{const n=Date.parse(v||'');return Number.isFinite(n)?n:0};
-  function localEnvelope(owner){try{const raw=localStorage.getItem(mmhVaultConfigKey(owner));const x=raw?JSON.parse(raw):null;return x&&typeof x==='object'&&!Array.isArray(x)?x:null}catch(_){return null}}
   function safeConfig(source){
     const x=source&&typeof source==='object'&&!Array.isArray(source)?source:{};
     const accounts=Array.isArray(x.accounts)?x.accounts.filter(a=>a&&String(a.name||'').trim()).map(a=>({id:String(a.id||('acc_'+Date.now()+Math.random().toString(36).slice(2,7))),name:String(a.id||'')==='acc_bath'?'Baht':String(a.name).trim(),currency:mmhVaultNormalizeAccountCurrencyV140(a.currency),fxPerUSD:mmhVaultAccountFxRateV140(a.fxPerUSD),type:String(a.type||'other'),active:a.active!==false,builtin:!!a.builtin})):[];
@@ -23733,21 +23758,38 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     return !!aName&&!!bName&&(aName===bName||(['baht','bath'].includes(aName)&&['baht','bath'].includes(bName)));
   }
   async function preserveUsedCloudAccounts(owner,cloud){
-    // An owner-scoped local account list may be incomplete on a new/incognito device.
-    // Keep configured accounts with historical transactions; do not restore unrelated deleted accounts.
+    // A partial device must not erase cloud accounts referenced by Personal records.
+    // Reuse the existing paginated owner-scoped reader; run only on account-list conflict.
+    const epoch=Number(window.__mmhSessionEpochV1239)||0;
+    const sameSession=()=>uid()===owner&&MMHVAULT_CONFIG_OWNER===owner&&(Number(window.__mmhSessionEpochV1239)||0)===epoch;
+    if(!owner||!sameSession())return false;
+    const snapshot=JSON.stringify(MMHVAULT_CONFIG);
     const local=safeConfig(MMHVAULT_CONFIG),remote=safeConfig(cloud?.config);
     const missing=remote.accounts.filter(a=>!local.accounts.some(b=>sameAccount(a,b)));
     if(!missing.length)return true;
-    const result=await db.from('transactions').select('from_account,to_account').eq('user_id',owner);
-    if(result.error)throw result.error;
-    if(uid()!==owner||MMHVAULT_CONFIG_OWNER!==owner)return false;
-    const referenced=new Set((result.data||[]).flatMap(t=>[t.from_account,t.to_account]).filter(Boolean).map(v=>String(v).trim().toLowerCase()));
-    const protectedAccounts=missing.filter(a=>a.id==='acc_bath'||referenced.has(String(a.name).trim().toLowerCase()));
+    const sources=[
+      ['transactions',['from_account','to_account']],
+      ['investments',['source_account']],
+      ['custom_investments',['source_account']],
+      ['recurring_transactions',['from_account','to_account']],
+      ['crypto_wallet_movements',['from_wallet','to_wallet']],
+      ['life_fund_allocations',['source_account_name']]
+    ];
+    const batches=await Promise.all(sources.map(([table])=>mmhPersonalReadAllV191(table,owner)));
+    if(!sameSession()||JSON.stringify(MMHVAULT_CONFIG)!==snapshot)return false;
+    const referenced=new Set();
+    for(let i=0;i<sources.length;i++){
+      const rows=batches[i];
+      if(!Array.isArray(rows)||rows.some(row=>row?.user_id!==owner))return false;
+      for(const row of rows)for(const field of sources[i][1]){
+        const key=mmhVaultAccountKeyV192(row[field]);if(key)referenced.add(key);
+      }
+    }
+    const protectedAccounts=missing.filter(a=>a.id==='acc_bath'||referenced.has(mmhVaultAccountKeyV192(a.name)));
     if(protectedAccounts.length){
       MMHVAULT_CONFIG.accounts=[...local.accounts,...protectedAccounts];
       mmhVaultRebuildConfigArrays();
-      try{mmhVaultRefreshAccountSelectors();mmhVaultRefreshDashboardAccountOverviewV449()}catch(_e){}
-      console.warn('[MMHVAULT] Cloud sync preserved historical accounts:',protectedAccounts.map(a=>a.name));
+      try{mmhVaultRefreshAccountSelectors();mmhVaultRefreshDashboardAccountOverviewV449();window.mmhvaultForceRenderAllV34421?.('protected-cloud-accounts')}catch(_e){}
     }
     return true;
   }
@@ -23926,11 +23968,49 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     writeLocal(owner,config,updatedAt);
     return true;
   }
-  async function syncNow(forceUpload=false){
+  let verifiedOwner='',verifiedEpoch=-1;
+  let runningSync=null;
+  function syncNow(forceUpload=false){
+    if(busy){pending=true;return Promise.resolve(false)}
+    const owner=uid(),epoch=Number(window.__mmhSessionEpochV1239)||0;
+    const task=syncNowImpl(forceUpload).then(ok=>{
+      if(ok===true&&owner&&uid()===owner&&MMHVAULT_CONFIG_OWNER===owner&&(Number(window.__mmhSessionEpochV1239)||0)===epoch){
+        verifiedOwner=owner;verifiedEpoch=epoch;
+      }
+      return ok;
+    });
+    runningSync=task;
+    const clear=()=>{if(runningSync===task)runningSync=null};
+    task.then(clear,clear);
+    return task;
+  }
+  async function hydrateForRecordLoad(owner){
+    if(!owner||uid()!==owner||MMHVAULT_CONFIG_OWNER!==owner)return false;
+    const epoch=Number(window.__mmhSessionEpochV1239)||0;
+    const verified=()=>uid()===owner&&MMHVAULT_CONFIG_OWNER===owner&&verifiedOwner===owner&&verifiedEpoch===epoch&&(Number(window.__mmhSessionEpochV1239)||0)===epoch;
+    if(verified())return true;
+    const ready=await (runningSync||syncNow(false));
+    return ready===true&&verified();
+  }
+  async function syncNowImpl(forceUpload=false){
     const owner=uid();if(!owner||typeof db==='undefined'||MMHVAULT_CONFIG_OWNER!==owner)return false;if(busy){pending=true;return false}busy=true;lastOwner=owner;
     try{
-      const local=localEnvelope(owner),localStamp=parseTime(local?.updatedAt);const {data:cloud,error}=await db.from('personal_configuration').select('user_id,config,language,timezone,updated_at').eq('user_id',owner).maybeSingle();if(error)throw error;if(uid()!==owner||MMHVAULT_CONFIG_OWNER!==owner)return false;
-      if(!cloud)return await upload(owner,new Date().toISOString());
+      const epoch=Number(window.__mmhSessionEpochV1239)||0;
+      const envelope=mmhVaultLocalConfigEnvelopeV281(owner);
+      if(envelope.state==='invalid'){
+        console.warn('[MMHVAULT] Personal config sync paused: invalid local configuration; cache retained.');
+        return false;
+      }
+      const local=envelope.config,localStamp=parseTime(local?.updatedAt);
+      const {data:cloud,error}=await db.from('personal_configuration').select('user_id,config,language,timezone,updated_at').eq('user_id',owner).maybeSingle();
+      if(error)throw error;
+      if(uid()!==owner||MMHVAULT_CONFIG_OWNER!==owner||(Number(window.__mmhSessionEpochV1239)||0)!==epoch)return false;
+      if(localStorage.getItem(mmhVaultConfigKey(owner))!==envelope.raw){pending=true;return false}
+      if(cloud&&(cloud.user_id!==owner||!cloud.config||typeof cloud.config!=='object'||Array.isArray(cloud.config)||!Array.isArray(cloud.config.accounts)))return false;
+      if(!cloud){
+        if(!local){mmhVaultRecoverOwnedLegacyConfigV1(owner);mmhVaultRestoreReferencedBuiltinAccountsV1(owner)}
+        return await upload(owner,new Date().toISOString());
+      }
       const cloudStamp=parseTime(cloud.updated_at);
       const sidecar=mmhVaultHierarchySidecarGateV117(owner,local,cloud.config);
       if(!sidecar.safe){
@@ -23970,7 +24050,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     finally{busy=false;if(pending){pending=false;queueMicrotask(()=>syncNow(false))}}
   }
   function queue(owner=uid()){if(!owner||owner!==uid())return;clearTimeout(timer);timer=setTimeout(()=>{timer=0;syncNow(false)},450)}
-  window.MMHConfigCloudSyncV122={syncNow,queue,version:'1.12.3',get lastReconcileStatus(){return lastReconcileStatus}};
+  window.MMHConfigCloudSyncV122={syncNow,hydrateForRecordLoad,queue,version:'1.12.3',get lastReconcileStatus(){return lastReconcileStatus}};
   window.addEventListener('mmhvault:config-owner-changed',()=>{clearTimeout(timer);timer=0;const owner=uid();lastOwner=owner;if(owner)setTimeout(()=>syncNow(false),40)},{passive:true});
   window.addEventListener('mmhvault-language-change',()=>queue(),{passive:true});window.addEventListener('languagechange',()=>queue(),{passive:true});
   window.addEventListener('mmhvault:data-loaded',()=>{if(uid()&&uid()!==lastOwner){lastOwner=uid();syncNow(false)}},{passive:true});
@@ -29172,6 +29252,7 @@ html,body{max-width:100%;overflow-x:clip}
     $('cfaOpenBudgetV112')?.addEventListener('click',openBudget);
     const visibleActive=()=>!document.hidden&&page.classList.contains('active');
     const refreshVisible=()=>{if(!visibleActive())return;render();if(state.budgetKey!==budgetContextKey())void loadBudget()};
+    window.addEventListener('mmhvault:config-cloud-synced',event=>{if(currentSessionUser?.id&&event.detail?.userId===currentSessionUser.id)refreshVisible()},{passive:true});
     ['mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:category-config-changed','mmhvault:page-visible'].forEach(ev=>window.addEventListener(ev,refreshVisible,{passive:true}));
     window.addEventListener('mmhvault:budget-changed',()=>{state.budgetKey='';state.budget=null;if(visibleActive())periodChanged()},{passive:true});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisible()},{passive:true});
@@ -29892,6 +29973,7 @@ const original=window.mmhVaultRenderManager;window.mmhVaultRenderManager=functio
 window.addEventListener('mmhvault:config-owner-changed',()=>{token++;busy=false;if(addModalActiveV2&&$('mmhVaultDialogV449')?.classList.contains('show'))mmhVaultResolveDialogV449(false);query='';sortMode='original';selected='all';conceal=false;mmhAccountDisplayRestoreV926();$('amSearch').value='';$('amSort').value='original';$('amFilter').value='all';home()});
 ['mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:sync-complete','mmhvault:account-reference-fx-updated'].forEach(event=>window.addEventListener(event,scheduleAccountsRenderV159));
 window.addEventListener('mmhvault-language-change',()=>{const add=$('amAdd');if(add)add.textContent='＋ '+accountTrV2('Add account');scheduleAccountsRenderV159()},{passive:true});
+window.addEventListener('mmhvault:config-cloud-synced',event=>{if(currentSessionUser?.id&&event.detail?.userId===currentSessionUser.id)scheduleAccountsRenderV159()});
 window.addEventListener('mmhvault:page-visible',()=>{if(accountsActiveV159()&&accountsRenderDirtyV159)scheduleAccountsRenderV159()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
@@ -31825,6 +31907,15 @@ window.addEventListener('mmhvault-language-change',()=>{
 window.addEventListener('mmhvault:page-visible',()=>{if(pageActive()&&dashboardDirtyV159)scheduleDashboardRenderV790(0,dashboardRenderForceV790)});
 window.addEventListener('mmhvault:personal-display-currency-changed',()=>scheduleDashboardRenderV790(0,false));
 window.addEventListener('mmhvault:config-owner-changed',()=>scheduleDashboardRenderV790(0,false));
+// Account metadata can finish syncing after the authoritative record load on a fresh browser.
+// Force the full presentation (including cash-flow, trend, ROI and recent transactions)
+// rather than the market-only path, whose signature does not contain account configuration.
+window.addEventListener('mmhvault:config-cloud-synced',event=>{
+ const owner=overviewOwnerV265();
+ if(!owner||event.detail?.userId!==owner)return;
+ scheduleDashboardRenderV790(0,true);
+});
+
 window.addEventListener('mmhvault:market-updated',()=>{if(pageActive()){if(fullSignatureV720()!==lastFullSignatureV720)scheduleDashboardRenderV790(0,false);else scheduleMarketOnlyV720()}else dashboardDirtyV159=true});
 window.addEventListener('mmhvault:exchange-reference-updated',()=>{if(pageActive())scheduleDashboardRenderV790(0,false);else dashboardDirtyV159=true});
 /* v1.5.5: CSS handles responsive layout; do not rebuild Dashboard DOM on resize. */

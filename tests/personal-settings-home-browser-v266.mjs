@@ -3,6 +3,80 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
+
+ // Cloud-account reference guard: exercise actual production code with mock paginated reads.
+ {
+  const start=app.indexOf('  async function preserveUsedCloudAccounts(owner,cloud){'),end=app.indexOf('  // V11.7: do not allow',start);
+  assert.ok(start>=0&&end>start);
+  const make=new Function('uid','MMHVAULT_CONFIG_OWNER','window','MMHVAULT_CONFIG','safeConfig','sameAccount','mmhPersonalReadAllV191','mmhVaultAccountKeyV192','mmhVaultRebuildConfigArrays','mmhVaultRefreshAccountSelectors','mmhVaultRefreshDashboardAccountOverviewV449',app.slice(start,end)+';return preserveUsedCloudAccounts');
+  const owner='fixture-a',local={accounts:[{id:'a',name:'A'}]},win={__mmhSessionEpochV1239:1};let current=owner,mode='ok',calls=[],renders=0;
+  const fields={transactions:'to_account',investments:'source_account',custom_investments:'source_account',recurring_transactions:'from_account',crypto_wallet_movements:'to_wallet',life_fund_allocations:'source_account_name'};
+  const all=Object.keys(fields),remote={config:{accounts:[...local.accounts,...all.map((name,i)=>({id:'ref'+i,name})),{id:'acc_bath',name:'Baht'},{id:'unused',name:'Unused'}]}};
+  const read=async(table,requested)=>{assert.equal(requested,owner);calls.push(table);if(mode==='error'&&table==='investments')throw Error('fixture offline');if(mode==='epoch')win.__mmhSessionEpochV1239++;if(mode==='edit')local.accounts=[{id:'edit',name:'Edited'}];return [{user_id:mode==='foreign'?'fixture-b':owner,[fields[table]]:table.toUpperCase()}]};
+  const run=make(()=>current,owner,win,local,x=>x,(a,b)=>a.id===b.id,read,x=>String(x||'').trim().toLowerCase(),()=>renders++,()=>{},()=>{});
+  assert.equal(await run(owner,remote),true);assert.deepEqual(calls,all);assert.deepEqual(local.accounts.map(a=>a.id),['a',...all.map((_,i)=>'ref'+i),'acc_bath']);assert.equal(renders,1);
+  for(const scenario of ['foreign','epoch','edit','error']){local.accounts=[{id:'a',name:'A'}];mode=scenario;if(mode==='error')await assert.rejects(run(owner,remote));else assert.equal(await run(owner,remote),false);assert.deepEqual(local.accounts.map(a=>a.id),[scenario==='edit'?'edit':'a']);}
+  calls=[];mode='ok';assert.equal(await run(owner,{config:{accounts:local.accounts}}),true);assert.equal(calls.length,0);
+  current='fixture-b';assert.equal(await run(owner,remote),false);assert.equal(calls.length,0);
+  console.log('PASS: cloud account references across six Personal sources; foreign owner, read failure, epoch and concurrent local edit blocked; no conflict no reads');
+ }
+
+ // Cold-session guard: actual envelope parser, production helper and single-flight wrapper.
+ {
+  const select=(from,to)=>{const start=app.indexOf(from),end=app.indexOf(to,start+1);assert.ok(start>=0&&end>start);return app.slice(start,end)};
+  const helper=select('function mmhVaultLocalConfigEnvelopeV281','async function loadAll(opts={})');
+  let local=null,calls=0,finish;const session={id:'fixture-a'},win={__mmhSessionEpochV1239:1,MMHConfigCloudSyncV122:{hydrateForRecordLoad:()=>{calls++;return new Promise(resolve=>{finish=resolve})}}};
+  const api=new Function('currentSessionUser','MMHVAULT_CONFIG_OWNER','window','localStorage','mmhVaultConfigKey',helper+';return {check:mmhVaultConfigReadyForRecordLoadV281,read:mmhVaultLocalConfigEnvelopeV281}')(session,'fixture-a',win,{getItem:()=>local},x=>x);
+  const {check,read}=api;
+  assert.equal(read('fixture-a').state,'missing');
+  for(const bad of ['','{','{}','[]','null','{"accounts":null}','{"ownerId":"fixture-b","accounts":[]}','{"accounts":[{"name":""}]}','{"accounts":[],"updatedAt":"bad"}']){
+    local=bad;assert.equal(read('fixture-a').state,'invalid');assert.equal(await check('fixture-a',1),false);assert.equal(local,bad);
+  }
+  assert.equal(calls,0);
+  local=null;let result=check('fixture-a',1);assert.equal(calls,1);finish(true);assert.equal(await result,true);
+  result=check('fixture-a',1);finish(false);assert.equal(await result,false);
+  result=check('fixture-a',1);win.__mmhSessionEpochV1239=2;finish(true);assert.equal(await result,false);
+  local='{"ownerId":"fixture-a","accounts":[{"name":"A"}],"updatedAt":"2026-11-29T00:00:00Z"}';
+  assert.equal(read('fixture-a').state,'valid');result=check('fixture-a',2);assert.equal(calls,4);finish(true);assert.equal(await result,true);
+  local='{"accounts":[]}';assert.equal(read('fixture-a').state,'valid');
+  session.id='fixture-b';assert.equal(await check('fixture-a',2),false);
+  const wrapper=select("  let verifiedOwner='',verifiedEpoch=-1;", '  async function syncNowImpl(forceUpload=false)');
+  let runs=0,complete;const owner={id:'fixture-a'},w={__mmhSessionEpochV1239:1};
+  const sync=new Function('uid','MMHVAULT_CONFIG_OWNER','window','start','let busy=false,pending=false;function syncNowImpl(){busy=true;return start().finally(()=>{busy=false})}'+wrapper+';return {syncNow,hydrateForRecordLoad}')(()=>owner.id,'fixture-a',w,()=>{runs++;return new Promise(resolve=>{complete=resolve})});
+  const first=sync.syncNow(),second=sync.hydrateForRecordLoad('fixture-a');
+  assert.equal(runs,1);complete(true);assert.equal(await first,true);assert.equal(await second,true);
+  assert.equal(await sync.hydrateForRecordLoad('fixture-a'),true);assert.equal(runs,1);
+  assert.equal(await sync.hydrateForRecordLoad('fixture-b'),false);
+  w.__mmhSessionEpochV1239=2;const third=sync.hydrateForRecordLoad('fixture-a');assert.equal(runs,2);owner.id='fixture-b';complete(true);assert.equal(await third,false);
+  owner.id='fixture-a';w.__mmhSessionEpochV1239=3;const fourth=sync.hydrateForRecordLoad('fixture-a');w.__mmhSessionEpochV1239=4;complete(true);assert.equal(await fourth,false);
+  const fifth=sync.hydrateForRecordLoad('fixture-a');complete(false);assert.equal(await fifth,false);
+  console.log('PASS: malformed/foreign config retained, valid partial cache requires initial cloud sync, session epoch and read failure protected, single-flight warm hydration');
+ }
+
+ // Clean-session regression: exercise the real Overview listener and scheduler, no cloud access.
+ {
+  const source=app.match(/<script\b[^>]*id="mmhvault-premium-finance-v500-script"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(source);
+  const select=(from,to)=>{const start=source.indexOf(from),end=source.indexOf(to,start+1);assert.ok(start>=0&&end>start);return source.slice(start,end)};
+  const scheduler=select('let dashboardRenderTimerV790=','function wrapRender()');
+  const handler=select("window.addEventListener('mmhvault:config-cloud-synced'","window.addEventListener('mmhvault:market-updated'");
+  const visibility=select("window.addEventListener('mmhvault:page-visible',()=>{if(pageActive()&&dashboardDirtyV159)","window.addEventListener('mmhvault:personal-display-currency-changed'");
+  const make=new Function('window','setTimeout','clearTimeout','requestAnimationFrame','pageActive','overviewOwnerV265','render',scheduler+handler+visibility+';return {schedule:scheduleDashboardRenderV790}');
+  let next=0,active=true,owner='fixture-a';const queued=new Map(),listeners=new Map(),renders=[];
+  const queue=fn=>{queued.set(++next,fn);return next};
+  const flush=()=>{for(let n=0;queued.size&&n<10;n++){const jobs=[...queued];queued.clear();for(const [,fn] of jobs)fn()}assert.equal(queued.size,0)};
+  const send=(name,userId)=>listeners.get(name)?.({detail:{userId}});
+  const api=make({addEventListener:(name,fn)=>listeners.set(name,fn)},queue,id=>queued.delete(id),queue,()=>active,()=>owner,force=>renders.push(force));
+  api.schedule(0,false);flush();assert.deepEqual(renders,[false]);
+  // A fresh session's account configuration arrives after the records.
+  send('mmhvault:config-cloud-synced','fixture-a');flush();assert.deepEqual(renders,[false,true]);
+  send('mmhvault:config-cloud-synced','fixture-b');flush();assert.deepEqual(renders,[false,true]);
+  owner='';send('mmhvault:config-cloud-synced','');flush();assert.deepEqual(renders,[false,true]);
+  owner='fixture-a';active=false;send('mmhvault:config-cloud-synced',owner);flush();assert.deepEqual(renders,[false,true]);
+  active=true;send('mmhvault:page-visible',owner);flush();assert.deepEqual(renders,[false,true,true]);
+  console.log('PASS: Overview clean-session account config arrival forces full owner-scoped render, inactive page deferred');
+ }
+
 const external=readFileSync(new URL('../css/mmhvault-settings-life-p928.css',import.meta.url),'utf8');
 const final=app.match(/<style id="mmhvault-personal-settings-home-v266">([\s\S]*?)<\/style>/)?.[1];
 const grouping=app.match(/<script id="mmhvault-settings-template-groups-v7">([\s\S]*?)<\/script>/)?.[1];
