@@ -102,3 +102,27 @@ try{
  assert.equal(initCalls,0);
 }finally{AbortSignal.timeout=originalTimeout}
 console.log('PASS: timeout/setup separation and no redirect follow or secret forwarding');
+
+const repairEnv={...probeEnv,MARKET_PROBE_ONCE:'false',MARKET_PROBE_DIAGNOSTIC_ONCE:'false',MARKET_PROBE_REPAIR_ONCE:'true'};
+assert.equal(isolatedProbeEnabled(repairEnv),true);
+assert.equal(marketEnabled(repairEnv),false);
+for(const key of ['MARKET_PROBE_ONCE','MARKET_PROBE_DIAGNOSTIC_ONCE','MARKET_PUBLICATION_ALLOWED','MARKET_SCHEDULE_ENABLED'])assert.equal(isolatedProbeEnabled({...repairEnv,[key]:'true'}),false);
+assert.equal(isolatedProbeEnabled({...repairEnv,MARKET_QUOTA_VERIFIED:'false'}),false);
+assert.equal(isolatedProbeEnabled({...repairEnv,MARKET_PROBE_REPAIR_ONCE:'false'}),false);
+const repaired=probeStore();let repairCalls=0;
+const repair=(store)=>probeCurrencyOnce({store,now,repair:true,fetchMarket:async()=>{repairCalls++;return testPayload}});
+assert.equal((await repair(repaired)).status,'already-attempted');
+assert.equal((await repair(failing)).status,'already-attempted');
+await probeCurrencyOnce({store:repaired,now,fetchMarket:async()=>{throw Error('synthetic failure')}});
+assert.equal((await repair(repaired)).status,'already-attempted');
+await probeCurrencyOnce({store:repaired,now,diagnostic:true,fetchMarket:()=>fetchCurrencyOnly(diagnosticEnv,async()=>{throw Error('synthetic transport failure')})});
+const preserved=JSON.stringify([...repaired.entries]);
+const repairResults=await Promise.all(Array.from({length:30},()=>repair(repaired)));
+assert.equal(repairCalls,1);
+assert.equal(repairResults.filter(x=>x.status==='validated').length,1);
+assert.equal(repairResults.filter(x=>x.status==='already-attempted').length,29);
+assert.equal(JSON.stringify([...repaired.entries].slice(0,2)),preserved);
+assert.equal((await repair(repaired)).status,'already-attempted');
+assert.equal((await probeCurrencyOnce({store:repaired,now,repair:true,diagnostic:true,fetchMarket:async()=>{repairCalls++;return testPayload}})).status,'already-attempted');
+assert.equal(repairCalls,1);
+console.log('PASS: repaired transport verification requires both prior failures, one isolated attempt and unchanged historical claims');
