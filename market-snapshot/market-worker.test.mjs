@@ -9,7 +9,7 @@ assert.equal(publicReadAllowed('POST','/v1/currencies','','https://mmhvault.com'
 assert.equal(publicReadAllowed('GET','/internal/scheduled','',''),false);
 assert.equal(publicReadAllowed('GET','/v1/currencies','?refresh=1',''),false);
 let calls=0;
-const transport=async(url,options)=>{calls++;assert.equal(url,'https://setlive.myanmarnode.com/api/v1/market-prices/currencies');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');assert.equal(options.headers['X-API-Key'],'synthetic-key');return new Response(JSON.stringify({result:1,data:[]}),{headers:{'Content-Type':'application/json'}})};
+const transport=async(url,options)=>{calls++;assert.equal(url,'https://setlive.myanmarnode.com/api/v1/market-prices/currencies');assert.equal(options.method,'GET');assert.equal(options.redirect,'manual');assert.equal(options.headers['X-API-Key'],'synthetic-key');return new Response(JSON.stringify({result:1,data:[]}),{headers:{'Content-Type':'application/json'}})};
 assert.deepEqual(await fetchCurrencyOnly(env,transport),{result:1,data:[]});
 await assert.rejects(fetchCurrencyOnly({...env,MARKET_PUBLICATION_ALLOWED:'false'},transport));
 assert.equal(calls,1);
@@ -45,7 +45,7 @@ assert.equal(failures,1);
 assert.equal([...failing.entries.values()][0].status,'upstream-unavailable');
 console.log('PASS: isolated one-attempt probe, no publication, persistent no-retry guard and metadata-only result');
 
-const failuresByStatus=[[401,'authentication'],[403,'permission'],[429,'rate-limit'],[404,'http-client'],[503,'http-server']];
+const failuresByStatus=[[302,'redirect'],[307,'redirect'],[401,'authentication'],[403,'permission'],[429,'rate-limit'],[404,'http-client'],[503,'http-server']];
 for(const [status,reason] of failuresByStatus){
  const t=probeStore();
  const result=await probeCurrencyOnce({store:t,now,fetchMarket:()=>fetchCurrencyOnly(probeEnv,async()=>new Response('sensitive upstream body',{status}))});
@@ -54,6 +54,7 @@ for(const [status,reason] of failuresByStatus){
 }
 for(const [reason,request] of [
  ['transport',async()=>{throw Error('sensitive transport error')}],
+ ['timeout',async()=>{throw new DOMException('sensitive timeout details','TimeoutError')}],
  ['content-type',async()=>new Response('sensitive text')],
  ['json',async()=>new Response('sensitive malformed JSON',{headers:{'Content-Type':'application/json'}})],
  ['shape',async()=>new Response('{"private":"sensitive"}',{headers:{'Content-Type':'application/json'}})],
@@ -89,3 +90,15 @@ assert.equal(failing.entries.size,2);
 assert.equal((await diagnostic(failing)).status,'already-attempted');
 assert.equal(diagnosticCalls,1);
 console.log('PASS: separate diagnostic claim requires failed original, mutually exclusive gates, one additional attempt only');
+
+let redirectedCalls=0;
+await assert.rejects(fetchCurrencyOnly(env,async()=>{redirectedCalls++;return new Response(null,{status:302,headers:{Location:'https://example.invalid/private'}})}),e=>e.code==='redirect');
+assert.equal(redirectedCalls,1);
+const originalTimeout=AbortSignal.timeout;
+try{
+ AbortSignal.timeout=()=>{throw Error('sensitive initialization error')};
+ let initCalls=0;
+ await assert.rejects(fetchCurrencyOnly(env,async()=>{initCalls++;return new Response('{}')}),e=>e.code==='request-init');
+ assert.equal(initCalls,0);
+}finally{AbortSignal.timeout=originalTimeout}
+console.log('PASS: timeout/setup separation and no redirect follow or secret forwarding');
