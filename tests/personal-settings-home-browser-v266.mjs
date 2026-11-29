@@ -321,6 +321,8 @@ try{
     assert.equal(await dialog.locator('svg,canvas').count(),0);
     assert.equal(await dialog.locator('tbody tr').count(),1);
     const d=await dialog.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height<=innerHeight});assert.ok(d);
+    const historyLayout=await dialog.evaluate(e=>{const r=e.getBoundingClientRect(),head=e.querySelector('header'),title=head.querySelector('h2'),close=head.querySelector('button'),a=title.getBoundingClientRect(),b=close.getBoundingClientRect(),s=getComputedStyle(close),chart=e.querySelector('.mv275-empty-chart');return {width:r.width,header:getComputedStyle(head).display,titleWidth:a.width,closeWidth:b.width,closeHeight:b.height,nonoverlap:a.right<=b.left+1,centered:s.alignItems==='center'&&s.justifyItems==='center',scroll:getComputedStyle(e).overflowY,chartHeight:chart.getBoundingClientRect().height,table:getComputedStyle(e.querySelector('table')).tableLayout}});
+    assert.ok(historyLayout.width<=580+1&&historyLayout.header==='grid'&&historyLayout.titleWidth>0&&historyLayout.closeWidth>=34&&historyLayout.closeHeight>=34&&historyLayout.nonoverlap&&historyLayout.centered&&historyLayout.scroll==='auto'&&historyLayout.chartHeight>=96&&historyLayout.table==='fixed',JSON.stringify({width,light,lang,historyLayout}));
     await dialog.locator('header button').click();assert.equal(await dialog.isVisible(),false);
     await page.waitForFunction(()=>document.activeElement?.dataset.fxTrend==='USD');
     await board.locator('[data-fx-trend=THB]').click();await dialog.waitFor({state:'visible'});await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
