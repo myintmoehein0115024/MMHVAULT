@@ -411,6 +411,22 @@ try{
  
  const limitedCalls=[],limitedEvents=[];const limitedFake=harness(async(url)=>{limitedCalls.push(url);return {ok:false,status:429,headers:{get:()=> '120'}}},{dispatchEvent:e=>limitedEvents.push(e.type)},function(type){this.type=type},{textContent:''},{value:'Gold'},{getElementById:()=>null},()=>{},()=>{},()=>{},()=>{},{warn(){}});await limitedFake.run();await limitedFake.run();assert.equal(limitedCalls.length,1);assert.equal(limitedFake.get().status.available,false);assert.equal(limitedEvents.length,1);
  let releaseFetch;const concurrentCalls=[];const concurrentFake=harness(async(url)=>{concurrentCalls.push(url);await new Promise(resolve=>{releaseFetch=resolve});return {ok:true,json:async()=>sourceRows}},{dispatchEvent:()=>{}},function(type){this.type=type},{textContent:''},{value:'Gold'},{getElementById:()=>null},()=>{},()=>{},()=>{},()=>{},{warn(){}});const firstFetch=concurrentFake.run();await concurrentFake.run();assert.equal(concurrentCalls.length,1);releaseFetch();await firstFetch;console.log('PASS: V2.0.96 rate-limit backoff avoids mirror/fallback retry, concurrent request guard');
+ // Both legacy quote consumers share one ticker reader; no live provider request.
+ const readerStart=app.indexOf('function createMarketTickerReaderV296('),readerEnd=app.indexOf('\nconst readMarketTickerV296=',readerStart);
+ assert.ok(readerStart>=0&&readerEnd>readerStart);
+ const createReader=new Function(app.slice(readerStart,readerEnd)+';return createMarketTickerReaderV296')();
+ let readerClock=100000,readerCalls=0,releaseReader;
+ const shared=createReader(async()=>{readerCalls++;await new Promise(resolve=>{releaseReader=resolve});return {ok:true,json:async()=>[{symbol:'TESTUSDT',lastPrice:'1',quoteVolume:'10'}]}},()=>readerClock);
+ const readA=shared(),readB=shared();assert.equal(readA,readB);assert.equal(readerCalls,1);releaseReader();
+ const packet=await readA;assert.equal(await shared(),packet);assert.equal(readerCalls,1);assert.equal(packet.receivedAt,readerClock);assert.equal(packet.rows[0].quoteVolume,'10');assert.ok(Object.isFrozen(packet.rows[0]));
+ readerClock+=60000;const refreshed=shared();assert.equal(readerCalls,2);releaseReader();await refreshed;
+ let rateCalls=0;const blocked=createReader(async()=>{rateCalls++;return {ok:false,status:429,headers:{get:()=> '120'}}},()=>readerClock);
+ await assert.rejects(blocked(),e=>e.marketLimited===true);await assert.rejects(blocked(),e=>e.marketLimited===true);assert.equal(rateCalls,1);
+ let failureCalls=0;const failed=createReader(async()=>{failureCalls++;throw Error('fixture unavailable')},()=>readerClock);
+ await assert.rejects(failed(),/fixture unavailable/);await assert.rejects(failed(),/fixture unavailable/);assert.equal(failureCalls,3);
+ assert.equal(app.split('https://data-api.binance.vision/api/v3/ticker/24hr').length-1,1);
+ assert.equal(app.split('await readMarketTickerV296()').length-1,2);
+ console.log('PASS: two public ticker consumers share in-flight and cached data; no duplicate rate-limit retry');
  await page.evaluate(({snapshot,prices,status})=>{window.marketCryptoTickerV294=snapshot;window.livePrices=prices;window.cryptoQuoteStatusV1=status;dispatchEvent(new Event('mmhvault:market-updated'))},result);
  assert.match(await coinRow('BTC').locator('td').first().textContent(),/100 USDT/);assert.equal(await coinRow('BNB').locator('.mv289-change').textContent(),'0.00%');assert.match(await coinRow('USDC').locator('td').first().textContent(),/0.9999 USDT/);assert.equal(await coinRow('USDT').locator('td').first().textContent(),'—');assert.equal(await coinRow('SOL').locator('td').first().textContent(),'—');assert.equal(await coinRow('XRP').locator('td').first().textContent(),'—');assert.equal(await coinRow('DOGE').locator('td').first().textContent(),'—');
  for(const [code,value,change,stale] of [['AVAX','6.25 USDT','↓ 1.00%',false],['TON','0.9 USDT',null,false],['ICP','3.4 USDT','↑ 1.00%',true],['PEPE','0.000001 USDT',null,false]]){await cryptoSearch.fill(code);const row=coinRow(code);assert.ok((await row.locator('td').first().textContent()).includes(value));assert.equal(await row.locator('.mv289-stale').count(),0);assert.equal(await row.locator('td').first().getAttribute('data-quote-status'),stale?'stale':'available');if(stale)assert.ok(await row.locator('td').first().getAttribute('title'));if(change===null)assert.equal(await row.locator('.mv289-change').count(),0);else assert.equal(await row.locator('.mv289-change').textContent(),change)}
