@@ -14789,6 +14789,14 @@ function setDataLoadingV384(show,sub="Syncing your private cloud records."){
 }
 function setDataErrorV384(message=""){lastLoadErrorV384=message||"";const box=$("dataErrorBannerV384"),msg=$("dataErrorMsgV384");if(msg)msg.textContent=message||"";if(box)box.classList.toggle("show",!!message);}
 function retryLoadAllV384(){setDataErrorV384("");return loadAll({force:true});}
+async function mmhVaultConfigReadyForRecordLoadV281(owner,epoch){
+  if(!owner||currentSessionUser?.id!==owner||MMHVAULT_CONFIG_OWNER!==owner||Number(window.__mmhSessionEpochV1239)!==epoch)return false;
+  try{
+    if(localStorage.getItem(mmhVaultConfigKey(owner)))return true;
+    const ready=await window.MMHConfigCloudSyncV122?.hydrateForRecordLoad?.(owner);
+    return ready===true&&currentSessionUser?.id===owner&&MMHVAULT_CONFIG_OWNER===owner&&Number(window.__mmhSessionEpochV1239)===epoch;
+  }catch(_){return false}
+}
 async function loadAll(opts={}){
   const requestedOwner=currentSessionUser?.id||'';
   const requestedEpoch=Number(window.__mmhSessionEpochV1239)||0;
@@ -14822,8 +14830,13 @@ async function loadAll(opts={}){
       if(!quietPresentation)window.mmhV2LoadStage?.(85,'preparing');
       transactions=a.data||[];investments=b.data||[];window.transactions=transactions;window.investments=investments;window.mmhWalletMovementsV174=w.data||[];window.mmhWalletDataOwnerV191=loadOwner;window.mmhCustomInvestRecords=c.data||[];window.mmhCustomInvestLoaded=true;
       window.__mmhReportInvestmentSourceV265={owner:loadOwner,epoch:loadEpoch,rows:window.investments,moves:window.mmhWalletMovementsV174};
-      mmhVaultRecoverOwnedLegacyConfigV1(loadOwner);
-      mmhVaultRestoreReferencedBuiltinAccountsV1(loadOwner);
+      // Never persist reconstructed accounts on a cold device before cloud config is read.
+      const configReady=await mmhVaultConfigReadyForRecordLoadV281(loadOwner,loadEpoch);
+      if(currentSessionUser?.id!==loadOwner||Number(window.__mmhSessionEpochV1239)!==loadEpoch)return {ok:false,errors:['Session changed']};
+      if(configReady){
+        mmhVaultRecoverOwnedLegacyConfigV1(loadOwner);
+        mmhVaultRestoreReferencedBuiltinAccountsV1(loadOwner);
+      }
       window.mmhGoldFxReadyV1=!r.error&&!!r.data;
       if(r.error){console.warn("Exchange rates load skipped",r.error);optionalErrors.push("Exchange Rates: "+r.error.message);}else if(r.data)rates=r.data;window.rates=rates;
       if(!r.error){window.__mmhExchangeRawRatesV2={owner:loadOwner,row:r.data||null};try{window.MMHExchangeEffectiveFXV2?.recompute(false);}catch(_){}}
@@ -23926,11 +23939,28 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     writeLocal(owner,config,updatedAt);
     return true;
   }
-  async function syncNow(forceUpload=false){
+  let runningSync=null;
+  function syncNow(forceUpload=false){
+    if(busy){pending=true;return Promise.resolve(false)}
+    const task=syncNowImpl(forceUpload);
+    runningSync=task;
+    const clear=()=>{if(runningSync===task)runningSync=null};
+    task.then(clear,clear);
+    return task;
+  }
+  async function hydrateForRecordLoad(owner){
+    if(!owner||uid()!==owner||MMHVAULT_CONFIG_OWNER!==owner)return false;
+    const ready=await (runningSync||syncNow(false));
+    return ready===true&&uid()===owner&&MMHVAULT_CONFIG_OWNER===owner;
+  }
+  async function syncNowImpl(forceUpload=false){
     const owner=uid();if(!owner||typeof db==='undefined'||MMHVAULT_CONFIG_OWNER!==owner)return false;if(busy){pending=true;return false}busy=true;lastOwner=owner;
     try{
       const local=localEnvelope(owner),localStamp=parseTime(local?.updatedAt);const {data:cloud,error}=await db.from('personal_configuration').select('user_id,config,language,timezone,updated_at').eq('user_id',owner).maybeSingle();if(error)throw error;if(uid()!==owner||MMHVAULT_CONFIG_OWNER!==owner)return false;
-      if(!cloud)return await upload(owner,new Date().toISOString());
+      if(!cloud){
+        if(!local){mmhVaultRecoverOwnedLegacyConfigV1(owner);mmhVaultRestoreReferencedBuiltinAccountsV1(owner)}
+        return await upload(owner,new Date().toISOString());
+      }
       const cloudStamp=parseTime(cloud.updated_at);
       const sidecar=mmhVaultHierarchySidecarGateV117(owner,local,cloud.config);
       if(!sidecar.safe){
@@ -23970,7 +24000,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     finally{busy=false;if(pending){pending=false;queueMicrotask(()=>syncNow(false))}}
   }
   function queue(owner=uid()){if(!owner||owner!==uid())return;clearTimeout(timer);timer=setTimeout(()=>{timer=0;syncNow(false)},450)}
-  window.MMHConfigCloudSyncV122={syncNow,queue,version:'1.12.3',get lastReconcileStatus(){return lastReconcileStatus}};
+  window.MMHConfigCloudSyncV122={syncNow,hydrateForRecordLoad,queue,version:'1.12.3',get lastReconcileStatus(){return lastReconcileStatus}};
   window.addEventListener('mmhvault:config-owner-changed',()=>{clearTimeout(timer);timer=0;const owner=uid();lastOwner=owner;if(owner)setTimeout(()=>syncNow(false),40)},{passive:true});
   window.addEventListener('mmhvault-language-change',()=>queue(),{passive:true});window.addEventListener('languagechange',()=>queue(),{passive:true});
   window.addEventListener('mmhvault:data-loaded',()=>{if(uid()&&uid()!==lastOwner){lastOwner=uid();syncNow(false)}},{passive:true});
@@ -29172,6 +29202,7 @@ html,body{max-width:100%;overflow-x:clip}
     $('cfaOpenBudgetV112')?.addEventListener('click',openBudget);
     const visibleActive=()=>!document.hidden&&page.classList.contains('active');
     const refreshVisible=()=>{if(!visibleActive())return;render();if(state.budgetKey!==budgetContextKey())void loadBudget()};
+    window.addEventListener('mmhvault:config-cloud-synced',event=>{if(currentSessionUser?.id&&event.detail?.userId===currentSessionUser.id)refreshVisible()},{passive:true});
     ['mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:category-config-changed','mmhvault:page-visible'].forEach(ev=>window.addEventListener(ev,refreshVisible,{passive:true}));
     window.addEventListener('mmhvault:budget-changed',()=>{state.budgetKey='';state.budget=null;if(visibleActive())periodChanged()},{passive:true});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisible()},{passive:true});
@@ -29892,6 +29923,7 @@ const original=window.mmhVaultRenderManager;window.mmhVaultRenderManager=functio
 window.addEventListener('mmhvault:config-owner-changed',()=>{token++;busy=false;if(addModalActiveV2&&$('mmhVaultDialogV449')?.classList.contains('show'))mmhVaultResolveDialogV449(false);query='';sortMode='original';selected='all';conceal=false;mmhAccountDisplayRestoreV926();$('amSearch').value='';$('amSort').value='original';$('amFilter').value='all';home()});
 ['mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:sync-complete','mmhvault:account-reference-fx-updated'].forEach(event=>window.addEventListener(event,scheduleAccountsRenderV159));
 window.addEventListener('mmhvault-language-change',()=>{const add=$('amAdd');if(add)add.textContent='＋ '+accountTrV2('Add account');scheduleAccountsRenderV159()},{passive:true});
+window.addEventListener('mmhvault:config-cloud-synced',event=>{if(currentSessionUser?.id&&event.detail?.userId===currentSessionUser.id)scheduleAccountsRenderV159()});
 window.addEventListener('mmhvault:page-visible',()=>{if(accountsActiveV159()&&accountsRenderDirtyV159)scheduleAccountsRenderV159()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
