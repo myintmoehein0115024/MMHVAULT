@@ -7,7 +7,7 @@ export const MARKET_ORIGIN='https://mmhvault.com';
 const CURRENCY_ENDPOINT='https://setlive.myanmarnode.com/api/v1/market-prices/currencies';
 const MAX_BYTES=262144;
 export function marketEnabled(env){
- return env.MARKET_PUBLICATION_ALLOWED==='true'&&env.MARKET_SCHEDULE_ENABLED==='true'&&env.MARKET_QUOTA_VERIFIED==='true';
+ return env.MARKET_PUBLICATION_ALLOWED==='true'&&env.MARKET_SCHEDULE_ENABLED==='true'&&env.MARKET_QUOTA_VERIFIED==='true'&&[env.MARKET_PROBE_ONCE,env.MARKET_PROBE_DIAGNOSTIC_ONCE,env.MARKET_PROBE_REPAIR_ONCE].every(v=>v===undefined||v==='false');
 }
 export function isolatedProbeEnabled(env){
  const flags=[env.MARKET_PROBE_ONCE,env.MARKET_PROBE_DIAGNOSTIC_ONCE,env.MARKET_PROBE_REPAIR_ONCE];
@@ -62,9 +62,9 @@ export async function probeCurrencyOnce({store,fetchMarket,now=Date.now(),diagno
  return result;
 }
 export function publicReadAllowed(method,path,search,origin){
- return method==='GET'&&path==='/v1/currencies'&&!search&&(!origin||origin===MARKET_ORIGIN);
+ return method==='GET'&&path==='/v1/currencies'&&!search&&origin===MARKET_ORIGIN;
 }
-const publicHeaders={'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':MARKET_ORIGIN,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+const publicHeaders={'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':MARKET_ORIGIN,'Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'};
 const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:publicHeaders});
 export class MarketSnapshot {
  constructor(ctx,env){this.ctx=ctx;this.env=env}
