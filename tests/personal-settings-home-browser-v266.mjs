@@ -414,7 +414,9 @@ try{
   assert.deepEqual(await marketBoard.locator('tr[data-fx-code=KWD] td').allTextContents(),['—','—','—']);
   assert.equal(await updated.getAttribute('datetime'),fullSnapshot.fetchedAt);
   assert.ok(await marketBoard.evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
-  assert.ok(await marketBoard.locator('.mv275-trend').first().evaluate(e=>{const r=e.getBoundingClientRect();return getComputedStyle(e).display==='inline-grid'&&r.width>=24&&r.height>=24}));
+  // CSS grid items blockify inline-grid to grid; check layout and actual usable size, not the inline outer display keyword.
+  const trendLayout=await marketBoard.locator('.mv275-trend').first().evaluate(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {display:s.display,width:r.width,height:r.height,alignItems:s.alignItems,justifyItems:s.justifyItems}});
+  assert.ok(['grid','inline-grid'].includes(trendLayout.display)&&trendLayout.width>=24&&trendLayout.height>=24&&trendLayout.alignItems==='center'&&trendLayout.justifyItems==='center',JSON.stringify({width,light,lang,trendLayout}));
   assert.ok(await marketBoard.locator('.mv275-fx-name strong').first().evaluate(e=>getComputedStyle(e).display==='block'));
   assert.equal(await marketBoard.locator('thead th').first().evaluate(e=>getComputedStyle(e).fontWeight),'600');
  }
