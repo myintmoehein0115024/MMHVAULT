@@ -1,6 +1,6 @@
 // Disabled-by-default service core; no route, deployment, network or credentials.
 // A trusted scheduler supplies a provider reader and an atomic durable store.
-import {MAX_ATTEMPTS,INTERVAL_MS} from './crypto-budget.mjs';
+import {MAX_ATTEMPTS,MAX_DAILY_ATTEMPTS,INTERVAL_MS} from './crypto-budget.mjs';
 import {refreshQuoteSnapshot,readQuoteSnapshot} from './crypto-snapshot-cache.mjs';
 import {normalizePublicQuotes} from './crypto-quote-normalize.mjs';
 // Credit mode is conservative: allowance is the verified net dedicated budget after other usage;
@@ -10,21 +10,30 @@ import {normalizePublicQuotes} from './crypto-quote-normalize.mjs';
 export function resolveQuoteAttemptLimit(policy={}){
  const cap=policy.verifiedBudget;
  if(!Number.isSafeInteger(cap)||cap<1||cap>MAX_ATTEMPTS)return 0;
- const hasCredits=['verifiedCreditAllowance','maxCreditsPerRefresh','creditCeilingVerified'].some(key=>Object.prototype.hasOwnProperty.call(policy,key));
+ const hasCredits=['verifiedCreditAllowance','maxCreditsPerRefresh','creditCeilingVerified','verifiedDailyCreditAllowance'].some(key=>Object.prototype.hasOwnProperty.call(policy,key));
  if(policy.quotaUnit===undefined||policy.quotaUnit==='attempts')return hasCredits?0:cap;
  if(policy.quotaUnit!=='credits'||policy.creditCeilingVerified!==true)return 0;
  const allowance=policy.verifiedCreditAllowance,cost=policy.maxCreditsPerRefresh;
  if(!Number.isSafeInteger(allowance)||allowance<1||!Number.isSafeInteger(cost)||cost<1)return 0;
  return Math.min(cap,Math.floor(allowance/cost));
 }
+// A rolling 24-hour cap is conservative relative to UTC-day quotas. Both net allowances must be verified.
+export function resolveQuoteDailyAttemptLimit(policy={}){
+ if(policy.quotaUnit===undefined||policy.quotaUnit==='attempts')return MAX_DAILY_ATTEMPTS;
+ if(policy.quotaUnit!=='credits'||policy.creditCeilingVerified!==true)return 0;
+ const daily=policy.verifiedDailyCreditAllowance,cost=policy.maxCreditsPerRefresh;
+ if(!Number.isSafeInteger(daily)||daily<1||!Number.isSafeInteger(cost)||cost<1)return 0;
+ return Math.min(MAX_DAILY_ATTEMPTS,Math.floor(daily/cost));
+}
 export function createQuoteCacheService({store,fetchQuotes,allowedSymbols,policy={},clock=Date.now}={}){
  const symbols=new Set(allowedSymbols instanceof Set?allowedSymbols:[]);
  const limit=resolveQuoteAttemptLimit(policy);
- const enabled=policy.publicationAllowed===true&&policy.quotaVerified===true&&policy.scheduleEnabled===true&&Number.isSafeInteger(limit)&&limit>0&&limit<=MAX_ATTEMPTS&&symbols.size>0&&symbols.size<=100&&typeof store?.transaction==='function'&&typeof fetchQuotes==='function';
+ const dailyLimit=resolveQuoteDailyAttemptLimit(policy);
+ const enabled=policy.publicationAllowed===true&&policy.quotaVerified===true&&policy.scheduleEnabled===true&&Number.isSafeInteger(limit)&&limit>0&&limit<=MAX_ATTEMPTS&&dailyLimit>0&&symbols.size>0&&symbols.size<=100&&typeof store?.transaction==='function'&&typeof fetchQuotes==='function';
  return Object.freeze({
   async refreshScheduled(){
    if(!enabled)return 'disabled';
-   return refreshQuoteSnapshot({store,now:clock(),verifiedBudget:limit,fetchQuotes,clock,normalize:(rows,at)=>normalizePublicQuotes(rows,at,symbols)});
+   return refreshQuoteSnapshot({store,now:clock(),verifiedBudget:{rolling31Days:limit,rolling24Hours:dailyLimit},fetchQuotes,clock,normalize:(rows,at)=>normalizePublicQuotes(rows,at,symbols)});
   },
   async readPublic(){
    if(!enabled)return null;
