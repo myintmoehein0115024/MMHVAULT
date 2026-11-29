@@ -694,6 +694,13 @@ html body #exchange#exchange[data-market-v2-mounted] .mv275-board thead th{backg
 html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name strong{display:block;font-size:12px!important;line-height:1.35}
 html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name small{font-size:10px!important;line-height:1.4}
 html body #exchange#exchange[data-market-v2-mounted] .mv275-board td{font-weight:500!important;line-height:1.4}
+/* Allow long localized currency names and exact quote/delta digits to wrap inside narrow cells. */
+html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board td{min-width:0;overflow-wrap:anywhere;word-break:normal}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board .mv280-delta{white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.4}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board th:nth-child(2),html body #exchange#exchange[data-market-v2-mounted] .mv275-board th:nth-child(3){width:18%}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board th:nth-child(4){width:20%}
+
 html body #exchange#exchange[data-market-v2-mounted] .mv275-trend{display:inline-grid!important;place-items:center!important;box-shadow:none!important;background:transparent!important}
 html body #exchange#exchange[data-market-v2-mounted] .mv275-board-host>.mv2-note{font-size:11px!important;line-height:1.4;color:var(--mv74-muted)!important;border-top:1px solid var(--mv74-line);padding:8px 10px!important}
 @media(max-width:480px){html body #exchange#exchange[data-market-v2-mounted] .mv275-board :is(th,td){padding:9px 3px!important}html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name{gap:3px!important}html body #exchange#exchange[data-market-v2-mounted] .mv275-flag{font-size:15px!important}html body #exchange#exchange[data-market-v2-mounted] .mv275-trend{width:24px!important;height:26px!important;min-width:24px!important}}
