@@ -3,6 +3,28 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
+
+ // Cold-session guard: actual production helper and sync single-flight wrapper.
+ {
+  const select=(from,to)=>{const start=app.indexOf(from),end=app.indexOf(to,start+1);assert.ok(start>=0&&end>start);return app.slice(start,end)};
+  const helper=select('async function mmhVaultConfigReadyForRecordLoadV281','async function loadAll(opts={})');
+  let local=false,calls=0,finish;const session={id:'fixture-a'},win={__mmhSessionEpochV1239:1,MMHConfigCloudSyncV122:{hydrateForRecordLoad:()=>{calls++;return new Promise(resolve=>{finish=resolve})}}};
+  const check=new Function('currentSessionUser','MMHVAULT_CONFIG_OWNER','window','localStorage','mmhVaultConfigKey',helper+';return mmhVaultConfigReadyForRecordLoadV281')(session,'fixture-a',win,{getItem:()=>local?'{}':null},x=>x);
+  let result=check('fixture-a',1);assert.equal(calls,1);finish(true);assert.equal(await result,true);
+  result=check('fixture-a',1);finish(false);assert.equal(await result,false);
+  result=check('fixture-a',1);win.__mmhSessionEpochV1239=2;finish(true);assert.equal(await result,false);
+  local=true;assert.equal(await check('fixture-a',2),true);assert.equal(calls,3);
+  session.id='fixture-b';assert.equal(await check('fixture-a',2),false);
+  const wrapper=select('  let runningSync=null;\n  function syncNow(forceUpload=false)', '  async function syncNowImpl(forceUpload=false)');
+  let runs=0,complete;const owner={id:'fixture-a'};
+  const api=new Function('uid','MMHVAULT_CONFIG_OWNER','start','let busy=false,pending=false;function syncNowImpl(){busy=true;return start().finally(()=>{busy=false})}'+wrapper+';return {syncNow,hydrateForRecordLoad}')(()=>owner.id,'fixture-a',()=>{runs++;return new Promise(resolve=>{complete=resolve})});
+  const first=api.syncNow(),second=api.hydrateForRecordLoad('fixture-a');
+  assert.equal(runs,1);complete(true);assert.equal(await first,true);assert.equal(await second,true);
+  assert.equal(await api.hydrateForRecordLoad('fixture-b'),false);
+  const third=api.hydrateForRecordLoad('fixture-a');owner.id='fixture-b';complete(true);assert.equal(await third,false);
+  console.log('PASS: cold configuration guard, epoch changes, read failure, warm cache and single-flight cloud sync');
+ }
+
  // Clean-session regression: exercise the real Overview listener and scheduler, no cloud access.
  {
   const source=app.match(/<script\b[^>]*id="mmhvault-premium-finance-v500-script"[^>]*>([\s\S]*?)<\/script>/)?.[1];
