@@ -75,7 +75,7 @@ export class MarketSnapshot {
   }
   if(request.method==='POST'&&url.pathname==='/internal/scheduled'&&marketEnabled(this.env)){
    // This method is reachable only through the private Durable Object binding.
-   const result=await refreshMarketSnapshot({store:this.ctx.storage,fetchMarket:()=>fetchCurrencyOnly(this.env)});
+   const result=await refreshMarketSnapshot({store:this.ctx.storage,fetchMarket:()=>fetchCurrencyOnly(this.env),classifyFailure:failureCode});
    return reply(result);
   }
   if(request.method!=='GET'||url.pathname!=='/internal/snapshot'||!marketEnabled(this.env))return reply({status:'unavailable'},503);
@@ -101,6 +101,11 @@ export default {
    return;
   }
   if(event.cron!=='0 */2 * * *'||!marketEnabled(env))return;
-  ctx.waitUntil(env.MARKET_SNAPSHOT.get(env.MARKET_SNAPSHOT.idFromName('personal-public-currency-v1')).fetch('https://internal.invalid/internal/scheduled',{method:'POST'}));
+  ctx.waitUntil((async()=>{
+   const r=await env.MARKET_SNAPSHOT.get(env.MARKET_SNAPSHOT.idFromName('personal-public-currency-v1')).fetch('https://internal.invalid/internal/scheduled',{method:'POST'});
+   const result=await r.json();
+   const allowed=['updated','already-attempted','quota-paused','quota-state-unavailable','quota-budget-exhausted','upstream-unavailable','invalid-snapshot','superseded','older-snapshot'];
+   console.log('market-currency-refresh',allowed.includes(result.status)?result.status:'unknown');
+  })());
  }
 };
