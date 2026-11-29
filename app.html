@@ -31825,6 +31825,15 @@ window.addEventListener('mmhvault-language-change',()=>{
 window.addEventListener('mmhvault:page-visible',()=>{if(pageActive()&&dashboardDirtyV159)scheduleDashboardRenderV790(0,dashboardRenderForceV790)});
 window.addEventListener('mmhvault:personal-display-currency-changed',()=>scheduleDashboardRenderV790(0,false));
 window.addEventListener('mmhvault:config-owner-changed',()=>scheduleDashboardRenderV790(0,false));
+// Account metadata can finish syncing after the authoritative record load on a fresh browser.
+// Force the full presentation (including cash-flow, trend, ROI and recent transactions)
+// rather than the market-only path, whose signature does not contain account configuration.
+window.addEventListener('mmhvault:config-cloud-synced',event=>{
+ const owner=overviewOwnerV265();
+ if(!owner||event.detail?.userId!==owner)return;
+ scheduleDashboardRenderV790(0,true);
+});
+
 window.addEventListener('mmhvault:market-updated',()=>{if(pageActive()){if(fullSignatureV720()!==lastFullSignatureV720)scheduleDashboardRenderV790(0,false);else scheduleMarketOnlyV720()}else dashboardDirtyV159=true});
 window.addEventListener('mmhvault:exchange-reference-updated',()=>{if(pageActive())scheduleDashboardRenderV790(0,false);else dashboardDirtyV159=true});
 /* v1.5.5: CSS handles responsive layout; do not rebuild Dashboard DOM on resize. */
