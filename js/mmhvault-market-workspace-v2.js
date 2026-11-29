@@ -672,6 +672,18 @@ html body #exchange#exchange[data-market-v2-mounted] .mv275-board tbody tr:hover
 `;
 /* Exchange-only V2 refinement. Overview and other category styles stay unchanged. */
 style.textContent+=`
+/* Exchange history dialog is a sibling of the FX board, so use shared V2 theme tokens directly. */
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog{width:min(580px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:min(85vh,680px);max-height:min(85dvh,680px);margin:auto;padding:14px!important;border-radius:12px!important;overscroll-behavior:contain;overflow:auto;background:var(--uv-card,var(--mv74-card))!important;border-color:var(--uv-line,var(--mv74-line))!important;color:var(--uv-text,var(--mv74-text))}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog header{display:grid!important;grid-template-columns:minmax(0,1fr) 34px;align-items:center!important;gap:8px!important;border-color:var(--uv-line,var(--mv74-line))!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog h2{min-width:0;overflow-wrap:anywhere;font-size:14px!important;font-weight:600!important;line-height:1.4;text-align:start!important;color:var(--uv-text,var(--mv74-text))}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog header button{background:var(--uv-raised,var(--mv74-raised))!important;border-color:var(--uv-line,var(--mv74-line))!important;color:var(--uv-text,var(--mv74-text))!important;line-height:1!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog>p{margin:10px 0!important;font-size:12px!important;line-height:1.4;text-align:start;color:var(--uv-muted,var(--mv74-muted))}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-empty-chart{min-height:96px;box-sizing:border-box;border-radius:8px!important;background:var(--uv-raised,var(--mv74-raised));border-color:var(--uv-line,var(--mv74-line));font-size:12px;line-height:1.5;color:var(--uv-muted,var(--mv74-muted));overflow-wrap:anywhere}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog table{table-layout:fixed;width:100%;margin-top:10px;font-variant-numeric:tabular-nums}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog :is(th,td){overflow-wrap:anywhere;border-color:var(--uv-line,var(--mv74-line));font-size:11px;line-height:1.4}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog thead th{font-weight:600;color:var(--uv-muted,var(--mv74-muted))}
+@media(max-width:480px){html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog{padding:10px!important}}
+
 html body #exchange#exchange[data-market-v2-mounted] .mv277-fx-active{--mv74-card:var(--uv-card);--mv74-raised:var(--uv-raised);--mv74-line:var(--uv-line);--mv74-text:var(--uv-text);--mv74-muted:var(--uv-muted);--mv74-gold:var(--uv-accent,#d9b56f)}
 html body #exchange#exchange[data-market-v2-mounted] .mv280-convert-head{--mv74-card:var(--uv-card);--mv74-raised:var(--uv-raised);--mv74-line:var(--uv-line);--mv74-text:var(--uv-text);--mv74-muted:var(--uv-muted);--mv74-gold:var(--uv-accent,#d9b56f)}
 html body #exchange#exchange[data-market-v2-mounted] .mv277-fx-active>.mv275-ticker,html body #exchange#exchange[data-market-v2-mounted] .mv280-convert-head>.mv275-ticker{border-radius:10px!important;background:var(--mv74-card)!important;color:var(--mv74-muted)!important}
