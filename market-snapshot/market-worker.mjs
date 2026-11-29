@@ -12,18 +12,26 @@ export function marketEnabled(env){
 export function isolatedProbeEnabled(env){
  return env.MARKET_PROBE_ONCE==='true'&&env.MARKET_PUBLICATION_ALLOWED==='false'&&env.MARKET_SCHEDULE_ENABLED==='false'&&env.MARKET_QUOTA_VERIFIED==='true';
 }
+// Allowlisted diagnostics only: never store provider response bodies, headers or raw errors.
+const FAILURE_CODES=new Set(['disabled','authentication','permission','rate-limit','http-client','http-server','http-other','transport','content-type','body','body-limit','json','shape']);
+class CurrencyFailure extends Error {
+ constructor(code){super('currency request failed');this.code=code}
+}
+const failureCode=error=>error instanceof CurrencyFailure&&FAILURE_CODES.has(error.code)?error.code:'unknown';
 export async function fetchCurrencyOnly(env,request=fetch){
- if(!(marketEnabled(env)||isolatedProbeEnabled(env))||typeof env.MARKET_CURRENCY_API_KEY!=='string'||!env.MARKET_CURRENCY_API_KEY.trim())throw new Error('disabled');
- const response=await request(CURRENCY_ENDPOINT,{method:'GET',headers:{'X-API-Key':env.MARKET_CURRENCY_API_KEY,'Accept':'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
- if(!response.ok)throw new Error('unavailable');
- if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')||''))throw new Error('unexpected content type');
+ if(!(marketEnabled(env)||isolatedProbeEnabled(env))||typeof env.MARKET_CURRENCY_API_KEY!=='string'||!env.MARKET_CURRENCY_API_KEY.trim())throw new CurrencyFailure('disabled');
+ let response;
+ try{response=await request(CURRENCY_ENDPOINT,{method:'GET',headers:{'X-API-Key':env.MARKET_CURRENCY_API_KEY,'Accept':'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)})}catch{throw new CurrencyFailure('transport')}
+ if(!response.ok){const status=response.status;throw new CurrencyFailure(status===401?'authentication':status===403?'permission':status===429?'rate-limit':status>=500&&status<=599?'http-server':status>=400&&status<=499?'http-client':'http-other')}
+ if(!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')||''))throw new CurrencyFailure('content-type');
  const reader=response.body?.getReader();
- if(!reader)throw new Error('empty response');
+ if(!reader)throw new CurrencyFailure('body');
  const chunks=[];let size=0;
- try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES)throw new Error('response too large');chunks.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES)throw new CurrencyFailure('body-limit');chunks.push(value)}}catch(error){throw error instanceof CurrencyFailure?error:new CurrencyFailure('body')}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
- const payload=JSON.parse(new TextDecoder().decode(bytes));
- if(!Array.isArray(payload?.data))throw new Error('unexpected currency response');
+ let payload;
+ try{payload=JSON.parse(new TextDecoder().decode(bytes))}catch{throw new CurrencyFailure('json')}
+ if(!Array.isArray(payload?.data))throw new CurrencyFailure('shape');
  return payload;
 }
 // Claim once persistently before requesting. A failure never resets the claim.
@@ -39,7 +47,7 @@ export async function probeCurrencyOnce({store,fetchMarket,now=Date.now()}){
  try{
   const snap=normalizeCurrencySnapshot(await fetchMarket(),now);
   result=snap?{status:'validated',count:Object.keys(snap.quotes).length,asOf:snap.asOf}:{status:'invalid-snapshot'};
- }catch{result={status:'upstream-unavailable'}}
+ }catch(error){result={status:'upstream-unavailable',reason:failureCode(error)}}
  // Only metadata, never raw quotes, credentials or upstream error bodies.
  await store.transaction(tx=>tx.put(key,{...result,at:new Date(now).toISOString()}));
  return result;
@@ -79,7 +87,7 @@ export default {
    ctx.waitUntil((async()=>{
     const r=await env.MARKET_SNAPSHOT.get(env.MARKET_SNAPSHOT.idFromName('personal-public-currency-v1')).fetch('https://internal.invalid/internal/probe-once',{method:'POST'});
     const result=await r.json();
-    console.log('market-currency-probe',result.status,Number.isInteger(result.count)?result.count:0);
+    console.log('market-currency-probe',result.status,Number.isInteger(result.count)?result.count:0,FAILURE_CODES.has(result.reason)?result.reason:result.reason==='unknown'?'unknown':'none');
    })());
    return;
   }
