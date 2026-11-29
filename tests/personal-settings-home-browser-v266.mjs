@@ -1,5 +1,10 @@
 // V2.0.66 isolated Settings overview cascade QA; synthetic profile only, no production requests.
 import assert from 'node:assert/strict';
+// Market-specific unit tests execute in the existing isolated Personal CI runner.
+await import('../market-snapshot/currency-snapshot.test.mjs');
+await import('../market-snapshot/snapshot-cache.test.mjs');
+await import('../market-snapshot/market-worker.test.mjs');
+await import('../market-snapshot/client-reader.test.mjs');
 import {readFileSync} from 'node:fs';
 import {chromium,webkit} from 'playwright';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
@@ -277,7 +282,8 @@ try{
  await page.addScriptTag({content:marketScript});
  await page.evaluate(()=>{if(typeof currentSessionUser==='undefined')window.currentSessionUser={id:'fixture-market-a'};else currentSessionUser={id:'fixture-market-a'};localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'MMK'}));localStorage.removeItem('mmhvault_market_base_v276_fixture-market-a')});
  await page.addScriptTag({content:'(()=>{const MMHVAULT_CONFIG={accounts:[]};'+renderer+'})();'});
- await page.addScriptTag({content:mountedMarket});
+ assert.ok(mountedMarket.includes('let marketDisplaySnapshot=null;'));
+ await page.addScriptTag({content:mountedMarket.replace('let marketDisplaySnapshot=null;','let marketDisplaySnapshot=null;window.__setFixtureMarketSnapshot=(snapshot)=>{marketDisplaySnapshot=snapshot;paint()};')});
  await page.addStyleTag({content:fxCss});
  await page.locator('#exchange[data-market-v2-mounted=yes]').waitFor();
  let mountedCases=0;
@@ -315,6 +321,8 @@ try{
     assert.equal(await dialog.locator('svg,canvas').count(),0);
     assert.equal(await dialog.locator('tbody tr').count(),1);
     const d=await dialog.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height<=innerHeight});assert.ok(d);
+    const historyLayout=await dialog.evaluate(e=>{const r=e.getBoundingClientRect(),head=e.querySelector('header'),title=head.querySelector('h2'),close=head.querySelector('button'),a=title.getBoundingClientRect(),b=close.getBoundingClientRect(),s=getComputedStyle(close),chart=e.querySelector('.mv275-empty-chart');return {width:r.width,header:getComputedStyle(head).display,titleWidth:a.width,closeWidth:b.width,closeHeight:b.height,nonoverlap:a.right<=b.left+1,centered:s.alignItems==='center'&&s.justifyItems==='center',scroll:getComputedStyle(e).overflowY,chartHeight:chart.getBoundingClientRect().height,table:getComputedStyle(e.querySelector('table')).tableLayout}});
+    assert.ok(historyLayout.width<=580+1&&historyLayout.header==='grid'&&historyLayout.titleWidth>0&&historyLayout.closeWidth>=34&&historyLayout.closeHeight>=34&&historyLayout.nonoverlap&&historyLayout.centered&&historyLayout.scroll==='auto'&&historyLayout.chartHeight>=96&&historyLayout.table==='fixed',JSON.stringify({width,light,lang,historyLayout}));
     await dialog.locator('header button').click();assert.equal(await dialog.isVisible(),false);
     await page.waitForFunction(()=>document.activeElement?.dataset.fxTrend==='USD');
     await board.locator('[data-fx-trend=THB]').click();await dialog.waitFor({state:'visible'});await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
@@ -336,6 +344,15 @@ try{
   assert.equal(await root.getAttribute('data-market-view'),'convert');
   assert.equal(await panel.isVisible(),false);
   assert.equal(await root.locator('.exchange-converter-panel').isVisible(),true);
+  const convertHeader=root.locator('.mv280-convert-head');
+  assert.ok(await convertHeader.isVisible());
+  assert.ok(await convertHeader.locator('.mv275-ticker').isVisible());
+  assert.ok(await convertHeader.locator('.mv277-toolbar h2').isVisible());
+  assert.equal(await convertHeader.locator('.mv277-icon').isVisible(),false);
+  assert.equal(await convertHeader.locator('.mv277-base-trigger').isVisible(),false);
+  assert.equal(await convertHeader.locator('.mv274-convert').textContent(),'←');
+  assert.equal(await convertHeader.locator('.mv277-actions button:visible').count(),1);
+  assert.ok(await convertHeader.evaluate(e=>{const r=e.getBoundingClientRect(),t=e.querySelector('.mv277-toolbar').getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&t.bottom<=innerHeight}));
   await root.locator('.mv274-convert').click();
   assert.equal(await panel.isVisible(),true);
   await nav.locator('[data-mv2-section="gold"]').click();
@@ -345,9 +362,80 @@ try{
   assert.ok(await panel.locator('.mv2-history').isVisible());
   mountedCases++;
  }
+ // V2.0.80: synthetic normalized quotes through actual Market table renderer.
+ await page.setViewportSize({width:390,height:800});
+ await page.evaluate(()=>{document.documentElement.lang='en';localStorage.setItem('mmhvault_language_v3363','en');localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'MMK'}));localStorage.removeItem('mmhvault_market_base_v276_fixture-market-a');dispatchEvent(new Event('mmhvault-language-change'));const t=new Date().toISOString();window.__setFixtureMarketSnapshot({version:1,base:'MMK',asOf:t,fetchedAt:t,quotes:{USD:{buy:100,sell:110,buyChange:2,sellChange:-3,recordedAt:t,stale:false},THB:{buy:20,sell:21,buyChange:null,sellChange:0,recordedAt:t,stale:true},EUR:{buy:999,sell:10,buyChange:null,sellChange:null,recordedAt:t,stale:false}}})});
+ await page.locator('#exchange [data-mv2-section=currency]').click();
+ const marketBoard=page.locator('#exchange .mv275-board');
+ assert.equal(await marketBoard.getAttribute('data-fx-base'),'MMK');
+ const updated=page.locator('#exchange .mv280-fx-updated');
+ assert.ok(await updated.isVisible());
+ const assertAdjacentUpdated=async()=>assert.ok(await updated.evaluate(e=>{const t=e.previousElementSibling,r=e.getBoundingClientRect(),h=t.getBoundingClientRect(),style=getComputedStyle(e);return t.tagName==='H2'&&r.left>=h.right&&r.left-h.right<=12&&r.top<h.bottom&&r.right<=innerWidth+1&&Number(style.fontWeight)<600}),'Updated must sit immediately to the right of the title');
+ await assertAdjacentUpdated();
+ const refreshedAt=await updated.getAttribute('datetime');
+ assert.ok(Number.isFinite(Date.parse(refreshedAt)));
+ assert.match(await updated.textContent(),/Updated/);
+ assert.match(await page.locator('#exchange .mv275-track').textContent(),/USD\/MMK/);
+ assert.deepEqual(await marketBoard.locator('tr[data-fx-code=USD] td').allTextContents(),['100','110','Buy +2Sell -3']);
+ assert.equal(await marketBoard.locator('tr[data-fx-code=USD] [data-direction=up]').count(),1);
+ assert.equal(await marketBoard.locator('tr[data-fx-code=USD] [data-direction=down]').count(),1);
+ assert.equal(await marketBoard.locator('tr[data-fx-code=THB]').getAttribute('data-fx-quote-state'),'stale');
+ assert.deepEqual(await marketBoard.locator('tr[data-fx-code=EUR] td').allTextContents(),['—','—','—']);
+ assert.deepEqual(await marketBoard.locator('tr[data-fx-code=JPY] td').allTextContents(),['—','—','—']);
+ for(const lang of ['zh','my']){
+  await page.evaluate(lang=>{document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);dispatchEvent(new Event('mmhvault-language-change'))},lang);
+  assert.equal(await marketBoard.locator('tr[data-fx-code=USD]').getAttribute('data-fx-quote-state'),'available');
+  assert.ok(await marketBoard.evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
+  assert.equal(await updated.getAttribute('datetime'),refreshedAt);
+  assert.ok(await updated.isVisible());
+ }
+ await page.locator('#exchange .mv274-convert').click();
+ assert.ok(await page.locator('#exchange .mv280-convert-head .mv275-ticker').isVisible());
+ await assertAdjacentUpdated();
+ assert.equal(await updated.getAttribute('datetime'),refreshedAt);
+ assert.ok(await updated.isVisible());
+ await page.locator('#exchange .mv274-convert').click();
+ assert.ok(await updated.isVisible());
+ assert.equal(await updated.getAttribute('datetime'),refreshedAt);
+ await page.evaluate(()=>{localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'USD'}));dispatchEvent(new Event('mmhvault:data-loaded'))});
+ assert.equal(await marketBoard.getAttribute('data-fx-base'),'USD');
+ assert.ok((await marketBoard.locator('tbody td').allTextContents()).every(x=>x==='—'));
+ // Full capacity test: 21 artificial currency codes, not the actual SetLive coverage list.
+ const fixtureCodes=['USD','THB','CNY','EUR','SGD','MYR','JPY','GBP','KRW','AED','TWD','AUD','NZD','CAD','HKD','INR','MOP','PHP','KHR','VND','LAK'];
+ const {normalizeCurrencySnapshot}=await import('../market-snapshot/currency-snapshot.mjs');
+ const fixtureTime=new Date().toISOString();
+ const fullSnapshot=normalizeCurrencySnapshot({result:1,data:fixtureCodes.map((code,i)=>({series:{kind:'currency',code,unit:'unit',quote_type:'two_way',quote_currency:'MMK'},quote:{recorded_at:fixtureTime,buy:i===0?123456.12345678:100+i,sell:i===0?234567.12345678:110+i,buy_change:i===0?12345.12345678:i%3-1,sell_change:i===0?-12345.12345678:0},stale:false}))});
+ assert.equal(Object.keys(fullSnapshot.quotes).length,21);
+ await page.evaluate(snapshot=>{localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'MMK'}));window.__setFixtureMarketSnapshot(snapshot);dispatchEvent(new Event('mmhvault:data-loaded'))},fullSnapshot);
+ for(const width of [320,390,1440])for(const light of [false,true])for(const lang of ['en','zh','my']){
+  await page.setViewportSize({width,height:800});
+  await page.evaluate(([light,lang])=>{document.body.classList.toggle('light',light);document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);dispatchEvent(new Event('mmhvault-language-change'))},[light,lang]);
+  const codes=await marketBoard.locator('tr[data-fx-quote-state=available]').evaluateAll(rows=>rows.map(row=>row.dataset.fxCode));
+  assert.deepEqual(codes.sort(),[...fixtureCodes].sort());
+  assert.ok(await marketBoard.locator('tr[data-fx-code=KWD]').count());
+  assert.deepEqual(await marketBoard.locator('tr[data-fx-code=KWD] td').allTextContents(),['—','—','—']);
+  assert.equal(await updated.getAttribute('datetime'),fullSnapshot.fetchedAt);
+  const longRow=marketBoard.locator('tr[data-fx-code=USD]');
+  const longLayout=await longRow.evaluate(row=>{const cells=[...row.querySelectorAll('td')];return {fits:cells.every(cell=>{const bounds=cell.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(cell);return [...range.getClientRects()].every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1)}),wrap:[...row.querySelectorAll('.mv280-delta')].every(e=>getComputedStyle(e).whiteSpace==='normal'),count:cells.length}});
+  assert.ok(longLayout.fits&&longLayout.wrap&&longLayout.count===3,JSON.stringify({width,light,lang,longLayout}));
+  // Chromium and Node may ship different ICU numbering defaults for Burmese.
+  // Compare using the mounted browser's own locale formatter, and verify the UI locale separately.
+  assert.deepEqual(await marketBoard.locator('thead th').allTextContents(),{en:['Currency','Buy','Sell','Change'],zh:['币种','买入','卖出','涨跌'],my:['ငွေကြေး','ဝယ်','ရောင်း','ပြောင်းလဲမှု']}[lang]);
+  const expectedPrices=await page.evaluate(({lang,values})=>{const fmt=new Intl.NumberFormat(lang==='zh'?'zh-CN':lang==='my'?'my':'en',{maximumFractionDigits:8});return values.map(n=>fmt.format(n))},{lang,values:[fullSnapshot.quotes.USD.buy,fullSnapshot.quotes.USD.sell]});
+  assert.deepEqual((await longRow.locator('td').allTextContents()).slice(0,2),expectedPrices);
+  assert.ok(await marketBoard.evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
+  // CSS grid items blockify inline-grid to grid; check layout and actual usable size, not the inline outer display keyword.
+  const trendLayout=await marketBoard.locator('.mv275-trend').first().evaluate(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {display:s.display,width:r.width,height:r.height,alignItems:s.alignItems,justifyItems:s.justifyItems}});
+  assert.ok(['grid','inline-grid'].includes(trendLayout.display)&&trendLayout.width>=24&&trendLayout.height>=24&&trendLayout.alignItems==='center'&&trendLayout.justifyItems==='center',JSON.stringify({width,light,lang,trendLayout}));
+  assert.ok(await marketBoard.locator('.mv275-fx-name strong').first().evaluate(e=>getComputedStyle(e).display==='block'));
+  assert.equal(await marketBoard.locator('thead th').first().evaluate(e=>getComputedStyle(e).fontWeight),'600');
+ }
+ console.log('PASS: full 21-currency synthetic capacity, remaining unsupported currencies preserved, 18 responsive locale/theme cases; '+engine);
+ await page.evaluate(()=>{window.__setFixtureMarketSnapshot(null);localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'MMK'}));dispatchEvent(new Event('mmhvault:data-loaded'))});
+ console.log('PASS: V2.0.80 synthetic Market quote display, deltas, missing and stale state, locale layout, base isolation; '+engine);
  // Mount the real converter UI with a synthetic session, never production data.
  const converterModule=readFileSync(new URL('../exchange-v2/exchange-v2-ui-v1.mjs',import.meta.url),'utf8').replace(/^import .*$/gm,'').replaceAll('export function ','function ');
- const mockConverter=`const ASIA_CURRENCIES_V1=[{code:'USD',en:'US Dollar',zh:'美元',flag:'🇺🇸'},{code:'MMK',en:'Myanmar Kyat',zh:'缅元',flag:'🇲🇲'},{code:'THB',en:'Thai Baht',zh:'泰铢',flag:'🇹🇭'},{code:'JPY',en:'Japanese Yen',zh:'日元',flag:'🇯🇵'}];const canonicalPairV1=x=>x;const createExchangeV2SessionV1=()=>({state:()=>({status:'ready',user_id:'fixture-converter',pairs:[]}),quote:()=>({available:false,reason:'missing'}),refresh:async()=>{},clear:()=>{}});`;
+ const mockConverter=`const ASIA_CURRENCIES_V1=[{code:'USD',en:'US Dollar',zh:'美元',flag:'🇺🇸'},{code:'MMK',en:'Myanmar Kyat',zh:'缅元',flag:'🇲🇲'},{code:'THB',en:'Thai Baht',zh:'泰铢',flag:'🇹🇭'},{code:'JPY',en:'Japanese Yen',zh:'日元',flag:'🇯🇵'}];const canonicalPairV1=x=>x;const createExchangeV2SessionV1=()=>({state:()=>({status:'ready',user_id:'fixture-converter',pairs:[{user_id:'fixture-converter',source:'manual',base_code:'USD',quote_code:'MMK',rate:123456.12345678,version:1},{user_id:'fixture-other',source:'manual',base_code:'USD',quote_code:'JPY',rate:999999,version:1}]}),quote:()=>({available:false,reason:'missing'}),refresh:async()=>{},clear:()=>{}});`;
  await page.addScriptTag({content:mockConverter+converterModule+";window.mountFixtureConverter=mountExchangeV2V1;"});
  await page.evaluate(()=>{const root=document.getElementById('mmhExchangeV2StagingRoot');root.replaceChildren();delete root.dataset.exchangeV2Mounted;window.fixtureConverter=window.mountFixtureConverter({root,db:{},integrated:true});root.hidden=false});
  for(const width of [320,390,768,1440])for(const light of [false,true])for(const lang of ['en','zh','my']){
@@ -355,6 +443,12 @@ try{
   await page.evaluate(([light,lang])=>{document.body.classList.toggle('light',light);document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);dispatchEvent(new Event('mmhvault-language-change'))},[light,lang]);
   const root=page.locator('#exchange'),fx=root.locator('#mmhExchangeV2StagingRoot');
   await root.locator('[data-mv2-section=currency]').click();if(await root.getAttribute('data-market-view')!=='convert')await root.locator('.mv274-convert').click();
+  const convertLayout=await fx.evaluate(e=>{const grid=e.querySelector('.fxv2-grid'),panels=[...grid.children],swap=e.querySelector('.fxv2-swap'),amount=e.querySelector('[data-v2-amount]'),result=e.querySelector('.fxv2-result'),s=getComputedStyle(swap);return {panels:panels.every(p=>{const r=p.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1}),swapCentered:s.alignItems==='center'&&s.justifyItems==='center',swapWidth:swap.getBoundingClientRect().width,amountFont:parseFloat(getComputedStyle(amount).fontSize),resultAlign:getComputedStyle(result).textAlign,gap:getComputedStyle(grid).gap}});
+  assert.ok(convertLayout.panels&&convertLayout.swapCentered&&convertLayout.swapWidth>=40&&convertLayout.resultAlign==='center'&&convertLayout.gap==='10px'&&(width>480||convertLayout.amountFont>=16),JSON.stringify({width,light,lang,convertLayout}));
+  const saved=fx.locator('.fxv2-list .fxv2-item');assert.equal(await saved.count(),1,'foreign owner saved rate must not render');
+  assert.match(await saved.locator('.fxv2-rate').textContent(),/USD.*MMK/);
+  const savedLayout=await saved.evaluate(e=>{const text=e.querySelector('.fxv2-item-main').getBoundingClientRect(),actions=e.querySelector('.fxv2-item-actions').getBoundingClientRect(),row=e.getBoundingClientRect(),buttons=[...e.querySelectorAll('button')];return {fits:text.right<=actions.left+1&&actions.right<=row.right+1,buttons:buttons.length===2&&buttons.every(b=>{const s=getComputedStyle(b),r=b.getBoundingClientRect();return r.width>=36&&r.height>=38&&s.alignItems==='center'&&s.justifyItems==='center'})}});
+  assert.ok(savedLayout.fits&&savedLayout.buttons,JSON.stringify({width,light,lang,savedLayout}));
   const from=fx.locator('[data-v2-pick=from]'),menu=fx.locator('.fxv2-inline-picker');await from.click();await menu.waitFor({state:'visible'});assert.equal(await menu.evaluate(e=>e.tagName),'DIV');assert.ok(await menu.locator('.ap-currency-section-v2').count(),'actual shared converter renderer');assert.equal(await menu.locator('[data-ap-currency=THB]>span').count(),2);
   await menu.locator('input').fill('THB');await menu.locator('[data-ap-currency=THB]').click();await menu.waitFor({state:'hidden'});assert.match(await from.textContent(),/THB/);
   await fx.locator('[data-v2-action=add]').click();const editor=fx.locator('dialog');await editor.waitFor({state:'visible'});await editor.locator('[data-v2-pick=quote]').click();await menu.waitFor({state:'visible'});assert.equal(await editor.locator('.fxv2-inline-picker').count(),1);await menu.locator('input').fill('JPY');await menu.locator('[data-ap-currency=JPY]').click();assert.match(await editor.locator('[data-v2-pick=quote]').textContent(),/JPY/);await editor.locator('[data-v2-action=cancel]').last().click();await editor.waitFor({state:'hidden'});

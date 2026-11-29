@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('../js/mmhvault-market-workspace-v2.js',import.meta.url),'utf8');
+const slice=(a,b)=>{const start=source.indexOf(a),end=source.indexOf(b,start+1);assert.ok(start>=0&&end>start);return source.slice(start,end)};
+const declaration=source.match(/^const MARKET_SNAPSHOT_URL=(.*);$/m)?.[1];
+assert.ok(declaration,'fixed endpoint declaration required');
+const endpointFor=new Function('location','return '+declaration);
+assert.equal(endpointFor({origin:'https://mmhvault.com'}),'https://mmhvault-personal-market-snapshot.myintmoehein0115024.workers.dev/v1/currencies');
+for(const origin of ['https://fixture.invalid','http://mmhvault.com','https://www.mmhvault.com','null'])assert.equal(endpointFor({origin}),null);
+const code=slice('function validateMarketDisplaySnapshot','const FX_SNAPSHOT_COPY=')+slice('function fxSnapshotRow','function fxSnapshotPrice');
+const make=new Function('endpoint','transport','clock',`
+ const MARKET_SNAPSHOT_URL=endpoint;
+ let marketDisplaySnapshot=null,marketReadInFlight=null,marketReadAttempt=0,active='market',category='currency',paintCount=0;
+ const page={classList:{contains:()=>true}},document={hidden:false};
+ const Date=class extends globalThis.Date{static now(){return clock.now}};
+ const fetch=transport,AbortSignal={timeout:()=>undefined},paint=()=>{paintCount++};
+ `+code+`
+ return {read:readMarketDisplaySnapshot,validate:validateMarketDisplaySnapshot,snapshot:()=>marketDisplaySnapshot,paintCount:()=>paintCount,setCategory:v=>category=v,setHidden:v=>document.hidden=v};
+ `);
+const clock={now:Date.parse('2026-01-02T12:00:00Z')},time=new Date(clock.now).toISOString();
+const payload={version:1,base:'MMK',asOf:time,fetchedAt:time,stale:false,quotes:{USD:{buy:100,sell:110,buyChange:0,sellChange:null,recordedAt:time,stale:false},THB:{buy:30,sell:29,recordedAt:time,stale:false}}};
+let calls=0,mode='valid';
+const transport=async(url,opts)=>{calls++;assert.equal(url,'https://fixture.invalid/v1/currencies');assert.equal(opts.credentials,'omit');assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');assert.equal(opts.referrerPolicy,'no-referrer');assert.deepEqual(Object.keys(opts.headers),['Accept']);if(mode==='error')throw Error('offline');const body=mode==='older'?{...payload,asOf:'2026-01-02T11:59:59Z',quotes:{USD:{...payload.quotes.USD,recordedAt:'2026-01-02T11:59:59Z'}}}:payload;return {ok:true,headers:{get:()=> 'application/json'},text:async()=>JSON.stringify(body)}};
+const off=make(null,transport,clock);assert.equal(off.read(),undefined);assert.equal(calls,0);
+const reader=make('https://fixture.invalid/v1/currencies',transport,clock);
+reader.setCategory('gold');assert.equal(reader.read(),undefined);reader.setCategory('currency');reader.setHidden(true);assert.equal(reader.read(),undefined);reader.setHidden(false);assert.equal(calls,0);
+assert.equal(reader.validate({...payload,base:'USD'}),null);
+assert.equal(reader.validate({...payload,stale:undefined}),null);
+assert.equal(reader.validate({...payload,asOf:'2026-01-03T00:00:00Z'}),null);
+const a=reader.read(),b=reader.read();assert.equal(a,b);await a;
+assert.equal(calls,1);assert.equal(reader.paintCount(),1);assert.equal(reader.snapshot().quotes.USD.buyChange,0);assert.equal(reader.snapshot().quotes.USD.sellChange,null);assert.equal(reader.snapshot().quotes.THB,undefined);
+assert.equal(reader.read(),undefined);
+clock.now+=300000;mode='older';await reader.read();assert.equal(reader.snapshot().asOf,time);assert.equal(reader.paintCount(),1);
+clock.now+=300000;mode='error';await reader.read();assert.equal(reader.snapshot().asOf,time);assert.equal(calls,3);
+console.log('PASS: fixed official-origin market client, credential-free read, active-view guard, deduplication, validation, older and failed snapshot retention');

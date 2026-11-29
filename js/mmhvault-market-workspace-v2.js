@@ -247,7 +247,7 @@ const FX_ORDER_V275=Object.freeze(['USD','THB','CNY','EUR','SGD','MYR','JPY','GB
 const FX_COPY_V275={en:{ticker:'USD reference rates · not MMK buy/sell',board:'Exchange rates',unit:'MMK / currency',currency:'Currency',buy:'Buy',sell:'Sell',change:'Change',trend:'Price history',days:'Last 30 days',date:'Date / time',empty:'No verified MMK history available',pending:'MMK market quotes not connected',pause:'Pause',resume:'Resume',close:'Close',reference:'USD reference'},zh:{ticker:'美元参考汇率 · 非缅币买卖价',board:'汇率行情',unit:'缅币 / 外币',currency:'币种',buy:'买入',sell:'卖出',change:'涨跌',trend:'历史行情',days:'最近30天',date:'日期 / 时间',empty:'暂无已验证缅币历史行情',pending:'缅币市场行情暂未接入',pause:'暂停',resume:'继续',close:'关闭',reference:'美元参考汇率'},my:{ticker:'USD ရည်ညွှန်းနှုန်း · MMK ဝယ်/ရောင်း မဟုတ်ပါ',board:'ငွေလဲနှုန်းများ',unit:'MMK / ငွေကြေး',currency:'ငွေကြေး',buy:'ဝယ်',sell:'ရောင်း',change:'ပြောင်းလဲမှု',trend:'ဈေးနှုန်းမှတ်တမ်း',days:'နောက်ဆုံး ၃၀ ရက်',date:'ရက်စွဲ / အချိန်',empty:'အတည်ပြု MMK မှတ်တမ်း မရှိသေးပါ',pending:'MMK ဈေးနှုန်း မချိတ်ဆက်ရသေးပါ',pause:'ခေတ္တရပ်',resume:'ဆက်ရန်',close:'ပိတ်ရန်',reference:'USD ရည်ညွှန်းနှုန်း'}};
 const fxTicker=document.createElement('section');fxTicker.className='mv275-ticker';fxTicker.hidden=true;
 const fxToolbar=document.createElement('div');fxToolbar.className='mv277-toolbar';fxToolbar.hidden=true;
-const fxTitle=document.createElement('h2');const fxActions=document.createElement('div');fxActions.className='mv277-actions';
+const fxTitle=document.createElement('h2');const fxHeading=document.createElement('div');fxHeading.className='mv280-fx-heading';const fxUpdated=document.createElement('time');fxUpdated.className='mv280-fx-updated';fxUpdated.setAttribute('aria-live','polite');fxHeading.append(fxTitle,fxUpdated);const fxConvertHead=document.createElement('div');fxConvertHead.className='mv280-convert-head';fxConvertHead.hidden=true;const fxActions=document.createElement('div');fxActions.className='mv277-actions';
 const fxSearchBtn=button('', '',()=>{closeBasePicker();fxSearchOpen=!fxSearchOpen;if(!fxSearchOpen)search.value='';renderDetails();if(fxSearchOpen){if(!matchMedia('(pointer:coarse)').matches)search.focus({preventScroll:true})}else fxSearchBtn.focus({preventScroll:true})});
 fxSearchBtn.className='mv277-icon';fxSearchBtn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>';fxSearchBtn.dataset.mv2Focus='fx-search';
 const fxBaseBtn=button('', '',openBasePicker);fxBaseBtn.className='mv277-base-trigger';fxBaseBtn.dataset.mv2Focus='fx-base';fxBaseBtn.setAttribute('aria-expanded','false');
@@ -259,7 +259,7 @@ function openBasePicker(){if(!fxPicker.hidden){closeBasePicker(true);return}cons
 document.addEventListener('pointerdown',e=>{if(!fxPicker.hidden&&!fxPicker.contains(e.target)&&!fxBaseBtn.contains(e.target))closeBasePicker()},{passive:true});document.addEventListener('click',e=>{if(fxSearchOpen&&!search.contains(e.target)&&!fxSearchBtn.contains(e.target)){fxSearchOpen=false;search.value='';renderDetails()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!fxPicker.hidden){e.preventDefault();e.stopPropagation();closeBasePicker(true)}},true);
 function repositionFx(){if(!fxPicker.hidden)placeFxMenu(fxPicker,fxBaseBtn);}window.addEventListener('resize',repositionFx);window.visualViewport?.addEventListener('resize',repositionFx);
-fxActions.append(fxSearchBtn,fxBaseBtn);fxToolbar.append(fxTitle,fxActions);
+fxActions.append(fxSearchBtn,fxBaseBtn);fxToolbar.append(fxHeading,fxActions);
 
 const FX_BASE_COPY={en:{base:'Base currency',settings:'Use Settings',unit:'currency',empty:'No verified history available',pending:'Verified market quotes not connected'},zh:{base:'基准币种',settings:'使用设置默认币种',unit:'外币',empty:'暂无已验证历史行情',pending:'已验证市场行情暂未接入'},my:{base:'အခြေခံငွေကြေး',settings:'ဆက်တင် မူလငွေကြေး',unit:'ငွေကြေး',empty:'အတည်ပြု မှတ်တမ်း မရှိသေးပါ',pending:'အတည်ပြု ဈေးနှုန်း မချိတ်ဆက်ရသေးပါ'}};
 const fxBaseKey=id=>'mmhvault_market_base_v276_'+id;
@@ -272,6 +272,63 @@ function setFxBase(code,expected){if(!expected||expected!==watchOwner()||!(code=
 const fxScroll=document.createElement('div');fxScroll.className='mv275-scroll';fxScroll.tabIndex=0;const fxTrack=document.createElement('div');fxTrack.className='mv275-track';fxScroll.append(fxTrack);fxTicker.append(fxScroll);
 const fxDialog=document.createElement('dialog');fxDialog.className='mv275-history-dialog';fxDialog.setAttribute('aria-labelledby','mv275-history-title');surface.append(fxDialog);
 let fxDialogCode=null,fxOrigin=null,fxTickerKey='';
+// Read-only normalized market snapshot. No live reader enabled until data rights,
+// free entitlement, shared cache and secure endpoint are verified.
+let marketDisplaySnapshot=null;
+// Release candidate only: backend remains disabled until explicit activation approval.
+// Fixed HTTPS read-only endpoint, limited to the official Personal website origin.
+// No secret, user input, or client-side upstream refresh.
+const MARKET_SNAPSHOT_URL=location.origin==='https://mmhvault.com'?'https://mmhvault-personal-market-snapshot.myintmoehein0115024.workers.dev/v1/currencies':null;
+let marketReadInFlight=null,marketReadAttempt=0;
+function validateMarketDisplaySnapshot(value,now=Date.now()){
+ if(value?.version!==1||value.base!=='MMK'||typeof value.stale!=='boolean'||!value.quotes||typeof value.quotes!=='object'||Array.isArray(value.quotes))return null;
+ const fetched=Date.parse(value.fetchedAt),asOf=Date.parse(value.asOf);
+ if(!Number.isFinite(fetched)||!Number.isFinite(asOf)||fetched>now+300000||asOf>fetched+300000||Object.keys(value.quotes).length>300)return null;
+ const result={version:1,base:'MMK',asOf:new Date(asOf).toISOString(),fetchedAt:new Date(fetched).toISOString(),stale:value.stale,quotes:Object.create(null)};
+ for(const code of Object.keys(value.quotes)){
+  if(code==='MMK'||!/^[A-Z]{3}$/.test(code))continue;
+  const q=fxSnapshotRow(value,'MMK',code,now);if(q)result.quotes[code]=q;
+ }
+ return Object.keys(result.quotes).length?result:null;
+}
+function readMarketDisplaySnapshot(){
+ if(!MARKET_SNAPSHOT_URL||active!=='market'||category!=='currency'||!page.classList.contains('active')||document.hidden)return;
+ if(marketReadInFlight)return marketReadInFlight;
+ const now=Date.now();if(marketReadAttempt&&now-marketReadAttempt<300000)return;
+ marketReadAttempt=now;
+ marketReadInFlight=(async()=>{
+  try{
+   const response=await fetch(MARKET_SNAPSHOT_URL,{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)});
+   if(!response.ok||(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')return;
+   const body=await response.text();if(body.length>262144)return;
+   const next=validateMarketDisplaySnapshot(JSON.parse(body));
+   if(!next||marketDisplaySnapshot&&Date.parse(next.asOf)<Date.parse(marketDisplaySnapshot.asOf))return;
+   marketDisplaySnapshot=next;
+   if(active==='market'&&category==='currency'&&page.classList.contains('active'))paint();
+  }catch(_){/* Keep last verified snapshot; never substitute accounting rates. */}
+  finally{marketReadInFlight=null}
+ })();
+ return marketReadInFlight;
+}
+
+const FX_SNAPSHOT_COPY={en:{source:'Market data',updated:'Updated',stale:'Last available · stale',direct:'MMK per unit · source buy / sell',missing:'Direct quote unavailable for this base',buy:'Buy',sell:'Sell'},zh:{source:'市场行情',updated:'更新时间',stale:'上次行情 · 已过期',direct:'每单位外币对应缅元 · 来源买入 / 卖出价',missing:'当前基准币种暂无直接报价',buy:'买入',sell:'卖出'},my:{source:'ဈေးကွက်ဒေတာ',updated:'အပ်ဒိတ်',stale:'နောက်ဆုံးဒေတာ · သက်တမ်းလွန်',direct:'ငွေကြေးတစ်ယူနစ်လျှင် MMK · ဝယ် / ရောင်း',missing:'ဤအခြေခံငွေကြေးအတွက် တိုက်ရိုက်ဈေးနှုန်း မရှိပါ',buy:'ဝယ်',sell:'ရောင်း'}};
+function fxSnapshotRow(snapshot,base,code,now=Date.now()){
+ if(snapshot?.version!==1||snapshot.base!=='MMK'||base!=='MMK'||!/^[A-Z]{3}$/.test(code)||!Object.hasOwn(snapshot.quotes||{},code))return null;
+ const q=snapshot.quotes[code],fetched=Date.parse(snapshot.fetchedAt),asOf=Date.parse(snapshot.asOf),recorded=Date.parse(q?.recordedAt);
+ if(!q||typeof q.stale!=='boolean'||![fetched,asOf,recorded].every(Number.isFinite)||fetched>now+300000||asOf>fetched+300000||recorded>asOf||![q.buy,q.sell].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>0)||q.sell<q.buy)return null;
+ const delta=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+ return {buy:q.buy,sell:q.sell,buyChange:delta(q.buyChange),sellChange:delta(q.sellChange),recordedAt:q.recordedAt,stale:q.stale||snapshot.stale===true||now-fetched>=7200000};
+}
+function fxSnapshotPrice(n,lang){return new Intl.NumberFormat(lang==='zh'?'zh-CN':lang==='my'?'my':'en',{maximumFractionDigits:8}).format(n)}
+function fxSnapshotChange(n,lang){return n===null?'—':(n>0?'+':'')+fxSnapshotPrice(n,lang)}
+function fillFxSnapshotCells(row,q,lang){
+ const copy=FX_SNAPSHOT_COPY[lang];for(const value of [q?.buy,q?.sell]){const td=document.createElement('td');td.textContent=value==null?'—':fxSnapshotPrice(value,lang);row.append(td)}
+ const td=document.createElement('td');if(!q||q.buyChange===null&&q.sellChange===null){td.textContent='—'}else{
+ for(const [label,value] of [[copy.buy,q.buyChange],[copy.sell,q.sellChange]]){const line=document.createElement('small');line.className='mv280-delta';line.dataset.direction=value>0?'up':value<0?'down':'flat';line.textContent=label+' '+fxSnapshotChange(value,lang);td.append(line)}
+ }
+ if(q){row.dataset.fxQuoteState=q.stale?'stale':'available';row.title=(q.stale?copy.stale+' · ':'')+copy.updated+' '+new Date(q.recordedAt).toLocaleString(lang==='zh'?'zh-CN':lang==='my'?'my':'en');if(q.stale)row.setAttribute('aria-label',row.title)}
+ row.append(td);
+}
 function fxName(code,lang){try{return new Intl.DisplayNames([lang==='zh'?'zh-CN':lang],{type:'currency'}).of(code)||code}catch(_){return code}}
 function fxFlag(code){return code==='EUR'?'🇪🇺':String.fromCodePoint(...[...code.slice(0,2)].map(c=>127397+c.charCodeAt(0)))}
 function closeFx(){if(fxDialog.open)fxDialog.close()}
@@ -279,10 +336,16 @@ fxDialog.addEventListener('keydown',event=>{if(event.key==='Escape'&&fxDialog.op
 fxDialog.addEventListener('cancel',event=>{event.preventDefault();closeFx()});
 fxDialog.addEventListener('close',()=>{if(fxDialog.open)return;const code=fxDialogCode;fxDialogCode=null;const target=fxOrigin?.isConnected?fxOrigin:detailRows.querySelector('[data-fx-trend="'+code+'"]');if(target&&!target.closest('[hidden]')&&page.classList.contains('active'))target.focus({preventScroll:true});fxOrigin=null});
 function openFx(code,trigger){fxDialogCode=code;fxOrigin=trigger;const lang=locale(),c=FX_COPY_V275[lang];fxDialog.replaceChildren();const head=document.createElement('header'),title=document.createElement('h2');title.id='mv275-history-title';title.textContent=fxFlag(code)+' '+code+' · '+fxName(code,lang);const close=button('×',c.close,closeFx);head.append(title,close);const caption=document.createElement('p');caption.textContent=c.days+' · '+fxUnit(lang);const chart=document.createElement('div');chart.className='mv275-empty-chart';chart.textContent=FX_BASE_COPY[lang].empty;const table=document.createElement('table'),thead=document.createElement('thead'),tr=document.createElement('tr');for(const label of [c.date,c.buy,c.sell,c.change]){const th=document.createElement('th');th.scope='col';th.textContent=label;tr.append(th)}thead.append(tr);const tbody=document.createElement('tbody'),empty=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.textContent=FX_BASE_COPY[lang].empty;empty.append(td);tbody.append(empty);table.append(thead,tbody);fxDialog.append(head,caption,chart,table);if(!fxDialog.open)fxDialog.showModal();close.focus()}
-function renderFxBoard(all,lang,query){const c=FX_COPY_V275[lang],ref=all.filter(x=>x.category==='currency'&&x.value!=null&&x.id!=='fx:MMK');fxScroll.setAttribute('aria-label',c.ticker);const featured=['THB','CNY','JPY','SGD','MYR','EUR','GBP','KRW'].map(code=>ref.find(x=>x.id==='fx:'+code)).filter(Boolean);const key=lang+JSON.stringify(featured.map(x=>[x.id,x.value]));if(key!==fxTickerKey){fxTickerKey=key;fxTrack.replaceChildren();for(let i=0;i<2;i++){const group=document.createElement('div');group.className='mv275-ticker-group';if(i)group.setAttribute('aria-hidden','true');for(const item of featured){const chip=document.createElement('span');chip.textContent=fxFlag(item.unit)+' USD / '+item.unit+' · '+instrumentPrice(item,lang);chip.title=c.ticker;group.append(chip)}if(!featured.length){const chip=document.createElement('span');chip.textContent=c.pending;group.append(chip)}fxTrack.append(group)}}
- const table=document.createElement('table');table.className='mv275-board';const base=fxBase(),baseCopy=FX_BASE_COPY[lang],expected=watchOwner();fxTitle.textContent=c.board;fxSearchBtn.title=search.placeholder;fxSearchBtn.setAttribute('aria-label',search.placeholder);fxSearchBtn.setAttribute('aria-expanded',String(fxSearchOpen));fxBaseBtn.textContent=fxFlag(base)+' '+base+' ⌄';fxBaseBtn.title=baseCopy.base;fxBaseBtn.setAttribute('aria-label',baseCopy.base+' '+base);fxBaseBtn.disabled=!expected;table.setAttribute('aria-label',c.board+' · '+fxUnit(lang));table.dataset.fxBase=base;table.dataset.fxChoice=fxBaseChoice();const head=document.createElement('thead'),hr=document.createElement('tr');for(const label of [c.currency,c.buy,c.sell,c.change]){const th=document.createElement('th');th.scope='col';th.textContent=label;hr.append(th)}head.append(hr);table.append(head);const rows=document.createElement('tbody');
- const codes=[...new Set([...FX_ORDER_V275,'MMK',...all.filter(x=>x.category==='currency').map(x=>x.id.slice(3))])].filter(x=>x!==base);for(const code of codes){const name=fxName(code,lang);if(query&&!([name,code,fxFlag(code)].some(v=>v.toLocaleLowerCase().includes(query))))continue;const row=document.createElement('tr');row.dataset.fxCode=code;const cell=document.createElement('th');cell.scope='row';const identity=document.createElement('div');identity.className='mv275-fx-name';const flag=document.createElement('span');flag.className='mv275-flag';flag.textContent=fxFlag(code);flag.setAttribute('aria-hidden','true');const words=document.createElement('span'),strong=document.createElement('strong'),small=document.createElement('small');strong.textContent=name;small.textContent=code;words.append(strong,small);const trend=button('',c.trend+' '+code,()=>openFx(code,trend));trend.className='mv275-trend';trend.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M7 15l4-4 3 2 5-6"/></svg>';trend.dataset.fxTrend=code;trend.dataset.mv2Focus='fx-trend:'+code;identity.append(flag,words,trend);cell.append(identity);row.append(cell);for(let i=0;i<3;i++){const td=document.createElement('td');td.textContent='—';row.append(td)}rows.append(row)}
- table.append(rows);const note=document.createElement('p');note.className='mv2-note';note.textContent=baseCopy.pending;detailRows.append(table,note)}
+function renderFxUpdate(lang){
+ const copy=FX_SNAPSHOT_COPY[lang],s=marketDisplaySnapshot,fmt=t=>new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang==='my'?'my':'en',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(new Date(t));
+ const valid=s&&Number.isFinite(Date.parse(s.fetchedAt))&&Date.parse(s.fetchedAt)<=Date.now()+300000;
+ fxUpdated.hidden=!valid;fxUpdated.textContent=valid?copy.updated+' · '+fmt(s.fetchedAt):'';
+ if(valid){fxUpdated.dateTime=s.fetchedAt;fxUpdated.title='SetLive · '+(Number.isFinite(Date.parse(s.asOf))?fmt(s.asOf):fmt(s.fetchedAt));fxUpdated.dataset.stale=String(s.stale===true||Date.now()-Date.parse(s.fetchedAt)>=7200000)}else{fxUpdated.removeAttribute('datetime');fxUpdated.removeAttribute('title');delete fxUpdated.dataset.stale}
+}
+function renderFxBoard(all,lang,query){const c=FX_COPY_V275[lang],snap=marketDisplaySnapshot;const featured=['USD','THB','CNY','JPY','SGD','MYR','EUR','GBP','KRW'].map(code=>({code,q:fxSnapshotRow(snap,'MMK',code)})).filter(x=>x.q);fxScroll.setAttribute('aria-label','SetLive · MMK · '+FX_SNAPSHOT_COPY[lang].direct);const key=lang+JSON.stringify(featured);if(key!==fxTickerKey){fxTickerKey=key;fxTrack.replaceChildren();for(let i=0;i<2;i++){const group=document.createElement('div');group.className='mv275-ticker-group';if(i)group.setAttribute('aria-hidden','true');for(const {code,q} of featured){const chip=document.createElement('span');chip.textContent=fxFlag(code)+' '+code+'/MMK · '+fxSnapshotPrice(q.buy,lang)+' / '+fxSnapshotPrice(q.sell,lang)+(q.stale?' · '+FX_SNAPSHOT_COPY[lang].stale:'');chip.title='SetLive · '+FX_SNAPSHOT_COPY[lang].direct;group.append(chip)}if(!featured.length){const chip=document.createElement('span');chip.textContent='SetLive · '+c.pending;group.append(chip)}fxTrack.append(group)}}
+ const table=document.createElement('table');table.className='mv275-board';const base=fxBase(),baseCopy=FX_BASE_COPY[lang],expected=watchOwner();fxTitle.textContent=c.board;renderFxUpdate(lang);fxSearchBtn.title=search.placeholder;fxSearchBtn.setAttribute('aria-label',search.placeholder);fxSearchBtn.setAttribute('aria-expanded',String(fxSearchOpen));fxBaseBtn.textContent=fxFlag(base)+' '+base+' ⌄';fxBaseBtn.title=baseCopy.base;fxBaseBtn.setAttribute('aria-label',baseCopy.base+' '+base);fxBaseBtn.disabled=!expected;table.setAttribute('aria-label',c.board+' · '+fxUnit(lang));table.dataset.fxBase=base;table.dataset.fxChoice=fxBaseChoice();const head=document.createElement('thead'),hr=document.createElement('tr');for(const label of [c.currency,c.buy,c.sell,c.change]){const th=document.createElement('th');th.scope='col';th.textContent=label;hr.append(th)}head.append(hr);table.append(head);const rows=document.createElement('tbody');
+ const codes=[...new Set([...FX_ORDER_V275,'MMK',...Object.keys(marketDisplaySnapshot?.quotes||{}).filter(code=>/^[A-Z]{3}$/.test(code)),...all.filter(x=>x.category==='currency').map(x=>x.id.slice(3))])].filter(x=>x!==base);for(const code of codes){const name=fxName(code,lang);if(query&&!([name,code,fxFlag(code)].some(v=>v.toLocaleLowerCase().includes(query))))continue;const row=document.createElement('tr');row.dataset.fxCode=code;const cell=document.createElement('th');cell.scope='row';const identity=document.createElement('div');identity.className='mv275-fx-name';const flag=document.createElement('span');flag.className='mv275-flag';flag.textContent=fxFlag(code);flag.setAttribute('aria-hidden','true');const words=document.createElement('span'),strong=document.createElement('strong'),small=document.createElement('small');strong.textContent=name;small.textContent=code;words.append(strong,small);const trend=button('',c.trend+' '+code,()=>openFx(code,trend));trend.className='mv275-trend';trend.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M7 15l4-4 3 2 5-6"/></svg>';trend.dataset.fxTrend=code;trend.dataset.mv2Focus='fx-trend:'+code;identity.append(flag,words,trend);cell.append(identity);row.append(cell);fillFxSnapshotCells(row,fxSnapshotRow(marketDisplaySnapshot,base,code),lang);rows.append(row)}
+ table.append(rows);const note=document.createElement('p');note.className='mv2-note';const snapshotCopy=FX_SNAPSHOT_COPY[lang];note.textContent=!marketDisplaySnapshot?baseCopy.pending:base!=='MMK'?snapshotCopy.missing:snapshotCopy.direct+' · '+snapshotCopy.source+(rows.querySelector('[data-fx-quote-state=stale]')?' · '+snapshotCopy.stale:'');detailRows.append(table,note)}
 
 const DETAIL_COPY_V274={en:{rates:'Exchange Rates List',international:'International Gold',local:'Myanmar Gold',purity:'Myanmar Gold Prices by Purity',compare:'International vs. Local',coins:'Crypto Prices',fuel:'Fuel Prices',edible:'Edible Oil Prices',trend:'Price trend',compareEnergy:'Price Trend Comparison',buy:'Buy',sell:'Sell',missing:'Data not connected',region:'Myanmar · Regional prices may vary',diesel:'Diesel',palm:'Palm oil',soy:'Soybean oil',sun:'Sunflower oil',kyattha:'1 Kyattha',volume:'Trading volume',sentiment:'Market sentiment'},zh:{rates:'汇率明细',international:'国际黄金',local:'缅甸黄金',purity:'缅甸黄金纯度价格',compare:'国际与本地金价对比',coins:'加密货币行情',fuel:'燃油价格',edible:'食用油价格',trend:'价格走势',compareEnergy:'价格趋势对比',buy:'买入',sell:'卖出',missing:'数据暂未接入',region:'缅甸 · 各地区价格可能不同',diesel:'柴油',palm:'棕榈油',soy:'大豆油',sun:'葵花籽油',kyattha:'1 缅甸甲塔',volume:'成交量',sentiment:'市场情绪'},my:{rates:'ငွေလဲနှုန်းစာရင်း',international:'နိုင်ငံတကာရွှေ',local:'မြန်မာ့ရွှေ',purity:'ရွှေရည်အလိုက် ဈေးနှုန်း',compare:'နိုင်ငံတကာနှင့် ပြည်တွင်းရွှေ',coins:'ခရစ်ပတိုဈေးနှုန်း',fuel:'စက်သုံးဆီဈေး',edible:'စားသုံးဆီဈေး',trend:'ဈေးနှုန်းလမ်းကြောင်း',compareEnergy:'ဈေးနှုန်း နှိုင်းယှဉ်မှု',buy:'ဝယ်',sell:'ရောင်း',missing:'ဒေတာ မချိတ်ဆက်ရသေးပါ',region:'မြန်မာ · ဒေသအလိုက် ဈေးနှုန်းကွာနိုင်ပါသည်',diesel:'ဒီဇယ်',palm:'စားအုန်းဆီ',soy:'ပဲပုပ်ဆီ',sun:'နေကြာဆီ',kyattha:'၁ ကျပ်သား',volume:'အရောင်းအဝယ်ပမာဏ',sentiment:'ဈေးကွက် စိတ်ခံစားမှု'}};
 function renderCategoryCards(all,lang){
@@ -360,8 +423,10 @@ function renderDetails(){
  if(!detailRows.children.length){const p=document.createElement('p');p.textContent=c.noResults;detailRows.append(p)}
 }
 function paint(){
+ readMarketDisplaySnapshot();
+ const converting=active==='convert';if(!converting&&fxToolbar.parentNode!==detail){detail.insertBefore(fxTicker,categoryCards);detail.insertBefore(fxToolbar,search)}
  const focused=document.activeElement?.dataset?.mv2Focus,priorOwner=uid,detailScroll=detailRows.scrollTop;syncWatch();if(priorOwner!==uid){closeBasePicker();fxSearchOpen=false;search.value=''}if(!page.classList.contains('active')){closeFx();closeBasePicker();closeWatch();watchEditing=false}const lang=locale(),c={...COPY[lang],...EXTRA[lang]};for(const n of page.querySelectorAll('[data-mv2-text]'))n.textContent=c[n.dataset.mv2Text];
- const snap=marketSnapshot(),rates=snap.fx;delete page.dataset.mv273;const vc=V274_COPY[lang];nav.setAttribute('aria-label',vc.sections);for(const b of nav.children){const k=b.dataset.mv2Section,on=k===category;b.textContent=vc[k];b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}converter.textContent=active==='convert'?'←':'⇄';converter.setAttribute('aria-label',active==='convert'?vc.currency:vc.converter);converter.title=active==='convert'?vc.currency:vc.converter;converter.hidden=category!=='currency';if(active==='market'&&category==='currency'&&!selectedInstrument){if(converter.parentNode!==fxActions)fxActions.append(converter);}else if(converter.parentNode!==page)nav.after(converter);surface.setAttribute('aria-labelledby','mv2-tab-'+(category==='all'?'market':category));renderSnapshot(snap,lang);
+ const snap=marketSnapshot(),rates=snap.fx;delete page.dataset.mv273;const vc=V274_COPY[lang];nav.setAttribute('aria-label',vc.sections);for(const b of nav.children){const k=b.dataset.mv2Section,on=k===category;b.textContent=vc[k];b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}converter.textContent=active==='convert'?'←':'⇄';converter.setAttribute('aria-label',active==='convert'?vc.currency:vc.converter);converter.title=active==='convert'?vc.currency:vc.converter;converter.hidden=category!=='currency';if(category==='currency'&&!selectedInstrument){if(converter.parentNode!==fxActions)fxActions.append(converter);}else if(converter.parentNode!==page)nav.after(converter);surface.setAttribute('aria-labelledby','mv2-tab-'+(category==='all'?'market':category));renderSnapshot(snap,lang);
  const fmt=new Intl.NumberFormat(lang==='my'?'my':lang==='zh'?'zh-CN':'en',{maximumFractionDigits:6});
  for(const n of surface.querySelectorAll('[data-mv2-rate]')){const v=safeRate(rates,n.dataset.mv2Rate);n.textContent=v===null?'—':watchFmt(v,lang);n.title=v===null?c.unavailable:c.reference}
  for(const n of surface.querySelectorAll('[data-mv2-value]')){
@@ -370,7 +435,7 @@ function paint(){
  const status=surface.querySelector('[data-mv2-status="'+k+'"]');status.textContent=k==='currency'?c.reference:q?(q.stale?c.stale:c.fresh):k==='oil'?c.pending:c.unavailable;
  }
  page.dataset.marketDetail=selectedInstrument?'instrument':category==='all'?'overview':'category';const overview=category==='all';heading.hidden=true;grid.hidden=!overview;snapshot.hidden=!overview;note.hidden=!overview;pairs.hidden=!overview;watch.hidden=!overview;detail.hidden=overview;
- renderWatch();renderDetails();if(!selectedInstrument)detailRows.scrollTop=detailScroll;
+ renderWatch();renderDetails();fxConvertHead.hidden=!converting;fxSearchBtn.hidden=converting;fxBaseBtn.hidden=converting;if(converting){fxConvertHead.append(fxTicker,fxToolbar);fxTicker.hidden=false;fxToolbar.hidden=false;renderFxUpdate(lang)}if(!selectedInstrument)detailRows.scrollTop=detailScroll;
  if(focused&&uid===priorOwner&&active==='market'&&page.classList.contains('active')){const scope=dialog.open?dialog:surface;const target=[...scope.querySelectorAll('[data-mv2-focus]')].find(n=>n.dataset.mv2Focus===focused&&!n.disabled&&!n.closest('[hidden]'));target?.focus({preventScroll:true})}
 }
 const style=document.createElement('style');style.textContent=`
@@ -590,8 +655,89 @@ html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-m
 html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mv277-fx-active>.mv278-inline-search:not([hidden]){position:static!important;inset:auto!important;transform:none!important;width:calc(100% - 16px)!important;max-width:none!important;height:34px!important;min-height:34px!important;max-height:none!important;margin:6px 8px!important;border-radius:7px!important;background:var(--uv-raised)!important;color:var(--uv-text)!important;border:1px solid var(--uv-line)!important;box-shadow:none!important;font:400 12px/1.4 var(--mmh-notice-font,system-ui)!important}
 @media(pointer:coarse){html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] :is(.mmh-shared-currency-v3 input,.mv277-fx-active>.mv278-inline-search:not([hidden])){font-size:16px!important;min-height:38px!important}}
 `;
-document.head.append(style);head.after(nav,converter,surface);page.dataset.marketV2Mounted='yes';
+style.textContent+='\n#exchange[data-market-v2-mounted] .mv280-delta{display:block;font-size:10px;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}#exchange[data-market-v2-mounted] .mv280-delta[data-direction=up]{color:var(--uv-positive,#15803d)}#exchange[data-market-v2-mounted] .mv280-delta[data-direction=down]{color:var(--uv-negative,#dc2626)}#exchange[data-market-v2-mounted] tr[data-fx-quote-state=stale] td{opacity:.7}';style.textContent+=`
+html body #exchange#exchange[data-market-v2-mounted]>.mv280-convert-head{grid-row:2!important;grid-column:1/-1!important;display:grid;gap:8px;min-width:0}
+html body #exchange#exchange[data-market-v2-mounted]>.mv280-convert-head[hidden],html body #exchange#exchange[data-market-v2-mounted] .mv277-actions>[hidden],html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated[hidden]{display:none!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv280-convert-head .mv277-toolbar{border-bottom:1px solid var(--mv74-line);border-radius:12px}
+html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-heading{display:flex;flex-wrap:nowrap;align-items:baseline;justify-content:flex-start;gap:8px;min-width:0}
+html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-heading h2{flex:none;white-space:nowrap}
+html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated{color:var(--mv74-muted);color:color-mix(in srgb,var(--mv74-text) 72%,var(--mv74-muted));font-size:clamp(11px,2.8vw,13px);font-weight:400;line-height:1.35;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated[data-stale=true]{color:var(--mv74-gold)}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board :is(th,td){background:transparent!important;box-shadow:none!important;color:var(--uv-text,var(--mv74-text));font-variant-numeric:tabular-nums}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board thead th,html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name small{color:var(--uv-muted,var(--mv74-muted))!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name strong{color:var(--uv-text,var(--mv74-text))!important;font-weight:600!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board th:first-child{width:44%}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board tbody tr:hover{background:var(--uv-raised,var(--mv74-raised))!important}
+@media(max-width:480px){html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-heading{gap:6px}html body #exchange#exchange[data-market-v2-mounted] .mv280-fx-updated{font-size:11px}html body #exchange#exchange[data-market-v2-mounted][data-market-view=market] .mv277-toolbar:has(.mv280-fx-updated:not([hidden])){flex-wrap:wrap}html body #exchange#exchange[data-market-v2-mounted][data-market-view=market] .mv277-toolbar:has(.mv280-fx-updated:not([hidden])) .mv280-fx-heading{flex:1 1 100%}html body #exchange#exchange[data-market-v2-mounted][data-market-view=market] .mv277-toolbar:has(.mv280-fx-updated:not([hidden])) .mv277-actions{margin-inline-start:auto}}
+`;
+/* Exchange-only V2 refinement. Overview and other category styles stay unchanged. */
+style.textContent+=`
+/* Exchange history dialog is a sibling of the FX board, so use shared V2 theme tokens directly. */
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog{width:min(580px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:min(85vh,680px);max-height:min(85dvh,680px);margin:auto;padding:14px!important;border-radius:12px!important;overscroll-behavior:contain;overflow:auto;background:var(--uv-card,var(--mv74-card))!important;border-color:var(--uv-line,var(--mv74-line))!important;color:var(--uv-text,var(--mv74-text))}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog header{display:grid!important;grid-template-columns:minmax(0,1fr) 34px;align-items:center!important;gap:8px!important;border-color:var(--uv-line,var(--mv74-line))!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog h2{min-width:0;overflow-wrap:anywhere;font-size:14px!important;font-weight:600!important;line-height:1.4;text-align:start!important;color:var(--uv-text,var(--mv74-text))}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog header button{background:var(--uv-raised,var(--mv74-raised))!important;border-color:var(--uv-line,var(--mv74-line))!important;color:var(--uv-text,var(--mv74-text))!important;line-height:1!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog>p{margin:10px 0!important;font-size:12px!important;line-height:1.4;text-align:start;color:var(--uv-muted,var(--mv74-muted))}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-empty-chart{min-height:96px;box-sizing:border-box;border-radius:8px!important;background:var(--uv-raised,var(--mv74-raised));border-color:var(--uv-line,var(--mv74-line));font-size:12px;line-height:1.5;color:var(--uv-muted,var(--mv74-muted));overflow-wrap:anywhere}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog table{table-layout:fixed;width:100%;margin-top:10px;font-variant-numeric:tabular-nums}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog :is(th,td){overflow-wrap:anywhere;border-color:var(--uv-line,var(--mv74-line));font-size:11px;line-height:1.4}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog thead th{font-weight:600;color:var(--uv-muted,var(--mv74-muted))}
+@media(max-width:480px){html body #exchange#exchange[data-market-v2-mounted] .mv275-history-dialog{padding:10px!important}}
+
+html body #exchange#exchange[data-market-v2-mounted] .mv277-fx-active{--mv74-card:var(--uv-card);--mv74-raised:var(--uv-raised);--mv74-line:var(--uv-line);--mv74-text:var(--uv-text);--mv74-muted:var(--uv-muted);--mv74-gold:var(--uv-accent,#d9b56f)}
+html body #exchange#exchange[data-market-v2-mounted] .mv280-convert-head{--mv74-card:var(--uv-card);--mv74-raised:var(--uv-raised);--mv74-line:var(--uv-line);--mv74-text:var(--uv-text);--mv74-muted:var(--uv-muted);--mv74-gold:var(--uv-accent,#d9b56f)}
+html body #exchange#exchange[data-market-v2-mounted] .mv277-fx-active>.mv275-ticker,html body #exchange#exchange[data-market-v2-mounted] .mv280-convert-head>.mv275-ticker{border-radius:10px!important;background:var(--mv74-card)!important;color:var(--mv74-muted)!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv277-toolbar{min-height:42px;box-sizing:border-box;padding:7px 10px!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv277-fx-active>.mv275-board-host{background:var(--mv74-card)!important;border-color:var(--mv74-line)!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board tbody tr:last-child :is(th,td){border-bottom:0!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board thead th{background:var(--mv74-raised)!important;font-weight:600!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name strong{display:block;font-size:12px!important;line-height:1.35}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name small{font-size:10px!important;line-height:1.4}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board td{font-weight:500!important;line-height:1.4}
+/* Allow long localized currency names and exact quote/delta digits to wrap inside narrow cells. */
+html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board td{min-width:0;overflow-wrap:anywhere;word-break:normal}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board .mv280-delta{white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.4}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board th:nth-child(2),html body #exchange#exchange[data-market-v2-mounted] .mv275-board th:nth-child(3){width:18%}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board th:nth-child(4){width:20%}
+
+html body #exchange#exchange[data-market-v2-mounted] .mv275-trend{display:inline-grid!important;place-items:center!important;box-shadow:none!important;background:transparent!important}
+html body #exchange#exchange[data-market-v2-mounted] .mv275-board-host>.mv2-note{font-size:11px!important;line-height:1.4;color:var(--mv74-muted)!important;border-top:1px solid var(--mv74-line);padding:8px 10px!important}
+@media(max-width:480px){html body #exchange#exchange[data-market-v2-mounted] .mv275-board :is(th,td){padding:9px 3px!important}html body #exchange#exchange[data-market-v2-mounted] .mv275-fx-name{gap:3px!important}html body #exchange#exchange[data-market-v2-mounted] .mv275-flag{font-size:15px!important}html body #exchange#exchange[data-market-v2-mounted] .mv275-trend{width:24px!important;height:26px!important;min-width:24px!important}}
+
+/* Personal Market Converter only: shared theme and compact aligned controls. */
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes]{--fx-bg:var(--uv-card,var(--mv74-card));--fx-raised:var(--uv-raised,var(--mv74-raised));--fx-text:var(--uv-text,var(--mv74-text));--fx-muted:var(--uv-muted,var(--mv74-muted));--fx-line:var(--uv-line,var(--mv74-line));--fx-accent:var(--uv-accent,var(--mv74-gold))}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-grid{gap:10px;align-items:start}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-heading{display:flex!important;align-items:center!important;gap:8px!important;margin:0 0 10px!important}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-heading h2{min-width:0;overflow-wrap:anywhere;font-size:14px!important;font-weight:600!important;line-height:1.4}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-heading button{flex:none;max-width:55%;white-space:normal;overflow-wrap:anywhere}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-fields{align-items:end;gap:6px}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-fields label{min-width:0}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-label{font-size:12px!important;font-weight:500!important;line-height:1.4;margin-bottom:5px!important}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-swap{display:grid!important;place-items:center!important;width:40px!important;min-width:40px!important;height:38px!important;padding:0!important;font-size:18px!important}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-amount{margin-top:10px}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-result{margin-top:10px;padding:12px!important;text-align:center;min-width:0}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-value{font-size:clamp(20px,3vw,28px)!important;line-height:1.4;text-align:center}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-note{line-height:1.4;text-align:center}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-dialog-head{display:grid!important;grid-template-columns:minmax(0,1fr) 34px;align-items:center!important}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-dialog-head h2{min-width:0;overflow-wrap:anywhere;font-size:14px!important}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-dialog-body{overscroll-behavior:contain;min-height:0}
+/* Saved-rate rows and actions follow the compact V2 ledger style. */
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-list{margin-top:4px;max-height:min(380px,55dvh);scrollbar-width:thin;scrollbar-color:var(--fx-line) transparent}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-item{padding:9px 0!important;gap:6px;align-items:center}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-item-main strong{display:block;font-weight:600!important;line-height:1.4}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-rate{font-size:13px!important;font-weight:600!important;line-height:1.4;overflow-wrap:anywhere}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-item-main .fxv2-muted{font-size:11px!important;line-height:1.4;margin-top:3px}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-item-actions{gap:4px;align-items:center}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-item-actions button{display:grid!important;place-items:center!important;flex:none;width:36px!important;min-width:36px!important;height:38px!important;min-height:38px!important;padding:0!important;font-size:17px!important;line-height:1!important}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-accounting-note{font-size:11px!important;line-height:1.5;overflow-wrap:anywhere}
+html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-list>p.fxv2-muted{margin:6px 0!important;padding:12px 8px;text-align:center;background:var(--fx-raised);border:1px solid var(--fx-line);border-radius:8px}
+@media(pointer:coarse){html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-item-actions button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}}
+
+@media(max-width:480px){html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] .fxv2-panel{padding:10px!important}html body #exchange#exchange#exchange[data-market-v2-mounted][data-market-view=convert] .fxv2[data-unified-accounting=yes] :is([data-v2-amount],[data-v2-rate]){font-size:16px!important}}
+`;document.head.append(style);head.after(nav,fxConvertHead,converter,surface);page.dataset.marketV2Mounted='yes';
 for(const event of ['mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:asia-rates-updated','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','languagechange'])window.addEventListener(event,paint);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)readMarketDisplaySnapshot()});
 window.addEventListener('mmhvault-language-change',paint);window.addEventListener('mmhvault:config-owner-changed',()=>{closeFx();closeBasePicker()});
 window.addEventListener('storage',e=>{if(e.key===null||e.key===watchKey(watchOwner())||e.key===fxBaseKey(watchOwner())||e.key==='mmhvault_settings_display_v2_'+watchOwner())paint()});
 new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});

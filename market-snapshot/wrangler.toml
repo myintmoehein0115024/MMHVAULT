@@ -1,0 +1,25 @@
+# Candidate only — intentionally disabled. Do not deploy or enable without approval.
+name = "mmhvault-personal-market-snapshot"
+main = "market-worker.mjs"
+compatibility_date = "2026-11-29"
+workers_dev = false
+preview_urls = false
+
+[vars]
+MARKET_PUBLICATION_ALLOWED = "false"
+MARKET_SCHEDULE_ENABLED = "false"
+MARKET_QUOTA_VERIFIED = "false"
+MARKET_PROBE_ONCE = "false"
+MARKET_PROBE_DIAGNOSTIC_ONCE = "false"
+MARKET_PROBE_REPAIR_ONCE = "false"
+
+[[durable_objects.bindings]]
+name = "MARKET_SNAPSHOT"
+class_name = "MarketSnapshot"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MarketSnapshot"]
+
+# No cron, route, secret value, or existing service binding is configured.
+# Activation requires separately approved currency-only configuration.
