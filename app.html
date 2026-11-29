@@ -14383,23 +14383,27 @@ initTheme();
 loadCachedGoldSpotV1();
 $("txDate").value=today();$("invDate").value=today();$("month").value=today().slice(0,7);$("txGroup").value="Income";$("invAsset").onchange=updateInvestFields;$("invSymbol").onchange=updateInvestFields;$("invAmount").oninput=updateInvestCalc;$("invBuy").oninput=updateInvestCalc;$("invMarket").oninput=updateInvestCalc;updateInvestFields();
 fetchCryptoPrices();fetchGoldPrice();
-let mmhvaultMarketPollV322=null,mmhvaultMarketLastRunV1522=Date.now();
-const mmhvaultMarketPageActiveV1522=()=>document.getElementById('dashboard')?.classList.contains('active') || document.getElementById('invest')?.classList.contains('active');
+let mmhvaultMarketPollV322=null,mmhvaultMarketLastRunV1522=Date.now(),mmhvaultGoldLastRunV296=mmhvaultMarketLastRunV1522;
+const mmhvaultLegacyMarketActiveV296=()=>document.getElementById('dashboard')?.classList.contains('active') || document.getElementById('invest')?.classList.contains('active');
+const mmhvaultMarketPageActiveV1522=()=>mmhvaultLegacyMarketActiveV296() || document.getElementById('exchange')?.classList.contains('active');
 function stopMarketPollingV1522(){if(mmhvaultMarketPollV322){clearTimeout(mmhvaultMarketPollV322);mmhvaultMarketPollV322=null;}}
 function runMarketPollV1522(){
   if(document.visibilityState==='hidden'||!mmhvaultMarketPageActiveV1522()){stopMarketPollingV1522();return;}
-  mmhvaultMarketLastRunV1522=Date.now();fetchCryptoPrices();fetchGoldPrice();scheduleMarketPollingV1522(60000);
+  const now=Date.now();
+  if(now-mmhvaultMarketLastRunV1522>=60000){mmhvaultMarketLastRunV1522=now;fetchCryptoPrices();}
+  if(mmhvaultLegacyMarketActiveV296()&&now-mmhvaultGoldLastRunV296>=55000){mmhvaultGoldLastRunV296=now;fetchGoldPrice();}
+  scheduleMarketPollingV1522();
 }
-function scheduleMarketPollingV1522(delay=60000){
+function scheduleMarketPollingV1522(){
   stopMarketPollingV1522();
   if(document.visibilityState==='hidden'||!mmhvaultMarketPageActiveV1522())return;
-  mmhvaultMarketPollV322=setTimeout(()=>{mmhvaultMarketPollV322=null;runMarketPollV1522();},Math.max(250,delay));
+  const now=Date.now(),cryptoDelay=60000-(now-mmhvaultMarketLastRunV1522),goldDelay=mmhvaultLegacyMarketActiveV296()?60000-(now-mmhvaultGoldLastRunV296):Infinity;
+  mmhvaultMarketPollV322=setTimeout(()=>{mmhvaultMarketPollV322=null;runMarketPollV1522();},Math.max(250,Math.min(cryptoDelay,goldDelay)));
 }
 function resumeMarketPollingV1522(refreshIfStale=false){
   if(document.visibilityState==='hidden'||!mmhvaultMarketPageActiveV1522()){stopMarketPollingV1522();return;}
-  const age=Date.now()-mmhvaultMarketLastRunV1522;
-  if(refreshIfStale&&age>=55000){runMarketPollV1522();return;}
-  scheduleMarketPollingV1522(Math.max(1000,60000-age));
+  if(refreshIfStale){runMarketPollV1522();return;}
+  scheduleMarketPollingV1522();
 }
 resumeMarketPollingV1522(false);
 window.addEventListener('mmhvault:page-visible',()=>resumeMarketPollingV1522(true),{passive:true});
@@ -15884,7 +15888,13 @@ await loadAll();
 window.refreshInvestmentReceiptFlagsV3304?.();
 }
 let marketCryptoTickerV294=null;
+let marketCryptoBusyV296=false,marketCryptoRetryAtV296=0;
 async function fetchCryptoPrices(){
+  if(marketCryptoBusyV296||Date.now()<marketCryptoRetryAtV296)return;
+  marketCryptoBusyV296=true;
+  const markUnavailable=()=>{cryptoQuoteStatusV1.available=false;marketStatus.textContent="Feed unavailable · retrying automatically";renderCryptoPrices();try{window.dispatchEvent(new CustomEvent('mmhvault:market-updated'));}catch(_e){}};
+  const limited=r=>{if(r.status!==429&&r.status!==418)return false;const raw=r.headers?.get?.('Retry-After'),seconds=Number(raw),date=Date.parse(raw||''),minimum=r.status===418?300000:60000;const delay=raw&&Number.isFinite(seconds)&&seconds>=0?seconds*1000:Number.isFinite(date)?date-Date.now():minimum;marketCryptoRetryAtV296=Date.now()+Math.max(minimum,delay);markUnavailable();return true;};
+  try{
   const symbolMap={BTC:"BTCUSDT",ETH:"ETHUSDT",SOL:"SOLUSDT",BNB:"BNBUSDT",XRP:"XRPUSDT",DOGE:"DOGEUSDT",ADA:"ADAUSDT",TRX:"TRXUSDT"};
   const applyRows=(rows,label)=>{
     const bySymbol=Object.fromEntries((rows||[]).map(x=>[String(x.symbol||""),x]));
@@ -15912,6 +15922,7 @@ async function fetchCryptoPrices(){
     for(const url of binanceBases){
       try{
         const r=await fetch(url,{cache:"no-store"});
+        if(limited(r))return;
         if(!r.ok)throw new Error("HTTP "+r.status);
         const rows=await r.json();
         if(!Array.isArray(rows)||!rows.length)throw new Error("Empty market data");
@@ -15925,6 +15936,7 @@ async function fetchCryptoPrices(){
     try{
       const ids="bitcoin,ethereum,solana,binancecoin,ripple,dogecoin,cardano,tron";
       const r=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`,{cache:"no-store"});
+      if(limited(r))return;
       if(!r.ok)throw new Error("HTTP "+r.status);
       const d=await r.json();
       const map={BTC:d.bitcoin,ETH:d.ethereum,SOL:d.solana,BNB:d.binancecoin,XRP:d.ripple,DOGE:d.dogecoin,ADA:d.cardano,TRX:d.tron};
@@ -15937,11 +15949,10 @@ async function fetchCryptoPrices(){
       if(document.getElementById("invest")?.classList.contains("active"))renderInvest();
       try{window.dispatchEvent(new CustomEvent('mmhvault:market-updated'));}catch(_e){}
     }catch(e2){
-      cryptoQuoteStatusV1.available=false;
-      marketStatus.textContent="Feed unavailable · retrying automatically";
-      renderCryptoPrices();
+      markUnavailable();
     }
   }
+  }finally{marketCryptoBusyV296=false;}
 }
 function renderCryptoPrices(){
   const symbols=["BTC","ETH","SOL","BNB"];
