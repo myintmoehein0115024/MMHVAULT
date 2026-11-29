@@ -66,3 +66,26 @@ for(const [reason,request] of [
 }
 assert.equal([...failing.entries.values()][0].reason,'unknown');
 console.log('PASS: allowlisted failure classification, no raw upstream data');
+
+const diagnosticEnv={...probeEnv,MARKET_PROBE_ONCE:'false',MARKET_PROBE_DIAGNOSTIC_ONCE:'true'};
+assert.equal(isolatedProbeEnabled(diagnosticEnv),true);
+assert.equal(marketEnabled(diagnosticEnv),false);
+assert.equal(isolatedProbeEnabled({...diagnosticEnv,MARKET_PROBE_ONCE:'true'}),false);
+assert.equal(isolatedProbeEnabled({...diagnosticEnv,MARKET_PROBE_DIAGNOSTIC_ONCE:'false'}),false);
+for(const key of ['MARKET_PUBLICATION_ALLOWED','MARKET_SCHEDULE_ENABLED'])assert.equal(isolatedProbeEnabled({...diagnosticEnv,[key]:'true'}),false);
+assert.equal(isolatedProbeEnabled({...diagnosticEnv,MARKET_QUOTA_VERIFIED:'false'}),false);
+let diagnosticCalls=0;
+const diagnostic=(store)=>probeCurrencyOnce({store,now,diagnostic:true,fetchMarket:async()=>{diagnosticCalls++;return testPayload}});
+assert.equal((await diagnostic(probeStore())).status,'already-attempted');
+assert.equal((await diagnostic(store)).status,'already-attempted');
+assert.equal(diagnosticCalls,0);
+const original=JSON.stringify([...failing.entries.values()][0]);
+const diagnosticResults=await Promise.all(Array.from({length:30},()=>diagnostic(failing)));
+assert.equal(diagnosticCalls,1);
+assert.equal(diagnosticResults.filter(x=>x.status==='validated').length,1);
+assert.equal(diagnosticResults.filter(x=>x.status==='already-attempted').length,29);
+assert.equal(JSON.stringify(failing.entries.get('isolated-probe-v280-once')),original);
+assert.equal(failing.entries.size,2);
+assert.equal((await diagnostic(failing)).status,'already-attempted');
+assert.equal(diagnosticCalls,1);
+console.log('PASS: separate diagnostic claim requires failed original, mutually exclusive gates, one additional attempt only');
