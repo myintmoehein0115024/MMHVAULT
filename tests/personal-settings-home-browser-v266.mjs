@@ -295,7 +295,7 @@ try{
    assert.equal(await nav.locator('[aria-selected=true]').count(),1);
    assert.equal(await root.getAttribute('data-market-view'),'market');
    assert.equal(await root.locator('.exchange-converter-panel').isVisible(),false);
-   assert.equal(await root.getAttribute('data-gold-workspace'),kind==='gold'?'yes':'no');
+   assert.equal(await root.getAttribute('data-gold-workspace'),kind==='gold'?'yes':'no');assert.equal(await root.getAttribute('data-crypto-workspace'),kind==='crypto'?'yes':'no');assert.equal(await panel.locator('.mv288-crypto-toolbar').isVisible(),kind==='crypto');
    assert.equal(await panel.locator('.mv283-gold-toolbar').isVisible(),kind==='gold');assert.equal(await panel.locator('.mv284-gold-ticker').count(),0);
    if(kind==='currency'){
     const board=panel.locator('.mv275-board'),ticker=panel.locator('.mv275-ticker'),dialog=panel.locator('.mv275-history-dialog');
@@ -346,6 +346,11 @@ try{
     const original=await panel.locator('.mv283-gold-toolbar').boundingBox();await panel.locator('.mv284-gold-convert').click();const converted=root.locator('.mv280-convert-head>.mv283-gold-toolbar');assert.ok(await converted.isVisible());const next=await converted.boundingBox();assert.ok(Math.abs(original.x-next.x)<=2&&Math.abs(original.width-next.width)<=2,JSON.stringify({width,light,lang,original,next}));assert.ok(await converted.locator('.mv285-gold-home').isVisible());assert.ok(await converted.locator('.mv285-gold-return').isVisible());const calc=root.locator('.mv286-gold-calc');assert.ok(await calc.isVisible());const cb=await calc.boundingBox();assert.ok(Math.abs(cb.x-next.x)<=2&&Math.abs(cb.width-next.width)<=2);assert.ok(await calc.evaluate(e=>e.scrollWidth<=e.clientWidth+2));await converted.locator('.mv285-gold-return').click();assert.equal(await root.getAttribute('data-gold-converting'),'no');
     assert.deepEqual(await cards.locator('.mv2-value').allTextContents().then(v=>v.slice(1)),['—','—','—']);
    }
+   if(kind==='crypto'){
+    const layout=await root.evaluate(e=>{const nav=e.querySelector('.mv2-nav'),head=e.querySelector('.mv288-crypto-toolbar'),cards=e.querySelector('.mv274-category-cards'),a=nav.getBoundingClientRect(),b=head.getBoundingClientRect(),d=cards.getBoundingClientRect(),probe=document.createElement('div');probe.style.backgroundColor='var(--uv-card)';e.append(probe);const card=getComputedStyle(probe).backgroundColor;probe.style.backgroundColor='var(--uv-bg)';const canvas=getComputedStyle(probe).backgroundColor;probe.remove();return {fits:Math.abs(a.left-b.left)<=2&&Math.abs(a.right-b.right)<=2&&Math.abs(b.left-d.left)<=2&&Math.abs(b.right-d.right)<=2,theme:getComputedStyle(head).backgroundColor===card&&getComputedStyle(e).backgroundColor===canvas&&getComputedStyle(cards.firstElementChild).backgroundColor===card,icons:[...cards.querySelectorAll('.mv288-coin-icon')].every(n=>n.getBoundingClientRect().width>=28),noOverflow:cards.scrollWidth<=cards.clientWidth+2}});
+    assert.ok(layout.fits&&layout.theme&&layout.icons&&layout.noOverflow,JSON.stringify({width,light,lang,layout}));assert.equal(await cards.locator('.mv288-coin-icon').count(),4);
+    await cards.locator('button').first().click();assert.equal(await root.getAttribute('data-market-detail'),'instrument');assert.ok(await panel.locator('.mv288-crypto-toolbar .mv2-back').isVisible());assert.equal(await panel.locator('.mv2-history svg').count(),0);await panel.locator('.mv288-crypto-toolbar .mv2-back').click();assert.equal(await root.getAttribute('data-market-detail'),'category');
+   }
    if(kind==='all')assert.equal(await panel.locator('.mv274-snapshot-row').count(),5);
    if(kind==='oil'){assert.equal(await panel.locator('.mv274-energy-group').count(),2);assert.deepEqual(await cards.locator('.mv2-value').allTextContents(),Array(6).fill('—'))}
   }
@@ -367,6 +372,13 @@ try{
   await nav.locator('[data-mv2-section=all]').click();assert.equal(await root.getAttribute('data-gold-workspace'),'no');assert.equal(await panel.locator('.mv283-gold-toolbar').isVisible(),false);
   mountedCases++;
  }
+ // Crypto reference layout: synthetic quotes only, verified source units and no invented zero.
+ await page.setViewportSize({width:390,height:800});
+ await page.evaluate(()=>{document.documentElement.lang='en';localStorage.setItem('mmhvault_language_v3363','en');window.livePrices={BTC:{price:100,change:2.5},ETH:{price:20,change:-1.25},BNB:{price:3,change:0}};window.cryptoQuoteStatusV1={source:'Live · Binance public feed',updatedAt:Date.now()-1000,available:true};dispatchEvent(new Event('mmhvault:market-updated'))});
+ const cryptoRoot=page.locator('#exchange');await cryptoRoot.locator('[data-mv2-section=crypto]').click();const cryptoCards=cryptoRoot.locator('.mv274-category-cards');assert.match(await cryptoCards.locator('button').nth(0).locator('.mv2-value').textContent(),/100 USDT/);assert.equal(await cryptoCards.locator('button').nth(0).locator('.mv288-coin-change').textContent(),'+2.50% · 24h');assert.equal(await cryptoCards.locator('button').nth(1).locator('.mv288-coin-change').textContent(),'-1.25% · 24h');assert.equal(await cryptoCards.locator('button').nth(2).locator('.mv288-coin-change').count(),0);assert.equal(await cryptoCards.locator('button').nth(3).locator('.mv2-value').textContent(),'—');
+ const cryptoSearch=cryptoRoot.locator('.mv2-detail .mv2-search');assert.equal(await cryptoSearch.count(),1);await cryptoSearch.fill('ETH');assert.equal(await cryptoRoot.locator('.mv2-detail-rows [data-instrument-id]').count(),1);await cryptoRoot.locator('[data-instrument-id="crypto:ETH"]').click();assert.match(await cryptoRoot.locator('.mv2-quote-price').textContent(),/20 USDT/);await cryptoRoot.locator('.mv288-crypto-toolbar .mv2-back').click();await cryptoSearch.fill('');
+ await page.evaluate(()=>{window.cryptoQuoteStatusV1={source:'Fallback feed',updatedAt:Date.now()-1000,available:true};dispatchEvent(new Event('mmhvault:market-updated'))});assert.match(await cryptoCards.locator('button').nth(0).locator('.mv2-value').textContent(),/100 USD/);
+ await page.evaluate(()=>{delete window.livePrices;delete window.cryptoQuoteStatusV1;dispatchEvent(new Event('mmhvault:market-updated'))});assert.equal(await cryptoCards.locator('button').nth(0).locator('.mv2-value').textContent(),'—');console.log('PASS: V2.0.87 Crypto isolated V2 frame, responsive cards, detail and search, synthetic native quote units and signed changes, missing quote guard');
  // Gold selection: owner-scoped display preference, verified cache only, no production data.
  await page.setViewportSize({width:390,height:800});
  await page.evaluate(()=>{document.documentElement.lang='en';localStorage.setItem('mmhvault_language_v3363','en');localStorage.removeItem('mmhvault_market_gold_display_v284_fixture-market-a');localStorage.removeItem('mmhvault_market_gold_display_v284_fixture-market-b');currentSessionUser={id:'fixture-market-a'};dispatchEvent(new Event('mmhvault:config-owner-changed'))});
