@@ -9,6 +9,8 @@ preview_urls = false
 MARKET_PUBLICATION_ALLOWED = "false"
 MARKET_SCHEDULE_ENABLED = "false"
 MARKET_QUOTA_VERIFIED = "false"
+MARKET_PROBE_ONCE = "false"
+MARKET_PROBE_DIAGNOSTIC_ONCE = "false"
 
 [[durable_objects.bindings]]
 name = "MARKET_SNAPSHOT"
