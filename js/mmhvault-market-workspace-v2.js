@@ -669,6 +669,15 @@ html body #exchange#exchange[data-market-v2-mounted][data-exchange-workspace=yes
 html body #exchange#exchange[data-market-v2-mounted][data-exchange-workspace=yes] .mv275-fx-name small{font-size:12px!important;line-height:1.4;margin-top:2px}
 @media(max-width:480px){html body #exchange#exchange[data-market-v2-mounted][data-exchange-workspace=yes] .mv275-fx-name{gap:4px!important}html body #exchange#exchange[data-market-v2-mounted][data-exchange-workspace=yes] .mv275-fx-name .mv275-flag{width:26px;height:30px;border-radius:8px;font-size:16px!important}html body #exchange#exchange[data-market-v2-mounted][data-exchange-workspace=yes] .mv275-fx-name strong{font-size:11px!important}html body #exchange#exchange[data-market-v2-mounted][data-exchange-workspace=yes] .mv275-fx-name small{font-size:10px!important}html body #exchange#exchange[data-market-v2-mounted][data-exchange-workspace=yes] .mv275-board tbody th{padding-block:8px!important}}
 `;
+style.textContent+=`
+/* Keep the shared picker behavior/order; only refine Exchange row surfaces. */
+html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mmh-shared-currency-v3 .ap-currency-list-v2{gap:0!important;border-radius:9px;background:var(--uv-card)!important}
+html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mmh-shared-currency-v3 button[data-ap-currency]{padding:8px!important;min-height:43px!important;border-radius:0!important;border:0!important;border-bottom:1px solid var(--uv-line)!important;background:transparent!important}
+html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mmh-shared-currency-v3 button[data-ap-currency]:last-child{border-bottom:0!important}
+html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mmh-shared-currency-v3 button[data-ap-currency]:not([data-ap-currency=GLOBAL])>span:first-child{display:inline-flex!important;align-items:center;justify-content:flex-start;min-height:30px;padding:4px 7px;border-radius:8px;background:var(--uv-raised);font-weight:600!important;white-space:nowrap}
+html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mmh-shared-currency-v3 button[data-ap-currency]>span:last-child{line-height:1.4;overflow-wrap:anywhere}
+html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mmh-shared-currency-v3 button[data-ap-currency][aria-pressed=true]{background:var(--uv-raised)!important;color:var(--uv-accent)!important}
+`;
 document.head.append(style);head.after(nav,fxConvertHead,converter,savedRates,surface);page.dataset.marketV2Mounted='yes';
 for(const event of ['mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:asia-rates-updated','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','languagechange'])window.addEventListener(event,paint);
 window.addEventListener('mmhvault-language-change',paint);window.addEventListener('mmhvault:config-owner-changed',()=>{closeFx();closeBasePicker()});
