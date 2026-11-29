@@ -275,6 +275,41 @@ let fxDialogCode=null,fxOrigin=null,fxTickerKey='';
 // Read-only normalized market snapshot. No live reader enabled until data rights,
 // free entitlement, shared cache and secure endpoint are verified.
 let marketDisplaySnapshot=null;
+// Disabled until isolated service and exact activation approval.
+// Only a reviewed fixed HTTPS endpoint may be configured; no credentials or user input.
+const MARKET_SNAPSHOT_URL=null;
+let marketReadInFlight=null,marketReadAttempt=0;
+function validateMarketDisplaySnapshot(value,now=Date.now()){
+ if(value?.version!==1||value.base!=='MMK'||typeof value.stale!=='boolean'||!value.quotes||typeof value.quotes!=='object'||Array.isArray(value.quotes))return null;
+ const fetched=Date.parse(value.fetchedAt),asOf=Date.parse(value.asOf);
+ if(!Number.isFinite(fetched)||!Number.isFinite(asOf)||fetched>now+300000||asOf>fetched+300000||Object.keys(value.quotes).length>300)return null;
+ const result={version:1,base:'MMK',asOf:new Date(asOf).toISOString(),fetchedAt:new Date(fetched).toISOString(),stale:value.stale,quotes:Object.create(null)};
+ for(const code of Object.keys(value.quotes)){
+  if(code==='MMK'||!/^[A-Z]{3}$/.test(code))continue;
+  const q=fxSnapshotRow(value,'MMK',code,now);if(q)result.quotes[code]=q;
+ }
+ return Object.keys(result.quotes).length?result:null;
+}
+function readMarketDisplaySnapshot(){
+ if(!MARKET_SNAPSHOT_URL||active!=='market'||category!=='currency'||!page.classList.contains('active')||document.hidden)return;
+ if(marketReadInFlight)return marketReadInFlight;
+ const now=Date.now();if(marketReadAttempt&&now-marketReadAttempt<300000)return;
+ marketReadAttempt=now;
+ marketReadInFlight=(async()=>{
+  try{
+   const response=await fetch(MARKET_SNAPSHOT_URL,{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)});
+   if(!response.ok||(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')return;
+   const body=await response.text();if(body.length>262144)return;
+   const next=validateMarketDisplaySnapshot(JSON.parse(body));
+   if(!next||marketDisplaySnapshot&&Date.parse(next.asOf)<Date.parse(marketDisplaySnapshot.asOf))return;
+   marketDisplaySnapshot=next;
+   if(active==='market'&&category==='currency'&&page.classList.contains('active'))paint();
+  }catch(_){/* Keep last verified snapshot; never substitute accounting rates. */}
+  finally{marketReadInFlight=null}
+ })();
+ return marketReadInFlight;
+}
+
 const FX_SNAPSHOT_COPY={en:{source:'Market data',updated:'Updated',stale:'Last available · stale',direct:'MMK per unit · source buy / sell',missing:'Direct quote unavailable for this base',buy:'Buy',sell:'Sell'},zh:{source:'市场行情',updated:'更新时间',stale:'上次行情 · 已过期',direct:'每单位外币对应缅元 · 来源买入 / 卖出价',missing:'当前基准币种暂无直接报价',buy:'买入',sell:'卖出'},my:{source:'ဈေးကွက်ဒေတာ',updated:'အပ်ဒိတ်',stale:'နောက်ဆုံးဒေတာ · သက်တမ်းလွန်',direct:'ငွေကြေးတစ်ယူနစ်လျှင် MMK · ဝယ် / ရောင်း',missing:'ဤအခြေခံငွေကြေးအတွက် တိုက်ရိုက်ဈေးနှုန်း မရှိပါ',buy:'ဝယ်',sell:'ရောင်း'}};
 function fxSnapshotRow(snapshot,base,code,now=Date.now()){
  if(snapshot?.version!==1||snapshot.base!=='MMK'||base!=='MMK'||!/^[A-Z]{3}$/.test(code)||!Object.hasOwn(snapshot.quotes||{},code))return null;
@@ -381,6 +416,7 @@ function renderDetails(){
  if(!detailRows.children.length){const p=document.createElement('p');p.textContent=c.noResults;detailRows.append(p)}
 }
 function paint(){
+ readMarketDisplaySnapshot();
  const focused=document.activeElement?.dataset?.mv2Focus,priorOwner=uid,detailScroll=detailRows.scrollTop;syncWatch();if(priorOwner!==uid){closeBasePicker();fxSearchOpen=false;search.value=''}if(!page.classList.contains('active')){closeFx();closeBasePicker();closeWatch();watchEditing=false}const lang=locale(),c={...COPY[lang],...EXTRA[lang]};for(const n of page.querySelectorAll('[data-mv2-text]'))n.textContent=c[n.dataset.mv2Text];
  const snap=marketSnapshot(),rates=snap.fx;delete page.dataset.mv273;const vc=V274_COPY[lang];nav.setAttribute('aria-label',vc.sections);for(const b of nav.children){const k=b.dataset.mv2Section,on=k===category;b.textContent=vc[k];b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}converter.textContent=active==='convert'?'←':'⇄';converter.setAttribute('aria-label',active==='convert'?vc.currency:vc.converter);converter.title=active==='convert'?vc.currency:vc.converter;converter.hidden=category!=='currency';if(active==='market'&&category==='currency'&&!selectedInstrument){if(converter.parentNode!==fxActions)fxActions.append(converter);}else if(converter.parentNode!==page)nav.after(converter);surface.setAttribute('aria-labelledby','mv2-tab-'+(category==='all'?'market':category));renderSnapshot(snap,lang);
  const fmt=new Intl.NumberFormat(lang==='my'?'my':lang==='zh'?'zh-CN':'en',{maximumFractionDigits:6});
@@ -613,6 +649,7 @@ html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-m
 `;
 style.textContent+='\n#exchange[data-market-v2-mounted] .mv280-delta{display:block;font-size:10px;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}#exchange[data-market-v2-mounted] .mv280-delta[data-direction=up]{color:var(--uv-positive,#15803d)}#exchange[data-market-v2-mounted] .mv280-delta[data-direction=down]{color:var(--uv-negative,#dc2626)}#exchange[data-market-v2-mounted] tr[data-fx-quote-state=stale] td{opacity:.7}';document.head.append(style);head.after(nav,converter,surface);page.dataset.marketV2Mounted='yes';
 for(const event of ['mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:asia-rates-updated','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','languagechange'])window.addEventListener(event,paint);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)readMarketDisplaySnapshot()});
 window.addEventListener('mmhvault-language-change',paint);window.addEventListener('mmhvault:config-owner-changed',()=>{closeFx();closeBasePicker()});
 window.addEventListener('storage',e=>{if(e.key===null||e.key===watchKey(watchOwner())||e.key===fxBaseKey(watchOwner())||e.key==='mmhvault_settings_display_v2_'+watchOwner())paint()});
 new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
