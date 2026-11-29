@@ -11,6 +11,7 @@ MARKET_SCHEDULE_ENABLED = "false"
 MARKET_QUOTA_VERIFIED = "false"
 MARKET_PROBE_ONCE = "false"
 MARKET_PROBE_DIAGNOSTIC_ONCE = "false"
+MARKET_PROBE_REPAIR_ONCE = "false"
 
 [[durable_objects.bindings]]
 name = "MARKET_SNAPSHOT"
