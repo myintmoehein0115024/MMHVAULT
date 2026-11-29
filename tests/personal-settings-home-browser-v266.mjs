@@ -21,25 +21,36 @@ const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
   console.log('PASS: cloud account references across six Personal sources; foreign owner, read failure, epoch and concurrent local edit blocked; no conflict no reads');
  }
 
- // Cold-session guard: actual production helper and sync single-flight wrapper.
+ // Cold-session guard: actual envelope parser, production helper and single-flight wrapper.
  {
   const select=(from,to)=>{const start=app.indexOf(from),end=app.indexOf(to,start+1);assert.ok(start>=0&&end>start);return app.slice(start,end)};
-  const helper=select('async function mmhVaultConfigReadyForRecordLoadV281','async function loadAll(opts={})');
-  let local=false,calls=0,finish;const session={id:'fixture-a'},win={__mmhSessionEpochV1239:1,MMHConfigCloudSyncV122:{hydrateForRecordLoad:()=>{calls++;return new Promise(resolve=>{finish=resolve})}}};
-  const check=new Function('currentSessionUser','MMHVAULT_CONFIG_OWNER','window','localStorage','mmhVaultConfigKey',helper+';return mmhVaultConfigReadyForRecordLoadV281')(session,'fixture-a',win,{getItem:()=>local?'{}':null},x=>x);
-  let result=check('fixture-a',1);assert.equal(calls,1);finish(true);assert.equal(await result,true);
+  const helper=select('function mmhVaultLocalConfigEnvelopeV281','async function loadAll(opts={})');
+  let local=null,calls=0,finish;const session={id:'fixture-a'},win={__mmhSessionEpochV1239:1,MMHConfigCloudSyncV122:{hydrateForRecordLoad:()=>{calls++;return new Promise(resolve=>{finish=resolve})}}};
+  const api=new Function('currentSessionUser','MMHVAULT_CONFIG_OWNER','window','localStorage','mmhVaultConfigKey',helper+';return {check:mmhVaultConfigReadyForRecordLoadV281,read:mmhVaultLocalConfigEnvelopeV281}')(session,'fixture-a',win,{getItem:()=>local},x=>x);
+  const {check,read}=api;
+  assert.equal(read('fixture-a').state,'missing');
+  for(const bad of ['','{','{}','[]','null','{"accounts":null}','{"ownerId":"fixture-b","accounts":[]}','{"accounts":[{"name":""}]}','{"accounts":[],"updatedAt":"bad"}']){
+    local=bad;assert.equal(read('fixture-a').state,'invalid');assert.equal(await check('fixture-a',1),false);assert.equal(local,bad);
+  }
+  assert.equal(calls,0);
+  local=null;let result=check('fixture-a',1);assert.equal(calls,1);finish(true);assert.equal(await result,true);
   result=check('fixture-a',1);finish(false);assert.equal(await result,false);
   result=check('fixture-a',1);win.__mmhSessionEpochV1239=2;finish(true);assert.equal(await result,false);
-  local=true;assert.equal(await check('fixture-a',2),true);assert.equal(calls,3);
+  local='{"ownerId":"fixture-a","accounts":[{"name":"A"}],"updatedAt":"2026-11-29T00:00:00Z"}';
+  assert.equal(read('fixture-a').state,'valid');result=check('fixture-a',2);assert.equal(calls,4);finish(true);assert.equal(await result,true);
+  local='{"accounts":[]}';assert.equal(read('fixture-a').state,'valid');
   session.id='fixture-b';assert.equal(await check('fixture-a',2),false);
-  const wrapper=select('  let runningSync=null;\n  function syncNow(forceUpload=false)', '  async function syncNowImpl(forceUpload=false)');
-  let runs=0,complete;const owner={id:'fixture-a'};
-  const api=new Function('uid','MMHVAULT_CONFIG_OWNER','start','let busy=false,pending=false;function syncNowImpl(){busy=true;return start().finally(()=>{busy=false})}'+wrapper+';return {syncNow,hydrateForRecordLoad}')(()=>owner.id,'fixture-a',()=>{runs++;return new Promise(resolve=>{complete=resolve})});
-  const first=api.syncNow(),second=api.hydrateForRecordLoad('fixture-a');
+  const wrapper=select("  let verifiedOwner='',verifiedEpoch=-1;", '  async function syncNowImpl(forceUpload=false)');
+  let runs=0,complete;const owner={id:'fixture-a'},w={__mmhSessionEpochV1239:1};
+  const sync=new Function('uid','MMHVAULT_CONFIG_OWNER','window','start','let busy=false,pending=false;function syncNowImpl(){busy=true;return start().finally(()=>{busy=false})}'+wrapper+';return {syncNow,hydrateForRecordLoad}')(()=>owner.id,'fixture-a',w,()=>{runs++;return new Promise(resolve=>{complete=resolve})});
+  const first=sync.syncNow(),second=sync.hydrateForRecordLoad('fixture-a');
   assert.equal(runs,1);complete(true);assert.equal(await first,true);assert.equal(await second,true);
-  assert.equal(await api.hydrateForRecordLoad('fixture-b'),false);
-  const third=api.hydrateForRecordLoad('fixture-a');owner.id='fixture-b';complete(true);assert.equal(await third,false);
-  console.log('PASS: cold configuration guard, epoch changes, read failure, warm cache and single-flight cloud sync');
+  assert.equal(await sync.hydrateForRecordLoad('fixture-a'),true);assert.equal(runs,1);
+  assert.equal(await sync.hydrateForRecordLoad('fixture-b'),false);
+  w.__mmhSessionEpochV1239=2;const third=sync.hydrateForRecordLoad('fixture-a');assert.equal(runs,2);owner.id='fixture-b';complete(true);assert.equal(await third,false);
+  owner.id='fixture-a';w.__mmhSessionEpochV1239=3;const fourth=sync.hydrateForRecordLoad('fixture-a');w.__mmhSessionEpochV1239=4;complete(true);assert.equal(await fourth,false);
+  const fifth=sync.hydrateForRecordLoad('fixture-a');complete(false);assert.equal(await fifth,false);
+  console.log('PASS: malformed/foreign config retained, valid partial cache requires initial cloud sync, session epoch and read failure protected, single-flight warm hydration');
  }
 
  // Clean-session regression: exercise the real Overview listener and scheduler, no cloud access.
