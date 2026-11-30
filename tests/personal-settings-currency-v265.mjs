@@ -964,3 +964,15 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert.match(head(landing),/<link\b[^>]*\brel\s*=\s*["']canonical["'][^>]*\bhref\s*=\s*["']https:\/\/mmhvault\.com\/["'][^>]*>/i);
  console.log('PASS: V2.0.71 Personal scope guard: 16 protected public/Business/gate blobs, private noindex and public canonical');
 }
+
+ // V2.0.98: read-only allocation uses existing verified totals.
+ const {analyzeIncomeAllocation:allocationV298}=await import('../js/mmhvault-cashflow-v2-ui.mjs');
+ const allocationFixtureV298={complete:true,totals:{income:1000,expense:700,individual:400,personal:300,net:300}};
+ assert.deepEqual(allocationV298(allocationFixtureV298).map(r=>r.share),[1,.4,.3,.3]);
+ assert.deepEqual(allocationV298(allocationFixtureV298).map(r=>r.amount),[1000,400,300,300]);
+ assert.deepEqual(allocationV298({complete:true,totals:{income:100,expense:150,individual:100,personal:50,net:-50}}).map(r=>r.share),[1,1,.5,-.5]);
+ assert.deepEqual(allocationV298({complete:true,totals:{income:0,expense:10,individual:5,personal:5,net:-10}}).map(r=>r.share),[null,null,null,null]);
+ assert.equal(allocationV298({...allocationFixtureV298,complete:false}),null);
+ assert.equal(allocationV298({...allocationFixtureV298,totals:{...allocationFixtureV298.totals,net:301}}),null);
+ assert.equal(allocationV298({...allocationFixtureV298,totals:{...allocationFixtureV298.totals,personal:301}}),null);
+ console.log('PASS: selected-period income allocation, zero income, overspending, incomplete and inconsistent totals');

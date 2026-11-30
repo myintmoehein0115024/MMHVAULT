@@ -54,3 +54,27 @@ try{
   }finally{await page.close();}
  }
 }finally{await browser.close();}
+
+ // V2.0.98: active sibling background and Analyze columns, isolated CSS fixtures.
+ const css298=css.slice(css.indexOf('/* Personal V2.0.98'));
+ const cf298=fs.readFileSync('css/mmhvault-cashflow-v2.css','utf8').split('/* Personal V2.0.98 — selected-period allocation')[1];
+ assert.ok(css298.includes('planning sibling workspace canvas')&&cf298);
+ const browser298=await chromium.launch();
+ try{
+ for(const width of [393,1440]){
+  const page=await browser298.newPage({viewport:{width,height:844}});
+  try{
+   await page.route('**/*',r=>r.abort());
+   await page.setContent('<style>html,body,main.wrap{background:black}body::before{content:"";background:red}.page:not(.active){display:none}</style><body class="mmh-workspace-active"><main class="wrap"><section class="page active" id="budget">B</section><section class="page" id="goals">G</section><section class="page" id="recurring">R</section><section class="page" id="business">Business</section><section class="page" id="cashflow-analyze"><div id="mmhCashflowV2ReleaseRoot"><div class="cfv2-income-allocation">'+Array(4).fill('<div class="cfv2-metric">Amount</div>').join('')+'</div></div></section></main></body>');
+   await page.addStyleTag({content:css298+'\n/* Personal V2.0.98 — selected-period allocation'+cf298});
+   for(const id of ['budget','goals','recurring','business'])for(const light of [false,true]){
+    const colors=await page.evaluate(({id,light})=>{document.body.classList.toggle('light',light);for(const e of document.querySelectorAll('.page'))e.classList.toggle('active',e.id===id);return [document.documentElement,document.body,document.querySelector('main')].map(e=>getComputedStyle(e).backgroundColor)}, {id,light});
+    const color=id==='business'?'rgb(0, 0, 0)':light?'rgb(242, 245, 250)':'rgb(25, 33, 46)';
+    assert.deepEqual(colors,[color,color,color],JSON.stringify({id,light,width,colors}));
+   }
+   const cols=await page.evaluate(()=>{for(const e of document.querySelectorAll('.page'))e.classList.toggle('active',e.id==='cashflow-analyze');return getComputedStyle(document.querySelector('.cfv2-income-allocation')).gridTemplateColumns.split(' ').length});
+   assert.equal(cols,width<701?2:4);
+  }finally{await page.close()}
+ }
+ }finally{await browser298.close()}
+ console.log('PASS: planning sibling themes, Business canvas unchanged and allocation responsive columns in isolated fixtures');
