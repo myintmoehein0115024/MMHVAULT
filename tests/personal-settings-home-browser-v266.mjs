@@ -580,4 +580,40 @@ try{
  console.log('PASS: V2.0.81 integrated rate mode disabled state, synthetic valid/invalid/duplicate save and owner reset; no production calls');
  console.log('PASS: V2.0.78 real converter UI with synthetic session, 24 '+engine+' cases, no production calls');
  console.log('PASS: V2.0.78 mounted Market, compact ticker, inline toolbar, nonmodal shared-style currency dropdown, owner-scoped overrides and reset, collapsible search, history dialog, responsive sections and converter; '+mountedCases+' '+engine+' isolated cases');
+
+ // Mounted shared transport: only a route-intercepted, synthetic response; never enable release configuration.
+ for(const valid of [true,false]){
+  const sharedPage=await context.newPage();
+  let referenceRequests=0;
+  try{
+   const stamp=Date.now()-1000;
+   await sharedPage.route(origin+'/v1/crypto-reference',async route=>{
+    referenceRequests++;
+    assert.equal(route.request().method(),'GET');
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({version:1,source:valid?'fixture-shared':'wrong-source',asOf:stamp,fetchedAt:stamp,stale:false,quotes:[{symbol:'BTCUSDT',unit:'USDT',price:123.45,change24h:2.5,at:stamp,stale:false},{symbol:'ETHUSDT',unit:'USDT',price:22,change24h:0,at:stamp,stale:false}]})});
+   });
+   await sharedPage.goto(origin+'/');
+   await sharedPage.setContent('<!doctype html><html lang="en"><head>'+css+marketStyle+'</head><body class="mmh-workspace-active"><section id="exchange" class="page active">'+marketMarkup+'</section></body></html>');
+   await sharedPage.addScriptTag({content:marketScript});
+   await sharedPage.addScriptTag({content:'const MMH_CRYPTO_SHARED_SOURCE_V296="fixture-shared"; let mmhSharedMarketReaderV296=null; window.livePrices={BTC:{price:999,change:99},SOL:{price:888,change:99}};window.cryptoQuoteStatusV1={source:"Fallback feed",updatedAt:Date.now(),available:true};'});
+   await sharedPage.addScriptTag({content:mountedMarket});
+   const sharedRoot=sharedPage.locator('#exchange[data-market-v2-mounted=yes]');
+   await sharedRoot.waitFor();
+   await sharedRoot.locator('[data-mv2-section=crypto]').click();
+   // Await the same single-flight request, including the rejected-source case.
+   await sharedPage.evaluate(async()=>{await mmhSharedMarketReaderV296.refresh();dispatchEvent(new Event('mmhvault:market-updated'))});
+   const btc=sharedRoot.locator('tr[data-crypto-code=BTC] td').first(),sol=sharedRoot.locator('tr[data-crypto-code=SOL] td').first();
+   if(valid){await btc.getByText('123.45 USDT',{exact:false}).waitFor();assert.match(await btc.textContent(),/123\.45 USDT/);}
+   else assert.equal(await btc.textContent(),'—');
+   assert.equal(await sol.textContent(),'—','legacy USD prices must not leak into shared Market');
+   assert.equal(await sharedPage.evaluate(()=>window.livePrices.BTC.price),999,'reference must not change legacy valuation');
+   for(let i=0;i<3;i++){await sharedRoot.locator('[data-mv2-section=all]').click();await sharedRoot.locator('[data-mv2-section=crypto]').click();}
+   await sharedPage.evaluate(async()=>{await mmhSharedMarketReaderV296.refresh()});
+   assert.equal(referenceRequests,1,'repeated navigation must reuse shared read cooldown');
+   const packet=await sharedPage.evaluate(()=>mmhSharedMarketReaderV296.getPacket());
+   if(valid){assert.equal(packet.unit,'USDT');assert.equal(packet.source,'fixture-shared');assert.equal(packet.rows[1].priceChangePercent,0);assert.equal(packet.rows[0].quoteVolume,undefined);}
+   else assert.equal(packet,null);
+  }finally{await sharedPage.close()}
+ }
+ console.log('PASS: V2.0.96 mounted shared Market valid/wrong-source HTTP fixtures, no legacy USD leakage, one read per page cooldown');
 }finally{await browser.close()}
