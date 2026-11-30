@@ -1,7 +1,8 @@
 // Bounded one-shot server-side diagnostic. Candidate only; not deployed.
 // An exact UTC calendar minute is authorized; no repeating upstream requests or public route.
-import {probeLatestReferenceOnce} from './latest-market-probe.mjs';
+import {probeLatestReferenceOnce,inspectReferenceClaim} from './latest-market-probe.mjs';
 const INTERNAL='https://internal.invalid/internal/aggregate-probe-v2104';
+const CHECK='https://internal.invalid/internal/aggregate-storage-check-v2104';
 const INSTANCE='personal-aggregate-probe-v2104';
 const FLAGS=['MARKET_AGGREGATE_PROBE_ONCE','MARKET_MANUAL_PROBE_ONCE','MARKET_PUBLICATION_ALLOWED','MARKET_SCHEDULE_ENABLED','MARKET_PROBE_ONCE','MARKET_PROBE_DIAGNOSTIC_ONCE','MARKET_PROBE_REPAIR_ONCE'];
 export function scheduledProbeWindow(env,now=Date.now()){
@@ -43,7 +44,7 @@ export function diagnoseScheduledEvent(event,env,now=Date.now()){
  return 'ready';
 }
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-const allowed=new Set(['validated','invalid','invalid-response','already-attempted','disabled','rate-limited','permission-denied','upstream-unavailable','unavailable']);
+const allowed=new Set(['validated','invalid','invalid-response','already-attempted','disabled','rate-limited','permission-denied','upstream-unavailable','unavailable','claim-storage-failed','result-storage-failed','request-setup-failed','network-failed','invalid-json','normalization-failed','response-read-failed','storage-check-clear','storage-check-claimed','storage-check-failed','internal-rejected','internal-call-failed','internal-response-failed']);
 export function diagnosticMetadata(raw){
  if(!allowed.has(raw?.status))return {status:'unavailable'};
  if(raw.status!=='validated')return {status:raw.status};
@@ -53,6 +54,7 @@ export function diagnosticMetadata(raw){
 export class MarketSnapshot{
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(request){
+  if(request.method==='POST'&&request.url===CHECK&&this.env.MARKET_BOUNDED_DRY_RUN==='true'&&this.env.MARKET_BOUNDED_STORAGE_CHECK==='true'&&scheduledProbeWindow(this.env))return reply(200,await inspectReferenceClaim(this.ctx.storage));
   if(request.method!=='POST'||request.url!==INTERNAL||this.env.MARKET_BOUNDED_DRY_RUN!=='false'||!scheduledProbeWindow(this.env))return reply(404,{status:'not-found'});
   const result=await probeLatestReferenceOnce({store:this.ctx.storage,request:fetch,apiKey:this.env.MARKET_CURRENCY_API_KEY,authorized:true,makeSignal:ms=>AbortSignal.timeout(ms)});
   return reply(200,diagnosticMetadata(result));
@@ -63,14 +65,16 @@ export function createScheduledHandler({clock=Date.now,log=console.log}={}){
   const reason=diagnoseScheduledEvent(event,env,clock());
   // Log only a fixed status, never raw event, environment, secrets, prices or errors.
   log('market-bounded-trigger-v2104',reason);
-  if(reason!=='ready')return;
+  const checkOnly=reason==='dry-run-ready'&&env.MARKET_BOUNDED_STORAGE_CHECK==='true';
+  if(reason!=='ready'&&!checkOnly)return;
   ctx.waitUntil((async()=>{
    try{
     const ns=env.MARKET_SNAPSHOT;
-    const response=await ns.get(ns.idFromName(INSTANCE)).fetch(INTERNAL,{method:'POST'});
-    const result=response.ok?diagnosticMetadata(await response.json()):{status:'unavailable'};
+    const response=await ns.get(ns.idFromName(INSTANCE)).fetch(checkOnly?CHECK:INTERNAL,{method:'POST'});
+    let result={status:'internal-rejected'};
+    if(response.ok){try{result=diagnosticMetadata(await response.json())}catch{result={status:'internal-response-failed'}}}
     log('market-bounded-probe-v2104',JSON.stringify(result));
-   }catch{log('market-bounded-probe-v2104','unavailable')}
+   }catch{log('market-bounded-probe-v2104','internal-call-failed')}
   })());
  };
 }
