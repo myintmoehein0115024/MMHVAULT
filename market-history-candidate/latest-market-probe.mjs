@@ -34,9 +34,10 @@ export async function probeLatestReferenceOnce({store,request,apiKey,authorized=
  try{signal=makeSignal(10000)}catch{}
  if(signal){
   let res;
-  try{res=await request(ENDPOINT,{method:'GET',headers:{'X-API-Key':apiKey,Accept:'application/json'},redirect:'error',signal})}catch{result={status:'network-failed'}}
+  try{res=await request(ENDPOINT,{method:'GET',headers:{'X-API-Key':apiKey,Accept:'application/json'},redirect:'manual',signal})}catch{result={status:'network-failed'}}
   if(res){
-   if(!res.ok)result={status:res.status===429?'rate-limited':res.status===401||res.status===403?'permission-denied':'upstream-unavailable'};
+   if(res.status>=300&&res.status<=399)result={status:'redirect-blocked'};
+   else if(!res.ok)result={status:res.status===429?'rate-limited':res.status===401||res.status===403?'permission-denied':'upstream-unavailable'};
    else if(!/^application\/json(?:;|$)/i.test(res.headers?.get('content-type')||'')||!res.body?.getReader)result={status:'invalid-response'};
    else{
     let reader;
