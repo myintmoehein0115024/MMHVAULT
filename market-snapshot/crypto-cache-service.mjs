@@ -25,15 +25,29 @@ export function resolveQuoteDailyAttemptLimit(policy={}){
  if(!Number.isSafeInteger(daily)||daily<1||!Number.isSafeInteger(cost)||cost<1)return 0;
  return Math.min(MAX_DAILY_ATTEMPTS,Math.floor(daily/cost));
 }
-export function createQuoteCacheService({store,fetchQuotes,allowedSymbols,policy={},clock=Date.now}={}){
+export function createQuoteCacheService({store,fetchQuotes,allowedSymbols,policy={},historyStore,historyPolicy={},clock=Date.now}={}){
  const symbols=new Set(allowedSymbols instanceof Set?allowedSymbols:[]);
  const limit=resolveQuoteAttemptLimit(policy);
  const dailyLimit=resolveQuoteDailyAttemptLimit(policy);
  const enabled=policy.publicationAllowed===true&&policy.quotaVerified===true&&policy.scheduleEnabled===true&&Number.isSafeInteger(limit)&&limit>0&&limit<=MAX_ATTEMPTS&&dailyLimit>0&&symbols.size>0&&symbols.size<=100&&typeof store?.transaction==='function'&&typeof fetchQuotes==='function';
+ const historyRequested=historyPolicy.retentionAllowed===true&&historyPolicy.publicationAllowed===true;
+ const historySource=policy.source;
+ const historyEnabled=historyRequested&&typeof historySource==='string'&&historySource.trim().length>0&&historySource.length<=100&&historyPolicy.source===historySource&&Number.isSafeInteger(historyPolicy.maxRetentionMs)&&historyPolicy.maxRetentionMs>0&&historyPolicy.maxRetentionMs<=30*86400000&&typeof historyStore?.append==='function';
  return Object.freeze({
   async refreshScheduled(){
    if(!enabled)return 'disabled';
-   return refreshQuoteSnapshot({store,now:clock(),verifiedBudget:{rolling31Days:limit,rolling24Hours:dailyLimit},fetchQuotes,clock,normalize:(rows,at)=>normalizePublicQuotes(rows,at,symbols)});
+   // Capture only the newly normalized observation; never relabel an older cached quote.
+   let observation=null;
+   const status=await refreshQuoteSnapshot({store,now:clock(),verifiedBudget:{rolling31Days:limit,rolling24Hours:dailyLimit},fetchQuotes,clock,normalize:(rows,at)=>{
+    const snapshot=normalizePublicQuotes(rows,at,symbols);
+    if(historyEnabled&&snapshot)observation={version:1,source:historySource,asOf:snapshot.asOf,fetchedAt:at,quotes:snapshot.quotes.map(q=>({...q}))};
+    return snapshot;
+   }});
+   if(status!=='updated'||!historyRequested)return status;
+   if(!historyEnabled||!observation)return 'updated-history-unavailable';
+   // Separate transactions: latest stays available even if history fails. Never retry the provider.
+   try{return await historyStore.append(observation)===true?'updated':'updated-history-unavailable'}
+   catch{return 'updated-history-unavailable'}
   },
   async readPublic(){
    if(!enabled)return null;
