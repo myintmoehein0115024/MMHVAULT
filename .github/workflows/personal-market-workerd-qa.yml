@@ -58,6 +58,7 @@ jobs:
           import {Miniflare} from 'miniflare';
           const mf=new Miniflare({
             modules:true,
+            modulesRoot:fileURLToPath(new URL('.',import.meta.url)),
             modulesRules:[{type:'ESModule',include:['**/*.mjs']}],
             scriptPath:fileURLToPath(new URL('./worker.mjs',import.meta.url)),
             compatibilityDate:'2026-07-30',
@@ -86,4 +87,4 @@ jobs:
           EOF
           node --check "$qa/worker.mjs"
           node --check "$qa/run.mjs"
-          node "$qa/run.mjs"
+          (cd "$qa" && node run.mjs)
