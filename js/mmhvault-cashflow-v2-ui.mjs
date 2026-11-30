@@ -14,6 +14,7 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs';
 const D={
+ currentCash:['Recorded cash balance','当前账面资金','လက်ရှိ စာရင်းလက်ကျန်'],currentCashNote:['Active cash, bank and ordinary wallet accounts · excludes investment and credit accounts · recorded balance, not live bank balance','正常使用的现金、银行及普通钱包账户 · 不含投资及信用账户 · 账面余额，非银行实时余额','ငွေသား၊ ဘဏ်နှင့် ပုံမှန် ပိုက်ဆံအိတ်အကောင့်များ · ရင်းနှီးမြှုပ်နှံမှုနှင့် ခရက်ဒစ်အကောင့် မပါ · စာရင်းလက်ကျန်'],
  dailyBudget:['Daily budget check','每日预算提醒','နေ့စဉ် အသုံးစရိတ် သတိပေးချက်'],dailyLimit:['Daily allowance','每日参考额度','နေ့စဉ် သတ်မှတ်ငွေ'],spentToday:['Spent today','今日已支出','ယနေ့ အသုံးစရိတ်'],dailyOver:['Above daily allowance','超过每日额度','နေ့စဉ် သတ်မှတ်ငွေ ကျော်လွန်သည်'],dailyNote:['Current month · all accounts · budget currency · monthly limit ÷ calendar days','当前月 · 全部账户 · 预算原币 · 月预算 ÷ 当月天数','ယခုလ · အကောင့်အားလုံး · ဘတ်ဂျက်ငွေကြေး · လစဉ် သတ်မှတ်ငွေ ÷ ရက်အရေအတွက်'],spendDetails:['Spending details','消费明细','အသုံးစရိတ် အသေးစိတ်'],spendingShareNote:['Share of total spending · expand a category for records','占总支出的比例 · 展开分类查看记录','စုစုပေါင်း အသုံးစရိတ်အချိုး · အမျိုးအစားကို ဖွင့်ကြည့်ပါ'],currentBalanceNote:['Current account balance is not the period net. View verified balances in Accounts.','当前账户余额不等于本期结余，请在 Accounts 查看实际余额。','လက်ရှိ အကောင့်လက်ကျန်သည် ကာလအတွင်း အသားတင်ငွေနှင့် မတူပါ။ Accounts တွင် ကြည့်ပါ။'],balanceUnavailable:['Current account balance unavailable here','当前账户余额暂不可用','လက်ရှိ အကောင့်လက်ကျန် မရရှိသေးပါ'],
 
  allocation:['Income allocation','收入分配','ဝင်ငွေ ခွဲဝေမှု'],otherAllocation:['Other expenses','其他支出','အခြား အသုံးစရိတ်'],allocationNote:['Share of income · selected period and filters · expenses only; excludes transfers and investment movements','以收入为分母 · 当前周期及筛选 · 仅收支，不含转账及投资资金变动','ဝင်ငွေ အချိုး · ရွေးထားသောကာလနှင့် စစ်ထုတ်မှု · ငွေလွှဲနှင့် ရင်းနှီးမြှုပ်နှံမှု မပါ'],allocationNoIncome:['No income in this selection; percentages unavailable.','当前范围无收入，不计算占比。','ရွေးထားသောကာလတွင် ဝင်ငွေမရှိ၍ ရာခိုင်နှုန်း မတွက်နိုင်ပါ။'],
@@ -138,6 +139,7 @@ export function mountCashflowV2(root,adapter){
   const historyData=history({rows:source.verifiedHistory?.(),owner:uid,currency,rate:source.displayRate(currency)});
   const balances=source.balances?.(scope)||{};
   const currentAssets=source.currentAssets?.(currency)??null;
+  const currentCashBalance=tab==='analysis'?source.currentCashBalance?.(currency)??null:null;
   const bal=reconcile({opening:balances.opening,closing:balances.closing,net:data.totals.net});
   let planModel=null,dailyBudget=null;
   if(normalized){
@@ -153,7 +155,7 @@ export function mountCashflowV2(root,adapter){
   let reportModel=null;
   if(dialog==='report'){const sel={month:today.slice(0,7),year:today.slice(0,4),start:range.start,end:range.end,...reportSelection};try{const rc=codes.includes(reportCurrency)?reportCurrency:currency,rr=actualRange(reportRange(reportType,sel,range,today),today),rs={...scope,...rr,currency:rc},rd=summarize({...args,scope:rs}),ra=analyze(rd,{fixedOf:source.fixedOf}),rb=source.balances?.(rs)||{};const reportActual=(period,key,c)=>{const r=planKit.bounds(period,key);if(!r||r.start>today)return null;return summarize({...args,scope:{...actualRange(r,today),currency:c,accounts:[],categories:[],originalCurrencies:[]}})};const context=reportContext({scope:rs,today,plan:source.planning?.(rc)||null,actual:reportActual,prior:summarize({...args,scope:{...rs,...previousRange(rs)}}),currentAssets:source.currentAssets?.(rc)??null,healthInputs:source.healthInputs?.(rc)});reportModel=makeReport({context,investment:investmentReport({owner:uid,source:investmentSource,scope:rs,today}),movements:summarizeMovements({...args,scope:rs}),type:reportType,scope:rs,data:rd,analytics:ra,balances:reconcile({...rb,net:rd.totals.net}),history:history({rows:source.verifiedHistory?.(),owner:uid,currency:rc,rate:source.displayRate(rc)}),label:tr});}catch{reportModel=null}}
   if(adapter.owner()!==uid||source.isCurrent?.()===false)return null;
-  return {source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
+  return {source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
  }
  function chart(series){
   if(!series.length)return empty('noData');
@@ -231,7 +233,7 @@ export function mountCashflowV2(root,adapter){
  }
  function analysisPage(s){
   const bal=s.bal;
-  return (s.data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+card('allocation',incomeAllocationPanel(s))+card('balanceUnavailable',empty('currentBalanceNote'))+dailyBudgetPanel(s)+expenseDetailsPanel(s)+'<div class="cfv2-overview-grid">'+card('comparison',comparePanel(s))+card('sources',items(s.data.incomeSources,'positive'))+'</div>'+analysisPanel(s)+configuredPlanning(s)+
+  return (s.data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+card('allocation',incomeAllocationPanel(s))+card('currentCash',metric('currentCash',fmt(s.currentCashBalance),safeNum(s.currentCashBalance)?tone(s.currentCashBalance):'')+'<p class="cfv2-muted">'+e(tr('currentCashNote'))+'</p>'+(!safeNum(s.currentCashBalance)?empty('currentBalanceNote'):''))+dailyBudgetPanel(s)+expenseDetailsPanel(s)+'<div class="cfv2-overview-grid">'+card('comparison',comparePanel(s))+card('sources',items(s.data.incomeSources,'positive'))+'</div>'+analysisPanel(s)+configuredPlanning(s)+
    '<div class="cfv2-pair">'+card('movements',movementPanel(s.movements),'movements')+card('investmentReport',s.investment?investmentPanel(s.investment):empty(['accounts','categories','originalCurrencies'].some(k=>s.scope[k]?.length)?'investmentFiltered':'investmentUnavailable'),s.investment?'investmentReport':'')+'</div>'+
    ([bal.opening,bal.closing,bal.change,bal.nonCashflowChange,s.currentAssets].some(safeNum)||s.historyData?.length?card('balance','<div class="cfv2-metrics">'+metric('opening',fmt(bal.opening))+metric('closing',fmt(bal.closing))+metric('change',fmt(bal.change),tone(bal.change))+metric('other',fmt(bal.nonCashflowChange))+'</div>'+metric('current',fmt(s.currentAssets)),'balance','history'):'');
  }
