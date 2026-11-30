@@ -14,9 +14,15 @@ export function scheduledProbeWindow(env,now=Date.now()){
  if(env.MARKET_BOUNDED_CRON!==cron)return null;
  return {at,cron};
 }
+// Accept a millisecond timestamp in the authorized UTC calendar minute only.
+// The handler must still run within the original five-minute admission window.
+export function matchesScheduledMinute(event,window,now){
+ const t=event?.scheduledTime;
+ return !!window&&event?.cron===window.cron&&Number.isSafeInteger(t)&&t>=window.at&&t<window.at+60000&&t<=now;
+}
 export function shouldDispatch(event,env,now=Date.now()){
  const w=scheduledProbeWindow(env,now);
- return !!w&&event?.cron===w.cron&&event.scheduledTime===w.at;
+ return matchesScheduledMinute(event,w,now);
 }
 export function diagnoseScheduledEvent(event,env,now=Date.now()){
  if(!env||env.MARKET_QUOTA_VERIFIED!=='true')return 'quota-gate';
@@ -30,7 +36,7 @@ export function diagnoseScheduledEvent(event,env,now=Date.now()){
  const w=scheduledProbeWindow(env,now);
  if(!w)return 'cron-config-mismatch';
  if(event?.cron!==w.cron)return 'event-cron-mismatch';
- if(event?.scheduledTime!==w.at)return 'event-time-mismatch';
+ if(!matchesScheduledMinute(event,w,now))return 'event-time-mismatch';
  if(!env.MARKET_SNAPSHOT)return 'storage-binding-missing';
  if(env.MARKET_BOUNDED_DRY_RUN==='true')return 'dry-run-ready';
  if(env.MARKET_BOUNDED_DRY_RUN!=='false')return 'dry-run-mode-required';
