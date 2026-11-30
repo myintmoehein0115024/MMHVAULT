@@ -25,3 +25,22 @@ for(const width of [393,768,1440])for(const lang of ['en','zh','my'])for(const l
  console.log('PASS overview accent',width,lang,light?'light':'dark');await page.close();
 }
 }finally{await browser.close()}
+
+ // V2.0.98: use the actual existing picker template in an isolated dashboard grid.
+ const ovA=app.indexOf('function overviewPickerHTMLV265(){'),ovB=app.indexOf('function bindOverviewPickerV265(',ovA);
+ assert.ok(ovA>=0&&ovB>ovA);
+ const pickerHTML=new Function('overviewCodesV265',app.slice(ovA,ovB)+';return overviewPickerHTMLV265()')(['USD','THB','MMK','CNY']);
+ const browser298=await chromium.launch();
+ try{
+ for(const width of [393,1440]){
+  const page=await browser298.newPage({viewport:{width,height:844}});
+  try{
+   await page.route('**/*',r=>r.abort());
+   await page.setContent('<body class="mmh-workspace-active"><main id="dashboard" class="page active"><div id="mmhPremiumDashboardV500" style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px"><div class="pf-kpis-v500" style="grid-column:1/-1;height:100px">KPI</div>'+pickerHTML+'<article class="pf-card-v500">Trend</article></div></main></body>');
+   await page.addStyleTag({content:legacy+'\n'+full});
+   const facts=await page.evaluate(()=>{const search=document.getElementById('pfDisplaySearchV265'),grid=document.getElementById('mmhPremiumDashboardV500');const wrapper=[...grid.children].find(x=>x.contains(search));return {found:!!wrapper,top:wrapper?.getBoundingClientRect().bottom<=grid.querySelector('.pf-kpis-v500').getBoundingClientRect().top+1,order:wrapper?getComputedStyle(wrapper).order:null}});
+   assert.ok(facts.found&&facts.top&&facts.order==='-100',JSON.stringify({width,facts}));
+  }finally{await page.close()}
+ }
+ }finally{await browser298.close()}
+ console.log('PASS: Overview existing picker template above KPI row, mobile and desktop fixtures');

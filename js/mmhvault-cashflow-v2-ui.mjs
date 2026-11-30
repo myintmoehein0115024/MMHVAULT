@@ -12,6 +12,8 @@ import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflo
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
 import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 const D={
+ allocation:['Income allocation','收入分配','ဝင်ငွေ ခွဲဝေမှု'],otherAllocation:['Other recorded expenses (personal / family)','其他已分类支出（个人及家庭）','အခြား အသုံးစရိတ် (ကိုယ်ရေးနှင့် မိသားစု)'],allocationNote:['Share of income · selected period and filters · expenses only; excludes transfers and investment movements','以收入为分母 · 当前周期及筛选 · 仅收支，不含转账及投资资金变动','ဝင်ငွေ အချိုး · ရွေးထားသောကာလနှင့် စစ်ထုတ်မှု · ငွေလွှဲနှင့် ရင်းနှီးမြှုပ်နှံမှု မပါ'],allocationNoIncome:['No income in this selection; percentages unavailable.','当前范围无收入，不计算占比。','ရွေးထားသောကာလတွင် ဝင်ငွေမရှိ၍ ရာခိုင်နှုန်း မတွက်နိုင်ပါ။'],
+
  analysisBy:['Analysis by','分析对象','ခွဲခြမ်းစိတ်ဖြာမည့်အရာ'],
  goalSaved:['Saved','已存金额','စုဆောင်းပြီးငွေ'],goalCompleted:['Completed','已完成','ပြီးစီးသည်'],scheduleStatus:['Status','状态','အခြေအနေ'],scheduleType:['Type','类型','အမျိုးအစား'],scheduleTransfer:['Transfer','转账','ငွေလွှဲ'],scheduleWeekly:['Weekly','每周','အပတ်စဉ်'],scheduleMonthly:['Monthly','每月','လစဉ်'],scheduleYearly:['Yearly','每年','နှစ်စဉ်'],scheduleNote:['Scheduled only · not counted as actual cash flow','仅计划收支 · 不计入实际现金流','စီစဉ်ထားသောစာရင်းသာ · အမှန်တကယ် ငွေစီးဆင်းမှုတွင် မပါဝင်ပါ'],goalsNote:['Current saved progress · not historical balances','当前已保存进度 · 非历史余额','လက်ရှိသိမ်းထားသော တိုးတက်မှု · ယခင်လက်ကျန်မဟုတ်ပါ'],
  budgetCurrent:['Current monthly budget','当前月度预算','ယခုလ အသုံးစရိတ်အစီအစဉ်'],budgetUtilization:['Budget utilization','预算使用率','အသုံးစရိတ်အစီအစဉ် အသုံးပြုမှုနှုန်း'],budgetLimit:['Budget limit','预算限额','အသုံးစရိတ် ကန့်သတ်ချက်'],budgetBasis:['Individual expenses only · current month · budget currency','仅个人日常支出 · 当前月 · 预算原币','တစ်ဦးချင်း အသုံးစရိတ်သာ · ယခုလ · မူရင်းငွေကြေး'],
@@ -201,9 +203,14 @@ export function mountCashflowV2(root,adapter){
   const trendBody='<div class="cfv2-chart-head">'+legend+'</div>'+chart(series)+(point?'<p class="cfv2-muted">'+e(point.key+' · '+tr('income')+' '+fmt(point.income)+' · '+tr('expense')+' '+fmt(point.expense)+' · '+tr('net')+' '+fmt(point.net))+'</p>':'');
   return notice+'<div class="cfv2-overview-grid">'+card('trend',trendBody,'periodDetail','details',grainControls())+card('ranking',rank(s.analytics?.ranked?.slice(0,8)),'ranking')+'</div>';
  }
+ function incomeAllocationPanel(s){
+  const rows=analyzeIncomeAllocation(s.data);
+  if(!rows)return empty('missing');
+  return '<div class="cfv2-income-allocation">'+rows.map(r=>'<div class="cfv2-metric '+(r.key==='income'?'positive':r.key==='remaining'?tone(r.amount):'negative')+'"><span>'+e(tr(r.key))+'</span><strong>'+e(fmt(r.amount))+'</strong><small>'+e(pct(r.share))+'</small></div>').join('')+'</div><p class="cfv2-muted">'+e(tr('allocationNote'))+'</p>'+(rows[0].amount===0?'<p class="cfv2-muted">'+e(tr('allocationNoIncome'))+'</p>':'');
+ }
  function analysisPage(s){
   const bal=s.bal;
-  return (s.data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+'<div class="cfv2-overview-grid">'+card('comparison',comparePanel(s))+card('sources',items(s.data.incomeSources,'positive'))+'</div>'+analysisPanel(s)+configuredPlanning(s)+
+  return (s.data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+card('allocation',incomeAllocationPanel(s))+'<div class="cfv2-overview-grid">'+card('comparison',comparePanel(s))+card('sources',items(s.data.incomeSources,'positive'))+'</div>'+analysisPanel(s)+configuredPlanning(s)+
    '<div class="cfv2-pair">'+card('movements',movementPanel(s.movements),'movements')+card('investmentReport',s.investment?investmentPanel(s.investment):empty(['accounts','categories','originalCurrencies'].some(k=>s.scope[k]?.length)?'investmentFiltered':'investmentUnavailable'),s.investment?'investmentReport':'')+'</div>'+
    ([bal.opening,bal.closing,bal.change,bal.nonCashflowChange,s.currentAssets].some(safeNum)||s.historyData?.length?card('balance','<div class="cfv2-metrics">'+metric('opening',fmt(bal.opening))+metric('closing',fmt(bal.closing))+metric('change',fmt(bal.change),tone(bal.change))+metric('other',fmt(bal.nonCashflowChange))+'</div>'+metric('current',fmt(s.currentAssets)),'balance','history'):'');
  }
@@ -421,4 +428,14 @@ export function mountCashflowV2(root,adapter){
  }
  root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('keydown',dismissToolbar);doc.addEventListener('click',reconcileToolbar,true);events.forEach(k=>win.addEventListener(k,paint));const resume=()=>{if(!doc.hidden&&dialog==='report')paint()};doc.addEventListener('visibilitychange',resume);paint();
  return {refresh:paint,destroy(){disposed=true;last=null;root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('keydown',dismissToolbar);doc.removeEventListener('click',reconcileToolbar,true);events.forEach(k=>win.removeEventListener(k,paint));doc.removeEventListener('visibilitychange',resume);root.replaceChildren()}};
+}
+
+// Read-only allocation projection of the existing Cash Flow totals; no accounting changes.
+export function analyzeIncomeAllocation(data){
+ const t=data?.totals;
+ if(data?.complete!==true||!t||![t.income,t.individual,t.personal,t.expense,t.net].every(Number.isFinite)||[t.income,t.individual,t.personal,t.expense].some(v=>v<0))return null;
+ const tolerance=Math.max(1e-8,Math.max(...[t.income,t.expense,t.individual,t.personal,Math.abs(t.net)])/1e12);
+ if(Math.abs(t.individual+t.personal-t.expense)>tolerance||Math.abs(t.income-t.expense-t.net)>tolerance)return null;
+ const share=value=>t.income>0&&Number.isFinite(value/t.income)?value/t.income:null;
+ return [{key:'income',amount:t.income,share:share(t.income)},{key:'individual',amount:t.individual,share:share(t.individual)},{key:'otherAllocation',amount:t.personal,share:share(t.personal)},{key:'remaining',amount:t.net,share:share(t.net)}];
 }

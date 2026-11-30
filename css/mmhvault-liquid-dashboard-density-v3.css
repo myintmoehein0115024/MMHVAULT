@@ -380,3 +380,7 @@ html body.mmh-workspace-active #dashboard#dashboard.page.active #mmhPremiumDashb
   background:linear-gradient(90deg,transparent,rgba(var(--pf-kpi-edge-rgb),.58),transparent)!important;
   pointer-events:none!important;z-index:0!important;transform:none!important;
 }
+
+/* Personal V2.0.98 — existing Overview currency control above KPI row.
+   Restrict to the direct control wrapper; never reorder a containing card. */
+html body.mmh-workspace-active #dashboard#dashboard.page.active #mmhPremiumDashboardV500 > :has(#pfDisplaySearchV265):not(:has(.pf-kpi-v500,.pf-card-v500)){order:-100!important;grid-column:1/-1!important;justify-self:end!important;max-width:100%!important}
