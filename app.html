@@ -11763,10 +11763,10 @@ html.mmh-desktop-compact-v11110 body.mmh-workspace-active #moreNavMenu.more-nav-
 <!-- V4.4.38 · Invest-only live crypto market explorer logic -->
 <script id="mmhvault-v438-invest-realtime-market-js">
 (function(){
-  const state={rows:[],timer:null,loading:false,lastUpdated:0};
+  const state={rows:[],timer:null,loading:false,lastUpdated:0,unit:'USD'};
   const el=id=>document.getElementById(id);
   const esc=v=>String(v??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
-  const fmtPrice=v=>{const x=Number(v);return Number.isFinite(x)?'$'+x.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):'—';};
+  const fmtPrice=v=>{const x=Number(v);return Number.isFinite(x)?(state.unit==='USDT'?x.toLocaleString(undefined,{maximumSignificantDigits:10})+' USDT':'$'+x.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})):'—';};
   const fmtCap=v=>{
     const x=Number(v); if(!Number.isFinite(x)||x<=0)return "—";
     if(x>=1e12)return "$"+(x/1e12).toFixed(2)+"T";
@@ -11797,6 +11797,11 @@ html.mmh-desktop-compact-v11110 body.mmh-workspace-active #moreNavMenu.more-nav-
     state.loading=true;
     const status=el("mmhV436CryptoStatus");
     if(status)status.textContent="Updating";
+    if(mmhSharedReferenceRequestedV296()){
+      const sub=el("mmhV436CryptoExplorer")?.querySelector(".mmh-v436-explorer-sub");
+      if(sub)sub.textContent="Shared USDT reference prices. Volume unavailable; not USD valuations.";
+      const footer=el("mmhV436CryptoFooter");if(footer)footer.textContent="Shared market reference · no direct provider request.";
+    }
     try{
       const assets=[
         ["BTC","Bitcoin"],["ETH","Ethereum"],["USDT","Tether"],["BNB","BNB"],["SOL","Solana"],
@@ -11810,32 +11815,19 @@ html.mmh-desktop-compact-v11110 body.mmh-workspace-active #moreNavMenu.more-nav-
         ["TIA","Celestia"],["SEI","Sei"],["PEPE","Pepe"],["WIF","dogwifhat"],["BONK","Bonk"],
         ["FLOKI","FLOKI"],["JUP","Jupiter"],["ENA","Ethena"],["TON","Toncoin"],["ICP","Internet Computer"]
       ];
-      const baseUrls=[
-        "https://data-api.binance.vision/api/v3/ticker/24hr",
-        "https://api.binance.com/api/v3/ticker/24hr",
-        "https://api1.binance.com/api/v3/ticker/24hr"
-      ];
-      let rows=null,lastErr=null;
-      for(const url of baseUrls){
-        try{
-          const r=await fetch(url,{cache:"no-store"});
-          if(!r.ok)throw new Error("HTTP "+r.status);
-          const data=await r.json();
-          if(!Array.isArray(data)||!data.length)throw new Error("Empty market data");
-          rows=data;break;
-        }catch(e){lastErr=e;}
-      }
-      if(!rows)throw lastErr||new Error("Market feed unavailable");
+      const packet=await readMarketTickerV296();
+      const rows=packet.rows;
+      state.unit=packet.unit==='USDT'?'USDT':'USD';
       const bySymbol=new Map(rows.map(x=>[String(x.symbol||""),x]));
       state.rows=assets.map(([symbol,name],i)=>{
         const d=bySymbol.get(symbol+"USDT");
         return {rank:i+1,symbol,name,price:d?Number(d.lastPrice):NaN,change:d?Number(d.priceChangePercent):NaN,marketCap:d?Number(d.quoteVolume):NaN,volume24h:d?Number(d.quoteVolume):NaN};
       }).filter(x=>Number.isFinite(x.price));
-      state.lastUpdated=Date.now();
+      state.lastUpdated=packet.receivedAt;
       refreshView();
-      if(status)status.textContent=`Live · ${state.rows.length} assets`;
+      if(status)status.textContent=state.unit==='USDT'?(packet.stale?'Last reference · ':'Reference · ')+state.rows.length+' assets':"Live · "+state.rows.length+" assets";
       const footer=el("mmhV436CryptoFooter");
-      if(footer)footer.textContent="Updated "+new Date(state.lastUpdated).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+" · Binance public market data · Refreshes every 60 seconds while open.";
+      if(footer)footer.textContent="Updated "+new Date(state.lastUpdated).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+(state.unit==='USDT'?" · "+packet.source+" · USDT reference · volume unavailable.":" · Binance public market data · Refreshes every 60 seconds while open.");
     }catch(err){
       console.warn("[MMHVAULT] Invest live market explorer failed",err);
       if(status)status.textContent="Feed unavailable";
@@ -14383,23 +14375,30 @@ initTheme();
 loadCachedGoldSpotV1();
 $("txDate").value=today();$("invDate").value=today();$("month").value=today().slice(0,7);$("txGroup").value="Income";$("invAsset").onchange=updateInvestFields;$("invSymbol").onchange=updateInvestFields;$("invAmount").oninput=updateInvestCalc;$("invBuy").oninput=updateInvestCalc;$("invMarket").oninput=updateInvestCalc;updateInvestFields();
 fetchCryptoPrices();fetchGoldPrice();
-let mmhvaultMarketPollV322=null,mmhvaultMarketLastRunV1522=Date.now();
-const mmhvaultMarketPageActiveV1522=()=>document.getElementById('dashboard')?.classList.contains('active') || document.getElementById('invest')?.classList.contains('active');
+let mmhvaultMarketPollV322=null,mmhvaultMarketLastRunV1522=Date.now(),mmhvaultGoldLastRunV296=mmhvaultMarketLastRunV1522;
+const mmhvaultLegacyMarketActiveV296=()=>document.getElementById('dashboard')?.classList.contains('active') || document.getElementById('invest')?.classList.contains('active');
+const mmhvaultMarketPageActiveV1522=()=>mmhvaultLegacyMarketActiveV296() || (mmhSharedReferenceRequestedV296() && document.getElementById('exchange')?.classList.contains('active'));
 function stopMarketPollingV1522(){if(mmhvaultMarketPollV322){clearTimeout(mmhvaultMarketPollV322);mmhvaultMarketPollV322=null;}}
 function runMarketPollV1522(){
   if(document.visibilityState==='hidden'||!mmhvaultMarketPageActiveV1522()){stopMarketPollingV1522();return;}
-  mmhvaultMarketLastRunV1522=Date.now();fetchCryptoPrices();fetchGoldPrice();scheduleMarketPollingV1522(60000);
+  if(!mmhSharedReferenceRequestedV296()){mmhvaultMarketLastRunV1522=Date.now();fetchCryptoPrices();fetchGoldPrice();scheduleMarketPollingV1522(60000);return;}
+  const now=Date.now();
+  if(now-mmhvaultMarketLastRunV1522>=60000){mmhvaultMarketLastRunV1522=now;fetchCryptoPrices();}
+  if(mmhvaultLegacyMarketActiveV296()&&now-mmhvaultGoldLastRunV296>=55000){mmhvaultGoldLastRunV296=now;fetchGoldPrice();}
+  scheduleMarketPollingV1522();
 }
 function scheduleMarketPollingV1522(delay=60000){
   stopMarketPollingV1522();
   if(document.visibilityState==='hidden'||!mmhvaultMarketPageActiveV1522())return;
-  mmhvaultMarketPollV322=setTimeout(()=>{mmhvaultMarketPollV322=null;runMarketPollV1522();},Math.max(250,delay));
+  if(!mmhSharedReferenceRequestedV296()){mmhvaultMarketPollV322=setTimeout(()=>{mmhvaultMarketPollV322=null;runMarketPollV1522();},Math.max(250,delay));return;}
+  const now=Date.now(),cryptoDelay=60000-(now-mmhvaultMarketLastRunV1522),goldDelay=mmhvaultLegacyMarketActiveV296()?60000-(now-mmhvaultGoldLastRunV296):Infinity;
+  mmhvaultMarketPollV322=setTimeout(()=>{mmhvaultMarketPollV322=null;runMarketPollV1522();},Math.max(250,Math.min(cryptoDelay,goldDelay)));
 }
 function resumeMarketPollingV1522(refreshIfStale=false){
   if(document.visibilityState==='hidden'||!mmhvaultMarketPageActiveV1522()){stopMarketPollingV1522();return;}
-  const age=Date.now()-mmhvaultMarketLastRunV1522;
-  if(refreshIfStale&&age>=55000){runMarketPollV1522();return;}
-  scheduleMarketPollingV1522(Math.max(1000,60000-age));
+  if(!mmhSharedReferenceRequestedV296()){const age=Date.now()-mmhvaultMarketLastRunV1522;if(refreshIfStale&&age>=55000){runMarketPollV1522();return;}scheduleMarketPollingV1522(Math.max(1000,60000-age));return;}
+  if(refreshIfStale){runMarketPollV1522();return;}
+  scheduleMarketPollingV1522();
 }
 resumeMarketPollingV1522(false);
 window.addEventListener('mmhvault:page-visible',()=>resumeMarketPollingV1522(true),{passive:true});
@@ -15884,17 +15883,74 @@ await loadAll();
 window.refreshInvestmentReceiptFlagsV3304?.();
 }
 let marketCryptoTickerV294=null;
+// Single release-time switch. Never enable without approved source, route and USD valuation compatibility.
+const MMH_CRYPTO_SHARED_SOURCE_V296=null;
+let mmhSharedMarketReaderV296=null;
+function mmhSharedReferenceRequestedV296(){return MMH_CRYPTO_SHARED_SOURCE_V296!==null;}
+function createMarketTickerReaderV296(request,now=()=>Date.now()){
+ let pending=null,last=null,retryAt=0,lastError=null;
+ const urls=["https://data-api.binance.vision/api/v3/ticker/24hr","https://api.binance.com/api/v3/ticker/24hr","https://api1.binance.com/api/v3/ticker/24hr"];
+ return function read(){
+  const time=now();
+  if(pending)return pending;
+  if(time<retryAt)return Promise.reject(lastError);
+  if(last&&time>=last.receivedAt&&time-last.receivedAt<60000)return Promise.resolve(last);
+  pending=(async()=>{
+   let failure=null;
+   for(const url of urls){
+    try{
+     const response=await request(url,{cache:"no-store"});
+     if(response.status===429||response.status===418){
+      const raw=response.headers?.get?.("Retry-After"),seconds=Number(raw),date=Date.parse(raw||""),minimum=response.status===418?300000:60000;
+      const delay=raw&&Number.isFinite(seconds)&&seconds>=0?seconds*1000:Number.isFinite(date)?date-now():minimum;
+      retryAt=now()+Math.max(minimum,delay);
+      lastError=Object.assign(new Error("Market feed rate limited"),{marketLimited:true,retryAt});throw lastError;
+     }
+     if(!response.ok)throw new Error("Market feed unavailable");
+     const rows=await response.json();
+     if(!Array.isArray(rows)||!rows.length)throw new Error("Empty market data");
+     last=Object.freeze({receivedAt:now(),rows:Object.freeze(rows.filter(x=>x&&typeof x.symbol==="string").map(x=>Object.freeze({symbol:x.symbol,lastPrice:x.lastPrice,priceChangePercent:x.priceChangePercent,closeTime:x.closeTime,count:x.count,quoteVolume:x.quoteVolume})))});
+     if(!last.rows.length){last=null;throw new Error("Empty market data")}
+     retryAt=0;lastError=null;return last;
+    }catch(e){if(e?.marketLimited)throw e;failure=e}
+   }
+   retryAt=now()+60000;lastError=failure||new Error("Market feed unavailable");throw lastError;
+  })().finally(()=>{pending=null});
+  return pending;
+ };
+}
+const readMarketTickerV296=(()=>{
+ const legacy=createMarketTickerReaderV296((...args)=>fetch(...args));
+ return async function(){
+  if(!mmhSharedReferenceRequestedV296())return legacy();
+  // Shared mode fails closed, including before the deferred reader has mounted.
+  const reader=mmhSharedMarketReaderV296;
+  if(!reader?.enabled||typeof reader.refresh!=='function'||typeof reader.getPacket!=='function')throw new Error('Shared reference unavailable');
+  await reader.refresh();
+  const packet=reader.getPacket();
+  if(!packet||packet.source!==MMH_CRYPTO_SHARED_SOURCE_V296||packet.unit!=='USDT'||!packet.rows.length)throw new Error('Shared reference unavailable');
+  return packet;
+ };
+})();
+let marketCryptoBusyV296=false,marketCryptoRetryAtV296=0;
 async function fetchCryptoPrices(){
+  if(marketCryptoBusyV296||Date.now()<marketCryptoRetryAtV296)return;
+  marketCryptoBusyV296=true;
+  const markUnavailable=()=>{cryptoQuoteStatusV1.available=false;marketStatus.textContent="Feed unavailable · retrying automatically";renderCryptoPrices();try{window.dispatchEvent(new CustomEvent('mmhvault:market-updated'));}catch(_e){}};
+  const limited=r=>{if(r.status!==429&&r.status!==418)return false;const raw=r.headers?.get?.('Retry-After'),seconds=Number(raw),date=Date.parse(raw||''),minimum=r.status===418?300000:60000;const delay=raw&&Number.isFinite(seconds)&&seconds>=0?seconds*1000:Number.isFinite(date)?date-Date.now():minimum;marketCryptoRetryAtV296=Date.now()+Math.max(minimum,delay);markUnavailable();return true;};
+  try{
+  // A native USDT reference is not a verified USD accounting quote. No direct fallback in shared mode.
+  if(mmhSharedReferenceRequestedV296()){markUnavailable();return;}
   const symbolMap={BTC:"BTCUSDT",ETH:"ETHUSDT",SOL:"SOLUSDT",BNB:"BNBUSDT",XRP:"XRPUSDT",DOGE:"DOGEUSDT",ADA:"ADAUSDT",TRX:"TRXUSDT"};
-  const applyRows=(rows,label)=>{
+  const applyRows=(rows,label,receivedAt)=>{
     const bySymbol=Object.fromEntries((rows||[]).map(x=>[String(x.symbol||""),x]));
     // Read-only Market snapshot from this existing response; leave Investment prices untouched.
-    marketCryptoTickerV294=Object.freeze({receivedAt:Date.now(),rows:Object.freeze(rows.filter(x=>typeof x?.symbol==='string'&&x.symbol.endsWith('USDT')).map(x=>Object.freeze({symbol:x.symbol,lastPrice:x.lastPrice,priceChangePercent:x.priceChangePercent,closeTime:x.closeTime,count:x.count})))});
+    marketCryptoTickerV294=Object.freeze({receivedAt,rows:Object.freeze(rows.filter(x=>typeof x?.symbol==='string'&&x.symbol.endsWith('USDT')).map(x=>Object.freeze({symbol:x.symbol,lastPrice:x.lastPrice,priceChangePercent:x.priceChangePercent,closeTime:x.closeTime,count:x.count})))});
     livePrices=Object.fromEntries(Object.entries(symbolMap).map(([k,s])=>{
       const d=bySymbol[s];
       return [k,d?{price:Number(d.lastPrice),change:Number(d.priceChangePercent||0)}:null];
     }));
-    cryptoQuoteStatusV1={updatedAt:Date.now(),source:label,available:true};
+    cryptoQuoteStatusV1={updatedAt:receivedAt,source:label,available:true};
     marketStatus.textContent=label;
     renderCryptoPrices();
     if(invAsset.value==="Crypto")updateInvestFields();
@@ -15902,29 +15958,17 @@ async function fetchCryptoPrices(){
     if(document.getElementById("invest")?.classList.contains("active"))renderInvest();
     try{window.dispatchEvent(new CustomEvent('mmhvault:market-updated'));}catch(_e){}
   };
-  const binanceBases=[
-    "https://data-api.binance.vision/api/v3/ticker/24hr",
-    "https://api.binance.com/api/v3/ticker/24hr",
-    "https://api1.binance.com/api/v3/ticker/24hr"
-  ];
   try{
-    let lastErr=null;
-    for(const url of binanceBases){
-      try{
-        const r=await fetch(url,{cache:"no-store"});
-        if(!r.ok)throw new Error("HTTP "+r.status);
-        const rows=await r.json();
-        if(!Array.isArray(rows)||!rows.length)throw new Error("Empty market data");
-        applyRows(rows,"Live · Binance public feed");
-        return;
-      }catch(e){lastErr=e;}
-    }
-    throw lastErr||new Error("Binance feed unavailable");
+    const packet=await readMarketTickerV296();
+    applyRows(packet.rows,"Live · Binance public feed",packet.receivedAt);
+    return;
   }catch(e){
+    if(e?.marketLimited){marketCryptoRetryAtV296=e.retryAt;markUnavailable();return;}
     console.warn("[MMHVAULT] Binance featured market feed failed",e);
     try{
       const ids="bitcoin,ethereum,solana,binancecoin,ripple,dogecoin,cardano,tron";
       const r=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`,{cache:"no-store"});
+      if(limited(r))return;
       if(!r.ok)throw new Error("HTTP "+r.status);
       const d=await r.json();
       const map={BTC:d.bitcoin,ETH:d.ethereum,SOL:d.solana,BNB:d.binancecoin,XRP:d.ripple,DOGE:d.dogecoin,ADA:d.cardano,TRX:d.tron};
@@ -15937,11 +15981,10 @@ async function fetchCryptoPrices(){
       if(document.getElementById("invest")?.classList.contains("active"))renderInvest();
       try{window.dispatchEvent(new CustomEvent('mmhvault:market-updated'));}catch(_e){}
     }catch(e2){
-      cryptoQuoteStatusV1.available=false;
-      marketStatus.textContent="Feed unavailable · retrying automatically";
-      renderCryptoPrices();
+      markUnavailable();
     }
   }
+  }finally{marketCryptoBusyV296=false;}
 }
 function renderCryptoPrices(){
   const symbols=["BTC","ETH","SOL","BNB"];
@@ -40530,7 +40573,7 @@ html body #invest#invest #mmhUnifiedHistoryV1 #mmhHistoryRowsV1 .iw226-ledger-fo
  #invest #mmhHistoryRowsV1 .iw226-record-chevron{grid-column:3;grid-row:1/4}
 }
 </style>
-<script src="js/mmhvault-market-workspace-v2.js?v=2.0.6-release1" defer></script>
+<script src="js/mmhvault-market-workspace-v2.js?v=2.0.96-shared-reference2" defer></script>
 <link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=2.0.52">
 <script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=2.0.65.1"></script>
 <style id="mmhInvestUiPolishV227">
