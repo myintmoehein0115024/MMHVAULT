@@ -39,6 +39,8 @@ export function diagnoseScheduledEvent(event,env,now=Date.now()){
  if(event?.cron!==w.cron)return 'event-cron-mismatch';
  if(!matchesScheduledMinute(event,w,now))return 'event-time-mismatch';
  if(!env.MARKET_SNAPSHOT)return 'storage-binding-missing';
+ if(env.MARKET_BOUNDED_REDIRECT_REPAIR_ONCE!==undefined&&!['true','false'].includes(env.MARKET_BOUNDED_REDIRECT_REPAIR_ONCE))return 'conflicting-mode';
+ if(env.MARKET_BOUNDED_REDIRECT_REPAIR_ONCE==='true'&&(env.MARKET_BOUNDED_DRY_RUN!=='false'||env.MARKET_BOUNDED_STORAGE_CHECK==='true'))return 'conflicting-mode';
  if(env.MARKET_BOUNDED_DRY_RUN==='true')return 'dry-run-ready';
  if(env.MARKET_BOUNDED_DRY_RUN!=='false')return 'dry-run-mode-required';
  return 'ready';
@@ -55,8 +57,8 @@ export class MarketSnapshot{
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(request){
   if(request.method==='POST'&&request.url===CHECK&&this.env.MARKET_BOUNDED_DRY_RUN==='true'&&this.env.MARKET_BOUNDED_STORAGE_CHECK==='true'&&scheduledProbeWindow(this.env))return reply(200,await inspectReferenceClaim(this.ctx.storage));
-  if(request.method!=='POST'||request.url!==INTERNAL||this.env.MARKET_BOUNDED_DRY_RUN!=='false'||!scheduledProbeWindow(this.env))return reply(404,{status:'not-found'});
-  const result=await probeLatestReferenceOnce({store:this.ctx.storage,request:fetch,apiKey:this.env.MARKET_CURRENCY_API_KEY,authorized:true,makeSignal:ms=>AbortSignal.timeout(ms)});
+  if(request.method!=='POST'||request.url!==INTERNAL||this.env.MARKET_BOUNDED_DRY_RUN!=='false'||!scheduledProbeWindow(this.env)||this.env.MARKET_BOUNDED_STORAGE_CHECK==='true'||(this.env.MARKET_BOUNDED_REDIRECT_REPAIR_ONCE!==undefined&&!['true','false'].includes(this.env.MARKET_BOUNDED_REDIRECT_REPAIR_ONCE)))return reply(404,{status:'not-found'});
+  const result=await probeLatestReferenceOnce({store:this.ctx.storage,request:fetch,apiKey:this.env.MARKET_CURRENCY_API_KEY,authorized:true,repair:this.env.MARKET_BOUNDED_REDIRECT_REPAIR_ONCE==='true',makeSignal:ms=>AbortSignal.timeout(ms)});
   return reply(200,diagnosticMetadata(result));
  }
 }
