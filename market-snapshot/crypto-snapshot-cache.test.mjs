@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {refreshQuoteSnapshot,readQuoteSnapshot} from './crypto-snapshot-cache.mjs';
+import {INTERVAL_MS,WINDOW_MS} from './crypto-budget.mjs';
+function store(){
+ const data=new Map([['crypto-budget-v1',{version:1,paused:false,attempts:[]}]]);let queue=Promise.resolve();
+ return {transaction(fn){const run=queue.then(()=>fn({get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v))}}));queue=run.catch(()=>{});return run}};
+}
+const t=WINDOW_MS,db=store();let calls=0;
+const quote=asOf=>({asOf,quotes:[{symbol:'TEST',price:1}]});
+const run=(now,producer=()=>quote(now),target=db)=>refreshQuoteSnapshot({store:target,now,verifiedBudget:20,fetchQuotes:async()=>{calls++;return producer()},normalize:x=>x});
+assert.equal(await readQuoteSnapshot(db,t),null);
+const results=await Promise.all(Array.from({length:30},()=>run(t)));
+assert.equal(results.filter(x=>x==='updated').length,1);
+assert.equal(calls,1);
+const first=await readQuoteSnapshot(db,t);
+assert.equal(first.stale,false);
+await Promise.all(Array.from({length:100},()=>readQuoteSnapshot(db,t)));
+assert.equal(calls,1);
+assert.equal(await run(t+INTERVAL_MS,()=>{throw Error('fixture failure')}),'upstream-unavailable');
+assert.deepEqual(await readQuoteSnapshot(db,t+INTERVAL_MS),{...first,stale:true});
+assert.equal(await run(t+2*INTERVAL_MS,()=>({asOf:t,quotes:[]})),'invalid-snapshot');
+assert.equal(await run(t+3*INTERVAL_MS,()=>quote(t)),'older-snapshot');
+assert.equal(await run(t+4*INTERVAL_MS,()=>{throw {status:429}}),'paused');
+const count=calls;
+assert.equal(await run(t+5*INTERVAL_MS),'paused');
+assert.equal(calls,count);
+assert.deepEqual(await readQuoteSnapshot(db,t+5*INTERVAL_MS),{...first,stale:true});
+const other=store();let resolve,start;
+const started=new Promise(r=>{start=r});
+const pending=run(t,()=>new Promise(r=>{resolve=r;start()}),other);
+await started;
+assert.equal(await run(t+INTERVAL_MS,()=>{throw Error('fixture failure')},other),'upstream-unavailable');
+resolve(quote(t));
+assert.equal(await pending,'superseded');
+assert.equal(await readQuoteSnapshot(other,t+INTERVAL_MS),null);
+console.log('crypto snapshot: 16 assertions passed');
