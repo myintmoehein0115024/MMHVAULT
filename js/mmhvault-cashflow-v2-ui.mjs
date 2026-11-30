@@ -11,8 +11,9 @@ import {reportLogo,reportCell,reportTone,reportChoices,selectedReport} from './m
 import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflow-v2-presentation.mjs?v=2.0.65.1';
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
 import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
+import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 const D={
- allocation:['Income allocation','收入分配','ဝင်ငွေ ခွဲဝေမှု'],otherAllocation:['Other recorded expenses (personal / family)','其他已分类支出（个人及家庭）','အခြား အသုံးစရိတ် (ကိုယ်ရေးနှင့် မိသားစု)'],allocationNote:['Share of income · selected period and filters · expenses only; excludes transfers and investment movements','以收入为分母 · 当前周期及筛选 · 仅收支，不含转账及投资资金变动','ဝင်ငွေ အချိုး · ရွေးထားသောကာလနှင့် စစ်ထုတ်မှု · ငွေလွှဲနှင့် ရင်းနှီးမြှုပ်နှံမှု မပါ'],allocationNoIncome:['No income in this selection; percentages unavailable.','当前范围无收入，不计算占比。','ရွေးထားသောကာလတွင် ဝင်ငွေမရှိ၍ ရာခိုင်နှုန်း မတွက်နိုင်ပါ။'],
+ allocation:['Income allocation','收入分配','ဝင်ငွေ ခွဲဝေမှု'],otherAllocation:['Other expenses','其他支出','အခြား အသုံးစရိတ်'],allocationNote:['Share of income · selected period and filters · expenses only; excludes transfers and investment movements','以收入为分母 · 当前周期及筛选 · 仅收支，不含转账及投资资金变动','ဝင်ငွေ အချိုး · ရွေးထားသောကာလနှင့် စစ်ထုတ်မှု · ငွေလွှဲနှင့် ရင်းနှီးမြှုပ်နှံမှု မပါ'],allocationNoIncome:['No income in this selection; percentages unavailable.','当前范围无收入，不计算占比。','ရွေးထားသောကာလတွင် ဝင်ငွေမရှိ၍ ရာခိုင်နှုန်း မတွက်နိုင်ပါ။'],
 
  analysisBy:['Analysis by','分析对象','ခွဲခြမ်းစိတ်ဖြာမည့်အရာ'],
  goalSaved:['Saved','已存金额','စုဆောင်းပြီးငွေ'],goalCompleted:['Completed','已完成','ပြီးစီးသည်'],scheduleStatus:['Status','状态','အခြေအနေ'],scheduleType:['Type','类型','အမျိုးအစား'],scheduleTransfer:['Transfer','转账','ငွေလွှဲ'],scheduleWeekly:['Weekly','每周','အပတ်စဉ်'],scheduleMonthly:['Monthly','每月','လစဉ်'],scheduleYearly:['Yearly','每年','နှစ်စဉ်'],scheduleNote:['Scheduled only · not counted as actual cash flow','仅计划收支 · 不计入实际现金流','စီစဉ်ထားသောစာရင်းသာ · အမှန်တကယ် ငွေစီးဆင်းမှုတွင် မပါဝင်ပါ'],goalsNote:['Current saved progress · not historical balances','当前已保存进度 · 非历史余额','လက်ရှိသိမ်းထားသော တိုးတက်မှု · ယခင်လက်ကျန်မဟုတ်ပါ'],
@@ -78,7 +79,8 @@ export function mountCashflowV2(root,adapter){
   return '<div class="cfv2-inline-field"><span>'+e(tr(label))+'</span><details name="'+(name.startsWith('report')?'cfv2-report-pickers':'cfv2-inline-filters')+'" class="cfv2-inline-picker" data-filter-field="'+e(name)+'"><summary aria-label="'+e(tr(label)+': '+selectedLabel)+'">'+e(selectedLabel)+'</summary><div class="cfv2-inline-options" role="group" aria-label="'+e(tr(label))+'">'+values.map(([v,l])=>'<button type="button" data-filter-option="'+e(v)+'" aria-pressed="'+(v===value)+'"><span>'+e(l)+'</span><span aria-hidden="true">'+(v===value?'✓':'')+'</span></button>').join('')+'</div></details><select hidden tabindex="-1" aria-hidden="true" data-field="'+e(name)+'">'+values.map(([v,l])=>'<option value="'+e(v)+'"'+(v===value?' selected':'')+'>'+e(l)+'</option>').join('')+'</select></div>';
  };
  const card=(title,body,action='',kind='details',controls='')=>'<section class="cfv2-card"><header><h2>'+e(tr(title))+'</h2>'+((controls||action)?'<div class="cfv2-card-controls">'+controls+(action?(['periodDetail','spending'].includes(action)?btn(action,kind).replace('aria-label="'+e(tr(kind))+'" title="'+e(tr(kind))+'"','aria-label="'+e(tr(action))+'" title="'+e(tr(action))+'"'):btn(action,kind)):'')+'</div>':'')+'</header>'+body+'</section>';
- const metric=(k,v,kind='')=>'<div class="cfv2-metric '+kind+'"><span>'+e(tr(k))+'</span><strong>'+e(v)+'</strong></div>';
+ const ratioMarkup=(share,kind)=>'<div class="mmh-summary-ratio" data-tone="'+(kind==='negative'?'negative':'positive')+'"><small>'+e(ratioPercent(share,locale()))+'</small><progress max="100" value="'+ratioFill(share)+'" aria-hidden="true"></progress></div>';
+ const metric=(k,v,kind='',ratio=undefined)=>'<div class="cfv2-metric '+kind+'"><span>'+e(tr(k))+'</span><strong>'+e(v)+'</strong>'+(ratio===undefined?'':ratioMarkup(ratio,kind))+'</div>';
  const empty=k=>'<p class="cfv2-muted">'+e(tr(k))+'</p>';
  const grains=['day','week','month','quarter','year'];
  const grainControls=()=>'<div class="cfv2-grain-segments" role="group" aria-label="'+e(tr('period'))+'">'+grains.map(k=>'<button type="button" data-action="grain" data-key="'+k+'" aria-pressed="'+(k===grain)+'">'+e(tr(k==='week'?'weekly':k==='day'?k:k+'Group'))+'</button>').join('')+'</div>';
@@ -187,8 +189,8 @@ export function mountCashflowV2(root,adapter){
  function movementPanel(m,detail=false){const note='<p class="cfv2-muted">'+e(tr('movementNote'))+'</p>';return note+detailTable(detail?['type','movementCount','inflow','outflow','net']:['type','movementCount','net'],movementKinds.map(k=>{const v=m.groups[k];return [e(tr(k)),e(v.count),...(detail?[amountCell(v.inflow,'positive'),amountCell(v.outflow,'negative')]:[]),amountCell(v.net,tone(v.net))]}))}
  function investmentPanel(m,detail=false){if(!m)return empty('unavailable');const metrics=detail?[['periodRealized','periodRealized'],['holdingCost','cost'],['holdingValue','value'],['realized','realized'],['unrealized','unreal'],['lifetimePL','total']]:[['periodRealized','periodRealized'],['unrealized','unreal'],['lifetimePL','total']];return '<p class="cfv2-muted">'+e(tr('investmentNote')+' · '+m.asOf)+'</p>'+detailTable(['metric',...m.rows.map(r=>tr(r.asset==='Gold'?'goldAsset':'cryptoAsset')+' · '+r.currency)],metrics.map(([label,key])=>[e(tr(label)),...m.rows.map(r=>amountCell(r[key],['cost','value'].includes(key)?'':tone(r[key]),r.currency))]));}
  function kpis(s){
-  const t=s.data.totals;
-  return '<div class="cfv2-metrics cfv2-kpis">'+metric('income',fmt(t.income),'positive')+metric('expense',fmt(t.expense),'negative')+metric('net',fmt(t.net),safeNum(t.net)&&t.net>=0?'positive':'negative')+metric('savings',pct(t.savingsRate),safeNum(t.savingsRate)&&t.savingsRate>=0?'positive':'')+'</div>';
+  const t=s.data.totals,shares=summaryShares(t,s.data.complete),netTone=safeNum(t.net)&&t.net<0?'negative':'positive';
+  return '<div class="cfv2-metrics cfv2-kpis">'+metric('income',fmt(t.income),'positive',shares.income)+metric('expense',fmt(t.expense),'negative',shares.expense)+metric('net',fmt(t.net),netTone,shares.net)+metric('savings',ratioPercent(shares.net,locale()),netTone)+'</div>';
  }
  function comparePanel(s){
   if(!s.data.complete||!s.prev.complete)return empty('missing');
@@ -206,7 +208,7 @@ export function mountCashflowV2(root,adapter){
  function incomeAllocationPanel(s){
   const rows=analyzeIncomeAllocation(s.data);
   if(!rows)return empty('missing');
-  return '<div class="cfv2-income-allocation">'+rows.map(r=>'<div class="cfv2-metric '+(r.key==='income'?'positive':r.key==='remaining'?tone(r.amount):'negative')+'"><span>'+e(tr(r.key))+'</span><strong>'+e(fmt(r.amount))+'</strong><small>'+e(pct(r.share))+'</small></div>').join('')+'</div><p class="cfv2-muted">'+e(tr('allocationNote'))+'</p>'+(rows[0].amount===0?'<p class="cfv2-muted">'+e(tr('allocationNoIncome'))+'</p>':'');
+  return '<div class="cfv2-income-allocation">'+rows.map(r=>'<div class="cfv2-metric '+(r.key==='income'?'positive':r.key==='remaining'?tone(r.amount):'negative')+'"><span>'+e(tr(r.key))+'</span><strong>'+e(fmt(r.amount))+'</strong>'+ratioMarkup(r.share,r.key==='income'||r.key==='remaining'&&r.amount>=0?'positive':'negative')+'</div>').join('')+'</div><p class="cfv2-muted">'+e(tr('allocationNote'))+'</p>'+(rows[0].amount===0?'<p class="cfv2-muted">'+e(tr('allocationNoIncome'))+'</p>':'');
  }
  function analysisPage(s){
   const bal=s.bal;
@@ -436,6 +438,6 @@ export function analyzeIncomeAllocation(data){
  if(data?.complete!==true||!t||![t.income,t.individual,t.personal,t.expense,t.net].every(Number.isFinite)||[t.income,t.individual,t.personal,t.expense].some(v=>v<0))return null;
  const tolerance=Math.max(1e-8,Math.max(...[t.income,t.expense,t.individual,t.personal,Math.abs(t.net)])/1e12);
  if(Math.abs(t.individual+t.personal-t.expense)>tolerance||Math.abs(t.income-t.expense-t.net)>tolerance)return null;
- const share=value=>t.income>0&&Number.isFinite(value/t.income)?value/t.income:null;
+ const share=value=>incomeShare(value,t.income);
  return [{key:'income',amount:t.income,share:share(t.income)},{key:'individual',amount:t.individual,share:share(t.individual)},{key:'otherAllocation',amount:t.personal,share:share(t.personal)},{key:'remaining',amount:t.net,share:share(t.net)}];
 }

@@ -1,5 +1,11 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-11-30 / summary ratio unification candidate
+
+- Official main V2.0.98 d42f82f1dd95dfb8191ab1d409ca97ee2ef26580, approved candidate dd1f1ae4986cfefa1a7ceddc7210d422432934fb merged, 5/5 CI passed, user supplied screenshot showing new Analyze panel. Previous deployment runs were not returned. Owner requests three summary-card ratios, two decimals, bounded lines, and user-neutral Analyze label. Separate Personal branch, no release approval yet; defer Exchange Rate until this UI fix is complete.
+- Shared read-only ratio module accepts only unrounded same-scope totals, guards missing/zero income and inconsistent totals, retains negative deficit and >100% text, clamps visual magnitude. Cash Flow summary three amount cards and Analyze allocation wired to existing totals; savings card retained with same net ratio. Generic Other expenses title replaces long personal/family wording; grouping unchanged. Existing gradient accents preserved; added scoped green/red lines. JS syntax and 14 synthetic ratio assertions passed. Existing test files extended.
+- Transactions current raw monthly-summary producer is embedded in app.html (3.88 MB); connector returns zero content even with line range/base64, raw connector reports too-large file, local DNS raw GitHub unavailable. No parsing rounded displayed text or guessing globals. Created reusable explicit raw-total adapter and scoped CSS + isolated browser fixture; actual Transactions producer hook NOT wired, no claim of live Transactions ratio feature. Next obtain exact app source/producer via supported environment and integrate at existing numeric render boundary; check other actual summary renderers. CI pending, no new production data/config, accounting changes, resource, fee, Business change or release.
+
 ## Latest checkpoint — 2026-11-30 / Personal allocation and layout candidate
 
 - V2.0.97 approved candidate 476e826596c33f976aa9ec91803cd0668d1ec4a5 merged as 92c57e65cfc9d795838042559c72f0f7159c497d; exact main source verified, prior CI 46378761802 3/3 successful. Pages deployment still unconfirmed; direct site check unavailable. Experimental history PR #207 remains separate, disabled. Owner requests pause Market work and fix Analyze, Budget/Goals/Recurring backgrounds and Overview picker before returning to Exchange Rate.

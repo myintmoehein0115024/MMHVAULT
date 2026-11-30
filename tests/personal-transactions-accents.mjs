@@ -39,3 +39,22 @@ try{
   console.log('PASS transactions accent',width,lang,light?'light':'dark');await page.close();
  }
 }finally{await browser.close()}
+
+ // V2.0.99: isolated adapter fixture; real Transactions source hook still pending.
+ const ratioSourceV299=readFileSync('js/mmhvault-summary-ratios-v299.mjs','utf8').replace(/^export /gm,'');
+ const browserV299=await chromium.launch();
+ try{
+ for(const width of [320,393,1440])for(const light of [false,true]){
+ const page=await browserV299.newPage({viewport:{width,height:844}});await page.route('**/*',r=>r.abort());
+ try{
+ await page.setContent('<body class="mmh-workspace-active '+(light?'light':'')+'"><main id="transactions" class="page active"><div id="txHistoryPanel"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">'+markup+'</div></div></main></body>');
+ await page.addStyleTag({content:full});
+ await page.evaluate(({source})=>{window.paintRatioFixture=new Function(source+';return renderTransactionSummaryRatios;')();}, {source:ratioSourceV299});
+ for(const [totals,labels] of [[{income:100,expense:30,net:70},['100.00%','30.00%','70.00%']],[{income:100,expense:250,net:-150},['100.00%','250.00%','-150.00%']],[{income:0,expense:10,net:-10},['—','—','—']]]){
+  const actual=await page.evaluate(t=>{window.paintRatioFixture(document.querySelector('#transactions'),t,'en');return [...document.querySelectorAll('.mmh-summary-ratio')].map(e=>({label:e.querySelector('small').textContent,value:e.querySelector('progress').value,width:e.querySelector('progress').getBoundingClientRect().width,parent:e.parentElement.getBoundingClientRect().width,tone:e.dataset.tone}))},totals);
+  assert.deepEqual(actual.map(x=>x.label),labels);assert.ok(actual.every(x=>x.value>=0&&x.value<=100&&x.width<=x.parent+1));assert.equal(actual.length,3);
+ }
+ }finally{await page.close()}
+ }
+ }finally{await browserV299.close()}
+ console.log('PASS: isolated Transactions ratio adapter on actual summary markup, no duplicate bars, bounded progress; source hook not integrated');

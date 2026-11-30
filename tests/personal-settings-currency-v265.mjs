@@ -976,3 +976,21 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert.equal(allocationV298({...allocationFixtureV298,totals:{...allocationFixtureV298.totals,net:301}}),null);
  assert.equal(allocationV298({...allocationFixtureV298,totals:{...allocationFixtureV298.totals,personal:301}}),null);
  console.log('PASS: selected-period income allocation, zero income, overspending, incomplete and inconsistent totals');
+
+const {summaryShares:sharesV299,ratioPercent:percentV299,ratioFill:fillV299}=await import('../js/mmhvault-summary-ratios-v299.mjs');
+let ratiosV299=sharesV299({income:2841.74,expense:1033.71,net:1808.03});
+assert.equal(percentV299(ratiosV299.income),'100.00%');
+assert.equal(percentV299(ratiosV299.expense),'36.38%');
+assert.equal(percentV299(ratiosV299.net),'63.62%');
+ratiosV299=sharesV299({income:100,expense:250,net:-150});
+assert.equal(percentV299(ratiosV299.expense),'250.00%');
+assert.equal(percentV299(ratiosV299.net),'-150.00%');
+assert.equal(fillV299(ratiosV299.net),100);
+assert.equal(fillV299(ratiosV299.expense),100);
+assert.deepEqual(sharesV299({income:0,expense:25,net:-25}),{income:null,expense:null,net:null});
+assert.equal(percentV299(null),'—');assert.equal(fillV299(null),0);
+assert.equal(sharesV299({income:100,expense:10,net:91}).income,null);
+assert.equal(sharesV299({income:100,expense:10,net:90},false).income,null);
+assert.equal(sharesV299({income:Infinity,expense:10,net:90}).income,null);
+assert.equal(percentV299(sharesV299({income:1,expense:0,net:1}).expense),'0.00%');
+console.log('PASS: shared income ratios, two decimals, zero/missing income, unrounded same-scope totals, deficit and bounded progress');
