@@ -1,3 +1,4 @@
+import './personal-exchange-reference-v2100.mjs';
 // V2.0.66 isolated Settings overview cascade QA; synthetic profile only, no production requests.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -315,6 +316,21 @@ try{
     assert.equal(await ticker.locator('.mv275-track').evaluate(e=>getComputedStyle(e).animationPlayState),'running');
     const base=panel.locator('.mv277-toolbar .mv277-base-trigger'),picker=panel.locator('.mv277-toolbar .mv277-picker');assert.equal(await base.count(),1);assert.equal(await picker.count(),1);assert.equal(await board.getAttribute('data-fx-choice'),'GLOBAL');assert.equal(await board.getAttribute('data-fx-base'),'MMK');
     assert.equal(await panel.locator('.mv277-toolbar .mv2-search').isVisible(),true);await base.click();await picker.waitFor({state:'visible'});assert.equal(await picker.evaluate(e=>e.tagName),'DIV');assert.ok(await picker.evaluate(e=>{const a=e.getBoundingClientRect(),b=document.getElementById('exchange').getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.left>=0&&a.right<=innerWidth+1}),'base picker must stay inside workspace');assert.equal(await picker.locator('.ap-currency-section-v2').count(),2,'actual shared renderer must not fall back');assert.equal(await picker.locator('button[data-ap-currency=THB]>span').count(),2);assert.equal(await picker.evaluate(e=>{const l=e.querySelector('.ap-currency-list-v2'),rows=[...l.querySelectorAll('button')].slice(0,4).map(b=>b.getBoundingClientRect());return getComputedStyle(l).display==='grid'&&rows.every((b,i)=>!i||b.top>=rows[i-1].bottom-1)&&rows.every(b=>b.width<=l.clientWidth+1)}),true,'one nonoverlapping full-width row per currency');assert.equal(await picker.locator('[data-ap-currency=KPW]').count(),1);await picker.locator('input').fill('THB');assert.equal(await picker.locator('[data-ap-currency=THB]').count(),1);await picker.locator('[data-ap-currency=THB]').click();await picker.waitFor({state:'hidden'});assert.equal(await board.getAttribute('data-fx-base'),'THB');assert.equal(await board.locator('tr[data-fx-code=THB]').count(),0);assert.equal(await board.locator('tr[data-fx-code=MMK]').count(),0);assert.ok(await panel.locator('[data-market-pager=currency] [data-market-page="1"]').isEnabled());
+    // V2.0.100: current quote comes from one synthetic, timestamped reference snapshot.
+    if(width===390){
+     const previous=await page.evaluate(()=>{const key='mmhvault-public-asia-fx-v10',old=localStorage.getItem(key),now=Math.floor(Date.now()/1000);localStorage.setItem(key,JSON.stringify({result:'success',base_code:'USD',time_last_update_unix:now-60,time_next_update_unix:now+3600,rates:{USD:1,THB:30,JPY:150}}));return old});
+     try{
+      await board.locator('[data-fx-trend=USD]').click();await dialog.waitFor({state:'visible'});
+      const ref=dialog.locator('.mv2100-fx-reference');assert.equal(await ref.count(),1);
+      assert.ok((await ref.locator('strong').textContent()).startsWith('1 USD = '));assert.match(await ref.locator('strong').textContent(),/ THB$/);
+      assert.ok(await ref.locator('time').evaluate(e=>Number.isFinite(Date.parse(e.dateTime))&&Date.parse(e.dateTime)<=Date.now()));
+      assert.equal(await dialog.locator('svg,canvas').count(),0);assert.equal(await dialog.locator('tbody tr td').count(),1);
+      assert.equal(await board.getAttribute('data-fx-base'),'THB');assert.ok((await board.locator('tbody td:not(:last-child)').allTextContents()).every(x=>x==='—'));
+      await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+      await page.evaluate(()=>{const key='mmhvault-public-asia-fx-v10',x=JSON.parse(localStorage.getItem(key));x.time_next_update_unix=Math.floor(Date.now()/1000)-1;localStorage.setItem(key,JSON.stringify(x))});
+      await board.locator('[data-fx-trend=USD]').click();await dialog.waitFor({state:'visible'});assert.equal(await dialog.locator('.mv2100-fx-reference').count(),0);await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+     }finally{await page.evaluate(v=>{const key='mmhvault-public-asia-fx-v10';if(v===null)localStorage.removeItem(key);else localStorage.setItem(key,v)},previous)}
+    }
     await page.evaluate(()=>{localStorage.setItem('mmhvault_settings_display_v2_fixture-market-a',JSON.stringify({currency:'JPY'}));dispatchEvent(new Event('mmhvault:data-loaded'))});assert.equal(await board.getAttribute('data-fx-base'),'THB');assert.equal(await board.getAttribute('data-fx-choice'),'THB');
     await page.evaluate(()=>{currentSessionUser={id:'fixture-market-b'};localStorage.setItem('mmhvault_settings_display_v2_fixture-market-b',JSON.stringify({currency:'SGD'}));dispatchEvent(new Event('mmhvault:config-owner-changed'))});assert.equal(await board.getAttribute('data-fx-base'),'SGD');assert.equal(await board.getAttribute('data-fx-choice'),'GLOBAL');
     await page.evaluate(()=>{currentSessionUser={id:'fixture-market-a'};dispatchEvent(new Event('mmhvault:config-owner-changed'))});assert.equal(await board.getAttribute('data-fx-choice'),'THB');
