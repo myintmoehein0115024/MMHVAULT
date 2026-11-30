@@ -1,6 +1,7 @@
 // Offline history storage core. Requires an isolated synchronous atomic SQL adapter.
 // Never initialize or bind this to production without a separately approved migration.
 const MAX_AGE=30*86400000, INTERVAL=900000, MAX_POINTS=2976;
+export const EXPIRY_BATCH_LIMIT=256;
 export const HISTORY_SCHEMA=`CREATE TABLE IF NOT EXISTS crypto_history_observations_v1 (
  source TEXT NOT NULL, symbol TEXT NOT NULL, at INTEGER NOT NULL,
  price REAL NOT NULL, fetched_at INTEGER NOT NULL, conflict INTEGER NOT NULL DEFAULT 0,
@@ -13,7 +14,14 @@ export function createHistoryStore({transaction,allowedSymbols,policy={},clock=D
  const validSymbol=s=>typeof s==='string'&&/^[A-Z0-9]{2,20}USDT$/.test(s)&&s!=='USDTUSDT'&&symbols.has(s);
  const enabled=policy.retentionAllowed===true&&policy.publicationAllowed===true&&typeof source==='string'&&source.trim().length>0&&source.length<=100&&Number.isSafeInteger(maxAge)&&maxAge>0&&maxAge<=MAX_AGE&&symbols.size>0&&symbols.size<=100&&[...symbols].every(validSymbol)&&typeof transaction==='function';
  const validNow=now=>Number.isSafeInteger(now)&&now>=maxAge;
- const prune=(tx,now)=>tx.run('DELETE FROM crypto_history_observations_v1 INDEXED BY crypto_history_expiry_v1 WHERE source=? AND at<?',source,now-maxAge);
+ // Bound logical deletion size. A remaining backlog blocks new history writes.
+ const prune=(tx,now)=>{
+  const cutoff=now-maxAge;
+  tx.run('DELETE FROM crypto_history_observations_v1 WHERE (source,symbol,at) IN (SELECT source,symbol,at FROM crypto_history_observations_v1 INDEXED BY crypto_history_expiry_v1 WHERE source=? AND at<? ORDER BY at LIMIT ?)',source,cutoff,EXPIRY_BATCH_LIMIT);
+  const remaining=tx.all('SELECT 1 AS pending FROM crypto_history_observations_v1 INDEXED BY crypto_history_expiry_v1 WHERE source=? AND at<? LIMIT 1',source,cutoff);
+  if(!Array.isArray(remaining)||remaining.length>1||(remaining.length===1&&remaining[0]?.pending!==1))throw Error('invalid expiry check');
+  return remaining.length===0;
+ };
  return Object.freeze({
   async append(snapshot){
    if(!enabled)return false;
@@ -26,7 +34,7 @@ export function createHistoryStore({transaction,allowedSymbols,policy={},clock=D
    }
    if(Math.max(...snapshot.quotes.map(q=>q.at))!==snapshot.asOf)return false;
    return transaction(tx=>{
-    prune(tx,now);
+    if(!prune(tx,now))return false;
     for(const q of snapshot.quotes){
      // Conflicting observations remain excluded until they expire; never silently overwrite a price.
      tx.run('INSERT INTO crypto_history_observations_v1(source,symbol,at,price,fetched_at) VALUES(?,?,?,?,?) ON CONFLICT(source,symbol,at) DO UPDATE SET conflict=1 WHERE price<>excluded.price',source,q.symbol,q.at,q.price,snapshot.fetchedAt);
@@ -37,7 +45,7 @@ export function createHistoryStore({transaction,allowedSymbols,policy={},clock=D
   },
   async pruneExpired(){
    const now=clock();if(!enabled||!validNow(now))return false;
-   return transaction(tx=>{prune(tx,now);return true});
+   return transaction(tx=>prune(tx,now));
   },
   async readSnapshots({source:requested,symbol,start,end,limit}={}){
    const now=clock();

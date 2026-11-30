@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import {createHistorySqlTransaction} from './crypto-history-sql-adapter.mjs';
 const read='SELECT at,price,fetched_at FROM crypto_history_observations_v1 WHERE source=? AND symbol=? AND conflict=0 AND at>=? AND at<=? AND fetched_at<=? ORDER BY at ASC LIMIT ?';
-const prune='DELETE FROM crypto_history_observations_v1 INDEXED BY crypto_history_expiry_v1 WHERE source=? AND at<?';
+const prune='DELETE FROM crypto_history_observations_v1 WHERE (source,symbol,at) IN (SELECT source,symbol,at FROM crypto_history_observations_v1 INDEXED BY crypto_history_expiry_v1 WHERE source=? AND at<? ORDER BY at LIMIT ?)';
 let usage=[],calls=0,rollbacks=0,invalid=false,escaped;
 const storage={transactionSync(fn){try{return fn()}catch(e){rollbacks++;throw e}},sql:{exec(sql,...args){calls++;let consumed=false;return {toArray(){consumed=true;return sql===read?[{at:1,price:2,fetched_at:1}]:[]},get rowsRead(){if(!consumed)throw Error('unconsumed');return invalid?NaN:sql===read?4:1},get rowsWritten(){if(!consumed)throw Error('unconsumed');return sql===read?0:2}}}}};
 const tx=createHistorySqlTransaction(storage,{onUsage:x=>usage.push(x)});
 assert.throws(()=>createHistorySqlTransaction({}));
-assert.deepEqual(tx(t=>{escaped=t;t.run(prune,'fixture',1);return t.all(read,'fixture','TESTUSDT',0,1,1,10)}),[{at:1,price:2,fetched_at:1}]);
+assert.deepEqual(tx(t=>{escaped=t;t.run(prune,'fixture',1,256);return t.all(read,'fixture','TESTUSDT',0,1,1,10)}),[{at:1,price:2,fetched_at:1}]);
 assert.deepEqual(usage.at(-1),{rowsRead:5,rowsWritten:2,statements:2,complete:true,committed:true});
-assert.throws(()=>escaped.run(prune,'fixture',1));
+assert.throws(()=>escaped.run(prune,'fixture',1,256));
 assert.throws(()=>tx(t=>t.run('DELETE FROM private_accounts')));
 assert.equal(calls,2);
 assert.equal(usage.at(-1).committed,false);
@@ -23,3 +23,7 @@ assert.equal(rollbacks,3);
 invalid=false;
 assert.equal(createHistorySqlTransaction(storage,{onUsage(){throw Error('observer')}})(()=>42),42);
 console.log('history SQL adapter: 15 assertions passed (mock Cloudflare cursor)');
+
+assert.throws(()=>tx(t=>t.run(prune,'fixture',1,257)));
+assert.throws(()=>tx(t=>t.run(prune,'fixture',1,-1)));
+assert.throws(()=>tx(t=>t.run('DELETE FROM crypto_history_observations_v1 INDEXED BY crypto_history_expiry_v1 WHERE source=? AND at<?','fixture',1)));
