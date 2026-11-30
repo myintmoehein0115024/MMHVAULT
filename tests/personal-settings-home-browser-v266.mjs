@@ -593,7 +593,7 @@ try{
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({version:1,source:valid?'fixture-shared':'wrong-source',asOf:stamp,fetchedAt:stamp,stale:false,quotes:[{symbol:'BTCUSDT',unit:'USDT',price:123.45,change24h:2.5,at:stamp,stale:false},{symbol:'ETHUSDT',unit:'USDT',price:22,change24h:0,at:stamp,stale:false}]})});
    });
    await sharedPage.goto(origin+'/');
-   await sharedPage.setContent('<!doctype html><html lang="en"><head>'+css+marketStyle+'</head><body class="mmh-workspace-active"><section id="exchange" class="page active">'+marketMarkup+'</section></body></html>');
+   await sharedPage.setContent('<!doctype html><html lang="en"><head>'+css+marketStyle+'</head><body class="mmh-workspace-active"><section id="exchange" class="page active">'+marketMarkup+'<div class="ex-template-head">Legacy hero</div><div id="exCurrencyCardsV7" class="ex-currency-cards">Existing rates</div><div id="mmhExchangeV2StagingRoot" hidden>Existing V2</div><div class="panel exchange-converter-panel">Converter</div><div class="panel ex-rate-editor">Editor</div><section id="exAsiaSummaryV130">Asia</section><section id="exAsiaV10" hidden>Asia detail</section></section></body></html>');
    await sharedPage.addScriptTag({content:marketScript});
    await sharedPage.addScriptTag({content:'const MMH_CRYPTO_SHARED_SOURCE_V296="fixture-shared"; let mmhSharedMarketReaderV296=null; window.livePrices={BTC:{price:999,change:99},SOL:{price:888,change:99}};window.cryptoQuoteStatusV1={source:"Fallback feed",updatedAt:Date.now(),available:true};'});
    await sharedPage.addScriptTag({content:mountedMarket});
@@ -603,7 +603,7 @@ try{
    // Await the same single-flight request, including the rejected-source case.
    await sharedPage.evaluate(async()=>{await mmhSharedMarketReaderV296.refresh();dispatchEvent(new Event('mmhvault:market-updated'))});
    const btc=sharedRoot.locator('tr[data-crypto-code=BTC] td').first(),sol=sharedRoot.locator('tr[data-crypto-code=SOL] td').first();
-   if(valid){await btc.getByText('123.45 USDT',{exact:false}).waitFor();assert.match(await btc.textContent(),/123\.45 USDT/);}
+   if(valid){assert.match(await btc.textContent(),/123\.45 USDT/);}
    else assert.equal(await btc.textContent(),'—');
    assert.equal(await sol.textContent(),'—','legacy USD prices must not leak into shared Market');
    assert.equal(await sharedPage.evaluate(()=>window.livePrices.BTC.price),999,'reference must not change legacy valuation');
