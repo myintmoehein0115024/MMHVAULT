@@ -1,0 +1,15 @@
+import {RETENTION_MS} from './history-core.mjs';
+import {pruneCurrencyHistory} from './currency-history-maintenance.mjs';
+let n=0;const check=(v,m)=>{if(!v)throw Error(m);n++};
+const now=Date.UTC(2026,10,30,12),prefix='market-fx-history-v1:fx:',q={series:'fx:THB:MMK',source:'setlive',at:now-RETENTION_MS,buy:100,sell:110};
+const data=new Map([[prefix+'THB:MMK',[q,{...q,at:now-1}]],[prefix+'USD:MMK',[{...q,series:'fx:USD:MMK'}]],['snapshot',{keep:true}],['market-fx-history-v1:last',now-1]]);
+let fail=false,transactions=0;
+const store={async transaction(fn){transactions++;const copy=new Map(data);const result=await fn({list:async({prefix,limit})=>new Map([...copy].filter(([k])=>k.startsWith(prefix)).slice(0,limit)),put:async(k,v)=>copy.set(k,v),delete:async k=>{if(fail)throw Error('simulated failure');copy.delete(k)}});data.clear();for(const x of copy)data.set(...x);return result}};
+check((await pruneCurrencyHistory({store,now})).status==='disabled'&&transactions===0,'gate');
+fail=true;let threw=false;try{await pruneCurrencyHistory({store,now,allowMaintenance:true})}catch{threw=true}check(threw&&data.get(prefix+'THB:MMK').length===2,'rollback');
+fail=false;check((await pruneCurrencyHistory({store,now,allowMaintenance:true})).removed===2,'pruned');
+check(data.get(prefix+'THB:MMK').length===1,'recent retained');
+check(!data.has(prefix+'USD:MMK'),'inactive series removed');
+check(data.get('snapshot').keep&&data.get('market-fx-history-v1:last')===now-1,'other data untouched');
+check((await pruneCurrencyHistory({store,now,allowMaintenance:true})).removed===0,'idempotent');
+console.log('PASS: '+n+' maintenance assertions');
