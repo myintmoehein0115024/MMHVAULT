@@ -1,5 +1,11 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-11-30 / durable history mutation admission wrapper
+
+- Official Personal V2.0.96 main 0a4cc575b954377bcb81ff6a12ca3609c58f1d55; experimental PR #207 remains draft. Added standalone budgeted history store wrapper using existing verified planner, dedicated durable ledger and independent append/cleanup reservations. Missing/corrupt ledger, changed same-day policy, invalid clock, failed transaction, and exhausted budgets deny mutations; failed downstream writes are not refunded. Per-instance pending limit 64; durable serializable transaction required across instances. Checks day boundary before mutation starts, not proof of completion before midnight. Does not replace existing fixture store or activate a provider; raw history read path unchanged and still needs separate read guard.
+- Actual JS isolate with serialized synthetic ledger/store passed 40 assertions (including ledger key checks), 30 concurrent append requests across two wrappers admitted exactly four, two cleanup slots remained available, no refund after failed append, next UTC-day reset, configuration changes and missing state denied. Native SQL/Workerd and full CI not yet run. No new production config/data, resource, fee, live provider calls or release.
+- Actual SQL per-operation ceilings including expiry/index/ledger overhead remain unverified. Existing expiry prune may delete a large backlog; do not activate with assumed ceilings. Retention cleanup must be separately guaranteed or publication disabled; wrapper cannot ensure deletion under outage/exhaustion. Next bound expiry cleanup and measure actual SQL scans/mutations in isolated runtime, then compose verified write/read guards. Preserve shared/history disabled.
+
 ## Latest checkpoint — 2026-11-30 / isolated history write budget planner
 
 - Official Personal V2.0.96 main 0a4cc575b954377bcb81ff6a12ca3609c58f1d55; PR #207 stays draft. Cloudflare official Durable Objects pricing (updated 2026-11-13, https://developers.cloudflare.com/durable-objects/platform/pricing/) specifies Free 5M read rows/day, 100k written rows/day, 5 GB stored, daily reset UTC; KV operations and deletions also consume allowance. Account-specific remaining quota not verified.
