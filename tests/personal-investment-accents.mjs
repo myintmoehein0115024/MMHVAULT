@@ -45,6 +45,20 @@ try{
   assert.deepEqual(after.slice(1),before.slice(1),'table, ROI, note, other panel and unrelated page unchanged');
   assert.deepEqual(await page.locator('#mmhUnifiedKpisV1 :is(.mmh-pl-profit,.mmh-pl-loss)').evaluateAll(es=>es.map(e=>getComputedStyle(e).color)),plBefore,'existing P/L colors unchanged');
   await page.locator('#iw2-tab-overview').evaluate(e=>e.onclick=()=>e.dataset.clicked='yes');await page.locator('#iw2-tab-overview').click({timeout:5000});assert.equal(await page.locator('#iw2-tab-overview').getAttribute('data-clicked'),'yes');
-  console.log('PASS investment accent',width,lang,light?'light':'dark');await page.close();
+  console.log('PASS investment accent',width,lang,light?'light':'dark');
+  // V2.0.99: exercise actual relocation helper and existing picker markup.
+  const mover=workspace.slice(workspace.indexOf(' function syncReferencePickerV299('),workspace.indexOf(' function syncTop(){'));
+  assert.ok(mover.includes('nav.append(picker)'));
+  const pickerFacts=await page.evaluate(source=>{
+   const root=document.getElementById('invest'),picker=root.querySelector('#invDisplayPickerV265'),nav=document.createElement('div');nav.id='mmhInvestPagePickerV1';root.prepend(nav);
+   const relocate=new Function(source+';return syncReferencePickerV299')(),oldParent=picker.parentNode;
+   picker.querySelector('summary span').textContent='USD · Default';const b=document.createElement('button');b.dataset.apCurrency='GLOBAL';b.setAttribute('aria-pressed','true');b.textContent='Follow default';picker.querySelector('.ap-currency-list-v2').append(b);
+   relocate(root,true);picker.open=true;const styles=getComputedStyle(b),menu=picker.querySelector('.pf-display-menu-v265'),bounds=menu.getBoundingClientRect();
+   const facts={same:nav.contains(picker)&&!oldParent.contains(picker),count:root.querySelectorAll('#invDisplayPickerV265').length,bg:styles.backgroundImage,shadow:styles.boxShadow,order:getComputedStyle(picker).order,width:bounds.width,viewport:innerWidth,hidden:false,closed:false};
+   relocate(root,false);facts.hidden=picker.hidden;facts.closed=!picker.open;relocate(root,true);facts.shown=!picker.hidden;return facts;
+  },mover);
+  assert.ok(pickerFacts.same&&pickerFacts.count===1&&pickerFacts.hidden&&pickerFacts.closed&&pickerFacts.shown,JSON.stringify(pickerFacts));
+  assert.equal(pickerFacts.bg,'none');assert.equal(pickerFacts.shadow,'none');assert.equal(pickerFacts.order,'5');assert.ok(pickerFacts.width<=pickerFacts.viewport);
+  console.log('PASS investment top currency picker',width,lang,light?'light':'dark');await page.close();
  }
 }finally{await browser.close()}

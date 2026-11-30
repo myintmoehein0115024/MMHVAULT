@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-11-30 / Investment currency UI follow-up
+
+- Main V2.0.98 d42f82f1dd95dfb8191ab1d409ca97ee2ef26580; draft PR #211 upload e927e592da4a84debd43f47bf3af23c4698b1cf2 verified exact expected app.html blob 3cc576c5d37364a8d09fcbbe70c879c1f9caf9dc. Transactions and Cash Flow CI runs 46390138400/46390138428 succeeded; Budget run 46390138328 was in progress at check. User requests Investment display currency top-right and removal of old gradient colors. No additional app.html upload required for this change.
+- Reparent existing reference picker into Invest navigation only on Summary overview, preserve exact same DOM/listeners, close/hide outside that pane. Existing FX reference hint stays with overview table. Scoped neutral V2 token styles, active/hover color, scrollable list, mobile tap targets; no changes to financial logic, provider calls or stored currency. Actual JS syntax compiled; 10 mock relocation assertions passed. Extended existing browser fixture for actual picker markup/helper and theme styles; new CI not yet verified, full live view/physical mobile not tested. No release approved, no paid resource, production data or Business changes. Next verify candidate tests and actual data bindings before approval.
+
 ## Latest checkpoint — 2026-11-30 / source recovered and display-only bindings prepared
 
 - User uploaded exact main app.html, 3,884,023 bytes, verified Git blob 8d2adff47c4d9a62861fa13a824a99bef776a86f. Found existing updateMonthlySummary numeric producer and accountTotalUSD in Accounts closure. Prepared local app.html minimal patch, expected blob 3cc576c5d37364a8d09fcbbe70c879c1f9caf9dc, only numeric display call, guarded active cash/bank/ordinary wallet subtotal bridge, and 3 cache-busting references changed. User must upload this replacement on Personal draft branch only because connector cannot transfer mounted 3.88 MB file. Do not merge until exact blob verified and tests pass.
