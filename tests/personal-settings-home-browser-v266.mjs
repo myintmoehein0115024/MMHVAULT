@@ -427,6 +427,37 @@ try{
  assert.equal(app.split('https://data-api.binance.vision/api/v3/ticker/24hr').length-1,1);
  assert.equal(app.split('await readMarketTickerV296()').length-1,2);
  console.log('PASS: two public ticker consumers share in-flight and cached data; no duplicate rate-limit retry');
+
+ // Enabled transport is a synthetic copy of the release-disabled producer, never a live configuration change.
+ const sharedSwitch='const MMH_CRYPTO_SHARED_SOURCE_V296=null;';
+ assert.equal(producer.split(sharedSwitch).length,2);
+ const enabledProducer=producer.replace(sharedSwitch,'const MMH_CRYPTO_SHARED_SOURCE_V296="fixture";');
+ const enabledHarness=new Function('fetch','window','CustomEvent','marketStatus','invAsset','document','renderCryptoPrices','updateInvestFields','renderDashboard','renderInvest','console','let livePrices={BTC:{price:77,change:1}},cryptoQuoteStatusV1={available:true,updatedAt:123,source:"old"};'+enabledProducer+';return {run:fetchCryptoPrices,read:readMarketTickerV296,set:r=>{mmhSharedMarketReaderV296=r},get:()=>({prices:livePrices,status:cryptoQuoteStatusV1,snapshot:marketCryptoTickerV294})}');
+ let directCalls=0,sharedEvents=0,adapterRefreshes=0;
+ const gated=enabledHarness(async()=>{directCalls++;throw Error('Unexpected network')},{dispatchEvent:()=>sharedEvents++},function(type){this.type=type},{textContent:''},{value:'Crypto'},{getElementById:()=>null},()=>{},()=>{},()=>{},()=>{},{warn(){}});
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ gated.set({enabled:false,refresh:async()=>{},getPacket:()=>null});
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ let sharedPacket={source:'other',unit:'USDT',rows:[{symbol:'BTCUSDT',lastPrice:'100'}]};
+ gated.set({enabled:true,refresh:async()=>adapterRefreshes++,getPacket:()=>sharedPacket});
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ sharedPacket={...sharedPacket,source:'fixture',unit:'USD'};
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ sharedPacket={...sharedPacket,unit:'USDT',rows:[]};
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ sharedPacket={...sharedPacket,rows:[{symbol:'BTCUSDT',lastPrice:'100'}]};
+ assert.equal(await gated.read(),sharedPacket);
+ const previousValuations=gated.get().prices;
+ await gated.run();
+ assert.equal(gated.get().prices,previousValuations);
+ assert.equal(gated.get().prices.BTC.price,77);
+ assert.equal(gated.get().status.available,false);
+ assert.equal(gated.get().status.updatedAt,123);
+ assert.equal(gated.get().snapshot,null);
+ assert.equal(sharedEvents,1);
+ assert.equal(directCalls,0);
+ assert.equal(adapterRefreshes,4);
+ console.log('PASS: V2.0.96 enabled shared transport fails closed, rejects wrong source/unit, preserves prior USD valuations without direct provider requests');
  await page.evaluate(({snapshot,prices,status})=>{window.marketCryptoTickerV294=snapshot;window.livePrices=prices;window.cryptoQuoteStatusV1=status;dispatchEvent(new Event('mmhvault:market-updated'))},result);
  assert.match(await coinRow('BTC').locator('td').first().textContent(),/100 USDT/);assert.equal(await coinRow('BNB').locator('.mv289-change').textContent(),'0.00%');assert.match(await coinRow('USDC').locator('td').first().textContent(),/0.9999 USDT/);assert.equal(await coinRow('USDT').locator('td').first().textContent(),'—');assert.equal(await coinRow('SOL').locator('td').first().textContent(),'—');assert.equal(await coinRow('XRP').locator('td').first().textContent(),'—');assert.equal(await coinRow('DOGE').locator('td').first().textContent(),'—');
  for(const [code,value,change,stale] of [['AVAX','6.25 USDT','↓ 1.00%',false],['TON','0.9 USDT',null,false],['ICP','3.4 USDT','↑ 1.00%',true],['PEPE','0.000001 USDT',null,false]]){await cryptoSearch.fill(code);const row=coinRow(code);assert.ok((await row.locator('td').first().textContent()).includes(value));assert.equal(await row.locator('.mv289-stale').count(),0);assert.equal(await row.locator('td').first().getAttribute('data-quote-status'),stale?'stale':'available');if(stale)assert.ok(await row.locator('td').first().getAttribute('title'));if(change===null)assert.equal(await row.locator('.mv289-change').count(),0);else assert.equal(await row.locator('.mv289-change').textContent(),change)}
