@@ -1,7 +1,7 @@
 import worker,{scheduledProbeWindow,shouldDispatch,diagnosticMetadata,createScheduledHandler} from './bounded-aggregate-probe-worker.mjs';
 let n=0;const check=(v,m)=>{if(!v)throw Error(m);n++};
 const at=Date.UTC(2026,10,30,12,30),cron='30 12 30 11 *';
-const flags={MARKET_BOUNDED_PROBE_ONCE:'true',MARKET_QUOTA_VERIFIED:'true',MARKET_BOUNDED_AT_MS:String(at),MARKET_BOUNDED_CRON:cron,MARKET_AGGREGATE_PROBE_ONCE:'false',MARKET_MANUAL_PROBE_ONCE:'false',MARKET_PUBLICATION_ALLOWED:'false',MARKET_SCHEDULE_ENABLED:'false',MARKET_PROBE_ONCE:'false',MARKET_PROBE_DIAGNOSTIC_ONCE:'false',MARKET_PROBE_REPAIR_ONCE:'false'};
+const flags={MARKET_BOUNDED_DRY_RUN:'false',MARKET_BOUNDED_PROBE_ONCE:'true',MARKET_QUOTA_VERIFIED:'true',MARKET_BOUNDED_AT_MS:String(at),MARKET_BOUNDED_CRON:cron,MARKET_AGGREGATE_PROBE_ONCE:'false',MARKET_MANUAL_PROBE_ONCE:'false',MARKET_PUBLICATION_ALLOWED:'false',MARKET_SCHEDULE_ENABLED:'false',MARKET_PROBE_ONCE:'false',MARKET_PROBE_DIAGNOSTIC_ONCE:'false',MARKET_PROBE_REPAIR_ONCE:'false'};
 const e={cron,scheduledTime:at};
 check(scheduledProbeWindow(flags,at)?.at===at,'window');
 check(!scheduledProbeWindow({},at),'default off');
