@@ -174,7 +174,7 @@ function marketTickerQuotes(snapshot,status,now=Date.now()){
  return result;
 }
 // Shared reference endpoint candidate, disabled until source and route are verified.
-const CRYPTO_SHARED_SOURCE=null;
+const CRYPTO_SHARED_SOURCE=typeof MMH_CRYPTO_SHARED_SOURCE_V296==='undefined'?null:MMH_CRYPTO_SHARED_SOURCE_V296;
 function validateMarketSharedSnapshot(snapshot,source,allowed,now){
  if(typeof source!=='string'||!source.trim()||source.length>100||!Number.isSafeInteger(now)||!snapshot||snapshot.version!==1||snapshot.source!==source||!Number.isSafeInteger(snapshot.asOf)||!Number.isSafeInteger(snapshot.fetchedAt)||snapshot.asOf<=0||snapshot.asOf>snapshot.fetchedAt||snapshot.fetchedAt>now+60000||typeof snapshot.stale!=='boolean'||!Array.isArray(snapshot.quotes)||!snapshot.quotes.length||snapshot.quotes.length>100)return null;
  const rows=[],seen=new Set();
@@ -196,6 +196,11 @@ function createMarketSharedReader({source,allowed,load,clock=Date.now}){
    if(!snapshot)return out;
    for(const q of snapshot.rows)out[q.symbol.slice(0,-4)]={price:q.price,time:q.at,source:snapshot.source,unit:'USDT',change:q.change24h,stale:q.stale||snapshot.stale||now-q.at>=900000};
    return out;
+  },
+  getPacket(){
+   if(!enabled||!snapshot||!snapshot.rows.length)return null;
+   const now=clock();
+   return {source:snapshot.source,unit:'USDT',receivedAt:snapshot.fetchedAt,stale:snapshot.stale||snapshot.rows.some(q=>q.stale||now-q.at>=900000),rows:snapshot.rows.map(q=>({symbol:q.symbol,lastPrice:q.price,priceChangePercent:q.change24h,closeTime:q.at}))};
   },
   refresh(){
    if(!enabled)return Promise.resolve(false);
@@ -227,6 +232,8 @@ async function loadMarketSharedSnapshot(){
  }finally{clearTimeout(timer)}
 }
 const marketSharedReader=createMarketSharedReader({source:CRYPTO_SHARED_SOURCE,allowed:new Set(Object.keys(MARKET_COIN_NAMES)),load:loadMarketSharedSnapshot});
+// Only the public reference explorer may use this adapter, not the USD valuation object.
+if(typeof mmhSharedMarketReaderV296!=='undefined')mmhSharedMarketReaderV296=marketSharedReader;
 // End shared reference candidate.
 
 function marketSnapshot(){
@@ -234,7 +241,7 @@ function marketSnapshot(){
  try{publicCache=JSON.parse(localStorage.getItem('mmhvault-public-asia-fx-v10')||'null')}catch(_){}
  try{const reader=window.MMHExchangeMarketReferenceV2;fx=reader?reader.getRates?.()||{}:publicCacheRates(publicCache)}catch(_){}
  try{if(typeof goldMarketState!=='undefined'){const g=goldMarketState;gold=quote(g.spotUSD,g.updatedAt,900000,g.source,!g.stale)}}catch(_){}
- if(marketSharedReader.enabled)coins=marketSharedReader.getQuotes();
+ if(CRYPTO_SHARED_SOURCE!==null)coins=marketSharedReader.getQuotes();
  else try{const q=typeof cryptoQuoteStatusV1!=='undefined'?cryptoQuoteStatusV1:null;
  const raw=typeof marketCryptoTickerV294!=='undefined'?marketCryptoTickerV294:null;
  coins=marketTickerQuotes(raw,q);
