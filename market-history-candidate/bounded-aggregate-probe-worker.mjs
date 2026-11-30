@@ -18,6 +18,24 @@ export function shouldDispatch(event,env,now=Date.now()){
  const w=scheduledProbeWindow(env,now);
  return !!w&&event?.cron===w.cron&&event.scheduledTime===w.at;
 }
+export function diagnoseScheduledEvent(event,env,now=Date.now()){
+ if(!env||env.MARKET_QUOTA_VERIFIED!=='true')return 'quota-gate';
+ if(!FLAGS.every(k=>env[k]==='false'))return 'conflicting-mode';
+ if(env.MARKET_BOUNDED_PROBE_ONCE!=='true')return 'disabled';
+ if(!/^\d{13}$/.test(env.MARKET_BOUNDED_AT_MS||''))return 'invalid-config';
+ const at=Number(env.MARKET_BOUNDED_AT_MS);
+ if(!Number.isSafeInteger(at)||at%60000!==0||!Number.isSafeInteger(now))return 'invalid-clock';
+ if(now<at)return 'early';
+ if(now>=at+300000)return 'expired';
+ const w=scheduledProbeWindow(env,now);
+ if(!w)return 'cron-config-mismatch';
+ if(event?.cron!==w.cron)return 'event-cron-mismatch';
+ if(event?.scheduledTime!==w.at)return 'event-time-mismatch';
+ if(!env.MARKET_SNAPSHOT)return 'storage-binding-missing';
+ if(env.MARKET_BOUNDED_DRY_RUN==='true')return 'dry-run-ready';
+ if(env.MARKET_BOUNDED_DRY_RUN!=='false')return 'dry-run-mode-required';
+ return 'ready';
+}
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const allowed=new Set(['validated','invalid','invalid-response','already-attempted','disabled','rate-limited','permission-denied','upstream-unavailable','unavailable']);
 export function diagnosticMetadata(raw){
@@ -29,14 +47,17 @@ export function diagnosticMetadata(raw){
 export class MarketSnapshot{
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(request){
-  if(request.method!=='POST'||request.url!==INTERNAL||!scheduledProbeWindow(this.env))return reply(404,{status:'not-found'});
+  if(request.method!=='POST'||request.url!==INTERNAL||this.env.MARKET_BOUNDED_DRY_RUN!=='false'||!scheduledProbeWindow(this.env))return reply(404,{status:'not-found'});
   const result=await probeLatestReferenceOnce({store:this.ctx.storage,request:fetch,apiKey:this.env.MARKET_CURRENCY_API_KEY,authorized:true,makeSignal:ms=>AbortSignal.timeout(ms)});
   return reply(200,diagnosticMetadata(result));
  }
 }
 export function createScheduledHandler({clock=Date.now,log=console.log}={}){
  return async function(event,env,ctx){
-  if(!shouldDispatch(event,env,clock())||!env.MARKET_SNAPSHOT)return;
+  const reason=diagnoseScheduledEvent(event,env,clock());
+  // Log only a fixed status, never raw event, environment, secrets, prices or errors.
+  log('market-bounded-trigger-v2104',reason);
+  if(reason!=='ready')return;
   ctx.waitUntil((async()=>{
    try{
     const ns=env.MARKET_SNAPSHOT;
