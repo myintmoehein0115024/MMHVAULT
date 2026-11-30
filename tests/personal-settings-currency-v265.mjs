@@ -976,3 +976,51 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert.equal(allocationV298({...allocationFixtureV298,totals:{...allocationFixtureV298.totals,net:301}}),null);
  assert.equal(allocationV298({...allocationFixtureV298,totals:{...allocationFixtureV298.totals,personal:301}}),null);
  console.log('PASS: selected-period income allocation, zero income, overspending, incomplete and inconsistent totals');
+
+const {summaryShares:sharesV299,ratioPercent:percentV299,ratioFill:fillV299}=await import('../js/mmhvault-summary-ratios-v299.mjs');
+let ratiosV299=sharesV299({income:2841.74,expense:1033.71,net:1808.03});
+assert.equal(percentV299(ratiosV299.income),'100.00%');
+assert.equal(percentV299(ratiosV299.expense),'36.38%');
+assert.equal(percentV299(ratiosV299.net),'63.62%');
+ratiosV299=sharesV299({income:100,expense:250,net:-150});
+assert.equal(percentV299(ratiosV299.expense),'250.00%');
+assert.equal(percentV299(ratiosV299.net),'-150.00%');
+assert.equal(fillV299(ratiosV299.net),100);
+assert.equal(fillV299(ratiosV299.expense),100);
+assert.deepEqual(sharesV299({income:0,expense:25,net:-25}),{income:null,expense:null,net:null});
+assert.equal(percentV299(null),'—');assert.equal(fillV299(null),0);
+assert.equal(sharesV299({income:100,expense:10,net:91}).income,null);
+assert.equal(sharesV299({income:100,expense:10,net:90},false).income,null);
+assert.equal(sharesV299({income:Infinity,expense:10,net:90}).income,null);
+assert.equal(percentV299(sharesV299({income:1,expense:0,net:1}).expense),'0.00%');
+console.log('PASS: shared income ratios, two decimals, zero/missing income, unrounded same-scope totals, deficit and bounded progress');
+
+const {dailyCategoryBudget:dailyV299,expenseDetails:detailsV299}=await import('../js/mmhvault-analyze-spending-v299.mjs');
+const budgetV299={period:'month',key:'2026-11',currency:'THB',categories:[{category:'Dining',amount:15000},{category:'Transport',amount:3000},{category:'Other',amount:0}]};
+const rowsV299=[{kind:'expense',group:'Expense',category:'Dining',date:'2026-11-30',amount:300,account:'Test'},{kind:'expense',group:'Expense',category:'Dining',date:'2026-11-30',amount:250,account:'Test'},{kind:'expense',group:'Expense',category:'Dining',date:'2026-11-29',amount:450,account:'Test'},{kind:'expense',group:'Personal',category:'Dining',date:'2026-11-30',amount:200,account:'Test'}];
+const actualV299={complete:true,currency:'THB',included:rowsV299,totals:{expense:1200}};
+const dailyResultV299=dailyV299(budgetV299,actualV299,'2026-11-30');
+assert.equal(dailyResultV299.days,30);assert.equal(dailyResultV299.rows.length,2);
+assert.equal(dailyResultV299.rows[0].category,'Dining');assert.equal(dailyResultV299.rows[0].limit,500);assert.equal(dailyResultV299.rows[0].spent,550);assert.equal(dailyResultV299.rows[0].remaining,-50);assert.equal(dailyResultV299.rows[0].over,true);
+assert.equal(dailyResultV299.rows[1].spent,0);assert.equal(dailyResultV299.rows[1].over,false);
+assert.equal(dailyV299(budgetV299,{...actualV299,complete:false},'2026-11-30').rows[0].spent,null);
+assert.equal(dailyV299(budgetV299,{...actualV299,currency:'USD'},'2026-11-30').complete,false);
+assert.equal(dailyV299(budgetV299,actualV299,'2026-12-01'),null);
+assert.equal(dailyV299({...budgetV299,key:'2028-02'},{complete:true,currency:'THB',included:[]},'2028-02-29').days,29);
+assert.equal(dailyV299({...budgetV299,key:'2026-01'},{complete:true,currency:'THB',included:[]},'2026-01-01').days,31);
+assert.equal(dailyV299(budgetV299,{...actualV299,included:[...rowsV299,{kind:'expense',group:'Expense',category:'Dining',date:'2026-12-01',amount:100}]},'2026-11-30').complete,false);
+assert.equal(detailsV299(actualV299)[0].amount,1200);assert.equal(detailsV299(actualV299)[0].rows.length,4);assert.equal(detailsV299(actualV299)[0].share,1);
+assert.equal(detailsV299({...actualV299,complete:false}),null);assert.equal(detailsV299({...actualV299,totals:{expense:999}}),null);
+console.log('PASS: daily category budget calendar, exact Expense group and currency, overspend, missing rates, grouped expense reconciliation');
+
+// V2.0.99: exercise the actual consolidated Analyze category renderer with synthetic inputs.
+{
+ const fs=await import('node:fs');
+ const source=fs.readFileSync('js/mmhvault-cashflow-v2-ui.mjs','utf8');
+ const helpers=fs.readFileSync('js/mmhvault-analyze-spending-v299.mjs','utf8').replace(/^export /gm,'')+'\n'+fs.readFileSync('js/mmhvault-summary-ratios-v299.mjs','utf8').replace(/^export /gm,'');
+ const a=source.indexOf(' function expenseDetailsPanel(s){'),b=source.indexOf(' function analysisPage(s){',a);
+ assert.ok(a>=0&&b>a);
+ const checks=new Function(helpers+"\nconst e=v=>String(v??'').replace(/[&<>\"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[x]));const tr=x=>x,locale=()=>'en',fmt=x=>String(x),card=(k,v)=>k+v,empty=k=>k,metric=(k,v)=>k+v,detailTable=(keys,rows)=>JSON.stringify(rows),amountCell=(x)=>String(x);"+source.slice(a,b)+"const rows=[{kind:'expense',category:'Dining <test>',date:'2026-11-30',amount:550,account:'Fixture'},{kind:'expense',category:'Transport',date:'2026-11-29',amount:60,account:'Fixture'}];const valid={data:{complete:true,totals:{expense:610},included:rows}};const output=expenseDetailsPanel(valid);return [output.includes('Dining &lt;test&gt;'),!output.includes('Dining <test>'),output.includes('90.16%'),output.includes('9.84%'),(output.match(/<details /g)||[]).length===2,output.includes('2026-11-30'),output.includes('spendingShareNote'),expenseDetailsPanel({data:{complete:false}}).includes('missing'),expenseDetailsPanel({data:{complete:true,totals:{expense:0},included:[]}}).includes('noData')];")();
+ assert.ok(checks.every(Boolean),JSON.stringify(checks));
+ console.log('PASS: Analyze consolidated expense totals, escaped category names, individual record rows and unavailable states');
+}

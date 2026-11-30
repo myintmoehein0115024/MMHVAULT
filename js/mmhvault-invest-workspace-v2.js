@@ -169,6 +169,17 @@
   translate();bindTop();if(root.classList.contains('active'))window.mmhRenderUnifiedInvestV1?.();return true;
  }
  function translate(){if(!host)return;syncWatchPickers();for(const b of host.querySelectorAll('[data-iw219-close]')){b.title=tr('close');b.setAttribute('aria-label',tr('close'));}for(const el of host.querySelectorAll('[data-iw2-t]')){const value=tr(el.dataset.iw2T);if(el.textContent!==value)el.textContent=value;}syncTop();drawCalc();}
+ function syncReferencePickerV299(root,shown){
+  const nav=root.querySelector('#mmhInvestPagePickerV1'),picker=root.querySelector('#invDisplayPickerV265');
+  if(!nav||!picker)return false;
+  const guide=nav.querySelector(':scope > #mmhInvestGuideV231');
+  if(guide){if(picker.parentNode!==nav||picker.nextElementSibling!==guide)nav.insertBefore(picker,guide);}
+  else if(picker.parentNode!==nav)nav.append(picker);
+  picker.dataset.iw299Top='true';
+  if(!shown&&picker.open)picker.open=false;
+  if(picker.hidden===shown)picker.hidden=!shown;
+  return true;
+ }
  function syncTop(){
   const labels={
    investSubOverviewV371:{en:'Overview',zh:'总览',my:'ခြုံငုံသုံးသပ်ချက်'},
@@ -179,6 +190,7 @@
   for(const [id,translations] of Object.entries(labels)){const el=$(id);if(!el)continue;const label=translations[lang()];el.setAttribute('aria-label',label);el.title=label;if(id==='investSubOverviewV371'&&el.textContent!==label)el.textContent=label;}
   const overview=$('investSubOverviewV371'),shown=!!$('mmhFiveoverview')&&!$('mmhFiveoverview').hidden;
   if(overview){overview.classList.toggle('active',shown);overview.setAttribute('aria-selected',String(shown));}
+  syncReferencePickerV299(root,shown&&active==='overview');
  }
  function bindTop(){if(!$('mmhInvestPageOptionsV1')||!host)return;root.classList.add('mmh-invest-nav-ready');syncTop();}
  function activate(key,userInitiated){

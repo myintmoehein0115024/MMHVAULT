@@ -50,6 +50,11 @@ function buildAdapter(ports){
    if(!same()||r?.owner!==uid||r?.verified!==true||!finite(r.usd)||!factor||!finite(r.usd*factor))return null;
    return r.usd*factor;
   };
+  const currentCashBalance=c=>{
+   if(!same())return null;
+   const r=ports.currentCashBalance?.(uid),factor=displayRate(c);
+   return same()&&r?.owner===uid&&r?.verified===true&&finite(r.usd)&&factor&&finite(r.usd*factor)?r.usd*factor:null;
+  };
   const verifiedHistory=()=>{if(!same())return [];const r=ports.historyRows?.(uid);return same()&&r?.owner===uid&&r?.verified===true&&Array.isArray(r.rows)?r.rows:[]};
   const healthInputs=c=>{if(!same())return null;const r=ports.healthInputs?.(c,uid);return same()&&r?.owner===uid&&r?.verified===true?r.data??null:null};
   const investmentSource=()=>{if(!same())return null;const p=ports.investmentSource?.(uid);return same()&&p?.owner===uid&&p.ready===true?p:null};
@@ -61,7 +66,7 @@ function buildAdapter(ports){
    return p.data??null;
   };
   if(!same())return null;
-  return {owner:uid,ready:true,isCurrent:same,rows,earliest:dates[0]||ports.today(),currencies:[...currencySet],accounts:[...new Set(accounts.map(a=>a.name).filter(Boolean))],categories:[...new Set([...state.categories,...rows.map(r=>r.category)].filter(c=>typeof c==='string'&&c))],accountRate,displayRate,groupOf:t=>same()?ports.groupOf(t):'',isLinkedInvestment:t=>!same()||ports.isLinkedInvestment(t),balances,currentAssets,planning,configured,investmentSource,verifiedHistory,healthInputs,fixedOf:r=>same()?ports.fixedOf?.(r,uid):null};
+  return {owner:uid,ready:true,isCurrent:same,rows,earliest:dates[0]||ports.today(),currencies:[...currencySet],accounts:[...new Set(accounts.map(a=>a.name).filter(Boolean))],categories:[...new Set([...state.categories,...rows.map(r=>r.category)].filter(c=>typeof c==='string'&&c))],accountRate,displayRate,groupOf:t=>same()?ports.groupOf(t):'',isLinkedInvestment:t=>!same()||ports.isLinkedInvestment(t),balances,currentAssets,currentCashBalance,planning,configured,investmentSource,verifiedHistory,healthInputs,fixedOf:r=>same()?ports.fixedOf?.(r,uid):null};
  }
  return {owner:ports.owner,today:ports.today,language:ports.language,read,releaseReadOnly:ports.releaseReadOnly===true,...(ports.openModule?{openModule:k=>{const s=read();if(s)ports.openModule(k,s.owner)}}:{})};
 }
@@ -87,7 +92,7 @@ function makeLegacyPorts(host,bindings){
   },
   groupOf:bindings.groupOf,isLinkedInvestment:bindings.isLinkedInvestment,
   // No trusted historical/current valuation or planning bridge is wired here yet.
-  history:bindings.history,currentAssets:bindings.currentAssets,investmentSource:bindings.investmentSource,configured:bindings.configured,planning:bindings.planning||((c,uid)=>{const s=bindings.planningBridge?.current();return s?.owner===uid&&s.plan?{owner:uid,verified:true,data:s.plan}:null}),historyRows:bindings.historyRows,healthInputs:bindings.healthInputs,fixedOf:bindings.fixedOf,openModule:bindings.openModule
+  history:bindings.history,currentAssets:bindings.currentAssets,currentCashBalance:bindings.currentCashBalance,investmentSource:bindings.investmentSource,configured:bindings.configured,planning:bindings.planning||((c,uid)=>{const s=bindings.planningBridge?.current();return s?.owner===uid&&s.plan?{owner:uid,verified:true,data:s.plan}:null}),historyRows:bindings.historyRows,healthInputs:bindings.healthInputs,fixedOf:bindings.fixedOf,openModule:bindings.openModule
  };
 }
 export {buildAdapter,makeLegacyPorts};

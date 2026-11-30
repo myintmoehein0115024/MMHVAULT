@@ -29571,6 +29571,8 @@ body.light #txHistoryPanel .hc-shell{color:#254767}body.light #txHistoryPanel .h
     const set=(id,value)=>{const el=$(id);if(el&&el.textContent!==value)el.textContent=value};
     const net=income-expense,lang=String(document.documentElement.lang||'en').toLowerCase(),zh=lang.startsWith('zh'),my=lang.startsWith('my')||lang.startsWith('bur');
     set('hcIncome',money(income));set('hcExpense',money(expense));set('hcRemaining',money(net));
+    // V2.0.99: forward the existing numeric summary only; never parse rendered amounts.
+    window.mmhRenderTransactionSummaryRatiosV299?.({income:income*rate,expense:expense*rate,net:net*rate},lang,valid);
     $('hcRemaining').dataset.netSign=!valid?'unknown':net<0?'negative':net>0?'positive':'zero';
     set('hcIncomeLabelV4',zh?'月收入':my?'လစဉ် ဝင်ငွေ':'MONTHLY INCOME');
     set('hcExpenseLabelV4',zh?'月支出':my?'လစဉ် အသုံးစရိတ်':'MONTHLY EXPENSE');
@@ -29766,6 +29768,20 @@ function accountTotalUSD(a){
   }
   return cash===0?0:cashUSD
 }
+// V2.0.99 Analyze display only: recorded cash, bank and ordinary wallet balances.
+window.mmhAnalyzeCashBalanceV299=function(uid){
+  try{
+    const epoch=Number(window.__mmhSessionEpochV1239)||0,guard=$('mmhP947AccountGuard');
+    const same=()=>!!uid&&currentSessionUser?.id===uid&&MMHVAULT_CONFIG_OWNER===uid&&window.mmhWalletDataOwnerV191===uid&&(Number(window.__mmhSessionEpochV1239)||0)===epoch&&['ready','dirty'].includes(window.mmhvaultDataStateV334?.status)&&Number(window.__mmhLastCloudLoadAtV1235)>0&&(!guard||guard.hidden||guard.style.display==='none')&&!conceal;
+    const owned=rows=>Array.isArray(rows)&&rows.every(r=>r?.user_id===uid);
+    if(!same()||!owned(window.transactions)||!owned(window.investments)||window.mmhCustomInvestLoaded!==true||!owned(window.mmhCustomInvestRecords)||!Array.isArray(MMHVAULT_CONFIG.accounts))return null;
+    const accounts=MMHVAULT_CONFIG.accounts.filter(a=>a?.active!==false&&['cash','bank','wallet'].includes(a?.type));
+    if(accounts.some(a=>!a.name||meta(a).hidden)||new Set(accounts.map(a=>String(a.name).trim().toLowerCase())).size!==accounts.length)return null;
+    let usd=0;
+    for(const a of accounts){const v=accountTotalUSD(a);if(!Number.isFinite(v))return null;usd+=v;}
+    return same()&&Number.isFinite(usd)?{owner:uid,verified:true,usd}:null;
+  }catch(_){return null}
+};
 function accountTotalNative(a){
   const factor=accountToUSDFactorV135(a),totalUSD=accountTotalUSD(a);
   return Number.isFinite(factor)&&factor>0&&Number.isFinite(totalUSD)?totalUSD/factor:Number(balance(a.name))
@@ -36822,7 +36838,7 @@ html body.mmh-workspace-active #moreNavMenu .mmh-more-list-v153:focus-visible{ou
 <link rel="stylesheet" href="css/mmhvault-liquid-dashboard-v2.css?v=9.7.0" data-mmh-liquid-dashboard="v2">
 <link rel="stylesheet" href="css/mmhvault-liquid-dashboard-density-v3.css?v=1.1.0" data-mmh-dashboard-density="p1.5">
 <link rel="stylesheet" href="css/mmhvault-liquid-transactions-p2.css?v=2.0.0" data-mmh-liquid-transactions="p2">
-<link rel="stylesheet" href="css/mmhvault-liquid-transactions-p21.css?v=2.1.0" data-mmh-liquid-transactions="p2.1">
+<link rel="stylesheet" href="css/mmhvault-liquid-transactions-p21.css?v=2.0.99" data-mmh-liquid-transactions="p2.1">
 <link rel="stylesheet" href="css/mmhvault-liquid-transactions-p22.css?v=2.2.0" data-mmh-liquid-transactions="p2.2">
 <link rel="stylesheet" href="css/mmhvault-liquid-transactions-p23.css?v=2.3.0" data-mmh-liquid-transactions="p2.3">
 <link rel="stylesheet" href="css/mmhvault-liquid-transactions-p24.css?v=6.2.2" data-mmh-liquid-transactions="p2.4">
@@ -40574,8 +40590,8 @@ html body #invest#invest #mmhUnifiedHistoryV1 #mmhHistoryRowsV1 .iw226-ledger-fo
 }
 </style>
 <script src="js/mmhvault-market-workspace-v2.js?v=2.0.96-shared-reference2" defer></script>
-<link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=2.0.52">
-<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=2.0.65.1"></script>
+<link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=2.0.99">
+<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=2.0.99"></script>
 <style id="mmhInvestUiPolishV227">
 /* Scoped UI-only: use the shared Transaction palette, preserve form actions. */
 html body #editModal#editModal#editModal#editModal #editInvForm#editInvForm :is(#eiSource,label:has(#eiSource) button,.mmh-shared-trigger-v217,.mmh-receipt-cta-p22){

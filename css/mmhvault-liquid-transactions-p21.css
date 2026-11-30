@@ -222,3 +222,14 @@ html body.mmh-workspace-active #transactions#transactions#transactions#transacti
   background-position:center bottom!important;
   background-repeat:no-repeat!important;
 }
+
+/* Personal V2.0.99 — percentage and restrained share line; keep existing bottom accent. */
+#transactions #txHistoryPanel .hc-totals .mmh-summary-ratio{display:grid!important;grid-template-columns:minmax(0,1fr);gap:4px!important;min-width:0;max-width:100%;margin-top:4px;text-align:center;--mmh-ratio-color:#58c9a5;--mmh-ratio-track:#ffffff18}
+#transactions #txHistoryPanel .hc-totals .mmh-summary-ratio[data-tone=negative]{--mmh-ratio-color:#ed8f9e}
+html body.light #transactions #txHistoryPanel .hc-totals .mmh-summary-ratio{--mmh-ratio-color:#087c59;--mmh-ratio-track:#26384f1c}
+html body.light #transactions #txHistoryPanel .hc-totals .mmh-summary-ratio[data-tone=negative]{--mmh-ratio-color:#a83d53}
+#transactions #txHistoryPanel .hc-totals .mmh-summary-ratio small{color:var(--mmh-ratio-color)!important;font:600 11px/1.25 system-ui,sans-serif!important;font-variant-numeric:tabular-nums;white-space:normal!important;overflow-wrap:anywhere}
+#transactions #txHistoryPanel .hc-totals .mmh-summary-ratio progress{appearance:none;-webkit-appearance:none;display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;height:3px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:999px!important;background:var(--mmh-ratio-track)!important;overflow:hidden!important;color:var(--mmh-ratio-color);accent-color:var(--mmh-ratio-color)}
+#transactions #txHistoryPanel .hc-totals .mmh-summary-ratio progress::-webkit-progress-bar{background:var(--mmh-ratio-track);border-radius:999px}
+#transactions #txHistoryPanel .hc-totals .mmh-summary-ratio progress::-webkit-progress-value{background:var(--mmh-ratio-color);border-radius:999px}
+#transactions #txHistoryPanel .hc-totals .mmh-summary-ratio progress::-moz-progress-bar{background:var(--mmh-ratio-color);border-radius:999px}

@@ -515,3 +515,31 @@ html body.mmh-workspace-active #cashflow-analyze#cashflow-analyze#cashflow-analy
 #cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-income-allocation .cfv2-metric{min-width:0;text-align:center;overflow-wrap:anywhere}
 #cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-income-allocation small{display:block;font-size:13px;font-variant-numeric:tabular-nums;color:var(--cf-muted);margin-top:3px}
 @media(max-width:700px){#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-income-allocation{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Personal V2.0.99 — percentage and restrained share line; keep existing bottom accent. */
+#cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio{display:grid!important;grid-template-columns:minmax(0,1fr);gap:4px!important;min-width:0;max-width:100%;margin-top:4px;text-align:center;--mmh-ratio-color:#58c9a5;--mmh-ratio-track:#ffffff18}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio[data-tone=negative]{--mmh-ratio-color:#ed8f9e}
+html body.light #cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio{--mmh-ratio-color:#087c59;--mmh-ratio-track:#26384f1c}
+html body.light #cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio[data-tone=negative]{--mmh-ratio-color:#a83d53}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio small{color:var(--mmh-ratio-color)!important;font:600 11px/1.25 system-ui,sans-serif!important;font-variant-numeric:tabular-nums;white-space:normal!important;overflow-wrap:anywhere}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio progress{appearance:none;-webkit-appearance:none;display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;height:3px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:999px!important;background:var(--mmh-ratio-track)!important;overflow:hidden!important;color:var(--mmh-ratio-color);accent-color:var(--mmh-ratio-color)}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio progress::-webkit-progress-bar{background:var(--mmh-ratio-track);border-radius:999px}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio progress::-webkit-progress-value{background:var(--mmh-ratio-color);border-radius:999px}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio progress::-moz-progress-bar{background:var(--mmh-ratio-color);border-radius:999px}
+
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-income-allocation .cfv2-metric>span{white-space:normal!important;overflow-wrap:anywhere!important;text-overflow:clip!important}
+
+/* V2.0.99 — compact Analyze expense detail accordion, active release only. */
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details{display:grid;gap:5px;min-width:0}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details details{min-width:0;border-bottom:1px solid var(--cf-border);padding:2px 0}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;cursor:pointer;list-style:none}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary::-webkit-details-marker{display:none}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary>span,#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary>strong{min-width:0;overflow-wrap:anywhere}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary>span::before{content:'›';display:inline-block;margin-inline-end:7px;color:var(--cf-muted)}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details details[open]>summary>span::before{transform:rotate(90deg)}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary small{color:var(--cf-muted);font-size:11px}
+
+/* V2.0.99 — combine category totals and expandable records, preserve one compact row. */
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:3px 10px;padding:5px 0}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary>strong{text-align:end}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary>progress{grid-column:1/-1;width:100%;height:3px;min-height:0;max-width:100%;margin:0;accent-color:var(--cf-negative,#ed8f9e)}
