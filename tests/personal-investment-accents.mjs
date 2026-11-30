@@ -50,15 +50,15 @@ try{
   const mover=workspace.slice(workspace.indexOf(' function syncReferencePickerV299('),workspace.indexOf(' function syncTop(){'));
   assert.ok(mover.includes('nav.append(picker)'));
   const pickerFacts=await page.evaluate(source=>{
-   const root=document.getElementById('invest'),picker=root.querySelector('#invDisplayPickerV265'),nav=document.createElement('div');nav.id='mmhInvestPagePickerV1';root.prepend(nav);
+   const root=document.getElementById('invest'),picker=root.querySelector('#invDisplayPickerV265'),nav=document.createElement('div');nav.id='mmhInvestPagePickerV1';root.prepend(nav);const guide=document.createElement('button');guide.id='mmhInvestGuideV231';guide.textContent='?';nav.append(guide);
    const relocate=new Function(source+';return syncReferencePickerV299')(),oldParent=picker.parentNode;
    picker.querySelector('summary span').textContent='USD · Default';const b=document.createElement('button');b.dataset.apCurrency='GLOBAL';b.setAttribute('aria-pressed','true');b.textContent='Follow default';picker.querySelector('.ap-currency-list-v2').append(b);
    relocate(root,true);picker.open=true;const styles=getComputedStyle(b),menu=picker.querySelector('.pf-display-menu-v265'),bounds=menu.getBoundingClientRect();
-   const facts={same:nav.contains(picker)&&!oldParent.contains(picker),count:root.querySelectorAll('#invDisplayPickerV265').length,bg:styles.backgroundImage,shadow:styles.boxShadow,order:getComputedStyle(picker).order,width:bounds.width,viewport:innerWidth,hidden:false,closed:false};
+   const facts={same:nav.contains(picker)&&!oldParent.contains(picker),beforeGuide:picker.nextElementSibling===guide,guideOrder:getComputedStyle(guide).order,count:root.querySelectorAll('#invDisplayPickerV265').length,bg:styles.backgroundImage,shadow:styles.boxShadow,order:getComputedStyle(picker).order,width:bounds.width,viewport:innerWidth,hidden:false,closed:false};
    relocate(root,false);facts.hidden=picker.hidden;facts.closed=!picker.open;relocate(root,true);facts.shown=!picker.hidden;return facts;
   },mover);
-  assert.ok(pickerFacts.same&&pickerFacts.count===1&&pickerFacts.hidden&&pickerFacts.closed&&pickerFacts.shown,JSON.stringify(pickerFacts));
-  assert.equal(pickerFacts.bg,'none');assert.equal(pickerFacts.shadow,'none');assert.equal(pickerFacts.order,'5');assert.ok(pickerFacts.width<=pickerFacts.viewport);
+  assert.ok(pickerFacts.same&&pickerFacts.beforeGuide&&pickerFacts.count===1&&pickerFacts.hidden&&pickerFacts.closed&&pickerFacts.shown,JSON.stringify(pickerFacts));
+  assert.equal(pickerFacts.bg,'none');assert.equal(pickerFacts.shadow,'none');assert.equal(pickerFacts.order,'1');assert.equal(pickerFacts.guideOrder,'2');assert.ok(pickerFacts.width<=pickerFacts.viewport);
   console.log('PASS investment top currency picker',width,lang,light?'light':'dark');await page.close();
  }
 }finally{await browser.close()}

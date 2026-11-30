@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-11-30 / Investment currency before guide
+
+- Owner requested currency picker to the left of guide. Existing app.html navigation styles give guide order 2, records 3, manage 4, add -2; set reference picker order 1 and insert existing node immediately before guide when mounted, no duplicate or repeated moves. Existing hide/close behavior retained. JS syntax and 11 mock assertions passed; extended current browser fixture for guide DOM and CSS order. Full new-head CI pending. Exact uploaded app.html remains unchanged, no additional upload, data/config or production release.
+
 ## Latest checkpoint — 2026-11-30 / Investment currency UI follow-up
 
 - Main V2.0.98 d42f82f1dd95dfb8191ab1d409ca97ee2ef26580; draft PR #211 upload e927e592da4a84debd43f47bf3af23c4698b1cf2 verified exact expected app.html blob 3cc576c5d37364a8d09fcbbe70c879c1f9caf9dc. Transactions and Cash Flow CI runs 46390138400/46390138428 succeeded; Budget run 46390138328 was in progress at check. User requests Investment display currency top-right and removal of old gradient colors. No additional app.html upload required for this change.

@@ -172,7 +172,9 @@
  function syncReferencePickerV299(root,shown){
   const nav=root.querySelector('#mmhInvestPagePickerV1'),picker=root.querySelector('#invDisplayPickerV265');
   if(!nav||!picker)return false;
-  if(picker.parentNode!==nav)nav.append(picker);
+  const guide=nav.querySelector(':scope > #mmhInvestGuideV231');
+  if(guide){if(picker.parentNode!==nav||picker.nextElementSibling!==guide)nav.insertBefore(picker,guide);}
+  else if(picker.parentNode!==nav)nav.append(picker);
   picker.dataset.iw299Top='true';
   if(!shown&&picker.open)picker.open=false;
   if(picker.hidden===shown)picker.hidden=!shown;
