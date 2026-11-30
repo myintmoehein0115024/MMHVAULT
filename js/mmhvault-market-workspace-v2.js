@@ -173,12 +173,69 @@ function marketTickerQuotes(snapshot,status,now=Date.now()){
  }
  return result;
 }
+// Shared reference endpoint candidate, disabled until source and route are verified.
+const CRYPTO_SHARED_SOURCE=null;
+function validateMarketSharedSnapshot(snapshot,source,allowed,now){
+ if(typeof source!=='string'||!source.trim()||source.length>100||!Number.isSafeInteger(now)||!snapshot||snapshot.version!==1||snapshot.source!==source||!Number.isSafeInteger(snapshot.asOf)||!Number.isSafeInteger(snapshot.fetchedAt)||snapshot.asOf<=0||snapshot.asOf>snapshot.fetchedAt||snapshot.fetchedAt>now+60000||typeof snapshot.stale!=='boolean'||!Array.isArray(snapshot.quotes)||!snapshot.quotes.length||snapshot.quotes.length>100)return null;
+ const rows=[],seen=new Set();
+ for(const q of snapshot.quotes){
+  if(!q||typeof q.symbol!=='string'||!/^[A-Z0-9]{2,20}USDT$/.test(q.symbol)||q.symbol==='USDTUSDT'||seen.has(q.symbol)||q.unit!=='USDT'||typeof q.price!=='number'||!Number.isFinite(q.price)||q.price<=0||q.price>=1e15||typeof q.change24h!=='number'||!Number.isFinite(q.change24h)||q.change24h< -100||!Number.isSafeInteger(q.at)||q.at<=0||q.at>snapshot.asOf||snapshot.fetchedAt-q.at>900000||typeof q.stale!=='boolean')return null;
+  seen.add(q.symbol);
+  rows.push({...q});
+ }
+ if(Math.max(...rows.map(q=>q.at))!==snapshot.asOf)return null;
+ return {source,asOf:snapshot.asOf,fetchedAt:snapshot.fetchedAt,stale:snapshot.stale,rows:rows.filter(q=>allowed.has(q.symbol.slice(0,-4)))};
+}
+function createMarketSharedReader({source,allowed,load,clock=Date.now}){
+ const enabled=typeof source==='string'&&source.trim().length>0&&source.length<=100;
+ let snapshot=null,inFlight=null,nextAt=0;
+ return Object.freeze({
+  enabled,
+  getQuotes(){
+   const out=Object.create(null),now=clock();
+   if(!snapshot)return out;
+   for(const q of snapshot.rows)out[q.symbol.slice(0,-4)]={price:q.price,time:q.at,source:snapshot.source,unit:'USDT',change:q.change24h,stale:q.stale||snapshot.stale||now-q.at>=900000};
+   return out;
+  },
+  refresh(){
+   if(!enabled)return Promise.resolve(false);
+   if(inFlight)return inFlight;
+   const now=clock();
+   if(!Number.isSafeInteger(now)||now<nextAt)return Promise.resolve(false);
+   nextAt=now+60000;
+   inFlight=Promise.resolve().then(load).then(raw=>{
+    const result=validateMarketSharedSnapshot(raw,source,allowed,clock());
+    if(!result||snapshot&&(result.asOf<snapshot.asOf||result.fetchedAt<snapshot.fetchedAt))return false;
+    snapshot=result;return true;
+   }).catch(()=>false).finally(()=>{inFlight=null});
+   return inFlight;
+  }
+ });
+}
+async function loadMarketSharedSnapshot(){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+ try{
+  const response=await fetch('/v1/crypto-reference',{method:'GET',credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
+  if(!response.ok||!/^application\/json\b/i.test(response.headers.get('content-type')||''))return null;
+  const reader=response.body?.getReader();
+  if(!reader)return null;
+  const parts=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>131072)return null;parts.push(value)}}
+  finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+  const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.byteLength}
+  return JSON.parse(new TextDecoder().decode(bytes));
+ }finally{clearTimeout(timer)}
+}
+const marketSharedReader=createMarketSharedReader({source:CRYPTO_SHARED_SOURCE,allowed:new Set(Object.keys(MARKET_COIN_NAMES)),load:loadMarketSharedSnapshot});
+// End shared reference candidate.
+
 function marketSnapshot(){
  let fx={},gold=null,coins={},publicCache=null;
  try{publicCache=JSON.parse(localStorage.getItem('mmhvault-public-asia-fx-v10')||'null')}catch(_){}
  try{const reader=window.MMHExchangeMarketReferenceV2;fx=reader?reader.getRates?.()||{}:publicCacheRates(publicCache)}catch(_){}
  try{if(typeof goldMarketState!=='undefined'){const g=goldMarketState;gold=quote(g.spotUSD,g.updatedAt,900000,g.source,!g.stale)}}catch(_){}
- try{const q=typeof cryptoQuoteStatusV1!=='undefined'?cryptoQuoteStatusV1:null;
+ if(marketSharedReader.enabled)coins=marketSharedReader.getQuotes();
+ else try{const q=typeof cryptoQuoteStatusV1!=='undefined'?cryptoQuoteStatusV1:null;
  const raw=typeof marketCryptoTickerV294!=='undefined'?marketCryptoTickerV294:null;
  coins=marketTickerQuotes(raw,q);
  // Preserve the legacy eight-coin fallback without overriding validated native rows.
@@ -475,6 +532,7 @@ function renderDetails(){
  if(!detailRows.children.length){const p=document.createElement('p');p.textContent=c.noResults;detailRows.append(p)}
 }
 function paint(){
+ if(marketSharedReader.enabled&&page.classList.contains('active')&&!document.hidden&&(category==='all'||category==='crypto'))void marketSharedReader.refresh().then(changed=>{if(changed&&page.classList.contains('active')&&!document.hidden)paint()});
  const converting=active==='convert';page.dataset.exchangeWorkspace=category==='currency'?'yes':'no';const goldWorkspace=category==='gold',goldConverting=goldWorkspace&&converting;page.dataset.goldWorkspace=goldWorkspace?'yes':'no';const cryptoWorkspace=category==='crypto';page.dataset.energyWorkspace=category==='oil'?'yes':'no';page.dataset.cryptoWorkspace=cryptoWorkspace?'yes':'no';cryptoToolbar.hidden=!cryptoWorkspace;if(!cryptoWorkspace&&detailTitle.parentNode===cryptoToolbar){cryptoToolbar.after(back,detailTitle);back.removeAttribute('aria-label');back.removeAttribute('title')}page.dataset.goldConverting=goldConverting?'yes':'no';goldToolbar.hidden=!goldWorkspace;if(goldToolbar.parentNode!==detail&&!goldConverting)detail.prepend(goldToolbar);if(goldWorkspace){if(detailTitle.parentNode!==goldTitleWrap)goldTitleWrap.prepend(detailTitle);if(goldTitleWrap.parentNode!==goldToolbar||goldActions.parentNode!==goldToolbar||back.parentNode!==goldToolbar)goldToolbar.append(goldTitleWrap,goldActions,back,goldReturn)}else if(detailTitle.parentNode===goldTitleWrap){goldToolbar.after(back,detailTitle);back.removeAttribute('aria-label');back.removeAttribute('title')}if(cryptoWorkspace&&detailTitle.parentNode!==cryptoToolbar)cryptoToolbar.prepend(detailTitle,back);if(!converting&&fxToolbar.parentNode!==detail){detail.insertBefore(fxTicker,categoryCards);detail.insertBefore(fxToolbar,detailStatus)}
  const focused=document.activeElement?.dataset?.mv2Focus,priorOwner=uid,detailScroll=detailRows.scrollTop;syncWatch();if(priorOwner!==uid){boardPages.currency=0;boardPages.crypto=0;cryptoSavedOnly=false;fxSavedOnly=false;closeFx();closeGoldPicker();closeBasePicker();fxSearchOpen=false;search.value=''}if(!page.classList.contains('active')){closeGoldPicker();closeFx();closeBasePicker();closeWatch();watchEditing=false}const lang=locale(),c={...COPY[lang],...EXTRA[lang]};for(const n of page.querySelectorAll('[data-mv2-text]'))n.textContent=c[n.dataset.mv2Text];
  const snap=marketSnapshot(),rates=snap.fx;delete page.dataset.mv273;const vc=V274_COPY[lang];nav.setAttribute('aria-label',vc.sections);for(const b of nav.children){const k=b.dataset.mv2Section,on=k===category;b.textContent=vc[k];b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}const savedView=converting&&page.dataset.exchangeSubview==='saved',fxActive=(category==='currency'||goldConverting)&&!selectedInstrument;converter.textContent=converting&&!savedView?'←':'⇄';converter.setAttribute('aria-label',goldConverting?vc.gold:converting&&!savedView?vc.currency:vc.converter);converter.title=converter.getAttribute('aria-label');savedRates.textContent=savedView?'←':'▤';savedRates.setAttribute('aria-label',savedView?vc.currency:savedLabels[lang]);savedRates.title=savedRates.getAttribute('aria-label');converter.hidden=!fxActive||goldConverting;savedRates.hidden=!fxActive||goldConverting;if(fxActive){const ordered=savedView?[savedRates,converter]:[converter,savedRates];for(const b of [...ordered,fxWatch])if(b.parentNode!==fxActions||b!==fxActions.lastElementChild)fxActions.append(b);}else{if(converter.parentNode!==page)nav.after(converter);if(savedRates.parentNode!==page)converter.after(savedRates);}surface.setAttribute('aria-labelledby','mv2-tab-'+(category==='all'?'market':category));renderSnapshot(snap,lang);
