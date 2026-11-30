@@ -394,13 +394,23 @@ try{
  
  // V2.0.96 actual poll scheduler in a deterministic, network-free clock harness.
  const pollStart=app.indexOf('let mmhvaultMarketPollV322=null'),pollEnd=app.indexOf('resumeMarketPollingV1522(false);',pollStart);assert.ok(pollStart>=0&&pollEnd>pollStart);
- let pollClock=1000000,pollId=0,pollActive='exchange',pollHidden=false,pollCrypto=0,pollGold=0;const pendingPoll=new Map();
- const pollHarness=new Function('document','Date','setTimeout','clearTimeout','fetchCryptoPrices','fetchGoldPrice',app.slice(pollStart,pollEnd)+';return {resume:resumeMarketPollingV1522,stop:stopMarketPollingV1522}');
- const poll=pollHarness({get visibilityState(){return pollHidden?'hidden':'visible'},getElementById:id=>({classList:{contains:k=>k==='active'&&id===pollActive}})},{now:()=>pollClock},(fn,delay)=>{pendingPoll.set(++pollId,{fn,delay});return pollId},id=>pendingPoll.delete(id),()=>pollCrypto++,()=>pollGold++);
+ let pollClock=1000000,pollId=0,pollActive='exchange',pollHidden=false,pollCrypto=0,pollGold=0,pollShared=true;const pendingPoll=new Map();
+ const pollHarness=new Function('document','Date','setTimeout','clearTimeout','fetchCryptoPrices','fetchGoldPrice','mmhSharedReferenceRequestedV296',app.slice(pollStart,pollEnd)+';return {resume:resumeMarketPollingV1522,stop:stopMarketPollingV1522}');
+ const poll=pollHarness({get visibilityState(){return pollHidden?'hidden':'visible'},getElementById:id=>({classList:{contains:k=>k==='active'&&id===pollActive}})},{now:()=>pollClock},(fn,delay)=>{pendingPoll.set(++pollId,{fn,delay});return pollId},id=>pendingPoll.delete(id),()=>pollCrypto++,()=>pollGold++,()=>pollShared);
  const advancePoll=()=>{assert.equal(pendingPoll.size,1);const [id,task]=[...pendingPoll][0];pendingPoll.delete(id);pollClock+=task.delay;task.fn()};
  poll.resume(false);poll.resume(true);assert.equal(pendingPoll.size,1);assert.equal(pollCrypto,0);advancePoll();assert.equal(pollCrypto,1);assert.equal(pollGold,0);poll.resume(true);assert.equal(pollCrypto,1);advancePoll();assert.equal(pollCrypto,2);assert.equal(pollGold,0);pollActive='invest';poll.resume(true);assert.equal(pollCrypto,2);assert.equal(pollGold,1);advancePoll();assert.equal(pollCrypto,3);assert.equal(pollGold,2);pollHidden=true;poll.resume(true);assert.equal(pendingPoll.size,0);pollClock+=180000;pollHidden=false;pollActive='exchange';poll.resume(true);assert.equal(pollCrypto,4);assert.equal(pollGold,2);pollActive='transactions';poll.resume(true);assert.equal(pendingPoll.size,0);
  console.log('PASS: V2.0.96 actual single poll scheduler, 60s Crypto Market cadence, no added Gold calls, no hidden/unrelated page polling');
 
+
+ // Disabled shared mode must retain the released Dashboard/Invest polling scope and cadence.
+ pollShared=false;pollActive='exchange';const beforeLegacy=[pollCrypto,pollGold];
+ poll.resume(true);assert.equal(pendingPoll.size,0);pollClock+=180000;poll.resume(true);assert.equal(pendingPoll.size,0);assert.deepEqual([pollCrypto,pollGold],beforeLegacy);
+ pollActive='dashboard';poll.resume(true);assert.deepEqual([pollCrypto,pollGold],beforeLegacy.map(x=>x+1));assert.equal(pendingPoll.size,1);
+ advancePoll();assert.deepEqual([pollCrypto,pollGold],beforeLegacy.map(x=>x+2));
+ pollActive='invest';pollClock+=55000;poll.resume(true);assert.deepEqual([pollCrypto,pollGold],beforeLegacy.map(x=>x+3));
+ pollActive='exchange';poll.resume(true);assert.equal(pendingPoll.size,0);
+ console.log('PASS: disabled shared mode preserves legacy Dashboard/Invest scheduler and does not extend Market polling');
+ 
  const producerStart=app.indexOf('let marketCryptoTickerV294=null;'),producerEnd=app.indexOf('function renderCryptoPrices(){',producerStart);assert.ok(producerStart>=0&&producerEnd>producerStart);
  const producer=app.slice(producerStart,producerEnd),calls=[],events=[],clock=Date.now();
  const makeRow=(symbol,lastPrice,priceChangePercent,closeTime=clock-500,count=1)=>({symbol,lastPrice,priceChangePercent,closeTime,count});
