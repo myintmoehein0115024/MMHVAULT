@@ -12,78 +12,121 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '05038af35afb09c1e79d72f15f067d6f8e0a3495'
+          ref: 'acbd34c8dde3259c359d079c7fd1333edd540ab4'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Run approved synthetic probe in disposable local runtime
+      - name: Run shared refresh integration in disposable local runtime
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "05038af35afb09c1e79d72f15f067d6f8e0a3495"
+          test "$(git rev-parse HEAD)" = "acbd34c8dde3259c359d079c7fd1333edd540ab4"
           qa="$(mktemp -d "$RUNNER_TEMP/mmh-history-qa.XXXXXX")"
           trap 'rm -rf "$qa"' EXIT
           check_copy() {
             test "$(git hash-object "market-snapshot/$1")" = "$2"
             cp "market-snapshot/$1" "$qa/$1"
           }
-          check_copy crypto-history-runtime-probe.mjs c8499c561905dd6649d699d77c6f098a23d004be
+          check_copy crypto-cache-service.mjs 32b360a9317c415a0c8b50d2cccc01314e5b2551
+          check_copy crypto-budget.mjs c8c9277e10f447995659968e9b589822671b35ae
+          check_copy crypto-snapshot-cache.mjs 974ca0ab562cd29ed28991c601b0df7f3fd28241
+          check_copy crypto-quote-normalize.mjs 88cf308f1f614cbff969fda18850d9b2c3692f6a
+          check_copy crypto-atomic-store.mjs 527d57003940c01461c4cb8e9d678fd926f4e0e9
+          check_copy crypto-read-interface.mjs 6cc0d59739a4ae6423a4ced0766e897428acf80a
           check_copy crypto-history-sql-adapter.mjs 44d38848b62ca9661c2449d5080f1bf5bda59f27
           check_copy crypto-history-store.mjs 5e87953d0d66f01a9b8f71830f27ef59eaf5c600
           check_copy crypto-history-reader.mjs d430647af009873facf8d60da7e4c9399b4f24f8
           check_copy crypto-history-projection.mjs e22cb46079a16ba3353dd82773caf3d9fcdfef89
           npm install --prefix "$qa" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org miniflare@4.20260730.0
           cat > "$qa/worker.mjs" <<'EOF'
-          import {runHistoryRuntimeProbe} from './crypto-history-runtime-probe.mjs';
+          import {createAtomicQuoteStore} from './crypto-atomic-store.mjs';
+          import {createQuoteCacheService} from './crypto-cache-service.mjs';
+          import {createHistorySqlTransaction} from './crypto-history-sql-adapter.mjs';
+          import {createHistoryStore,HISTORY_SCHEMA} from './crypto-history-store.mjs';
+          import {createQuoteHistoryReader} from './crypto-history-reader.mjs';
+          import {createQuoteReadInterface} from './crypto-read-interface.mjs';
           export class HistoryProbe {
-            constructor(ctx){ this.storage=ctx.storage; }
-            async fetch(request){
-              const url=new URL(request.url);
-              if(request.method!=='POST')return new Response(null,{status:405});
-              if(!['/disabled','/probe'].includes(url.pathname))return new Response(null,{status:404});
-              const result=await runHistoryRuntimeProbe(this.storage,{isolatedFixture:url.pathname==='/probe'});
-              return Response.json(result);
-            }
+           constructor(ctx){this.storage=ctx.storage}
+           async fetch(request){
+            if(request.method!=='POST'||new URL(request.url).pathname!=='/integration')return new Response(null,{status:404});
+            const storage=this.storage;
+            if(await storage.get('qa-claim'))return Response.json({status:'already-attempted'});
+            await storage.put('qa-claim',true);
+            storage.sql.exec(HISTORY_SCHEMA);
+            await storage.put('crypto-budget-v1',{version:1,paused:false,attempts:[]});
+            const day=86400000,source='fixture-only',symbol='TESTUSDT';
+            let now=60*day,calls=0,appends=0,checks=0,fail=false,price=1;
+            const usage={rowsRead:0,rowsWritten:0,statements:0,complete:true};
+            const clock=()=>now,allowedSymbols=new Set([symbol]);
+            const policy={source,publicationAllowed:true,quotaVerified:true,scheduleEnabled:true,verifiedBudget:3};
+            const historyPolicy={source,retentionAllowed:true,publicationAllowed:true,maxRetentionMs:30*day};
+            const transaction=createHistorySqlTransaction(storage,{onUsage:m=>{usage.rowsRead+=m.rowsRead;usage.rowsWritten+=m.rowsWritten;usage.statements+=m.statements;usage.complete=usage.complete&&m.complete&&m.committed}});
+            const history=createHistoryStore({transaction,allowedSymbols,policy:historyPolicy,clock});
+            const historyReader=createQuoteHistoryReader({readSnapshots:history.readSnapshots,allowedSymbols,policy:historyPolicy,clock});
+            const store=createAtomicQuoteStore(storage);
+            const service=createQuoteCacheService({store,allowedSymbols,policy,historyPolicy,clock,historyStore:{async append(snapshot){appends++;if(fail)throw Error('fixture write failure');return history.append(snapshot)}},fetchQuotes:async()=>{calls++;return [{symbol,lastPrice:String(price),priceChangePercent:'0',closeTime:now,count:1}]}});
+            const handle=createQuoteReadInterface({service,historyReader,publicationVerified:true,historyPublicationVerified:true});
+            const get=path=>handle(new Request('https://fixture.invalid'+path));
+            const latest='/v1/crypto-reference',historical=latest+'/history/'+symbol+'/24H';
+            function check(ok,label){if(!ok)throw Error('fixture: '+label);checks++}
+            check((await get(latest)).status===503,'initial unavailable');
+            const results=await Promise.all(Array.from({length:30},()=>service.refreshScheduled()));
+            check(results.filter(x=>x==='updated').length===1,'one updated');
+            check(calls===1,'one source call');
+            check(appends===1,'one history append');
+            check((await (await get(latest)).json()).quotes[0].price===1,'latest price');
+            check((await (await get(historical)).json()).observations.length===1,'history point');
+            const before=usage.rowsWritten;
+            const reads=await Promise.all(Array.from({length:100},(_,i)=>get(i%2?latest:historical)));
+            check(reads.every(r=>r.status===200),'100 cache reads');
+            check(calls===1&&appends===1,'no extra source or append');
+            check(usage.rowsWritten===before,'history read-only');
+            now+=day;price=2;
+            check(await service.refreshScheduled()==='updated','second refresh');
+            const chart=await (await get(historical)).json();
+            check(chart.covered===true&&chart.observations.length===2,'24h covered');
+            check(chart.observations[0].price===1&&chart.observations[1].price===2,'real fixture points');
+            check((await (await get(latest+'/history/'+symbol+'/7D')).json()).covered===false,'7d not fabricated');
+            now+=900000;price=3;fail=true;
+            check(await service.refreshScheduled()==='updated-history-unavailable','history failure isolated');
+            check((await (await get(latest)).json()).quotes[0].price===3,'latest remains');
+            check(calls===3&&appends===3,'no retry');
+            now+=900000;fail=false;
+            check(await service.refreshScheduled()==='exhausted','budget exhausted');
+            check(calls===3&&appends===3,'no exhausted calls');
+            check(usage.complete,'complete counters');
+            return Response.json({status:'passed',checks,calls,appends,usage});
+           }
           }
-          export default {
-            fetch(request,env){
-              return env.PROBE.get(env.PROBE.idFromName('fixture-only')).fetch(request);
-            }
-          };
+          export default {fetch(request,env){return env.PROBE.get(env.PROBE.idFromName('integration-only')).fetch(request)}};
           EOF
           cat > "$qa/run.mjs" <<'EOF'
           import assert from 'node:assert/strict';
           import {fileURLToPath} from 'node:url';
           import {Miniflare} from 'miniflare';
           const mf=new Miniflare({
-            modules:true,
-            modulesRoot:fileURLToPath(new URL('.',import.meta.url)),
-            modulesRules:[{type:'ESModule',include:['**/*.mjs']}],
-            scriptPath:fileURLToPath(new URL('./worker.mjs',import.meta.url)),
-            compatibilityDate:'2026-07-30',
-            host:'127.0.0.1',
-            port:0,
-            durableObjects:{PROBE:{className:'HistoryProbe',useSQLite:true}},
-            durableObjectsPersist:false
+           modules:true,modulesRoot:fileURLToPath(new URL('.',import.meta.url)),
+           modulesRules:[{type:'ESModule',include:['**/*.mjs']}],
+           scriptPath:fileURLToPath(new URL('./worker.mjs',import.meta.url)),
+           compatibilityDate:'2026-07-30',host:'127.0.0.1',port:0,
+           durableObjects:{PROBE:{className:'HistoryProbe',useSQLite:true}},durableObjectsPersist:false
           });
           try {
-            async function call(path){
-              const response=await mf.dispatchFetch('http://fixture.invalid'+path,{method:'POST'});
-              assert.equal(response.status,200);
-              return response.json();
-            }
-            assert.equal((await call('/disabled')).status,'disabled');
-            const first=await call('/probe');
-            console.log(JSON.stringify(first));
-            assert.equal(first.status,'passed');
-            assert.equal(first.checks,11);
-            assert.equal(first.usage.complete,true);
-            assert.ok(Number.isSafeInteger(first.usage.rowsRead)&&first.usage.rowsRead>=0);
-            assert.ok(Number.isSafeInteger(first.usage.rowsWritten)&&first.usage.rowsWritten>0);
-            assert.equal((await call('/probe')).status,'not-empty-or-attempted');
-            console.log('Approved synthetic Workerd probe passed; local counters only, no cloud deployment.');
-          } finally { await mf.dispose(); }
+           const call=()=>mf.dispatchFetch('http://fixture.invalid/integration',{method:'POST'});
+           const response=await call();
+           const raw=await response.text();
+           console.log(raw);
+           assert.equal(response.status,200);
+           const result=JSON.parse(raw);
+           assert.equal(result.status,'passed');
+           assert.equal(result.checks,19);
+           assert.equal(result.calls,3);
+           assert.equal(result.appends,3);
+           assert.equal(result.usage.complete,true);
+           assert.equal((await (await call()).json()).status,'already-attempted');
+           console.log('Shared refresh + history Workerd integration passed. Synthetic feed only.');
+          }finally{await mf.dispose()}
           EOF
           node --check "$qa/worker.mjs"
           node --check "$qa/run.mjs"
