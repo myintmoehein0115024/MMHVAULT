@@ -44,7 +44,7 @@ export function diagnoseScheduledEvent(event,env,now=Date.now()){
  return 'ready';
 }
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-const allowed=new Set(['validated','invalid','invalid-response','already-attempted','disabled','rate-limited','permission-denied','upstream-unavailable','unavailable','claim-storage-failed','result-storage-failed','request-setup-failed','network-failed','invalid-json','normalization-failed','response-read-failed','storage-check-clear','storage-check-claimed','storage-check-failed','internal-rejected','internal-call-failed','internal-response-failed']);
+const allowed=new Set(['validated','invalid','invalid-response','already-attempted','disabled','rate-limited','permission-denied','upstream-unavailable','unavailable','claim-storage-failed','result-storage-failed','request-setup-failed','network-failed','redirect-blocked','invalid-json','normalization-failed','response-read-failed','storage-check-clear','storage-check-claimed','storage-check-failed','internal-rejected','internal-call-failed','internal-response-failed']);
 export function diagnosticMetadata(raw){
  if(!allowed.has(raw?.status))return {status:'unavailable'};
  if(raw.status!=='validated')return {status:raw.status};
