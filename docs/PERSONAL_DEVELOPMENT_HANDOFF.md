@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-11-30 / isolated storage-read admission core
+
+- Official V2.0.96 main 0a4cc575b954377bcb81ff6a12ca3609c58f1d55; PR #207 remains draft. New standalone read-admission ledger and regression fixture only. Verified 31 assertions in actual JS isolate with serialized mock transactions, including 30 concurrent history admissions, daily request and conservative history-row reservation caps, exact UTC-day reset, disabled policy, corrupt/missing ledger, clock rollback and storage failure. No refund on failed downstream reads. Initial ledger must be explicitly initialized in isolated storage; no provisioning, schema change or real requests.
+- Not connected to HTTP or storage binding yet. Actual SQL scan upper bound, quota ledger's own storage reads/writes, per-account Worker invocation limit, provider rights/free allowance, USD compatibility and full CI remain unverified. This is not an account-wide quota guarantee. Next wire into read interface with fail-closed mandatory guard for future activation and verify on synthetic fixtures; keep all existing production configurations and shared/history switches off.
+
 ## Latest checkpoint — 2026-11-30 / V2.0.96 released; lower daily attempt ceiling
 
 - Official Personal V2.0.96: approved a8804cac660b29560c772329de8f60de60d0cbfd, isolated CI 46366116954 all three jobs passed, PR #208 squash merged 0a4cc575b954377bcb81ff6a12ca3609c58f1d55, Pages 46369271104 build/deploy/report success. Owner accepted all six checklist items in chat; assistant did not independently perform authenticated or physical-device tests. Keep PR #207 draft and separate. Prior main a2ad81c4fdd74a089e7a53a399ad4fa0d376ca67 retained for rollback.
