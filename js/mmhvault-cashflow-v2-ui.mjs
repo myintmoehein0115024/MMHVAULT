@@ -14,7 +14,7 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs';
 const D={
- dailyBudget:['Daily budget check','每日预算提醒','နေ့စဉ် အသုံးစရိတ် သတိပေးချက်'],dailyLimit:['Daily allowance','每日参考额度','နေ့စဉ် သတ်မှတ်ငွေ'],spentToday:['Spent today','今日已支出','ယနေ့ အသုံးစရိတ်'],dailyOver:['Above daily allowance','超过每日额度','နေ့စဉ် သတ်မှတ်ငွေ ကျော်လွန်သည်'],dailyNote:['Current month · all accounts · budget currency · monthly limit ÷ calendar days','当前月 · 全部账户 · 预算原币 · 月预算 ÷ 当月天数','ယခုလ · အကောင့်အားလုံး · ဘတ်ဂျက်ငွေကြေး · လစဉ် သတ်မှတ်ငွေ ÷ ရက်အရေအတွက်'],spendDetails:['Spending details','消费明细','အသုံးစရိတ် အသေးစိတ်'],currentBalanceNote:['Current account balance is not the period net. View verified balances in Accounts.','当前账户余额不等于本期结余，请在 Accounts 查看实际余额。','လက်ရှိ အကောင့်လက်ကျန်သည် ကာလအတွင်း အသားတင်ငွေနှင့် မတူပါ။ Accounts တွင် ကြည့်ပါ။'],balanceUnavailable:['Current account balance unavailable here','当前账户余额暂不可用','လက်ရှိ အကောင့်လက်ကျန် မရရှိသေးပါ'],
+ dailyBudget:['Daily budget check','每日预算提醒','နေ့စဉ် အသုံးစရိတ် သတိပေးချက်'],dailyLimit:['Daily allowance','每日参考额度','နေ့စဉ် သတ်မှတ်ငွေ'],spentToday:['Spent today','今日已支出','ယနေ့ အသုံးစရိတ်'],dailyOver:['Above daily allowance','超过每日额度','နေ့စဉ် သတ်မှတ်ငွေ ကျော်လွန်သည်'],dailyNote:['Current month · all accounts · budget currency · monthly limit ÷ calendar days','当前月 · 全部账户 · 预算原币 · 月预算 ÷ 当月天数','ယခုလ · အကောင့်အားလုံး · ဘတ်ဂျက်ငွေကြေး · လစဉ် သတ်မှတ်ငွေ ÷ ရက်အရေအတွက်'],spendDetails:['Spending details','消费明细','အသုံးစရိတ် အသေးစိတ်'],spendingShareNote:['Share of total spending · expand a category for records','占总支出的比例 · 展开分类查看记录','စုစုပေါင်း အသုံးစရိတ်အချိုး · အမျိုးအစားကို ဖွင့်ကြည့်ပါ'],currentBalanceNote:['Current account balance is not the period net. View verified balances in Accounts.','当前账户余额不等于本期结余，请在 Accounts 查看实际余额。','လက်ရှိ အကောင့်လက်ကျန်သည် ကာလအတွင်း အသားတင်ငွေနှင့် မတူပါ။ Accounts တွင် ကြည့်ပါ။'],balanceUnavailable:['Current account balance unavailable here','当前账户余额暂不可用','လက်ရှိ အကောင့်လက်ကျန် မရရှိသေးပါ'],
 
  allocation:['Income allocation','收入分配','ဝင်ငွေ ခွဲဝေမှု'],otherAllocation:['Other expenses','其他支出','အခြား အသုံးစရိတ်'],allocationNote:['Share of income · selected period and filters · expenses only; excludes transfers and investment movements','以收入为分母 · 当前周期及筛选 · 仅收支，不含转账及投资资金变动','ဝင်ငွေ အချိုး · ရွေးထားသောကာလနှင့် စစ်ထုတ်မှု · ငွေလွှဲနှင့် ရင်းနှီးမြှုပ်နှံမှု မပါ'],allocationNoIncome:['No income in this selection; percentages unavailable.','当前范围无收入，不计算占比。','ရွေးထားသောကာလတွင် ဝင်ငွေမရှိ၍ ရာခိုင်နှုန်း မတွက်နိုင်ပါ။'],
 
@@ -169,9 +169,7 @@ export function mountCashflowV2(root,adapter){
  function categoryBars(rows){return rows?.length?'<div class="cfv2-list">'+rows.map(r=>'<div><span>'+e(r.name)+'<progress max="100" value="'+Math.max(0,Math.min(100,(r.share??0)*100))+'"></progress></span><strong class="cfv2-tone negative">'+e(fmt(r.amount))+' <small>· '+e(pct(r.share))+'</small></strong></div>').join('')+'</div>':empty('noData')}
  function analysisPanel(s){const a=s.analytics;if(!a)return empty('missing');
   const dimensionPicker=filterSelect('analysisDimension',['accounts','currencies'].map(k=>[k,tr(k)]),analysisDimension,'analysisBy');
-  const top=a.categories.slice().sort((x,y)=>y.amount-x.amount).slice(0,3),share=s.data.totals.expense>0?top.reduce((n,r)=>n+r.amount,0)/s.data.totals.expense:null;
-  const insight='<div class="cfv2-metrics cfv2-spend-insights">'+metric('expenseCount',String(a.expenseCount))+metric('topThreeShare',pct(share))+'</div>';
-  return '<div class="cfv2-pair">'+card('categories',insight+categoryBars(a.categories),'spending')+card('analysisBy',dimension(a[analysisDimension]),'','details',dimensionPicker)+'</div>'+card('health',healthPanel(s.healthData));
+  return card('analysisBy',dimension(a[analysisDimension]),'','details',dimensionPicker)+card('health',healthPanel(s.healthData));
  }
  function spendingPanel(s){const a=s.analytics;if(!a)return empty('missing');return '<div class="cfv2-metrics">'+metric('fixed',fmt(a.fixed.fixed),'negative')+metric('variable',fmt(a.fixed.variable),'negative')+metric('unknown',fmt(a.fixed.unknown))+metric('avgExpense',fmt(a.averageExpense),'negative')+metric('individual',fmt(s.data.totals.individual),'negative')+metric('personal',fmt(s.data.totals.personal),'negative')+'</div>';
  }
@@ -221,13 +219,15 @@ export function mountCashflowV2(root,adapter){
   const d=s.dailyBudget;if(!d?.rows.length)return '';
   const excess=d.rows.filter(x=>x.over===true);
   const warning=excess.length?'<p class="cfv2-warning" role="status">'+e(tr('dailyOver')+' · '+excess.map(x=>x.category+' +'+fmt(-x.remaining,d.currency)).join(' · '))+'</p>':'';
-  return card('dailyBudget','<p class="cfv2-muted">'+e(d.date+' · '+tr('dailyNote')+' ('+d.days+')')+'</p>'+warning+(!d.complete?empty('missing'):'')+detailTable(['category','dailyLimit','spentToday','remaining'],d.rows.map(x=>[e(x.category),amountCell(x.limit,'',d.currency),amountCell(x.spent,x.over?'negative':'',d.currency),amountCell(x.remaining,tone(x.remaining),d.currency)])));
+  return card('dailyBudget','<p class="cfv2-muted">'+e(d.date+' · '+tr('dailyNote')+' ('+d.days+')')+'</p>'+warning+(!d.complete?empty('missing'):'')+detailTable(['category','budgetLimit','dailyLimit','spentToday','remaining'],d.rows.map(x=>[e(x.category),amountCell(x.monthly,'',d.currency),amountCell(x.limit,'',d.currency),amountCell(x.spent,x.over?'negative':'',d.currency),amountCell(x.remaining,tone(x.remaining),d.currency)])));
  }
  function expenseDetailsPanel(s){
   const groups=expenseDetails(s.data);
-  if(!groups)return card('spendDetails',empty('missing'));
-  if(!groups.length)return card('spendDetails',empty('noData'));
-  return card('spendDetails','<div class="cfv2-expense-details">'+groups.map(g=>'<details data-expense-group="'+e(g.category)+'"><summary><span>'+e(g.category)+' <small>· '+e(String(g.rows.length))+'</small></span><strong class="cfv2-tone negative">'+e(fmt(g.amount))+' <small>· '+e(ratioPercent(g.share,locale()))+'</small></strong></summary>'+detailTable(['date','account','amount'],g.rows.map(row=>[e(row.date),e(row.account),amountCell(row.amount,'negative')]))+'</details>').join('')+'</div>');
+  if(!groups)return card('categories',empty('missing'));
+  if(!groups.length)return card('categories',empty('noData'));
+  const count=groups.reduce((n,g)=>n+g.rows.length,0),topShare=groups.slice(0,3).reduce((n,g)=>n+(g.share??0),0);
+  const insight='<div class="cfv2-metrics cfv2-spend-insights">'+metric('expenseCount',String(count))+metric('topThreeShare',ratioPercent(topShare,locale()))+'</div>';
+  return card('categories',insight+'<p class="cfv2-muted">'+e(tr('spendingShareNote'))+'</p><div class="cfv2-expense-details">'+groups.map(g=>'<details data-expense-group="'+e(g.category)+'"><summary><span>'+e(g.category)+' <small>· '+e(String(g.rows.length))+'</small></span><strong class="cfv2-tone negative">'+e(fmt(g.amount))+' <small>· '+e(ratioPercent(g.share,locale()))+'</small></strong><progress aria-hidden="true" max="100" value="'+ratioFill(g.share)+'"></progress></summary>'+detailTable(['date','account','amount'],g.rows.map(row=>[e(row.date),e(row.account),amountCell(row.amount,'negative')]))+'</details>').join('')+'</div>','spending');
  }
  function analysisPage(s){
   const bal=s.bal;

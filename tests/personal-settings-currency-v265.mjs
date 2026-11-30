@@ -1012,3 +1012,15 @@ assert.equal(dailyV299(budgetV299,{...actualV299,included:[...rowsV299,{kind:'ex
 assert.equal(detailsV299(actualV299)[0].amount,1200);assert.equal(detailsV299(actualV299)[0].rows.length,4);assert.equal(detailsV299(actualV299)[0].share,1);
 assert.equal(detailsV299({...actualV299,complete:false}),null);assert.equal(detailsV299({...actualV299,totals:{expense:999}}),null);
 console.log('PASS: daily category budget calendar, exact Expense group and currency, overspend, missing rates, grouped expense reconciliation');
+
+// V2.0.99: exercise the actual consolidated Analyze category renderer with synthetic inputs.
+{
+ const fs=await import('node:fs');
+ const source=fs.readFileSync('js/mmhvault-cashflow-v2-ui.mjs','utf8');
+ const helpers=fs.readFileSync('js/mmhvault-analyze-spending-v299.mjs','utf8').replace(/^export /gm,'')+'\n'+fs.readFileSync('js/mmhvault-summary-ratios-v299.mjs','utf8').replace(/^export /gm,'');
+ const a=source.indexOf(' function expenseDetailsPanel(s){'),b=source.indexOf(' function analysisPage(s){',a);
+ assert.ok(a>=0&&b>a);
+ const checks=new Function(helpers+"\nconst e=v=>String(v??'').replace(/[&<>\"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[x]));const tr=x=>x,locale=()=>'en',fmt=x=>String(x),card=(k,v)=>k+v,empty=k=>k,metric=(k,v)=>k+v,detailTable=(keys,rows)=>JSON.stringify(rows),amountCell=(x)=>String(x);"+source.slice(a,b)+"const rows=[{kind:'expense',category:'Dining <test>',date:'2026-11-30',amount:550,account:'Fixture'},{kind:'expense',category:'Transport',date:'2026-11-29',amount:60,account:'Fixture'}];const valid={data:{complete:true,totals:{expense:610},included:rows}};const output=expenseDetailsPanel(valid);return [output.includes('Dining &lt;test&gt;'),!output.includes('Dining <test>'),output.includes('90.16%'),output.includes('9.84%'),(output.match(/<details /g)||[]).length===2,output.includes('2026-11-30'),output.includes('spendingShareNote'),expenseDetailsPanel({data:{complete:false}}).includes('missing'),expenseDetailsPanel({data:{complete:true,totals:{expense:0},included:[]}}).includes('noData')];")();
+ assert.ok(checks.every(Boolean),JSON.stringify(checks));
+ console.log('PASS: Analyze consolidated expense totals, escaped category names, individual record rows and unavailable states');
+}
