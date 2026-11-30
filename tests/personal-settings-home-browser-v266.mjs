@@ -603,9 +603,16 @@ try{
    // Await the same single-flight request, including the rejected-source case.
    await sharedPage.evaluate(async()=>{await mmhSharedMarketReaderV296.refresh();dispatchEvent(new Event('mmhvault:market-updated'))});
    const btc=sharedRoot.locator('tr[data-crypto-code=BTC] td').first(),sol=sharedRoot.locator('tr[data-crypto-code=SOL] td').first();
-   if(valid){assert.match(await btc.textContent(),/123\.45 USDT/);}
-   else assert.equal(await btc.textContent(),'—');
-   assert.equal(await sol.textContent(),'—','legacy USD prices must not leak into shared Market');
+   for(const language of ['en','zh','my']){
+    const expected=await sharedPage.evaluate(language=>{
+     document.documentElement.lang=language;localStorage.setItem('mmhvault_language_v3363',language);
+     dispatchEvent(new Event('mmhvault:market-updated'));
+     return new Intl.NumberFormat(language==='zh'?'zh-CN':language,{maximumSignificantDigits:10}).format(123.45)+' USDT';
+    },language);
+    if(valid)assert.equal(await btc.textContent(),expected,language+' native quote and unit');
+    else assert.equal(await btc.textContent(),'—',language+' wrong source rejected');
+    assert.equal(await sol.textContent(),'—',language+' legacy USD prices must not leak into shared Market');
+   }
    assert.equal(await sharedPage.evaluate(()=>window.livePrices.BTC.price),999,'reference must not change legacy valuation');
    for(let i=0;i<3;i++){await sharedRoot.locator('[data-mv2-section=all]').click();await sharedRoot.locator('[data-mv2-section=crypto]').click();}
    await sharedPage.evaluate(async()=>{await mmhSharedMarketReaderV296.refresh()});
