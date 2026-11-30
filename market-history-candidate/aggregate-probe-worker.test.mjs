@@ -1,0 +1,21 @@
+import worker,{aggregateProbeEnabled,MarketSnapshot} from './aggregate-probe-worker.mjs';
+let n=0;const check=(v,m)=>{if(!v)throw Error(m);n++};
+const flags={MARKET_AGGREGATE_PROBE_ONCE:'true',MARKET_QUOTA_VERIFIED:'true',MARKET_PUBLICATION_ALLOWED:'false',MARKET_SCHEDULE_ENABLED:'false',MARKET_PROBE_ONCE:'false',MARKET_PROBE_DIAGNOSTIC_ONCE:'false',MARKET_PROBE_REPAIR_ONCE:'false'};
+check(aggregateProbeEnabled(flags),'explicit gates');
+check(!aggregateProbeEnabled({}),'default off');
+for(const key of ['MARKET_PUBLICATION_ALLOWED','MARKET_SCHEDULE_ENABLED','MARKET_PROBE_ONCE','MARKET_PROBE_DIAGNOSTIC_ONCE','MARKET_PROBE_REPAIR_ONCE']){check(!aggregateProbeEnabled({...flags,[key]:'true'}),'other mode excluded');check(!aggregateProbeEnabled({...flags,[key]:undefined}),'missing flag denied')}
+check(!aggregateProbeEnabled({...flags,MARKET_QUOTA_VERIFIED:'false'}),'quota');
+check(!aggregateProbeEnabled({...flags,MARKET_AGGREGATE_PROBE_ONCE:'false'}),'disable switch');
+check((await worker.fetch({url:'https://public.invalid/v1/currencies'})).status===404,'public read denied');
+let scheduledCalls=0,waited=[];
+const ctx={waitUntil(p){waited.push(p)}};
+const env={...flags,MARKET_SNAPSHOT:{idFromName(name){check(name==='personal-aggregate-probe-v2104','separate instance');return name},get(){return {fetch:async(url,options)=>{scheduledCalls++;check(url==='https://internal.invalid/internal/aggregate-probe-v2104'&&options.method==='POST','private dispatch');return {ok:true,json:async()=>({status:'validated',currencyCount:21,goldCount:4,fuelCount:4,worldGoldAvailable:true})}}}}}};
+await worker.scheduled({cron:'0 */2 * * *'},env,ctx);check(scheduledCalls===0,'wrong cron');
+await worker.scheduled({cron:'* * * * *'},{...env,MARKET_AGGREGATE_PROBE_ONCE:'false'},ctx);check(scheduledCalls===0,'disabled cron');
+await worker.scheduled({cron:'* * * * *'},env,ctx);await Promise.all(waited);check(scheduledCalls===1,'one dispatch');
+const instance=new MarketSnapshot({storage:{}},{});
+check((await instance.fetch({method:'POST',url:'https://internal.invalid/internal/aggregate-probe-v2104'})).status===404,'private gate');
+const enabled=new MarketSnapshot({storage:{}},env);
+check((await enabled.fetch({method:'GET',url:'https://internal.invalid/internal/aggregate-probe-v2104'})).status===404,'method denied');
+check((await enabled.fetch({method:'POST',url:'https://internal.invalid/internal/scheduled'})).status===404,'old scheduled path denied');
+console.log('PASS: '+n+' Worker routing assertions');
