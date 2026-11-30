@@ -1,0 +1,25 @@
+import {SLOT_MS} from './history-core.mjs';
+import {refreshCurrencyData,readCurrencyData} from './currency-data-service.mjs';
+let checks=0;const check=(v,m)=>{if(!v)throw Error(m);checks++};
+const now=Date.UTC(2026,10,30,12),iso=n=>new Date(n).toISOString();
+function mockStore(){let map=new Map(),queue=Promise.resolve(),fail=false;return {failHistory(v){fail=v},transaction(fn){const task=queue.then(async()=>{const temp=new Map(map),result=await fn({get:async k=>temp.get(k),put:async(k,v)=>{if(fail&&k.startsWith('market-fx-history-v1'))throw Error('simulated storage error');temp.set(k,v)}});map=temp;return result});queue=task.catch(()=>{});return task}}}
+const store=mockStore(),perms={latest:true,quota:true,retention:true,publication:true};
+let calls=0,clock=now,mode='ok';
+const fetchMarket=async()=>{calls++;if(mode==='rate')throw Error('429');return {result:1,data:[{series:{kind:'currency',code:'thb',unit:'unit',quote_type:'two_way',quote_currency:'MMK'},quote:{buy:'100',sell:'110',recorded_at:iso(clock-1000)},stale:false}]}};
+const refresh=(permissions=perms)=>refreshCurrencyData({store,fetchMarket,now:clock,permissions,classifyFailure:e=>e.message==='429'?'rate-limit':null});
+const read=(permissions=perms)=>readCurrencyData({store,code:'THB',range:'24H',now:clock,permissions});
+check((await refresh({latest:true})).status==='disabled'&&calls===0,'quota gate');
+check(await read({latest:true})===null,'publish gate');
+store.failHistory(true);let a=await refresh();check(a.status==='updated'&&a.history==='retry-cache-only'&&calls===1,'history failure after quote saved');
+check((await read()).quote.buy===100,'latest retained');
+store.failHistory(false);let b=await refresh();check(b.status==='already-attempted'&&b.recorded===1&&calls===1,'cache only retry');
+check((await read()).history.points.length===1,'history read');
+check((await read({...perms,retention:false})).history===null,'retention gate');
+check((await refresh()).recorded===0&&calls===1,'no duplicate');
+clock+=SLOT_MS;let c=await refresh();check(c.status==='updated'&&calls===2&&c.recorded===1,'next slot');
+check((await read()).history.canChart,'two real fixture points');
+clock+=SLOT_MS;mode='rate';let d=await refresh();check(d.status==='quota-paused'&&calls===3,'rate limit pause');
+clock+=SLOT_MS;check((await refresh()).status==='quota-paused'&&calls===3,'no retry after rate limit');
+check((await read()).quote.stale===true,'old quote marked stale');
+check((await read()).history.points.length===2,'history preserved');
+console.log('PASS: '+checks+' currency orchestration assertions');
