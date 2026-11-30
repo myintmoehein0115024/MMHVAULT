@@ -19,8 +19,15 @@ export function resolveQuoteAttemptLimit(policy={}){
 }
 // A rolling 24-hour cap is conservative relative to UTC-day quotas. Both net allowances must be verified.
 export function resolveQuoteDailyAttemptLimit(policy={}){
- if(policy.quotaUnit===undefined||policy.quotaUnit==='attempts')return MAX_DAILY_ATTEMPTS;
- if(policy.quotaUnit!=='credits'||policy.creditCeilingVerified!==true)return 0;
+ // The internal 96-attempt ceiling is not a provider entitlement. A verified lower net daily cap takes precedence.
+ const explicit=Object.hasOwn(policy,'verifiedDailyBudget');
+ if(policy.quotaUnit===undefined||policy.quotaUnit==='attempts'){
+  if(!explicit)return MAX_DAILY_ATTEMPTS;
+  const daily=policy.verifiedDailyBudget;
+  return Number.isSafeInteger(daily)&&daily>=1?Math.min(MAX_DAILY_ATTEMPTS,daily):0;
+ }
+ // Disallow mixed attempt and credit daily allowances rather than silently ignoring one.
+ if(explicit||policy.quotaUnit!=='credits'||policy.creditCeilingVerified!==true)return 0;
  const daily=policy.verifiedDailyCreditAllowance,cost=policy.maxCreditsPerRefresh;
  if(!Number.isSafeInteger(daily)||daily<1||!Number.isSafeInteger(cost)||cost<1)return 0;
  return Math.min(MAX_DAILY_ATTEMPTS,Math.floor(daily/cost));
