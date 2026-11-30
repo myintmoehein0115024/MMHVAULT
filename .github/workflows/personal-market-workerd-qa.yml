@@ -1,0 +1,89 @@
+name: Personal Market isolated Workerd QA (NO DEPLOY)
+on:
+  push:
+    branches: ['qa/personal-v2.0.96-workerd-05038af']
+    paths: ['.github/workflows/personal-market-workerd-qa.yml']
+permissions:
+  contents: read
+jobs:
+  history-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '05038af35afb09c1e79d72f15f067d6f8e0a3495'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run approved synthetic probe in disposable local runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "05038af35afb09c1e79d72f15f067d6f8e0a3495"
+          qa="$(mktemp -d "$RUNNER_TEMP/mmh-history-qa.XXXXXX")"
+          trap 'rm -rf "$qa"' EXIT
+          check_copy() {
+            test "$(git hash-object "market-snapshot/$1")" = "$2"
+            cp "market-snapshot/$1" "$qa/$1"
+          }
+          check_copy crypto-history-runtime-probe.mjs c8499c561905dd6649d699d77c6f098a23d004be
+          check_copy crypto-history-sql-adapter.mjs 44d38848b62ca9661c2449d5080f1bf5bda59f27
+          check_copy crypto-history-store.mjs 5e87953d0d66f01a9b8f71830f27ef59eaf5c600
+          check_copy crypto-history-reader.mjs d430647af009873facf8d60da7e4c9399b4f24f8
+          check_copy crypto-history-projection.mjs e22cb46079a16ba3353dd82773caf3d9fcdfef89
+          npm install --prefix "$qa" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org miniflare@4.20260730.0
+          cat > "$qa/worker.mjs" <<'EOF'
+          import {runHistoryRuntimeProbe} from './crypto-history-runtime-probe.mjs';
+          export class HistoryProbe {
+            constructor(ctx){ this.storage=ctx.storage; }
+            async fetch(request){
+              const url=new URL(request.url);
+              if(request.method!=='POST')return new Response(null,{status:405});
+              if(!['/disabled','/probe'].includes(url.pathname))return new Response(null,{status:404});
+              const result=await runHistoryRuntimeProbe(this.storage,{isolatedFixture:url.pathname==='/probe'});
+              return Response.json(result);
+            }
+          }
+          export default {
+            fetch(request,env){
+              return env.PROBE.get(env.PROBE.idFromName('fixture-only')).fetch(request);
+            }
+          };
+          EOF
+          cat > "$qa/run.mjs" <<'EOF'
+          import assert from 'node:assert/strict';
+          import {fileURLToPath} from 'node:url';
+          import {Miniflare} from 'miniflare';
+          const mf=new Miniflare({
+            modules:true,
+            modulesRules:[{type:'ESModule',include:['**/*.mjs']}],
+            scriptPath:fileURLToPath(new URL('./worker.mjs',import.meta.url)),
+            compatibilityDate:'2026-07-30',
+            host:'127.0.0.1',
+            port:0,
+            durableObjects:{PROBE:{className:'HistoryProbe',useSQLite:true}},
+            durableObjectsPersist:false
+          });
+          try {
+            async function call(path){
+              const response=await mf.dispatchFetch('http://fixture.invalid'+path,{method:'POST'});
+              assert.equal(response.status,200);
+              return response.json();
+            }
+            assert.equal((await call('/disabled')).status,'disabled');
+            const first=await call('/probe');
+            console.log(JSON.stringify(first));
+            assert.equal(first.status,'passed');
+            assert.equal(first.checks,11);
+            assert.equal(first.usage.complete,true);
+            assert.ok(Number.isSafeInteger(first.usage.rowsRead)&&first.usage.rowsRead>=0);
+            assert.ok(Number.isSafeInteger(first.usage.rowsWritten)&&first.usage.rowsWritten>0);
+            assert.equal((await call('/probe')).status,'not-empty-or-attempted');
+            console.log('Approved synthetic Workerd probe passed; local counters only, no cloud deployment.');
+          } finally { await mf.dispose(); }
+          EOF
+          node --check "$qa/worker.mjs"
+          node --check "$qa/run.mjs"
+          node "$qa/run.mjs"
