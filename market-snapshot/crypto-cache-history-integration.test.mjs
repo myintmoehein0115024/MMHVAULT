@@ -1,0 +1,66 @@
+// Mock storage and synthetic feed only. No external requests, provider or deployment.
+import assert from 'node:assert/strict';
+import {createQuoteCacheService} from './crypto-cache-service.mjs';
+import {INTERVAL_MS,WINDOW_MS} from './crypto-budget.mjs';
+const source='fixture-only',symbol='TESTUSDT',day=86400000;
+let now,calls,appends,observations,state,queue,behavior,failHistory;
+const policy={source,publicationAllowed:true,quotaVerified:true,scheduleEnabled:true,verifiedBudget:3};
+const historyPolicy={source,retentionAllowed:true,publicationAllowed:true,maxRetentionMs:30*day};
+function reset(){
+ now=WINDOW_MS;calls=0;appends=0;observations=[];behavior='normal';failHistory=false;queue=Promise.resolve();
+ state=new Map([['crypto-budget-v1',{version:1,paused:false,attempts:[]}]]);
+}
+const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+const store={transaction(fn){const work=queue.then(async()=>{const draft=new Map([...state].map(([k,v])=>[k,clone(v)]));const r=await fn({get:async k=>clone(draft.get(k)),put:async(k,v)=>draft.set(k,clone(v))});state=draft;return r});queue=work.catch(()=>{});return work}};
+const historyStore={async append(s){appends++;if(failHistory===true)throw Error('fixture');if(failHistory==='false')return false;observations.push(clone(s));return true}};
+const service=(h=historyPolicy,p=policy)=>createQuoteCacheService({store,historyStore,historyPolicy:h,policy:p,allowedSymbols:new Set([symbol]),clock:()=>now,fetchQuotes:async()=>{calls++;if(behavior==='error')throw Error('fixture');if(behavior==='invalid')return [];if(behavior==='old')return [{symbol,lastPrice:'1',priceChangePercent:'0',closeTime:now-INTERVAL_MS,count:1}];return [{symbol,lastPrice:'1',priceChangePercent:'0',closeTime:now,count:1}]}});
+reset();
+const s=service();
+const concurrent=await Promise.all(Array.from({length:30},()=>s.refreshScheduled()));
+assert.equal(concurrent.filter(x=>x==='updated').length,1);
+assert.equal(calls,1);
+assert.equal(appends,1);
+assert.deepEqual(observations[0],{version:1,source,asOf:now,fetchedAt:now,quotes:[{symbol,unit:'USDT',price:1,change24h:0,at:now}]});
+const latest=await s.readPublic();
+assert.equal(latest.quotes[0].price,1);
+assert.equal(latest.fetchedAt,observations[0].fetchedAt);
+await Promise.all(Array.from({length:100},()=>s.readPublic()));
+assert.equal(calls,1);
+assert.equal(appends,1);
+now+=INTERVAL_MS;behavior='old';
+assert.equal(await s.refreshScheduled(),'older-snapshot');
+assert.equal(appends,1);
+now+=INTERVAL_MS;behavior='invalid';
+assert.equal(await s.refreshScheduled(),'invalid-snapshot');
+assert.equal(appends,1);
+now+=INTERVAL_MS;behavior='normal';
+assert.equal(await s.refreshScheduled(),'exhausted');
+assert.equal(calls,3);
+assert.equal(appends,1);
+reset();
+assert.equal(await service({}).refreshScheduled(),'updated');
+assert.equal(appends,0);
+reset();
+assert.equal(await service({...historyPolicy,source:'other'}).refreshScheduled(),'updated-history-unavailable');
+assert.equal(appends,0);
+reset();
+assert.equal(await service({...historyPolicy,maxRetentionMs:31*day}).refreshScheduled(),'updated-history-unavailable');
+assert.equal(appends,0);
+reset();
+assert.equal(await service(historyPolicy,{...policy,scheduleEnabled:false}).refreshScheduled(),'disabled');
+assert.equal(calls,0);
+assert.equal(appends,0);
+for(const failure of [true,'false']){
+ reset();failHistory=failure;
+ const r=service();
+ assert.equal(await r.refreshScheduled(),'updated-history-unavailable');
+ assert.equal(calls,1);
+ assert.equal(appends,1);
+ assert.equal((await r.readPublic()).quotes[0].price,1);
+ assert.equal(await r.refreshScheduled(),'too-soon');
+ assert.equal(calls,1);
+}
+reset();behavior='error';
+assert.equal(await service().refreshScheduled(),'upstream-unavailable');
+assert.equal(appends,0);
+console.log('Quote + history integration: synthetic assertions passed');
