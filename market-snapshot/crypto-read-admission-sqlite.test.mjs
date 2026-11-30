@@ -34,7 +34,7 @@ try{
  const burst=await Promise.all(Array.from({length:30},()=>handle(hist())));
  assert.equal(burst.filter(r=>r.status===200).length,2);
  assert.equal(burst.filter(r=>r.status===503).length,28);
- assert.equal(queries,2);assert.equal(puts,2);assert.equal(gets-before,30);
+ assert.equal(queries,2);assert.equal(puts,2);assert.equal(gets-before,2);
  assert.deepEqual((await burst.find(r=>r.status===200).json()).observations,[{time:now,price:1}]);
  db.close();db=null;handle=open();
  assert.equal((await handle(hist())).status,503);assert.equal(queries,2);
@@ -47,6 +47,6 @@ try{
  assert.equal((await handle(hist())).status,200);assert.equal(queries,3);
  const ledger=JSON.parse(db.prepare('SELECT v FROM kv WHERE k=?').get(key).v);
  assert.deepEqual(ledger,{version:1,day:61,lastAt:now,reads:1,historyRows:10});
- assert.equal(puts,5);
+ assert.equal(puts,5);assert.equal(gets,8);
  console.log(JSON.stringify({fixture:'local SQLite',admissionSelects:gets,admissionUpserts:puts,historyQueries:queries,latestFixtureReads:latest,burstDenied:28,cloudUsageMeasured:false}));
 }finally{db?.close();rmSync(dir,{recursive:true,force:true})}

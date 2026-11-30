@@ -29,3 +29,19 @@ const latestOnly=make({...policy,dailyHistoryRows:0,maxHistoryRowsPerRead:0});
 assert.equal(await latestOnly('history'),false);assert.equal(await latestOnly('latest'),true);
 assert.equal(await make({...policy,dailyReadLimit:1})('latest'),false);
 console.log('Read admission: isolated concurrent UTC-day reservation checks passed');
+
+// A flood is bounded in memory; denial caching never authorizes a read.
+let floodReads=0,floodWrites=0,floodState={version:1,day:61,lastAt:now,reads:0,historyRows:0},floodQueue=Promise.resolve();
+const floodStore={transaction(fn){const p=floodQueue.then(async()=>{let next={...floodState};const result=await fn({get:async()=>{floodReads++;return next},put:async(k,v)=>{floodWrites++;next={...v}}});floodState=next;return result});floodQueue=p.catch(()=>{});return p}};
+const floodPolicy={verified:true,dailyReadLimit:100,dailyHistoryRows:0,maxHistoryRowsPerRead:0};
+const flood=()=>createReadAdmission({store:floodStore,policy:floodPolicy,clock:()=>now});
+const first=flood();
+assert.equal((await Promise.all(Array.from({length:1000},()=>first('latest')))).filter(Boolean).length,64);
+assert.equal(floodReads,64);assert.equal(floodWrites,64);
+const second=flood();
+assert.equal((await Promise.all(Array.from({length:100},()=>second('latest')))).filter(Boolean).length,36);
+assert.equal(floodReads,100);assert.equal(floodWrites,100);
+assert.equal(await first('latest'),false);assert.equal(floodReads,101);
+assert.equal((await Promise.all(Array.from({length:1000},()=>first('latest')))).filter(Boolean).length,0);
+assert.equal(floodReads,101);assert.equal(floodWrites,100);
+console.log('Read admission: bounded queue, independent instance and cached denial checks passed');
