@@ -528,3 +528,13 @@ html body.light #cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2
 #cashflow-analyze #mmhCashflowV2ReleaseRoot :is(.cfv2-kpis,.cfv2-income-allocation) .mmh-summary-ratio progress::-moz-progress-bar{background:var(--mmh-ratio-color);border-radius:999px}
 
 #cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-income-allocation .cfv2-metric>span{white-space:normal!important;overflow-wrap:anywhere!important;text-overflow:clip!important}
+
+/* V2.0.99 — compact Analyze expense detail accordion, active release only. */
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details{display:grid;gap:5px;min-width:0}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details details{min-width:0;border-bottom:1px solid var(--cf-border);padding:2px 0}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;cursor:pointer;list-style:none}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary::-webkit-details-marker{display:none}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary>span,#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary>strong{min-width:0;overflow-wrap:anywhere}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary>span::before{content:'›';display:inline-block;margin-inline-end:7px;color:var(--cf-muted)}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details details[open]>summary>span::before{transform:rotate(90deg)}
+#cashflow-analyze #mmhCashflowV2ReleaseRoot .cfv2-expense-details summary small{color:var(--cf-muted);font-size:11px}
