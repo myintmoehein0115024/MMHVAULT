@@ -1,0 +1,50 @@
+// Bounded one-shot server-side diagnostic. Candidate only; not deployed.
+// An exact UTC calendar minute is authorized; no repeating upstream requests or public route.
+import {probeLatestReferenceOnce} from './latest-market-probe.mjs';
+const INTERNAL='https://internal.invalid/internal/aggregate-probe-v2104';
+const INSTANCE='personal-aggregate-probe-v2104';
+const FLAGS=['MARKET_AGGREGATE_PROBE_ONCE','MARKET_MANUAL_PROBE_ONCE','MARKET_PUBLICATION_ALLOWED','MARKET_SCHEDULE_ENABLED','MARKET_PROBE_ONCE','MARKET_PROBE_DIAGNOSTIC_ONCE','MARKET_PROBE_REPAIR_ONCE'];
+export function scheduledProbeWindow(env,now=Date.now()){
+ if(env?.MARKET_BOUNDED_PROBE_ONCE!=='true'||env.MARKET_QUOTA_VERIFIED!=='true'||!FLAGS.every(k=>env[k]==='false'))return null;
+ if(!/^\d{13}$/.test(env.MARKET_BOUNDED_AT_MS||''))return null;
+ const at=Number(env.MARKET_BOUNDED_AT_MS);
+ if(!Number.isSafeInteger(now)||!Number.isSafeInteger(at)||at%60000!==0||now<at||now>=at+300000)return null;
+ const d=new Date(at);
+ const cron=[d.getUTCMinutes(),d.getUTCHours(),d.getUTCDate(),d.getUTCMonth()+1,'*'].join(' ');
+ if(env.MARKET_BOUNDED_CRON!==cron)return null;
+ return {at,cron};
+}
+export function shouldDispatch(event,env,now=Date.now()){
+ const w=scheduledProbeWindow(env,now);
+ return !!w&&event?.cron===w.cron&&event.scheduledTime===w.at;
+}
+const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const allowed=new Set(['validated','invalid','invalid-response','already-attempted','disabled','rate-limited','permission-denied','upstream-unavailable','unavailable']);
+export function diagnosticMetadata(raw){
+ if(!allowed.has(raw?.status))return {status:'unavailable'};
+ if(raw.status!=='validated')return {status:raw.status};
+ const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=300?v:0;
+ return {status:'validated',currencyCount:count(raw.currencyCount),goldCount:count(raw.goldCount),fuelCount:count(raw.fuelCount),worldGoldAvailable:raw.worldGoldAvailable===true};
+}
+export class MarketSnapshot{
+ constructor(ctx,env){this.ctx=ctx;this.env=env}
+ async fetch(request){
+  if(request.method!=='POST'||request.url!==INTERNAL||!scheduledProbeWindow(this.env))return reply(404,{status:'not-found'});
+  const result=await probeLatestReferenceOnce({store:this.ctx.storage,request:fetch,apiKey:this.env.MARKET_CURRENCY_API_KEY,authorized:true,makeSignal:ms=>AbortSignal.timeout(ms)});
+  return reply(200,diagnosticMetadata(result));
+ }
+}
+export function createScheduledHandler({clock=Date.now,log=console.log}={}){
+ return async function(event,env,ctx){
+  if(!shouldDispatch(event,env,clock())||!env.MARKET_SNAPSHOT)return;
+  ctx.waitUntil((async()=>{
+   try{
+    const ns=env.MARKET_SNAPSHOT;
+    const response=await ns.get(ns.idFromName(INSTANCE)).fetch(INTERNAL,{method:'POST'});
+    const result=response.ok?diagnosticMetadata(await response.json()):{status:'unavailable'};
+    log('market-bounded-probe-v2104',JSON.stringify(result));
+   }catch{log('market-bounded-probe-v2104','unavailable')}
+  })());
+ };
+}
+export default {async fetch(){return reply(404,{status:'not-found'})},scheduled:createScheduledHandler()};
