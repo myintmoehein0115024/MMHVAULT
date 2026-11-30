@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-11-30 / Exchange reference display candidate
+
+- Official V2.0.99 main f269caeeb96c703db82d55d991e265a0d2189970, Pages 46393903324 build/deploy successful. User requested currency market development and a real-price test. Existing independent Worker mmhvault-personal-market-snapshot found; prior PR #188 remains isolated and disabled candidate, no provider request or configuration change in this turn. Public reference API retrieval returned an expired August snapshot; not today's live quote. No claimed real-time data. Scope is ordinary currency reference only, not unrelated provider services. Existing public reference source permits cached conversion end-use but restricts redistribution; do not expose raw shared API or add public data publication without verified rights. Current formal cash MMK/accounting configuration preserved.
+- New separate UI candidate V2.0.100: existing validated USD snapshot may render a clearly labeled reference-only conversion in Exchange detail, with exact source timestamp; non-MMK same-snapshot only, no fabricated buy/sell or history, no new fetch or storage. 13 synthetic assertions passed in actual JS isolate, JS syntax compiled; standalone Node test added, not yet executed in CI. No live authenticated browser validation or new deployment. Next verify existing UI and use permitted currency-only data for actual quotes; do not substitute reference prices for buy/sell. PR #188/#207 excluded. No new fees, production data/config or Business changes.
+
 ## Latest checkpoint — 2026-11-30 / Investment currency before guide
 
 - Owner requested currency picker to the left of guide. Existing app.html navigation styles give guide order 2, records 3, manage 4, add -2; set reference picker order 1 and insert existing node immediately before guide when mounted, no duplicate or repeated moves. Existing hide/close behavior retained. JS syntax and 11 mock assertions passed; extended current browser fixture for guide DOM and CSS order. Full new-head CI pending. Exact uploaded app.html remains unchanged, no additional upload, data/config or production release.
