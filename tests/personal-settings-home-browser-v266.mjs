@@ -391,6 +391,26 @@ try{
  await page.evaluate(()=>{window.cryptoQuoteStatusV1={source:'Fallback feed',updatedAt:Date.now()-1000,available:true};dispatchEvent(new Event('mmhvault:market-updated'))});assert.match(await coinRow('BTC').locator('td').first().textContent(),/100 USD/);
  await page.evaluate(()=>{delete window.livePrices;delete window.cryptoQuoteStatusV1;dispatchEvent(new Event('mmhvault:market-updated'))});assert.equal(await coinRow('BTC').locator('td').first().textContent(),'—');assert.equal(await cryptoRoot.locator('.mv289-crypto-updated').getAttribute('datetime'),null);
  // V2.0.94: run the actual existing producer in a fully mocked, network-free harness.
+ 
+ // V2.0.96 actual poll scheduler in a deterministic, network-free clock harness.
+ const pollStart=app.indexOf('let mmhvaultMarketPollV322=null'),pollEnd=app.indexOf('resumeMarketPollingV1522(false);',pollStart);assert.ok(pollStart>=0&&pollEnd>pollStart);
+ let pollClock=1000000,pollId=0,pollActive='exchange',pollHidden=false,pollCrypto=0,pollGold=0,pollShared=true;const pendingPoll=new Map();
+ const pollHarness=new Function('document','Date','setTimeout','clearTimeout','fetchCryptoPrices','fetchGoldPrice','mmhSharedReferenceRequestedV296',app.slice(pollStart,pollEnd)+';return {resume:resumeMarketPollingV1522,stop:stopMarketPollingV1522}');
+ const poll=pollHarness({get visibilityState(){return pollHidden?'hidden':'visible'},getElementById:id=>({classList:{contains:k=>k==='active'&&id===pollActive}})},{now:()=>pollClock},(fn,delay)=>{pendingPoll.set(++pollId,{fn,delay});return pollId},id=>pendingPoll.delete(id),()=>pollCrypto++,()=>pollGold++,()=>pollShared);
+ const advancePoll=()=>{assert.equal(pendingPoll.size,1);const [id,task]=[...pendingPoll][0];pendingPoll.delete(id);pollClock+=task.delay;task.fn()};
+ poll.resume(false);poll.resume(true);assert.equal(pendingPoll.size,1);assert.equal(pollCrypto,0);advancePoll();assert.equal(pollCrypto,1);assert.equal(pollGold,0);poll.resume(true);assert.equal(pollCrypto,1);advancePoll();assert.equal(pollCrypto,2);assert.equal(pollGold,0);pollActive='invest';poll.resume(true);assert.equal(pollCrypto,2);assert.equal(pollGold,1);advancePoll();assert.equal(pollCrypto,3);assert.equal(pollGold,2);pollHidden=true;poll.resume(true);assert.equal(pendingPoll.size,0);pollClock+=180000;pollHidden=false;pollActive='exchange';poll.resume(true);assert.equal(pollCrypto,4);assert.equal(pollGold,2);pollActive='transactions';poll.resume(true);assert.equal(pendingPoll.size,0);
+ console.log('PASS: V2.0.96 actual single poll scheduler, 60s Crypto Market cadence, no added Gold calls, no hidden/unrelated page polling');
+
+
+ // Disabled shared mode must retain the released Dashboard/Invest polling scope and cadence.
+ pollShared=false;pollActive='exchange';const beforeLegacy=[pollCrypto,pollGold];
+ poll.resume(true);assert.equal(pendingPoll.size,0);pollClock+=180000;poll.resume(true);assert.equal(pendingPoll.size,0);assert.deepEqual([pollCrypto,pollGold],beforeLegacy);
+ pollActive='dashboard';poll.resume(true);assert.deepEqual([pollCrypto,pollGold],beforeLegacy.map(x=>x+1));assert.equal(pendingPoll.size,1);
+ advancePoll();assert.deepEqual([pollCrypto,pollGold],beforeLegacy.map(x=>x+2));
+ pollActive='invest';pollClock+=55000;poll.resume(true);assert.deepEqual([pollCrypto,pollGold],beforeLegacy.map(x=>x+3));
+ pollActive='exchange';poll.resume(true);assert.equal(pendingPoll.size,0);
+ console.log('PASS: disabled shared mode preserves legacy Dashboard/Invest scheduler and does not extend Market polling');
+ 
  const producerStart=app.indexOf('let marketCryptoTickerV294=null;'),producerEnd=app.indexOf('function renderCryptoPrices(){',producerStart);assert.ok(producerStart>=0&&producerEnd>producerStart);
  const producer=app.slice(producerStart,producerEnd),calls=[],events=[],clock=Date.now();
  const makeRow=(symbol,lastPrice,priceChangePercent,closeTime=clock-500,count=1)=>({symbol,lastPrice,priceChangePercent,closeTime,count});
@@ -398,17 +418,67 @@ try{
  const harness=new Function('fetch','window','CustomEvent','marketStatus','invAsset','document','renderCryptoPrices','updateInvestFields','renderDashboard','renderInvest','console','let livePrices={},cryptoQuoteStatusV1={};'+producer+';return {run:fetchCryptoPrices,get:()=>({snapshot:marketCryptoTickerV294,prices:livePrices,status:cryptoQuoteStatusV1})}');
  const fake=harness(async(url,opts)=>{calls.push({url,opts});return {ok:true,json:async()=>sourceRows}}, {dispatchEvent:e=>events.push(e.type)},function(type){this.type=type},{textContent:''},{value:'Gold'},{getElementById:()=>null},()=>{},()=>{},()=>{},()=>{},{warn(){}});
  await fake.run();const result=fake.get();assert.equal(calls.length,1);assert.ok(calls[0].url.endsWith('/api/v3/ticker/24hr'));assert.equal(events.filter(e=>e==='mmhvault:market-updated').length,1);assert.deepEqual(Object.keys(result.prices),['BTC','ETH','SOL','BNB','XRP','DOGE','ADA','TRX']);assert.equal(result.prices.AVAX,undefined);assert.equal(result.prices.BTC.price,100);assert.ok(Object.isFrozen(result.snapshot)&&Object.isFrozen(result.snapshot.rows)&&Object.isFrozen(result.snapshot.rows[0]));assert.equal(result.snapshot.rows.some(r=>r.symbol==='BTCUSD'),false);
+ 
+ const limitedCalls=[],limitedEvents=[];const limitedFake=harness(async(url)=>{limitedCalls.push(url);return {ok:false,status:429,headers:{get:()=> '120'}}},{dispatchEvent:e=>limitedEvents.push(e.type)},function(type){this.type=type},{textContent:''},{value:'Gold'},{getElementById:()=>null},()=>{},()=>{},()=>{},()=>{},{warn(){}});await limitedFake.run();await limitedFake.run();assert.equal(limitedCalls.length,1);assert.equal(limitedFake.get().status.available,false);assert.equal(limitedEvents.length,1);
+ let releaseFetch;const concurrentCalls=[];const concurrentFake=harness(async(url)=>{concurrentCalls.push(url);await new Promise(resolve=>{releaseFetch=resolve});return {ok:true,json:async()=>sourceRows}},{dispatchEvent:()=>{}},function(type){this.type=type},{textContent:''},{value:'Gold'},{getElementById:()=>null},()=>{},()=>{},()=>{},()=>{},{warn(){}});const firstFetch=concurrentFake.run();await concurrentFake.run();assert.equal(concurrentCalls.length,1);releaseFetch();await firstFetch;console.log('PASS: V2.0.96 rate-limit backoff avoids mirror/fallback retry, concurrent request guard');
+ // Both legacy quote consumers share one ticker reader; no live provider request.
+ const readerStart=app.indexOf('function createMarketTickerReaderV296('),readerEnd=app.indexOf('\nconst readMarketTickerV296=',readerStart);
+ assert.ok(readerStart>=0&&readerEnd>readerStart);
+ const createReader=new Function(app.slice(readerStart,readerEnd)+';return createMarketTickerReaderV296')();
+ let readerClock=100000,readerCalls=0,releaseReader;
+ const shared=createReader(async()=>{readerCalls++;await new Promise(resolve=>{releaseReader=resolve});return {ok:true,json:async()=>[{symbol:'TESTUSDT',lastPrice:'1',quoteVolume:'10'}]}},()=>readerClock);
+ const readA=shared(),readB=shared();assert.equal(readA,readB);assert.equal(readerCalls,1);releaseReader();
+ const packet=await readA;assert.equal(await shared(),packet);assert.equal(readerCalls,1);assert.equal(packet.receivedAt,readerClock);assert.equal(packet.rows[0].quoteVolume,'10');assert.ok(Object.isFrozen(packet.rows[0]));
+ readerClock+=60000;const refreshed=shared();assert.equal(readerCalls,2);releaseReader();await refreshed;
+ let rateCalls=0;const blocked=createReader(async()=>{rateCalls++;return {ok:false,status:429,headers:{get:()=> '120'}}},()=>readerClock);
+ await assert.rejects(blocked(),e=>e.marketLimited===true);await assert.rejects(blocked(),e=>e.marketLimited===true);assert.equal(rateCalls,1);
+ let failureCalls=0;const failed=createReader(async()=>{failureCalls++;throw Error('fixture unavailable')},()=>readerClock);
+ await assert.rejects(failed(),/fixture unavailable/);await assert.rejects(failed(),/fixture unavailable/);assert.equal(failureCalls,3);
+ assert.equal(app.split('https://data-api.binance.vision/api/v3/ticker/24hr').length-1,1);
+ assert.equal(app.split('await readMarketTickerV296()').length-1,2);
+ console.log('PASS: two public ticker consumers share in-flight and cached data; no duplicate rate-limit retry');
+
+ // Enabled transport is a synthetic copy of the release-disabled producer, never a live configuration change.
+ const sharedSwitch='const MMH_CRYPTO_SHARED_SOURCE_V296=null;';
+ assert.equal(producer.split(sharedSwitch).length,2);
+ const enabledProducer=producer.replace(sharedSwitch,'const MMH_CRYPTO_SHARED_SOURCE_V296="fixture";');
+ const enabledHarness=new Function('fetch','window','CustomEvent','marketStatus','invAsset','document','renderCryptoPrices','updateInvestFields','renderDashboard','renderInvest','console','let livePrices={BTC:{price:77,change:1}},cryptoQuoteStatusV1={available:true,updatedAt:123,source:"old"};'+enabledProducer+';return {run:fetchCryptoPrices,read:readMarketTickerV296,set:r=>{mmhSharedMarketReaderV296=r},get:()=>({prices:livePrices,status:cryptoQuoteStatusV1,snapshot:marketCryptoTickerV294})}');
+ let directCalls=0,sharedEvents=0,adapterRefreshes=0;
+ const gated=enabledHarness(async()=>{directCalls++;throw Error('Unexpected network')},{dispatchEvent:()=>sharedEvents++},function(type){this.type=type},{textContent:''},{value:'Crypto'},{getElementById:()=>null},()=>{},()=>{},()=>{},()=>{},{warn(){}});
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ gated.set({enabled:false,refresh:async()=>{},getPacket:()=>null});
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ let sharedPacket={source:'other',unit:'USDT',rows:[{symbol:'BTCUSDT',lastPrice:'100'}]};
+ gated.set({enabled:true,refresh:async()=>adapterRefreshes++,getPacket:()=>sharedPacket});
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ sharedPacket={...sharedPacket,source:'fixture',unit:'USD'};
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ sharedPacket={...sharedPacket,unit:'USDT',rows:[]};
+ await assert.rejects(gated.read(),/Shared reference unavailable/);
+ sharedPacket={...sharedPacket,rows:[{symbol:'BTCUSDT',lastPrice:'100'}]};
+ assert.equal(await gated.read(),sharedPacket);
+ const previousValuations=gated.get().prices;
+ await gated.run();
+ assert.equal(gated.get().prices,previousValuations);
+ assert.equal(gated.get().prices.BTC.price,77);
+ assert.equal(gated.get().status.available,false);
+ assert.equal(gated.get().status.updatedAt,123);
+ assert.equal(gated.get().snapshot,null);
+ assert.equal(sharedEvents,1);
+ assert.equal(directCalls,0);
+ assert.equal(adapterRefreshes,4);
+ console.log('PASS: V2.0.96 enabled shared transport fails closed, rejects wrong source/unit, preserves prior USD valuations without direct provider requests');
  await page.evaluate(({snapshot,prices,status})=>{window.marketCryptoTickerV294=snapshot;window.livePrices=prices;window.cryptoQuoteStatusV1=status;dispatchEvent(new Event('mmhvault:market-updated'))},result);
  assert.match(await coinRow('BTC').locator('td').first().textContent(),/100 USDT/);assert.equal(await coinRow('BNB').locator('.mv289-change').textContent(),'0.00%');assert.match(await coinRow('USDC').locator('td').first().textContent(),/0.9999 USDT/);assert.equal(await coinRow('USDT').locator('td').first().textContent(),'—');assert.equal(await coinRow('SOL').locator('td').first().textContent(),'—');assert.equal(await coinRow('XRP').locator('td').first().textContent(),'—');assert.equal(await coinRow('DOGE').locator('td').first().textContent(),'—');
  for(const [code,value,change,stale] of [['AVAX','6.25 USDT','↓ 1.00%',false],['TON','0.9 USDT',null,false],['ICP','3.4 USDT','↑ 1.00%',true],['PEPE','0.000001 USDT',null,false]]){await cryptoSearch.fill(code);const row=coinRow(code);assert.ok((await row.locator('td').first().textContent()).includes(value));assert.equal(await row.locator('.mv289-stale').count(),0);assert.equal(await row.locator('td').first().getAttribute('data-quote-status'),stale?'stale':'available');if(stale)assert.ok(await row.locator('td').first().getAttribute('title'));if(change===null)assert.equal(await row.locator('.mv289-change').count(),0);else assert.equal(await row.locator('.mv289-change').textContent(),change)}
  await cryptoSearch.fill('ADA');assert.equal(await coinRow('ADA').locator('td').first().textContent(),'—');
  await page.evaluate(()=>{window.cryptoQuoteStatusV1={source:'Fallback feed',updatedAt:Date.now(),available:true};dispatchEvent(new Event('mmhvault:market-updated'))});await cryptoSearch.fill('BTC');assert.match(await coinRow('BTC').locator('td').first().textContent(),/100 USD/);await cryptoSearch.fill('AVAX');assert.match(await coinRow('AVAX').locator('td').first().textContent(),/6.25 USDT/);assert.equal(await coinRow('AVAX').locator('.mv289-stale').count(),0);assert.equal(await coinRow('AVAX').locator('td').first().getAttribute('data-quote-status'),'stale');assert.match(await cryptoRoot.locator('.mv289-crypto-updated').textContent(),/stale/i);
- await cryptoSearch.fill('AVAX');await coinRow('AVAX').locator('[data-crypto-trend=AVAX]').click();const observed=cryptoRoot.locator('.mv275-history-dialog');assert.match(await observed.locator('.mv295-crypto-quote strong').textContent(),/6.25 USDT/);assert.match(await observed.locator('.mv295-crypto-record tbody').textContent(),/6.25 USDT/);assert.match(await observed.locator('.mv295-crypto-status').textContent(),/stale/i);assert.equal(await observed.locator('.mv2-history-ranges button:disabled').count(),3);assert.equal(await observed.locator('svg,canvas').count(),0);await page.keyboard.press('Escape');await observed.waitFor({state:'hidden'});
+ await cryptoSearch.fill('AVAX');await coinRow('AVAX').locator('[data-crypto-trend=AVAX]').click();const observed=cryptoRoot.locator('.mv275-history-dialog');assert.match(await observed.locator('.mv295-crypto-quote strong').textContent(),/6.25 USDT/);assert.match(await observed.locator('.mv295-crypto-record tbody').textContent(),/6.25 USDT/);assert.match(await observed.locator('.mv295-crypto-status').textContent(),/stale/i);assert.equal(await observed.locator('.mv2-history-ranges button:disabled').count(),0);assert.equal(await observed.locator('.mv2-history-ranges button[aria-pressed=true]').textContent(),'24H');for(const label of ['7D','30D','24H']){await observed.getByRole('button',{name:label,exact:true}).click();assert.equal(await observed.locator('.mv2-history-ranges button[aria-pressed=true]').textContent(),label);assert.match(await observed.locator('.mv296-crypto-empty').textContent(),new RegExp('^'+label+' · '));assert.equal(await observed.locator('svg,canvas').count(),0);assert.match(await observed.locator('.mv295-crypto-record tbody').textContent(),/6.25 USDT/);}assert.equal(await observed.locator('svg,canvas').count(),0);await page.keyboard.press('Escape');await observed.waitFor({state:'hidden'});
  const moving=cryptoRoot.locator('.mv289-crypto-ticker .mv275-scroll'),track=moving.locator('.mv275-track');await moving.hover();assert.equal(await track.evaluate(e=>getComputedStyle(e).animationPlayState),'running');assert.ok(await track.evaluate(e=>parseFloat(getComputedStyle(e).animationDuration)>=60));await moving.click({position:{x:5,y:5}});await moving.focus();assert.equal(await track.evaluate(e=>getComputedStyle(e).animationPlayState),'running');
  await page.evaluate(()=>{delete window.marketCryptoTickerV294;delete window.livePrices;delete window.cryptoQuoteStatusV1;dispatchEvent(new Event('mmhvault:market-updated'))});await cryptoSearch.fill('');
  console.log('PASS: V2.0.94 actual producer in mocked one-request harness, separate unchanged eight-coin accounting map, native multi-coin display, exact pairs, zero versus missing, invalid/duplicate guards, stale and USD fallback semantics; no external requests');
  const cryptoPager=cryptoRoot.locator('[data-market-pager=crypto]'),nextCrypto=cryptoPager.locator('[data-market-page="1"]');const coinCodes=[];let logoCount=0;for(let i=0;i<7;i++){const rows=cryptoBoard.locator('tbody tr[data-crypto-code]');const chunk=await rows.evaluateAll(rs=>rs.map(r=>r.dataset.cryptoCode));assert.equal(chunk.length,i===6?2:8);coinCodes.push(...chunk);await rows.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));logoCount+=await rows.locator('img').count();if(i<6)await nextCrypto.click()}assert.equal(new Set(coinCodes).size,50);assert.equal(logoCount,30);assert.ok(await nextCrypto.isDisabled());assert.ok(coinCodes.includes('TON')&&coinCodes.includes('ICP')&&coinCodes.includes('USDT'));
- await cryptoSearch.fill('BTC');const trend=cryptoBoard.locator('[data-crypto-trend=BTC]');await trend.click();const trendDialog=cryptoRoot.locator('.mv275-history-dialog');assert.ok(await trendDialog.isVisible());assert.equal(await cryptoRoot.getAttribute('data-market-detail'),'category');assert.equal(await trendDialog.locator('svg,canvas').count(),0);assert.equal(await trendDialog.locator('.mv2-history-ranges button:disabled').count(),3);assert.equal(await trendDialog.locator('.mv295-crypto-record tbody').textContent(),'———');await page.keyboard.press('Escape');await trendDialog.waitFor({state:'hidden'});assert.ok(await trend.evaluate(e=>e===document.activeElement));await cryptoSearch.fill('');
+ await cryptoSearch.fill('BTC');const trend=cryptoBoard.locator('[data-crypto-trend=BTC]');await trend.click();const trendDialog=cryptoRoot.locator('.mv275-history-dialog');assert.ok(await trendDialog.isVisible());assert.equal(await cryptoRoot.getAttribute('data-market-detail'),'category');assert.equal(await trendDialog.locator('svg,canvas').count(),0);assert.equal(await trendDialog.locator('.mv2-history-ranges button:disabled').count(),0);await trendDialog.getByRole('button',{name:'30D',exact:true}).click();assert.equal(await trendDialog.locator('.mv2-history-ranges button[aria-pressed=true]').textContent(),'30D');assert.match(await trendDialog.locator('.mv296-crypto-empty').textContent(),/^30D · /);assert.equal(await trendDialog.locator('svg,canvas').count(),0);assert.equal(await trendDialog.locator('.mv295-crypto-record tbody').textContent(),'———');await page.keyboard.press('Escape');await trendDialog.waitFor({state:'hidden'});assert.ok(await trend.evaluate(e=>e===document.activeElement));await cryptoSearch.fill('');
  await cryptoRoot.locator('[data-mv2-section=currency]').click();const pagedFx=cryptoRoot.locator('.mv275-board'),pagerFx=cryptoRoot.locator('[data-market-pager=currency]'),nextFx=pagerFx.locator('[data-market-page="1"]');const codes=[];for(let i=0;i<30;i++){const chunk=await pagedFx.locator('tbody tr').evaluateAll(rs=>rs.map(r=>r.dataset.fxCode));assert.ok(chunk.length>0&&chunk.length<=8);codes.push(...chunk);if(await nextFx.isDisabled())break;await nextFx.click()}assert.equal(new Set(codes).size,codes.length);assert.deepEqual(codes.slice(0,21),['USD','THB','CNY','EUR','SGD','MYR','JPY','GBP','KRW','AED','TWD','AUD','NZD','CAD','HKD','INR','MOP','PHP','KHR','VND','LAK']);assert.ok(codes.includes('KPW')&&codes.includes('XCD'));console.log('PASS: V2.0.89 50-coin catalogue across seven pages, 30 decoded logos, Crypto history modal, FX inline search and watch filter, native quote safety, responsive frame and all Exchange pages without duplicates');
  // V2.0.92: reproduce owner screenshot viewport and direct repeated tab transitions.
  await page.setViewportSize({width:440,height:956});
@@ -520,4 +590,47 @@ try{
  console.log('PASS: V2.0.81 integrated rate mode disabled state, synthetic valid/invalid/duplicate save and owner reset; no production calls');
  console.log('PASS: V2.0.78 real converter UI with synthetic session, 24 '+engine+' cases, no production calls');
  console.log('PASS: V2.0.78 mounted Market, compact ticker, inline toolbar, nonmodal shared-style currency dropdown, owner-scoped overrides and reset, collapsible search, history dialog, responsive sections and converter; '+mountedCases+' '+engine+' isolated cases');
+
+ // Mounted shared transport: only a route-intercepted, synthetic response; never enable release configuration.
+ for(const valid of [true,false]){
+  const sharedPage=await context.newPage();
+  let referenceRequests=0;
+  try{
+   const stamp=Date.now()-1000;
+   await sharedPage.route(origin+'/v1/crypto-reference',async route=>{
+    referenceRequests++;
+    assert.equal(route.request().method(),'GET');
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({version:1,source:valid?'fixture-shared':'wrong-source',asOf:stamp,fetchedAt:stamp,stale:false,quotes:[{symbol:'BTCUSDT',unit:'USDT',price:123.45,change24h:2.5,at:stamp,stale:false},{symbol:'ETHUSDT',unit:'USDT',price:22,change24h:0,at:stamp,stale:false}]})});
+   });
+   await sharedPage.goto(origin+'/');
+   await sharedPage.setContent('<!doctype html><html lang="en"><head>'+css+marketStyle+'</head><body class="mmh-workspace-active"><section id="exchange" class="page active">'+marketMarkup+'<div class="ex-template-head">Legacy hero</div><div id="exCurrencyCardsV7" class="ex-currency-cards">Existing rates</div><div id="mmhExchangeV2StagingRoot" hidden>Existing V2</div><div class="panel exchange-converter-panel">Converter</div><div class="panel ex-rate-editor">Editor</div><section id="exAsiaSummaryV130">Asia</section><section id="exAsiaV10" hidden>Asia detail</section></section></body></html>');
+   await sharedPage.addScriptTag({content:marketScript});
+   await sharedPage.addScriptTag({content:'const MMH_CRYPTO_SHARED_SOURCE_V296="fixture-shared"; let mmhSharedMarketReaderV296=null; window.livePrices={BTC:{price:999,change:99},SOL:{price:888,change:99}};window.cryptoQuoteStatusV1={source:"Fallback feed",updatedAt:Date.now(),available:true};'});
+   await sharedPage.addScriptTag({content:mountedMarket});
+   const sharedRoot=sharedPage.locator('#exchange[data-market-v2-mounted=yes]');
+   await sharedRoot.waitFor();
+   await sharedRoot.locator('[data-mv2-section=crypto]').click();
+   // Await the same single-flight request, including the rejected-source case.
+   await sharedPage.evaluate(async()=>{await mmhSharedMarketReaderV296.refresh();dispatchEvent(new Event('mmhvault:market-updated'))});
+   const btc=sharedRoot.locator('tr[data-crypto-code=BTC] td').first(),sol=sharedRoot.locator('tr[data-crypto-code=SOL] td').first();
+   for(const language of ['en','zh','my']){
+    const expected=await sharedPage.evaluate(language=>{
+     document.documentElement.lang=language;localStorage.setItem('mmhvault_language_v3363',language);
+     dispatchEvent(new Event('mmhvault:market-updated'));
+     return new Intl.NumberFormat(language==='zh'?'zh-CN':language,{maximumSignificantDigits:10}).format(123.45)+' USDT';
+    },language);
+    if(valid)assert.equal(await btc.textContent(),expected,language+' native quote and unit');
+    else assert.equal(await btc.textContent(),'—',language+' wrong source rejected');
+    assert.equal(await sol.textContent(),'—',language+' legacy USD prices must not leak into shared Market');
+   }
+   assert.equal(await sharedPage.evaluate(()=>window.livePrices.BTC.price),999,'reference must not change legacy valuation');
+   for(let i=0;i<3;i++){await sharedRoot.locator('[data-mv2-section=all]').click();await sharedRoot.locator('[data-mv2-section=crypto]').click();}
+   await sharedPage.evaluate(async()=>{await mmhSharedMarketReaderV296.refresh()});
+   assert.equal(referenceRequests,1,'repeated navigation must reuse shared read cooldown');
+   const packet=await sharedPage.evaluate(()=>mmhSharedMarketReaderV296.getPacket());
+   if(valid){assert.equal(packet.unit,'USDT');assert.equal(packet.source,'fixture-shared');assert.equal(packet.rows[1].priceChangePercent,0);assert.equal(packet.rows[0].quoteVolume,undefined);}
+   else assert.equal(packet,null);
+  }finally{await sharedPage.close()}
+ }
+ console.log('PASS: V2.0.96 mounted shared Market valid/wrong-source HTTP fixtures, no legacy USD leakage, one read per page cooldown');
 }finally{await browser.close()}
