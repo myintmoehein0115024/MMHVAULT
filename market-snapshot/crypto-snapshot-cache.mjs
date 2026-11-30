@@ -1,7 +1,7 @@
 // Offline snapshot orchestration. No provider endpoint, credentials or deployment.
 import {claimQuoteRefresh,pauseQuoteRefresh,INTERVAL_MS} from './crypto-budget.mjs';
 const KEY='crypto-public-snapshot-v1';
-export async function refreshQuoteSnapshot({store,now,verifiedBudget,fetchQuotes,normalize,clock=()=>now}){
+export async function refreshQuoteSnapshot({store,now,verifiedBudget,fetchQuotes,normalize,expectedSource,clock=()=>now}){
  const claim=await claimQuoteRefresh(store,now,verifiedBudget);
  if(claim!=='claimed')return claim;
  let snapshot,receivedAt;
@@ -14,13 +14,15 @@ export async function refreshQuoteSnapshot({store,now,verifiedBudget,fetchQuotes
   if(e?.status===429||e?.status===418){await pauseQuoteRefresh(store);return 'paused'}
   return 'upstream-unavailable';
  }
+ if(expectedSource!==undefined&&snapshot?.source!==expectedSource)return 'invalid-snapshot';
  if(!snapshot||!Number.isSafeInteger(snapshot.asOf)||snapshot.asOf<0||snapshot.asOf>receivedAt||!Array.isArray(snapshot.quotes)||!snapshot.quotes.length)return 'invalid-snapshot';
  return store.transaction(async tx=>{
   const budget=await tx.get('crypto-budget-v1');
   if(!budget||budget.version!==1||budget.paused!==false||!Array.isArray(budget.attempts)||budget.attempts.at(-1)!==now)return 'superseded';
   const old=await tx.get(KEY);
+  if(old&&expectedSource!==undefined&&old.source!==expectedSource)return 'source-mismatch';
   if(old&&old.asOf>=snapshot.asOf)return 'older-snapshot';
-  await tx.put(KEY,{version:1,asOf:snapshot.asOf,fetchedAt:receivedAt,quotes:snapshot.quotes});
+  await tx.put(KEY,{version:1,asOf:snapshot.asOf,fetchedAt:receivedAt,quotes:snapshot.quotes,...(expectedSource!==undefined?{source:expectedSource}:{})});
   return 'updated';
  });
 }
