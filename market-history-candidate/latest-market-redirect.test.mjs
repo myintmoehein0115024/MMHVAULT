@@ -1,0 +1,5 @@
+import {probeLatestReferenceOnce} from './latest-market-probe.mjs';
+let n=0;const check=(v,m)=>{if(!v)throw Error(m);n++};
+const now=Date.UTC(2026,10,30,12),store=()=>{const m=new Map();return {transaction:async f=>f({get:async k=>m.get(k),put:async(k,v)=>m.set(k,v)})}};
+for(const status of [300,301,302,303,307,308,399]){let calls=0;const args={store:store(),authorized:true,apiKey:'synthetic',now,makeSignal:()=>({}),request:async(url,opts)=>{calls++;check(opts.redirect==='manual','manual only');return {ok:false,status,headers:{get(){throw Error('must not read location')}}}}};check((await probeLatestReferenceOnce(args)).status==='redirect-blocked','redirect refused');check((await probeLatestReferenceOnce(args)).status==='already-attempted'&&calls===1,'no redirect or retry');}
+console.log('PASS: '+n+' redirect safety assertions');
