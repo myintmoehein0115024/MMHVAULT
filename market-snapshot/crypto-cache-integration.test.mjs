@@ -7,7 +7,7 @@ let state=new Map([['crypto-budget-v1',{version:1,paused:false,attempts:[]}]]),q
 const store=createAtomicQuoteStore({transaction(fn){const task=queue.then(async()=>{const draft=structuredClone(state);const value=await fn({get:async k=>draft.get(k),put:async(k,v)=>draft.set(k,v)});state=draft;return value});queue=task.catch(()=>{});return task}});
 let now=WINDOW_MS,calls=0,limited=false;
 const service=createQuoteCacheService({store,allowedSymbols:new Set(['TESTUSDT']),policy:{publicationAllowed:true,quotaVerified:true,scheduleEnabled:true,verifiedBudget:3},clock:()=>now,fetchQuotes:async()=>{calls++;if(limited)throw {status:429};return [{symbol:'TESTUSDT',lastPrice:'1',priceChangePercent:'0',closeTime:now,count:1}]}});
-const handle=createQuoteReadInterface({service,publicationVerified:true});
+const handle=createQuoteReadInterface({service,publicationVerified:true,admitRead:async()=>true});
 const req=()=>new Request('https://fixture.invalid/v1/crypto-reference');
 assert.equal((await handle(req())).status,503);
 assert.equal(calls,0);

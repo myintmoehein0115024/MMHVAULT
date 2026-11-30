@@ -20,7 +20,7 @@ try{
  now=end;
  assert.equal(await store.append(snapshot(2)),true);
  const service={readPublic:async()=>{latestReads++;return {version:1,fixture:true}}};
- const options={service,historyReader,publicationVerified:true,historyPublicationVerified:true};
+ const options={service,historyReader,publicationVerified:true,historyPublicationVerified:true,admitRead:async()=>true};
  const handle=createQuoteReadInterface(options);
  assert.equal((await createQuoteReadInterface({...options,historyPublicationVerified:false})(req())).status,503);
  assert.equal((await createQuoteReadInterface({...options,publicationVerified:false})(req())).status,503);
