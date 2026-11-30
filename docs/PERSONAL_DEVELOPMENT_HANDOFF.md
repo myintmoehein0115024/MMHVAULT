@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-11-30 / persistent shared transport regression
+
+- Official V2.0.95 main a2ad81c4fdd74a089e7a53a399ad4fa0d376ca67; V2.0.96 draft PR #207, branch personal/v2.0.96-market-refresh. Runtime unchanged from 22c83a1; new test-only commit 0269ef40fe1cce25d2bd138f44df25eaa220fd9a, read-back test blob fa844461290a1e180eadba5175a359bb1944a339. Actual JS isolate ran 14 assertions against fetched app blob 2e1895e68aec31ce95eb2c05e3914d86bef53f93 with a fixture-only enabled copy: absent/disabled adapter, wrong source/unit, empty packet rejected; valid USDT packet accepted for read-only reference; old USD value and timestamp unchanged and marked unavailable; zero direct requests, four mock adapter refreshes. Persisted equivalent assertions in existing synthetic browser suite. Not an actual mounted browser test of the enabled mode. Previous 22c83a1 CI cancelled; latest test-head CI not yet verified. No deployment, real quote calls, fees, production data/config or Business code changes. Switch remains null. Next verify candidate CI and mounted enabled-mode browser behavior; resolve provider publication/retention and free allowance plus separate verified USD valuation contract before activation. Do not repeat completed Workerd QA absent a relevant change. Preserve Exchange/Market and Transfer edit/Delete All restrictions. No release approval requested.
+
 ## Latest checkpoint — 2026-11-30 / unified browser transport gate
 
 - Official V2.0.95 main a2ad81c4fdd74a089e7a53a399ad4fa0d376ca67. V2.0.96 draft PR #207; branch personal/v2.0.96-market-refresh. Functional SHA 22c83a136d96992b0044a58c8861add06b059e94, atomic two-file commit; app.html blob 2e1895e68aec31ce95eb2c05e3914d86bef53f93 and Market workspace blob 078a4de5fdfa533fa1a39ad23b3498b0e3228bba verified after push. Previous 956dfa5 CI 46355062930 completed successfully. Latest runtime CI not yet verified.
