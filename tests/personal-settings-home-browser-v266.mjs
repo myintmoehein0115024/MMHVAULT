@@ -659,7 +659,8 @@ try{
   const aggregatePage=await context.newPage();
   let referenceRequests=0;
   try{
-   const stamp=new Date(Date.now()-1000).toISOString();
+   const fixedNow=Date.now();await aggregatePage.clock.setFixedTime(new Date(fixedNow));
+   const stamp=new Date(fixedNow-1000).toISOString();
    const quote=(unit,currency,values)=>({source:'SetLive',referenceOnly:true,unit,currency,recordedAt:stamp,stale:false,...values});
    const packet={version:1,source:valid?'SetLive':'wrong-source',referenceOnly:true,asOf:stamp,fetchedAt:stamp,stale:false,currencies:{usd:quote('unit','MMK',{buy:100,sell:110,buyChange:0,sellChange:-1})},gold:{'16peye':quote('kyattha','MMK',{buy:200,sell:210})},worldGold:quote('troy_ounce','USD',{rate:300}),fuel:{region:'yangon',quotes:{ron92:quote('litre','MMK',{rate:40}),'premium-diesel':quote('litre','MMK',{rate:50})}},edibleOil:null};
    await aggregatePage.route(origin+'/v1/market-reference',async route=>{
