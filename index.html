@@ -281,8 +281,11 @@ footer .footer-main nav{justify-content:start;display:grid;grid-template-columns
  .site-header .header-inner>.brand>span:last-child{min-width:0}
  .site-header .topbar-end{flex:0 0 auto}
 }
+@media(max-width:1100px){
+ /* Keep the decorative ellipse inside its stage at phone/tablet widths. */
+ #landing-hero .showcase-stage:before{transform:none;inset:3% 6% 12%}
+}
 @media(max-width:360px){
- #landing-hero .showcase-stage:before{transform:none}
  #landing-hero .showcase-value{white-space:normal;overflow-wrap:anywhere}
 }
 </style>

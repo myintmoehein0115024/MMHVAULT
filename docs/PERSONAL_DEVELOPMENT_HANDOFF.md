@@ -2,6 +2,10 @@
 
 
 
+## Latest checkpoint — V2.0.110 responsive decorative layer correction
+
+- CI 46668809780: static passed; Chromium runner corrected; Chromium and WebKit both passed full 320px language/theme/contact cases. Both failed 390px EN/light with 18px document overflow, no ordinary element out of viewport or clipped contact/card nodes. Likely rotated decorative Hero ellipse (previously disabled only <=360px). Extend unrotated in-bounds ellipse through phone/tablet widths <=1100px, preserve desktop decoration and content; no page overflow clipping. Add pseudo-element and inner-overflow diagnostics; retain strict assertions. Updated exact blob pins. Syntax checked; actual next CI pending. No release, production, cost, App/Admin/Business change.
+
 ## Latest checkpoint — V2.0.110 narrow-screen/runner correction
 
 - CI 46668285161: static passed; Chromium driver unsupported on ubuntu26.04; WebKit actual 320px EN/light horizontal overflow 29px, no clipped new contact/market nodes. Candidate-only Chromium runner pinned to existing supported ubuntu-24.04. Added narrow-screen min-content constraints for Hero, header, closing and footer, without hiding page overflow; likely root causes addressed but browser confirmation pending. Enhanced failure diagnostics with actual overflowing elements, original strict overflow assertion retained. Updated exact reviewed blob pins; no runtime outside index.html, no new jobs or fees, no production deployment. Syntax checked, CI pending.

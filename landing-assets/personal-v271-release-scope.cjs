@@ -59,7 +59,7 @@ function selfTest(){
 const landing110Base='f6090728131cb2000615597d51aedbe6a45c7172';
 const landing110Branch='personal/v2.0.110-landing-contact';
 const landing110Paths=["index.html","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","landing-assets/personal-v2110-contact-browser.cjs","docs/PERSONAL_DEVELOPMENT_HANDOFF.md"];
-const landing110Blobs={'index.html':'bbd1f8e3715ed746bb40d2f6e34b98ea8d9240c5','landing-assets/personal-v2110-contact-browser.cjs':'9633b3d4f9d8c3c70cb07b5195eed84881430554'};
+const landing110Blobs={'index.html':'9be49b0c8e6afb84366bbb89315fce20597779cc','landing-assets/personal-v2110-contact-browser.cjs':'8489edbb86571333ff7d833b6a4910e9956b2377'};
 function verifyLanding110Scope(event,head,baseSha,paths){
  assert.equal(event,'pull_request');
  assert.equal(head,landing110Branch);
