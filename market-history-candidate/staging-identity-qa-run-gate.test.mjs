@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('./staging-identity-qa-edge.ts',import.meta.url),'utf8');
+const ddl=readFileSync(new URL('./staging-identity-qa-run-gate.sql',import.meta.url),'utf8');
+const prep=source.slice(source.indexOf('prepare:async'),source.indexOf('create:async'));
+assert.match(source,/EXPIRY=0, CAPABILITY_DIGEST='', RUN_ID=''/);
+assert.match(prep,/update mmh_market_identity_qa_v2104\.run_gate set consumed_at=clock_timestamp\(\)/);
+assert.ok(prep.includes('run_id=${RUN_ID}'));
+assert.ok(prep.includes('expires_at=to_timestamp(${EXPIRY}::double precision/1000.0)'));
+assert.match(prep,/expires_at>clock_timestamp\(\) and consumed_at is null returning run_id/);
+assert.match(prep,/claim.length===1&&claim\[0\]\.run_id===RUN_ID&&\(await lookup\(\)\).length===0/);
+assert.ok(!prep.includes('pg_try_advisory_lock'));
+assert.match(ddl,/enable row level security/);
+assert.match(ddl,/revoke all on schema .* from public, anon, authenticated/);
+assert.match(ddl,/revoke all on table .* from public, anon, authenticated/);
+assert.match(ddl,/rollback;/);
+console.log('Staging identity QA durable one-shot gate static assertions: 11');

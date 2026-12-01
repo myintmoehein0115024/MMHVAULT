@@ -43,8 +43,9 @@ Deno.serve(async req=>{
   const adapter={
    prepare:async ({project,runId}:{project:string,runId:string})=>{
     if(project!==PROJECT||runId!==RUN_ID||Date.now()>=EXPIRY)return false;
-    const lock=await query`select pg_try_advisory_lock(hashtextextended(${RUN_ID},0)) as acquired`;
-    return lock[0]?.acquired===true&&(await lookup()).length===0;
+    // Atomic durable claim across isolates; a replay remains denied after user cleanup.
+    const claim=await query`update mmh_market_identity_qa_v2104.run_gate set consumed_at=clock_timestamp() where run_id=${RUN_ID} and expires_at=to_timestamp(${EXPIRY}::double precision/1000.0) and expires_at>clock_timestamp() and consumed_at is null returning run_id`;
+    return claim.length===1&&claim[0].run_id===RUN_ID&&(await lookup()).length===0;
    },
    create:async()=>{
     const {data,error}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{mmh_market_qa_run:RUN_ID}});
