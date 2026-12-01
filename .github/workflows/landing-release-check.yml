@@ -63,7 +63,13 @@ jobs:
         if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112'
         run: |
           node --check landing-assets/personal-v2111-market-browser.cjs
-          node landing-assets/personal-v2111-market-browser.cjs --static-only
+          if [ "$MMH_GATE_HEAD" = 'personal/v2.0.112-public-market-data' ]; then
+            node --check landing-assets/public-market-v2112-client.mjs
+            node --check landing-assets/personal-v2112-market-browser.cjs
+            node landing-assets/personal-v2112-market-browser.cjs --static-only
+          else
+            node landing-assets/personal-v2111-market-browser.cjs --static-only
+          fi
       - name: V2.0.112 isolated public data unit tests (no network)
         if: steps.scope.outputs.mode == 'personal-v2112'
         run: |
@@ -126,7 +132,12 @@ jobs:
         run: node landing-assets/personal-v2110-contact-browser.cjs
       - name: V2.0.111 homepage responsive contact and market QA (Chromium)
         if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112'
-        run: node landing-assets/personal-v2111-market-browser.cjs
+        run: |
+          if [ "$MMH_GATE_HEAD" = 'personal/v2.0.112-public-market-data' ]; then
+            node landing-assets/personal-v2112-market-browser.cjs
+          else
+            node landing-assets/personal-v2111-market-browser.cjs
+          fi
       - name: Upload public-only visual snapshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -199,7 +210,12 @@ jobs:
         if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112'
         env:
           MMH_SETTINGS_BROWSER: webkit
-        run: node landing-assets/personal-v2111-market-browser.cjs
+        run: |
+          if [ "$MMH_GATE_HEAD" = 'personal/v2.0.112-public-market-data' ]; then
+            node landing-assets/personal-v2112-market-browser.cjs
+          else
+            node landing-assets/personal-v2111-market-browser.cjs
+          fi
 
   v2112-one-time-source-probe:
     name: V2.0.112 one-time public endpoint verification
