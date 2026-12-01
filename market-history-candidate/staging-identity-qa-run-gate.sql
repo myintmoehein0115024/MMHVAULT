@@ -8,7 +8,9 @@ revoke all on schema mmh_market_identity_qa_v2104 from public, anon, authenticat
 create table mmh_market_identity_qa_v2104.run_gate (
  run_id text primary key check (run_id ~ '^mmh-market-qa-[a-f0-9]{32}$'),
  expires_at timestamptz not null,
- consumed_at timestamptz
+ consumed_at timestamptz,
+ temporary_user_id uuid,
+ result_summary jsonb check (result_summary is null or jsonb_typeof(result_summary)='object')
 );
 alter table mmh_market_identity_qa_v2104.run_gate enable row level security;
 revoke all on table mmh_market_identity_qa_v2104.run_gate from public, anon, authenticated;

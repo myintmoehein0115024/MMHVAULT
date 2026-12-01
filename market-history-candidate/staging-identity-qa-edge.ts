@@ -32,7 +32,7 @@ Deno.serve(async req=>{
   sql=postgres(dbUrl,{max:1,connect_timeout:5,idle_timeout:5,ssl:'require',connection:{statement_timeout:5000}});
   const query=sql;
   const email=RUN_ID+'@example.invalid',password=crypto.randomUUID()+crypto.randomUUID()+'!aA9';
-  let createdId:string|null=null,accessToken:string|null=null;
+  let createdId:string|null=null,accessToken:string|null=null,claimed=false;
   const lookup=async()=>await query`select id::text as id, (raw_app_meta_data->>'mmh_market_qa_run') as marker from auth.users where email=${email} limit 2`;
   const exact=async()=>{
    const rows=await lookup();
@@ -40,17 +40,24 @@ Deno.serve(async req=>{
    if(rows.length!==1||rows[0].marker!==RUN_ID||!uid(rows[0].id)||(createdId&&rows[0].id!==createdId))throw Error('unexpected account');
    createdId=rows[0].id;return createdId;
   };
+  // Persist only the synthetic identity in the private, consumed gate.
+  const recordId=async()=>{
+   if(!claimed||!uid(createdId))throw Error('unclaimed identity');
+   const rows=await query`update mmh_market_identity_qa_v2104.run_gate set temporary_user_id=${createdId}::uuid where run_id=${RUN_ID} and consumed_at is not null and (temporary_user_id is null or temporary_user_id=${createdId}::uuid) returning run_id`;
+   if(rows.length!==1||rows[0].run_id!==RUN_ID)throw Error('identity record failed');
+  };
   const adapter={
    prepare:async ({project,runId}:{project:string,runId:string})=>{
     if(project!==PROJECT||runId!==RUN_ID||Date.now()>=EXPIRY)return false;
     // Atomic durable claim across isolates; a replay remains denied after user cleanup.
     const claim=await query`update mmh_market_identity_qa_v2104.run_gate set consumed_at=clock_timestamp() where run_id=${RUN_ID} and expires_at=to_timestamp(${EXPIRY}::double precision/1000.0) and expires_at>clock_timestamp() and consumed_at is null returning run_id`;
-    return claim.length===1&&claim[0].run_id===RUN_ID&&(await lookup()).length===0;
+    claimed=claim.length===1&&claim[0].run_id===RUN_ID;
+    return claimed&&(await lookup()).length===0;
    },
    create:async()=>{
     const {data,error}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{mmh_market_qa_run:RUN_ID}});
     if(error||!uid(data.user?.id))throw Error('temporary create failed');
-    createdId=data.user!.id;return {id:createdId};
+    createdId=data.user!.id;await recordId();return {id:createdId};
    },
    login:async ({userId}:{userId:string})=>{
     if(userId!==createdId)throw Error('unexpected identity');
@@ -71,6 +78,8 @@ Deno.serve(async req=>{
    },
    cleanupExactRun:async()=>{
     const id=await exact();if(!id)return;
+    // Do not let a failed audit write block cleanup.
+    try{await recordId()}catch{}
     if(accessToken)try{await admin.auth.admin.signOut(accessToken,'global')}catch{}
     const {error}=await admin.auth.admin.deleteUser(id,false);if(error)throw Error('temporary delete failed');
    },
@@ -82,6 +91,12 @@ Deno.serve(async req=>{
    }
   };
   const result=await runStagingIdentityQa({project:PROJECT,runId:RUN_ID,adapter});
+  // Preserve the fixed result even if the HTTP caller loses the response.
+  if(claimed){
+   const summary={status:result.status,checks:result.checks,cleanup:result.cleanup};
+   const saved=await query`update mmh_market_identity_qa_v2104.run_gate set result_summary=${JSON.stringify(summary)}::jsonb where run_id=${RUN_ID} and consumed_at is not null and result_summary is null returning run_id`;
+   if(saved.length!==1||saved[0].run_id!==RUN_ID)return reply(503,{status:'qa-result-unverified'});
+  }
   // Return only run-scoped test UUID and booleans for independent cleanup readback. Never return credentials.
   return reply(result.status==='checks-passed'&&result.cleanup.verified?200:503,{...result,temporaryId:createdId,runId:RUN_ID});
  }catch{return reply(503,{status:'qa-unavailable'})}
