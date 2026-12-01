@@ -1,5 +1,31 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+
+
+## Latest checkpoint — V2.0.110 sync latest main and retain Admin
+
+- Candidate 897321a: CI 46669873837 static and Chromium passed, all nine widths × three languages × two themes; WebKit queued. Four actual Chromium screenshots generated (artifact 15500317258), previous visual QA recorded in PR #224. Latest main f5be35432a282fc27f8ff916d92b43b10e58660f differs from previous f6090728131cb2000615597d51aedbe6a45c7172 only by independent admin.html change. Sync candidate using current main tree and both parents, preserve Admin blob by construction; index and workflow unchanged, only QA base pin, scope reviewed QA blob pin and handoff updated. Exact branch and five-file scope retained, no relaxation. New exact-head CI required; no release, no additional services, costs, production data/config, App Market or Business changes. Public quotes and email/social integrations remain placeholders.
+
+## Latest checkpoint — V2.0.110 responsive decorative layer correction
+
+- CI 46668809780: static passed; Chromium runner corrected; Chromium and WebKit both passed full 320px language/theme/contact cases. Both failed 390px EN/light with 18px document overflow, no ordinary element out of viewport or clipped contact/card nodes. Likely rotated decorative Hero ellipse (previously disabled only <=360px). Extend unrotated in-bounds ellipse through phone/tablet widths <=1100px, preserve desktop decoration and content; no page overflow clipping. Add pseudo-element and inner-overflow diagnostics; retain strict assertions. Updated exact blob pins. Syntax checked; actual next CI pending. No release, production, cost, App/Admin/Business change.
+
+## Latest checkpoint — V2.0.110 narrow-screen/runner correction
+
+- CI 46668285161: static passed; Chromium driver unsupported on ubuntu26.04; WebKit actual 320px EN/light horizontal overflow 29px, no clipped new contact/market nodes. Candidate-only Chromium runner pinned to existing supported ubuntu-24.04. Added narrow-screen min-content constraints for Hero, header, closing and footer, without hiding page overflow; likely root causes addressed but browser confirmation pending. Enhanced failure diagnostics with actual overflowing elements, original strict overflow assertion retained. Updated exact reviewed blob pins; no runtime outside index.html, no new jobs or fees, no production deployment. Syntax checked, CI pending.
+
+## Latest checkpoint — V2.0.110 approved branch-scoped release gate
+
+- Owner approved only Landing candidate gate upgrade, no release. Exact branch/base and five-path allowlist with pinned index and browser QA blobs. Other branches retain original rules. Added V2 static/Chromium/WebKit steps in existing jobs, no deployment or production requests. Nine widths, three languages, two themes; Chromium screenshots. Syntax and classifier/static checks against fetched candidate and baseline passed in JS harness using mock assertions (not Node/browser or real git). Actual CI pending. Any base or protected path change fails closed. No App Market/Admin/Business or production configuration changes.
+
+## Latest checkpoint — V2.0.110 candidate QA preparation
+
+- PR #224 exact ed0e05a2b3ba26eb801b34f19261be7ace15f665 legacy Landing CI 46667270033: Chromium failed old L1.64 compositor/stylesheet assertion; static failed old brand PNG assertion. No claim of V2 browser pass. Added candidate-only browser test landing-assets/personal-v2110-contact-browser.cjs for actual homepage 9 viewport widths, EN/ZH/MY, both themes, contact anchor, disabled social templates, three quote placeholders, local assets/no external requests, existing metadata and auth link checks. Syntax parsed only; execution pending, local direct GitHub download unavailable. Shared workflow/scope unchanged; require explicit approval for branch-scoped V2 gate integration retaining legacy gates and protecting unrelated paths. No release.
+
+## Latest checkpoint — 2026-12-01 / V2.0.110 Landing contact and market draft (not released)
+
+- Owner explicitly resumed Landing after approved V2.0.109 main f6090728131cb2000615597d51aedbe6a45c7172 (PR #223; CI 3/3). New branch from latest main, not stale PR #221. Carry forward only the three public market placeholders from #221 (Exchange, Crypto, international Gold; Energy removed). Add compact header contact anchor, disabled TikTok and Telegram placeholders at top and footer, footer contact column with planned contact@mmhvault.com text (not a working mailto; pending verification). No account identifiers, external links, external scripts, API requests, public data claims, production service activation or costs. Existing logo, theme, auth, business, SEO/PWA preserved via reversible insertion check; 12 EN/ZH/MY translation keys and interaction syntax checked. Responsive browser testing pending. Old #221 gate failed because legacy release checks expect pre-V2 markup/assets; don't weaken or bypass shared gate. Candidate-scoped V2 gate update requires separate owner approval; not modified. Public data sharing/authorization/cache unresolved; no release until exact approval and adequate QA. Do not modify App Market, Admin, Business or other modules.
+
 ## Latest checkpoint — 2026-12-01 / V2.0.109 Energy removal (not released)
 
 - Owner accepted V2.0.108 (main ef544b56538c34fb7101ccf1455c51048397ad43, approved head e4f2b84783bd93e6d7c068b04b135ffa244f1eb3, CI 3/3, PR #222). User requested remove Energy from website if free realtime data unavailable. Fresh official-source checks: EIA periodic, API Ninjas free daily/noncommercial, Twelve Data external display authorization, OilPriceAPI underlying rights not established. No provider activated.
