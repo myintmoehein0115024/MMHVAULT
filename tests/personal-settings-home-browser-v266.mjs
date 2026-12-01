@@ -1,3 +1,4 @@
+import '../market-history-candidate/staging-identity-qa-runner.test.mjs';
 import '../market-history-candidate/personal-market-auth.test.mjs';
 import '../market-history-candidate/personal-market-supabase-identity.test.mjs';
 import './personal-gold-accuracy-v2102.mjs';
