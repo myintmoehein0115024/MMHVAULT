@@ -307,6 +307,10 @@ function aggregateDeltaText(v,lang){return aggregateNumber(v)?(v>0?'+':'')+new I
 function aggregatePairText(q,lang){return q?watchFmt(q.buy,lang)+' / '+watchFmt(q.sell,lang)+' MMK':'—'}
 function aggregateFuelText(q,lang){return q?watchFmt(q.price,lang)+' MMK/L':'—'}
 function aggregateFuelContext(q,lang){if(!q)return '';const c=AGGREGATE_REFERENCE_COPY[lang];return [c.source,c.yangon].join(' · ')}
+function overviewQuoteMeta(q,lang){
+ if(!q||!Number.isFinite(q.time)||q.time<=0||q.time>Date.now())return '—';
+ return new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(q.time));
+}
 function aggregateQuoteContext(q,lang){if(!q)return '';return [AGGREGATE_REFERENCE_COPY[lang].source,overviewQuoteMeta(q,lang),q.stale?EXTRA[lang].stale:EXTRA[lang].fresh].join(' · ')}
 function aggregateFuelCodes(snap){return snap?.aggregate?.fuel?.['premium-diesel']?AGGREGATE_FUEL:AGGREGATE_FUEL.slice(0,3)}
 function goldUsableReference(q,now=Date.now()){
@@ -369,10 +373,6 @@ function marketIdentity(id){
  else if(kind==='energy')mark.append(energyIcon(code));
  else mark.textContent='◈';
  return mark;
-}
-function overviewQuoteMeta(q,lang){
- if(!q||!Number.isFinite(q.time)||q.time<=0||q.time>Date.now())return '—';
- return new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(q.time));
 }
 function markQuoteStatus(node,q,lang){
  if(!q)return;

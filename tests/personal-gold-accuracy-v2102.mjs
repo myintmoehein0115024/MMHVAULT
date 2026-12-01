@@ -38,3 +38,20 @@ assert.equal(select({},now),null);
 assert.equal(select(snap({...aggregate,time:now-900000},null),now).stale,true);
 assert.equal(usable(select(snap({...aggregate,time:now-900000},null),now),now),false);
 console.log('PASS: Market Gold source consistency, fresh fallback, wrong-unit denial and stale calculator guard (14 checks)');
+
+
+const contextStart=src.indexOf('function aggregateFuelText('),contextEnd=src.indexOf('function aggregateFuelCodes(',contextStart);
+assert.ok(contextStart>=0&&contextEnd>contextStart&&contextEnd<src.indexOf('function mount('));
+const metaStart=src.indexOf('function overviewQuoteMeta(');
+assert.ok(metaStart>contextStart&&metaStart<contextEnd);
+const extra=src.slice(src.indexOf('const EXTRA='),src.indexOf(';',src.indexOf('const EXTRA='))+1);
+const copy=src.slice(src.indexOf('const AGGREGATE_REFERENCE_COPY='),src.indexOf(';',src.indexOf('const AGGREGATE_REFERENCE_COPY='))+1);
+const actualContext=new Function(extra+'\n'+copy+'\n'+src.slice(contextStart,contextEnd)+';return {aggregateQuoteContext,aggregateFuelContext}')();
+const actualQuote={time:Date.now()-1000,stale:false};
+for(const lang of ['en','zh','my']){
+ assert.match(actualContext.aggregateQuoteContext(actualQuote,lang),/SetLive/);
+ assert.match(actualContext.aggregateFuelContext(actualQuote,lang),/MMK/);
+ assert.ok(actualContext.aggregateQuoteContext({...actualQuote,stale:true},lang)!==actualContext.aggregateQuoteContext(actualQuote,lang));
+ assert.equal(actualContext.aggregateQuoteContext(null,lang),'');
+}
+console.log('PASS: shared Gold and Energy metadata actual lexical dependencies');
