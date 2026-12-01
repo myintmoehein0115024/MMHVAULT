@@ -2,6 +2,10 @@
 
 
 
+## Latest checkpoint — V2.0.110 sync latest main and retain Admin
+
+- Candidate 897321a: CI 46669873837 static and Chromium passed, all nine widths × three languages × two themes; WebKit queued. Four actual Chromium screenshots generated (artifact 15500317258), previous visual QA recorded in PR #224. Latest main f5be35432a282fc27f8ff916d92b43b10e58660f differs from previous f6090728131cb2000615597d51aedbe6a45c7172 only by independent admin.html change. Sync candidate using current main tree and both parents, preserve Admin blob by construction; index and workflow unchanged, only QA base pin, scope reviewed QA blob pin and handoff updated. Exact branch and five-file scope retained, no relaxation. New exact-head CI required; no release, no additional services, costs, production data/config, App Market or Business changes. Public quotes and email/social integrations remain placeholders.
+
 ## Latest checkpoint — V2.0.110 responsive decorative layer correction
 
 - CI 46668809780: static passed; Chromium runner corrected; Chromium and WebKit both passed full 320px language/theme/contact cases. Both failed 390px EN/light with 18px document overflow, no ordinary element out of viewport or clipped contact/card nodes. Likely rotated decorative Hero ellipse (previously disabled only <=360px). Extend unrotated in-bounds ellipse through phone/tablet widths <=1100px, preserve desktop decoration and content; no page overflow clipping. Add pseudo-element and inner-overflow diagnostics; retain strict assertions. Updated exact blob pins. Syntax checked; actual next CI pending. No release, production, cost, App/Admin/Business change.

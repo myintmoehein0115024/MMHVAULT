@@ -56,10 +56,10 @@ function selfTest(){
 }
 
 // Owner-approved V2.0.110 Landing gate: exact reviewed branch, base and paths.
-const landing110Base='f6090728131cb2000615597d51aedbe6a45c7172';
+const landing110Base='f5be35432a282fc27f8ff916d92b43b10e58660f';
 const landing110Branch='personal/v2.0.110-landing-contact';
 const landing110Paths=["index.html","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","landing-assets/personal-v2110-contact-browser.cjs","docs/PERSONAL_DEVELOPMENT_HANDOFF.md"];
-const landing110Blobs={'index.html':'9be49b0c8e6afb84366bbb89315fce20597779cc','landing-assets/personal-v2110-contact-browser.cjs':'8489edbb86571333ff7d833b6a4910e9956b2377'};
+const landing110Blobs={'index.html':'9be49b0c8e6afb84366bbb89315fce20597779cc','landing-assets/personal-v2110-contact-browser.cjs':'35f9319fa19efe69c9c91fcd5a43b0ba36e3b3d7'};
 function verifyLanding110Scope(event,head,baseSha,paths){
  assert.equal(event,'pull_request');
  assert.equal(head,landing110Branch);
