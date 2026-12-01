@@ -2,6 +2,10 @@
 
 
 
+## Latest checkpoint — V2.0.110 narrow-screen/runner correction
+
+- CI 46668285161: static passed; Chromium driver unsupported on ubuntu26.04; WebKit actual 320px EN/light horizontal overflow 29px, no clipped new contact/market nodes. Candidate-only Chromium runner pinned to existing supported ubuntu-24.04. Added narrow-screen min-content constraints for Hero, header, closing and footer, without hiding page overflow; likely root causes addressed but browser confirmation pending. Enhanced failure diagnostics with actual overflowing elements, original strict overflow assertion retained. Updated exact reviewed blob pins; no runtime outside index.html, no new jobs or fees, no production deployment. Syntax checked, CI pending.
+
 ## Latest checkpoint — V2.0.110 approved branch-scoped release gate
 
 - Owner approved only Landing candidate gate upgrade, no release. Exact branch/base and five-path allowlist with pinned index and browser QA blobs. Other branches retain original rules. Added V2 static/Chromium/WebKit steps in existing jobs, no deployment or production requests. Nine widths, three languages, two themes; Chromium screenshots. Syntax and classifier/static checks against fetched candidate and baseline passed in JS harness using mock assertions (not Node/browser or real git). Actual CI pending. Any base or protected path change fails closed. No App Market/Admin/Business or production configuration changes.
