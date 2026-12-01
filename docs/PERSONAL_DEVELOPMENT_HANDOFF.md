@@ -1,5 +1,13 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+
+## Latest checkpoint — 2026-12-01 / V2.0.107 Landing Market layout draft
+
+- User accepted V2.0.106 and asked to continue. Official Personal main at start: 78118c3cccbdb880d13cadefd5f47d25342665f5; PR #220 merged, approved candidate 0f1e5c02465a4f495a52bd02f1bf8db46a8401dc; isolated CI passed 3/3. User acceptance is recorded in PR #220. Independent live deployment and authenticated totals were not observed by the agent.
+- New isolated branch personal/v2.0.107-landing-market-layout starts from that main; index.html adds scoped, responsive Market overview layout for Exchange, Crypto, Gold and Fuel & edible oil using existing Landing theme and en/zh/my localization. All four cards clearly state verified public data is not connected. No fake quotes, new network requests, provider activation or public data redistribution. Existing Hero, Business block, navigation, auth, and existing analytics remain intact.
+- JS syntax and all eight new localization bindings checked in isolate; reversible insertion check confirms no other index.html changes. Browser rendering/real-device checks pending. No release or deployment approved.
+- EIA publishes free data subject to reuse terms; spot-price publication may contain third-party licensed data (https://www.eia.gov/about/copyrights_reuse.php and https://www.eia.gov/todayinEnergy/prices.php). Official weekly survey values and World Bank monthly values are not real-time; third-party redistribution rights must be checked. Keep Energy app empty until a suitable permitted feed is verified. Landing layout-only draft is not the shared data implementation. Next: isolated visual QA and verify a public-safe shared snapshot source/contract without new costs; do not activate or merge unrelated drafts. PR #216 remains separate and unmerged. No changes to production data/config, Business, Admin or financial logic.
+
 ## Latest checkpoint — 2026-12-01 / V2.0.106 Personal Market FX display candidate
 
 - Current Personal V2.0.105 released via fc550d79ee96211ca5fde335a47cb0e4a7db4a08; candidate from main a6ada119175acd252c63abfd0d59b83e5d508630 (includes independent Admin update; no Admin or Business changes). Owner requests selected currency = 1 unit, separate saved personal rate detail icon, Market Overview personal values, and remove unconnected Energy prices.
