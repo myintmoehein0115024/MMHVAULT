@@ -661,6 +661,56 @@ try{
  }
  console.log('PASS: V2.0.96 mounted shared Market valid/wrong-source HTTP fixtures, no legacy USD leakage, one read per page cooldown');
 
+
+// Pure actual lexical frontend validator/reader tests. No real network or credentials.
+const currencySource=mountedMarket.slice(mountedMarket.indexOf('const SETLIVE_CURRENCY_CODES='),mountedMarket.indexOf('function currencyReferenceOwner(){'));
+const currencyHelpers=new Function('aggregateTime','aggregateNumber',currencySource+';return {validateCurrencyReference,createCurrencyReferenceReader}')(
+ v=>typeof v==='string'?Date.parse(v):NaN,v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<1e15);
+const currencyNow=Date.now(),currencyStamp=new Date(currencyNow-1000).toISOString();
+const currencyPacket={version:1,source:'SetLive',referenceOnly:true,base:'MMK',asOf:currencyStamp,fetchedAt:currencyStamp,stale:false,quotes:{USD:{buy:100,sell:110,buyChange:0,recordedAt:currencyStamp,stale:false},XAU:{buy:10,sell:20,recordedAt:currencyStamp,stale:false}}};
+const cv=currencyHelpers.validateCurrencyReference;
+assert.equal(cv(currencyPacket,currencyNow).currencies.usd.buy,100);
+assert.equal(cv(currencyPacket,currencyNow).currencies.usd.buyChange,0);
+assert.equal(cv(currencyPacket,currencyNow).currencies.xau,undefined);
+assert.equal(cv({...currencyPacket,base:'THB'},currencyNow),null);
+assert.equal(cv({...currencyPacket,source:'wrong'},currencyNow),null);
+assert.equal(cv({...currencyPacket,fetchedAt:new Date(currencyNow+1).toISOString()},currencyNow),null);
+assert.equal(cv(currencyPacket,currencyNow+7200000).currencies.usd.stale,true);
+let currencyOwner='fixture-a',currencyReads=0,resolveCurrency;
+const cr=currencyHelpers.createCurrencyReferenceReader({enabled:true,owner:()=>currencyOwner,clock:()=>currencyNow,load:()=>{currencyReads++;return new Promise(resolve=>{resolveCurrency=resolve})}});
+const pendingCurrency=cr.refresh();await Promise.resolve();assert.equal(cr.refresh(),pendingCurrency);assert.equal(currencyReads,1);
+currencyOwner='fixture-b';assert.equal(cr.get(),null);resolveCurrency(currencyPacket);assert.equal(await pendingCurrency,false);assert.equal(cr.get(),null);
+const newCurrency=cr.refresh();await Promise.resolve();resolveCurrency(currencyPacket);assert.equal(await newCurrency,true);assert.equal(cr.get().currencies.usd.buy,100);assert.equal(await cr.refresh(),false);
+currencyOwner='';assert.equal(cr.get(),null);assert.equal(await cr.refresh(),false);
+console.log('PASS: independent currency cache validation, single flight and identity switch (17 checks)');
+
+
+ // Mounted currency-only fixture; aggregate flag stays off, provider never requested.
+ const currencyPage=await context.newPage();
+ try{
+  await currencyPage.goto(origin+'/');
+  await currencyPage.setContent('<!doctype html><html lang="en"><head>'+css+marketStyle+'</head><body class="mmh-workspace-active"><section id="exchange" class="page active">'+marketMarkup+'<div class="ex-template-head">Legacy hero</div><div id="exCurrencyCardsV7" class="ex-currency-cards">Existing rates</div><div id="mmhExchangeV2StagingRoot" hidden>Existing V2</div><div class="panel exchange-converter-panel">Converter</div><div class="panel ex-rate-editor">Editor</div><section id="exAsiaSummaryV130">Asia</section><section id="exAsiaV10" hidden>Asia detail</section></section></body></html>');
+  await currencyPage.addScriptTag({content:marketScript});
+  await currencyPage.evaluate(()=>{window.currentSessionUser={id:'fixture-currency'};localStorage.setItem('mmhvault_settings_display_v2_fixture-currency',JSON.stringify({currency:'MMK'}));window.goldMarketState={spotUSD:999,updatedAt:Date.now()-1000,source:'fixture-legacy-gold',stale:false}});
+  const fixtureCurrency=mountedMarket.replace('const CURRENCY_REFERENCE_ENABLED=false;','const CURRENCY_REFERENCE_ENABLED=true;').replace('load:loadCurrencyReference,owner:currencyReferenceOwner','load:async()=>('+JSON.stringify(currencyPacket)+'),owner:currencyReferenceOwner').replace('function marketSnapshot(){','window.__fixtureCurrencyReader=currencyReferenceReader;\nfunction marketSnapshot(){');
+  await currencyPage.addScriptTag({content:fixtureCurrency});
+  const root=currencyPage.locator('#exchange[data-market-v2-mounted=yes]');await root.waitFor();
+  await currencyPage.evaluate(async()=>{await window.__fixtureCurrencyReader.refresh();dispatchEvent(new Event('mmhvault:market-updated'))});
+  for(const width of [390,1440])for(const light of [true,false])for(const lang of ['en','zh','my']){
+   await currencyPage.setViewportSize({width,height:900});
+   const fmt=await currencyPage.evaluate(([lang,light])=>{document.body.classList.toggle('light',light);document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);dispatchEvent(new Event('mmhvault:market-updated'));return new Intl.NumberFormat(lang==='zh'?'zh-CN':lang,{maximumSignificantDigits:10}).format(100)},[lang,light]);
+   await root.locator('[data-mv2-section=currency]').click();
+   assert.equal(await root.locator('.mv291-fx-board tr[data-fx-code=USD] td').first().textContent(),fmt);
+   assert.equal(await root.locator('.mv291-fx-board tr[data-fx-code=THB] td').first().textContent(),'—');
+   await root.locator('[data-mv2-section=gold]').click();
+   assert.ok((await root.locator('.mv285-purity-table tbody td').allTextContents()).every(v=>v==='—'));
+  }
+  await currencyPage.evaluate(()=>{localStorage.setItem('mmhvault_settings_display_v2_fixture-currency',JSON.stringify({currency:'THB'}));dispatchEvent(new Event('mmhvault:market-updated'))});
+  await root.locator('[data-mv2-section=currency]').click();
+  assert.ok((await root.locator('.mv291-fx-board tbody td:not(:last-child)').allTextContents()).every(v=>v==='—'));
+ }finally{await currencyPage.close()}
+ console.log('PASS: mounted currency-only fixture, no aggregate activation or cross-base relabeling');
+
  // V2.0.104 mounted aggregate references: all traffic intercepted, synthetic quotes only.
  for(const valid of [true,false]){
   const aggregatePage=await context.newPage();
