@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-01 / V2.0.109 Energy removal (not released)
+
+- Owner accepted V2.0.108 (main ef544b56538c34fb7101ccf1455c51048397ad43, approved head e4f2b84783bd93e6d7c068b04b135ffa244f1eb3, CI 3/3, PR #222). User requested remove Energy from website if free realtime data unavailable. Fresh official-source checks: EIA periodic, API Ninjas free daily/noncommercial, Twelve Data external display authorization, OilPriceAPI underlying rights not established. No provider activated.
+- Remove Energy tab, mounted toolbar and empty page; four equal navigation columns with Home/End/wrapping keyboard selection. Guard navigation and instrument entry against removed category. Existing hidden legacy shell and unreachable helpers/styles retained for compatibility rather than touching app.html/shared code. Overview, Exchange/Saved Rates, Gold, Crypto unchanged. Update mounted browser matrix to assert no Energy DOM entry and all four keyboard routes; legacy-shell regression retained separately. JS syntax and 16 synthetic keyboard index cases passed; exact-head browser CI pending. Real device and deployed cache verification pending. Landing draft #221 remains excluded, must omit Energy if resumed. No production data/config, fee, API, Admin/Business changes. No release until exact approval. After release acceptance, stop Market development and notify owner.
+
 ## Latest checkpoint — 2026-12-01 / V2.0.108 CI correction and main sync
 
 - Exact candidate 5fdb5f5 CI 46655218477: font passed, Chromium and WebKit failed at line 340 because the expired-cache fixture changed localStorage without dispatching the existing same-tab update event. Test now dispatches mmhvault:asia-rates-updated before checking the unavailable quote; expected value remains unavailable, no assertion weakened or runtime behavior changed. Syntax checked; latest browser CI pending.
