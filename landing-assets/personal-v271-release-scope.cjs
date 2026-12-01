@@ -116,10 +116,10 @@ function verifyLanding111(event,head,baseSha){
 testLanding111Scope();
 
 // Candidate-scoped V2.0.112 Landing gate: exact reviewed branch, base and paths.
-const landing112Base='798ffdbe33d74ac5472c2cd0d7aa9e20510c4f12';
+const landing112Base='242d0206a7127798835fe2e67db056ea3cc35cd4';
 const landing112Branch='personal/v2.0.112-public-market-data';
-const landing112Paths=["landing-assets/public-market-v2112.mjs","landing-assets/public-market-v2112.test.mjs","docs/PERSONAL_DEVELOPMENT_HANDOFF.md","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","landing-assets/public-market-v2112-probe.mjs"];
-const landing112Blobs={"index.html":"61e9c4bfb7a81f2560c07d70f6ac87464e75f6c3","landing-assets/personal-v2111-market-browser.cjs":"5e882f45a57c0e61b1807adeeacfcf12d44825f2","landing-assets/public-market-v2112.mjs":"05ce89524e6004882e0840913c315852e902df77","landing-assets/public-market-v2112.test.mjs":"037a5443df03f752a2131cf574017b4182f7d74e","landing-assets/public-market-v2112-probe.mjs":"1300af851b96865fe17c150c72f24ef6ab7a777d"};
+const landing112Paths=["landing-assets/public-market-v2112.mjs","landing-assets/public-market-v2112.test.mjs","landing-assets/public-market-v2112-probe.mjs","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","docs/PERSONAL_DEVELOPMENT_HANDOFF.md","landing-assets/public-market-v2112-cache.mjs","landing-assets/public-market-v2112-cache.test.mjs"];
+const landing112Blobs={"index.html":"61e9c4bfb7a81f2560c07d70f6ac87464e75f6c3","landing-assets/personal-v2111-market-browser.cjs":"5e882f45a57c0e61b1807adeeacfcf12d44825f2","landing-assets/public-market-v2112.mjs":"5dd5d3f32e272ece313a42e6b576e33cc2a74557","landing-assets/public-market-v2112.test.mjs":"037a5443df03f752a2131cf574017b4182f7d74e","landing-assets/public-market-v2112-probe.mjs":"1300af851b96865fe17c150c72f24ef6ab7a777d","landing-assets/public-market-v2112-cache.mjs":"f1657f04d684046c2b04da4a8dfb345449c0a1ea","landing-assets/public-market-v2112-cache.test.mjs":"59ee92a5241e7f53c64350fd593d4648f6b6c9fc"};
 function verifyLanding112Scope(event,head,baseSha,paths){
  assert.equal(event,'pull_request');
  assert.equal(head,landing112Branch);

@@ -80,3 +80,10 @@ export function createPublicMarketUpdater({fetcher,clock=Date.now}={}){
  }
  return {update,read:()=>validateSnapshot(state,clock())};
 }
+
+export async function fetchPublicSource(name,fetcher,clock=Date.now){
+ if(name!=='fx'&&name!=='gold')throw new TypeError('unapproved public source');
+ const text=await boundedRead(fetcher,ENDPOINTS[name],name==='fx'?/^(?:application|text)\/(?:xml|[^;]+\+xml)\b/i:/^application\/json\b/i);
+ if(!text)return null;
+ try{return name==='fx'?normalizeEcb(text,clock()):normalizeGold(JSON.parse(text),clock())}catch{return null}
+}
