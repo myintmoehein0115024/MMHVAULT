@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+
+## Latest checkpoint — V2.0.110 candidate QA preparation
+
+- PR #224 exact ed0e05a2b3ba26eb801b34f19261be7ace15f665 legacy Landing CI 46667270033: Chromium failed old L1.64 compositor/stylesheet assertion; static failed old brand PNG assertion. No claim of V2 browser pass. Added candidate-only browser test landing-assets/personal-v2110-contact-browser.cjs for actual homepage 9 viewport widths, EN/ZH/MY, both themes, contact anchor, disabled social templates, three quote placeholders, local assets/no external requests, existing metadata and auth link checks. Syntax parsed only; execution pending, local direct GitHub download unavailable. Shared workflow/scope unchanged; require explicit approval for branch-scoped V2 gate integration retaining legacy gates and protecting unrelated paths. No release.
+
 ## Latest checkpoint — 2026-12-01 / V2.0.110 Landing contact and market draft (not released)
 
 - Owner explicitly resumed Landing after approved V2.0.109 main f6090728131cb2000615597d51aedbe6a45c7172 (PR #223; CI 3/3). New branch from latest main, not stale PR #221. Carry forward only the three public market placeholders from #221 (Exchange, Crypto, international Gold; Energy removed). Add compact header contact anchor, disabled TikTok and Telegram placeholders at top and footer, footer contact column with planned contact@mmhvault.com text (not a working mailto; pending verification). No account identifiers, external links, external scripts, API requests, public data claims, production service activation or costs. Existing logo, theme, auth, business, SEO/PWA preserved via reversible insertion check; 12 EN/ZH/MY translation keys and interaction syntax checked. Responsive browser testing pending. Old #221 gate failed because legacy release checks expect pre-V2 markup/assets; don't weaken or bypass shared gate. Candidate-scoped V2 gate update requires separate owner approval; not modified. Public data sharing/authorization/cache unresolved; no release until exact approval and adequate QA. Do not modify App Market, Admin, Business or other modules.
