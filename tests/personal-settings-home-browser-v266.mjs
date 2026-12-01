@@ -336,7 +336,7 @@ try{
        const thb=await page.evaluate(l=>new Intl.NumberFormat(l==='zh'?'zh-CN':l,{maximumSignificantDigits:10}).format(34),lang);assert.ok((await rows.last().textContent()).includes(thb+' THB'));
        await nav.locator('[data-mv2-section=currency]').click();assert.equal(await board.getAttribute('data-fx-base'),'THB');assert.equal(await board.locator('[data-fx-code=USD] [data-fx-reference]').textContent(),expectedRate);
       }finally{await page.evaluate(()=>{if(window.__mmhTestPersonalBefore===undefined)delete window.MMHExchangeEffectiveFXV2;else window.MMHExchangeEffectiveFXV2=window.__mmhTestPersonalBefore;delete window.__mmhTestPersonalBefore;delete window.__mmhTestPersonalRows;dispatchEvent(new Event('mmhvault:personal-fx-changed'))})}
-      await page.evaluate(()=>{const key='mmhvault-public-asia-fx-v10',x=JSON.parse(localStorage.getItem(key));x.time_next_update_unix=Math.floor(Date.now()/1000)-1;localStorage.setItem(key,JSON.stringify(x))});
+      await page.evaluate(()=>{const key='mmhvault-public-asia-fx-v10',x=JSON.parse(localStorage.getItem(key));x.time_next_update_unix=Math.floor(Date.now()/1000)-1;localStorage.setItem(key,JSON.stringify(x));dispatchEvent(new Event('mmhvault:asia-rates-updated'))});
       assert.equal(await board.locator('[data-fx-code=USD] [data-fx-reference]').textContent(),'—');
      }finally{await page.evaluate(v=>{const key='mmhvault-public-asia-fx-v10';if(v===null)localStorage.removeItem(key);else localStorage.setItem(key,v)},previous)}
     }
