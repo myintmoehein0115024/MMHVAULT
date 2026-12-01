@@ -2,6 +2,10 @@
 
 
 
+## Latest checkpoint — V2.0.111 Market main navigation and no public MMK
+
+- Owner requested Market main-menu entry and no USD/MMK on Landing. Add localized Market link after Home, anchor to #landing-market; mobile menu closes on click. Remove entire USD/MMK placeholder row and fictional MMK amount from Hero. Seven FX pairs remain, six crypto and international gold unchanged. No MMK text remains in index. Tighten desktop nav spacing; add actual anchor visibility below sticky header, desktop item bounds, and no MMK checks to existing browser matrix. Prior ab58f60 CI 46674296043 passed 3/3; updated candidate needs fresh CI. Latest main 786de8b8d7e4586e0688598016ff53df1e0526b3 changed only admin.html from 7a5a196c9ce3e045d35f5c18ce1df758b1ba8310; retain current main tree and merge both parents, no force push. Updated pinned base and UI/test blobs, exact five-path gate unchanged. 285 static/mock assertions passed, JS syntax parsed. No live data, fees, App Market/Admin/Business or production changes. Previous candidate no longer valid for approval; no release.
+
 ## Latest checkpoint — V2.0.111 Landing Market board and single-row Contact (draft)
 
 - User's live screenshot confirms V2.0.110 visible; move Contact into main nav, remove secondary row; retain footer social placeholders, mobile menu uses same link. Landing Market only: 8 FX USD reference pairs, 6 crypto USDT pairs, international XAU spot and 3 weights, all missing values explicitly unavailable; no Energy or invented buy/sell quotes. Existing App code/cache/config unchanged. Current App uses browser FX cache, Gold state and optional crypto shared reader; public shared server permission/availability not verified; no provider requests or new integration. Added exact candidate-only gate using previous approved pattern, preserves older branches; five-file scope and pinned UI/test blobs. JS syntax/static/classifier harness 282 assertions passed; CI pending. No release, paid resources, production or Admin/Business changes.

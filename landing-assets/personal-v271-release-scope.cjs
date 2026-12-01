@@ -86,10 +86,10 @@ function verifyLanding110(event,head,baseSha){
 testLanding110Scope();
 
 // Candidate-scoped V2.0.111 Landing gate: exact reviewed branch, base and paths.
-const landing111Base='7a5a196c9ce3e045d35f5c18ce1df758b1ba8310';
+const landing111Base='786de8b8d7e4586e0688598016ff53df1e0526b3';
 const landing111Branch='personal/v2.0.111-landing-market-board';
 const landing111Paths=["index.html","docs/PERSONAL_DEVELOPMENT_HANDOFF.md","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","landing-assets/personal-v2111-market-browser.cjs"];
-const landing111Blobs={"index.html":"646722a621f61e54993f82330824daf5c797bf40","landing-assets/personal-v2111-market-browser.cjs":"770d50b8af512b9bccc20d73e49a90df66447f2b"};
+const landing111Blobs={"index.html":"61e9c4bfb7a81f2560c07d70f6ac87464e75f6c3","landing-assets/personal-v2111-market-browser.cjs":"5e882f45a57c0e61b1807adeeacfcf12d44825f2"};
 function verifyLanding111Scope(event,head,baseSha,paths){
  assert.equal(event,'pull_request');
  assert.equal(head,landing111Branch);
