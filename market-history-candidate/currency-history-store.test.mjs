@@ -1,0 +1,25 @@
+import {SLOT_MS} from './history-core.mjs';
+import {saveCurrencyHistory,readCurrencyHistory} from './currency-history-store.mjs';
+let count=0;const assert=(v,m)=>{if(!v)throw Error(m);count++};
+const now=Date.UTC(2026,10,30,12),iso=v=>new Date(v).toISOString();
+function makeStore(){let data=new Map(),queue=Promise.resolve(),writes=0,failAt=0;return {get writes(){return writes},fail(n){failAt=n},transaction(fn){const next=queue.then(async()=>{const copy=new Map(data);let n=0;const result=await fn({get:async k=>copy.get(k),put:async(k,v)=>{if(++n===failAt)throw Error('synthetic failure');copy.set(k,v)}});data=copy;writes+=n;return result});queue=next.catch(()=>{});return next}}}
+const s=makeStore(),q={buy:100,sell:110,recordedAt:iso(now-1000),stale:false};
+const snap={version:1,base:'MMK',fetchedAt:iso(now),asOf:iso(now-1000),quotes:{THB:q,USD:{...q,buy:200,sell:210}}};
+const save=(snapshot=snap,clock=now,store=s,allowRetention=true)=>saveCurrencyHistory({store,snapshot,now:clock,allowRetention});
+const read=(code='THB',clock=now,store=s,range='24H')=>readCurrencyHistory({store,code,range,now:clock,allowRetention:true});
+assert((await save(snap,now,s,false)).status==='disabled'&&s.writes===0,'gate');
+assert(await readCurrencyHistory({store:s,code:'THB',range:'24H',now})===null,'read gate');
+for(const bad of [{...snap,base:'USD'},{...snap,fetchedAt:iso(now+1)},{...snap,fetchedAt:iso(now-SLOT_MS)},{...snap,quotes:{MMK:q}},{...snap,quotes:{THB:{...q,sell:99}}},{...snap,quotes:{THB:{...q,buy:'100'}}},{...snap,quotes:{THB:{...q,recordedAt:iso(now+1)}}},{...snap,quotes:{THB:{...q,stale:null}}}])assert((await save(bad)).status==='invalid-snapshot','bad payload');
+assert((await save({...snap,quotes:{THB:{...q,stale:true}}})).status==='no-fresh-quotes','stale');
+assert((await save({...snap,asOf:iso(now-SLOT_MS),quotes:{THB:{...q,recordedAt:iso(now-SLOT_MS)}}})).status==='no-fresh-quotes','old quote');
+const concurrent=await Promise.all([save(),save()]);assert(concurrent.filter(x=>x.status==='processed').length===1,'single transaction');
+assert(concurrent.reduce((n,x)=>n+x.recorded,0)===2,'two quotes');
+assert((await read()).points.length===1&&!(await read()).canChart,'one point');
+assert((await read('USD')).points[0].buy===200,'independent');
+assert((await read('JPY')).points.length===0,'empty');
+const later=now+SLOT_MS,next={...snap,fetchedAt:iso(later),asOf:iso(later-1000),quotes:{THB:{...q,buy:101,recordedAt:iso(later-1000)}}};
+assert((await save(next,later)).recorded===1,'new sample');
+assert((await read('THB',later)).canChart,'two samples');
+assert((await read('THB',later)).points[0].buy===100,'no fabrication');
+const f=makeStore();f.fail(2);let failed=false;try{await save(snap,now,f)}catch{failed=true}assert(failed,'failure');assert((await read('THB',now,f)).points.length===0,'rollback');f.fail(0);assert((await save(snap,now,f)).recorded===2,'retry');
+console.log('PASS: '+count+' currency persistence assertions');
