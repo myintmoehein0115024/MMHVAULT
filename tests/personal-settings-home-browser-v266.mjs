@@ -1,3 +1,4 @@
+import './personal-analyze-month-rollover.mjs';
 import './personal-gold-accuracy-v2102.mjs';
 import './personal-exchange-reference-v2100.mjs';
 // V2.0.66 isolated Settings overview cascade QA; synthetic profile only, no production requests.
