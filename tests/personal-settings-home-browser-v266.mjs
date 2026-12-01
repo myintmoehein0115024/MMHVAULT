@@ -1,3 +1,4 @@
+import '../market-history-candidate/currency-only-probe-worker.test.mjs';
 import '../market-history-candidate/currency-latest-only.test.mjs';
 import '../market-history-candidate/staging-identity-qa-run-gate.test.mjs';
 import '../market-history-candidate/staging-identity-qa-runner.test.mjs';
