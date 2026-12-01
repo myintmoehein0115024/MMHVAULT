@@ -141,8 +141,8 @@ const visibility=()=>document.documentElement.classList.toggle('mmh-brand-hidden
 </style>
 <script id="mmhvault-admin-notices-v15-script">
 (()=>{'use strict';const client=window.mmhAdminClient,$=id=>document.getElementById(id);if(!client)return;let noticeView,noticeTab,noticeRows=[],noticeEpoch=0,noticeLoading=false;
-function adminConfirm(title,message){return new Promise(resolve=>{let o=$('mmhAdminConfirmV900');if(!o){o=document.createElement('div');o.id='mmhAdminConfirmV900';o.className='admin-confirm-v900';o.innerHTML='<div class="admin-confirm-card-v900" role="dialog" aria-modal="true"><h3 id="mmhAdminConfirmTitleV900"></h3><p id="mmhAdminConfirmTextV900"></p><div class="actions"><button id="mmhAdminConfirmCancelV900">取消</button><button id="mmhAdminConfirmOkV900" class="primary">确认</button></div></div>';document.body.append(o)}$('mmhAdminConfirmTitleV900').textContent=title;$('mmhAdminConfirmTextV900').textContent=message;o.classList.add('show');const done=v=>{o.classList.remove('show');resolve(v)};$('mmhAdminConfirmCancelV900').onclick=()=>done(false);$('mmhAdminConfirmOkV900').onclick=()=>done(true);o.onclick=e=>{if(e.target===o)done(false)}})}
-function init(){const nav=document.querySelector('.admin-tabs'),dash=$('dashboard');if(!nav||!dash||$('adminNoticeTab'))return;noticeTab=document.createElement('button');noticeTab.id='adminNoticeTab';noticeTab.textContent='通知与公告';noticeTab.setAttribute('aria-pressed','false');nav.append(noticeTab);noticeView=document.createElement('section');noticeView.id='adminNoticeView';noticeView.hidden=true;noticeView.innerHTML='<div class="notice-metrics-v900"><div><small>已发送</small><strong id="anSentV900">—</strong></div><div><small>已阅读</small><strong id="anReadV900">—</strong></div><div><small>未阅读</small><strong id="anUnreadV900">—</strong></div></div><section class="panel"><div class="toolbar"><div><h2>发送通知</h2><small>可发送给指定用户，或发布给全部用户</small></div></div><form id="anFormV15" class="notice-compose-v15"><label>发送对象<select id="anAudienceV15"><option value="all">全体用户 · 公告</option><option value="personal">指定用户 · 个人通知</option></select></label><label id="anEmailLabelV15" hidden>用户邮箱<input id="anEmailV15" type="email" maxlength="320" placeholder="user@example.com"></label><label>标题<input id="anTitleV15" maxlength="120" required></label><label>内容<textarea id="anBodyV15" maxlength="4000" required></textarea></label><button id="anSendV15" type="submit" class="primary">发送</button><p id="anMsgV15" class="af-result" role="status"></p></form></section><section class="panel" style="margin-top:16px"><div class="toolbar"><div><h2>已发送</h2><small>查看发送对象、阅读状态和撤回状态</small></div><button id="anRefreshV15" type="button">刷新</button></div><div id="anListV15"></div></section>';dash.append(noticeView);noticeTab.onclick=show;$('anAudienceV15').onchange=()=>{$('anEmailLabelV15').hidden=$('anAudienceV15').value!=='personal'};$('anRefreshV15').onclick=load;$('anFormV15').onsubmit=send;document.querySelectorAll('#adminUsageTab,#adminFeedbackTab,#adminChatTab').forEach(b=>b.addEventListener('click',()=>{noticeEpoch++;noticeLoading=false;noticeView.hidden=true;noticeTab.setAttribute('aria-pressed','false')}));new MutationObserver(()=>{if(dash.hidden){noticeEpoch++;noticeLoading=false;noticeRows=[];noticeView.hidden=true;noticeTab.setAttribute('aria-pressed','false');$('anListV15')?.replaceChildren();for(const id of ['anSentV900','anReadV900','anUnreadV900'])if($(id))$(id).textContent='—'}}).observe(dash,{attributes:true,attributeFilter:['hidden']});}
+function adminConfirm(title,message){return new Promise(resolve=>{let o=$('mmhAdminConfirmV900');if(!o){o=document.createElement('div');o.id='mmhAdminConfirmV900';o.className='admin-confirm-v900';o.innerHTML='<div class="admin-confirm-card-v900" role="dialog" aria-modal="true"><h3 id="mmhAdminConfirmTitleV900"></h3><p id="mmhAdminConfirmTextV900"></p><div class="actions"><button id="mmhAdminConfirmCancelV900">取消</button><button id="mmhAdminConfirmOkV900" class="primary">确认</button></div></div>';document.body.append(o)}$('mmhAdminConfirmTitleV900').textContent=title;$('mmhAdminConfirmTextV900').textContent=message;const history=$('av22History');if(history?.open)history.append(o);o.classList.add('show');const done=v=>{o.classList.remove('show');if(o.parentNode!==document.body)document.body.append(o);resolve(v)};$('mmhAdminConfirmCancelV900').onclick=()=>done(false);$('mmhAdminConfirmOkV900').onclick=()=>done(true);o.onclick=e=>{if(e.target===o)done(false)}})}
+function init(){const nav=document.querySelector('.admin-tabs'),dash=$('dashboard');if(!nav||!dash||$('adminNoticeTab'))return;noticeTab=document.createElement('button');noticeTab.id='adminNoticeTab';noticeTab.textContent='通知与公告';noticeTab.setAttribute('aria-pressed','false');nav.append(noticeTab);noticeView=document.createElement('section');noticeView.id='adminNoticeView';noticeView.hidden=true;noticeView.innerHTML='<div class="notice-metrics-v900"><div><small>已发送</small><strong id="anSentV900">—</strong></div><div><small>已阅读</small><strong id="anReadV900">—</strong></div><div><small>未阅读</small><strong id="anUnreadV900">—</strong></div></div><section class="panel"><div class="toolbar"><div><h2>发送通知</h2><small>可发送给指定用户，或发布给全部用户</small></div><button id="av22HistoryOpen" type="button" title="历史记录" aria-label="历史记录 / History">◷</button></div><form id="anFormV15" class="notice-compose-v15"><label>发送对象<select id="anAudienceV15"><option value="all">全体用户 · 公告</option><option value="personal">指定用户 · 个人通知</option></select></label><label id="anEmailLabelV15" hidden>用户邮箱<input id="anEmailV15" type="email" maxlength="320" placeholder="user@example.com"></label><label>标题<input id="anTitleV15" maxlength="120" required></label><label>内容<textarea id="anBodyV15" maxlength="4000" required></textarea></label><button id="anSendV15" type="submit" class="primary">发送</button><p id="anMsgV15" class="af-result" role="status"></p></form></section><dialog id="av22History" aria-labelledby="av22HistoryTitle"><div class="av22-history-head"><h2 id="av22HistoryTitle">历史记录</h2><button id="av22HistoryClose" type="button" aria-label="关闭 / Close">×</button></div><section class="panel"><div class="toolbar"><div><h2>已发送</h2><small>查看发送对象、阅读状态和撤回状态</small></div><button id="anRefreshV15" type="button">刷新</button></div><div id="anListV15"></div></section></dialog>';dash.append(noticeView);noticeTab.onclick=show;$('anAudienceV15').onchange=()=>{$('anEmailLabelV15').hidden=$('anAudienceV15').value!=='personal'};$('anRefreshV15').onclick=load;$('anFormV15').onsubmit=send;document.querySelectorAll('#adminUsageTab,#adminFeedbackTab,#adminChatTab').forEach(b=>b.addEventListener('click',()=>{noticeEpoch++;noticeLoading=false;noticeView.hidden=true;noticeTab.setAttribute('aria-pressed','false')}));new MutationObserver(()=>{if(dash.hidden){noticeEpoch++;noticeLoading=false;noticeRows=[];noticeView.hidden=true;noticeTab.setAttribute('aria-pressed','false');$('anListV15')?.replaceChildren();for(const id of ['anSentV900','anReadV900','anUnreadV900'])if($(id))$(id).textContent='—'}}).observe(dash,{attributes:true,attributeFilter:['hidden']});}
 function show(){window.mmhAdminInboxSuspendV1517?.();window.mmhAdminAnalytics?.deactivate();if($('adminAnalyticsView'))$('adminAnalyticsView').hidden=true;$('adminUsageView').hidden=true;$('adminFeedbackView').hidden=true;if($('adminChatView'))$('adminChatView').hidden=true;noticeView.hidden=false;document.querySelectorAll('.admin-tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b===noticeTab)));load()}
 async function send(e){e.preventDefault();const btn=$('anSendV15'),personal=$('anAudienceV15').value==='personal',email=personal?$('anEmailV15').value.trim():'',title=$('anTitleV15').value.trim(),body=$('anBodyV15').value.trim();if(personal&&!email){$('anMsgV15').textContent='请输入用户邮箱。';return}if(!title||!body){$('anMsgV15').textContent='请填写标题和内容。';return}btn.disabled=true;$('anMsgV15').textContent='正在发送…';try{const {error}=await client.rpc('mmh_feedback_extras',{p_action:'publish',p_data:{email,title,body}});if(error)throw error;$('anMsgV15').textContent=personal?'个人通知已发送。':'全体公告已发布。';$('anFormV15').reset();$('anEmailLabelV15').hidden=true;await load()}catch(err){$('anMsgV15').textContent=String(err.message||'发送失败').includes('Recipient not found')?'找不到这个用户邮箱。':'发送失败，请重试。'}finally{btn.disabled=false}}
 function stats(rows){const active=rows.filter(r=>r.published),sent=active.length,read=active.reduce((a,r)=>a+Number(r.read_count||0),0),targets=active.reduce((a,r)=>a+Number(r.recipient_count||0),0);$('anSentV900').textContent=sent.toLocaleString('zh-CN');$('anReadV900').textContent=read.toLocaleString('zh-CN');$('anUnreadV900').textContent=Math.max(0,targets-read).toLocaleString('zh-CN')}
@@ -579,5 +579,105 @@ html body.mmh-admin-v2-ui-only[data-av2-theme=light] #mmhAdminConfirmV900 .admin
 html body.mmh-admin-v2-ui-only[data-av2-theme=light] #mmhAdminConfirmV900 .admin-confirm-card-v900 .actions button{background:var(--av2-raised)!important;color:var(--av2-text)!important;border-color:var(--av2-border)!important}
 html body.mmh-admin-v2-ui-only[data-av2-theme=light] #mmhAdminConfirmV900 #mmhAdminConfirmOkV900{background:var(--av2-primary)!important;color:var(--av2-primary-ink)!important}
 </style>
+<style id="mmh-admin-v202">
+
+/* Preserve native selection and change/form behavior; customizable picker when supported. */
+body select{color:var(--av2-text)!important;background:var(--av2-raised)!important;border:1px solid var(--av2-border)!important;border-radius:9px!important;box-shadow:none!important;min-width:0;max-width:100%;font:inherit;cursor:pointer}
+body select:disabled{cursor:not-allowed;opacity:.6}
+body select option{color:var(--av2-text);background:var(--av2-surface)}
+body select:focus-visible{outline:2px solid var(--av2-accent)!important;outline-offset:2px!important}
+@supports (appearance:base-select){
+ body select:not([multiple]):not([size]),body select:not([multiple]):not([size])::picker(select){appearance:base-select}
+ body select:not([multiple]):not([size])::picker(select){border:1px solid var(--av2-border);border-radius:10px;background:var(--av2-surface);color:var(--av2-text);box-shadow:0 8px 24px #0003;padding:4px;margin-block:4px;max-height:min(320px,70vh);overflow:auto}
+ body select:not([multiple]):not([size])::picker-icon{color:var(--av2-muted);margin-inline-start:auto}
+ body select:not([multiple]):not([size]) option{padding:9px 12px;border-radius:6px;min-height:36px;white-space:normal}
+ body select:not([multiple]):not([size]) option:checked{background:var(--av2-raised);color:var(--av2-accent)}
+ body select:not([multiple]):not([size]) option:hover{background:var(--av2-raised)}
+ body select:not([multiple]):not([size]) option:disabled{opacity:.5}
+}
+
+/* Chat separator is a dedicated keyboard and pointer control, not a drag on messages. */
+body.mmh-admin-v2-ui-only #dashboard #adminChatView .admin-chat-shell-v1517{--av22-contact-width:208px;min-width:0}
+body.mmh-admin-v2-ui-only #dashboard #adminChatView .admin-chat-person-v1517{justify-content:flex-start!important;gap:10px!important}
+body.mmh-admin-v2-ui-only #dashboard #adminChatView .admin-chat-person-v1517>div:last-child{min-width:0;text-align:left;overflow-wrap:anywhere}
+body.mmh-admin-v2-ui-only #dashboard #adminChatView .admin-chat-member-top-v1517 strong{white-space:normal;overflow-wrap:anywhere}
+body.mmh-admin-v2-ui-only #dashboard #adminChatView #av22ChatDivider{display:none}
+@media(min-width:901px){
+ body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminChatView .admin-chat-shell-v1517{display:grid!important;grid-template-columns:minmax(0,var(--av22-contact-width)) 10px minmax(0,1fr)!important;min-height:500px}
+ body.mmh-admin-v2-ui-only #dashboard #adminChatView #av22ChatDivider{display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none;min-width:0;background:var(--av2-surface);border-inline:1px solid var(--av2-border);position:relative}
+ body.mmh-admin-v2-ui-only #dashboard #adminChatView #av22ChatDivider::after{content:"";width:3px;height:36px;border-radius:3px;background:var(--av2-muted)}
+ body.mmh-admin-v2-ui-only #dashboard #adminChatView #av22ChatDivider:is(:hover,:focus-visible)::after{background:var(--av2-accent)}
+}
+@media(max-width:900px){
+ body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminChatView .admin-chat-shell-v1517{display:block!important}
+ body.mmh-admin-v2-ui-only #dashboard #adminChatView .admin-chat-member-list-v1517{display:flex!important;max-height:150px;overflow:auto}
+ body.mmh-admin-v2-ui-only #dashboard #adminChatView .admin-chat-member-v1517{flex:0 0 210px;min-width:0}
+}
+/* Feedback history gets page space, instead of sharing a fixed viewport with an oversized editor. */
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard:not([hidden])>#adminFeedbackView.af-premium-feedback-v1:not([hidden]){height:auto!important;max-height:none!important;overflow:visible!important;grid-template-rows:auto auto auto auto auto!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-workspace-v1{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-workspace-v1 .admin-feedback-shell-v1520{height:auto!important;max-height:none!important;min-height:620px!important;grid-template-columns:minmax(220px,32%) minmax(0,1fr)!important;grid-template-rows:auto!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .admin-feedback-detail-v1520{max-height:none!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView #afDetailV1520:not([hidden]){height:auto!important;max-height:none!important;grid-template-rows:auto minmax(340px,1fr) auto!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView #afList.admin-feedback-thread-v1520{min-height:340px!important;max-height:min(65vh,680px)!important;overflow-y:auto!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-dock-v1:not([hidden]){margin:0 10px 10px!important;padding:8px 10px!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-dock-v1 .af-editor-inline-v1520{gap:5px!important;padding:0!important;border:0!important;box-shadow:none!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-dock-v1 textarea{height:48px!important;min-height:48px!important;max-height:120px!important;padding:7px 9px!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-dock-v1 .af-editor-foot-v1520 button{min-height:32px!important;padding:6px 12px!important;width:auto!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-dock-title-v1 small{display:none!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView :is(.admin-feedback-member-email-v1520,#afPersonEmailV1520,.af-userinfo-v1516){white-space:normal!important;overflow-wrap:anywhere!important;font-size:12px!important;line-height:1.5!important;color:var(--av2-text)!important}
+body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .admin-feedback-member-v1520 small{display:block!important;white-space:normal!important;overflow-wrap:anywhere}
+@media(max-width:720px){
+ body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-workspace-v1 .admin-feedback-shell-v1520{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;min-height:0!important}
+ body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .admin-feedback-member-list-v1520{max-height:170px!important;height:auto!important}
+ body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView #afDetailV1520:not([hidden]){grid-template-rows:auto minmax(280px,1fr) auto!important}
+ body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView #afList.admin-feedback-thread-v1520{min-height:280px!important;max-height:65vh!important}
+}
+body.mmh-admin-v2-ui-only #dashboard #adminNoticeView #av22HistoryOpen{min-width:38px;width:38px;height:38px;padding:7px!important;display:inline-grid;place-items:center;border:1px solid var(--av2-border);border-radius:9px;background:var(--av2-raised);color:var(--av2-text)}
+body.mmh-admin-v2-ui-only #dashboard #adminNoticeView #av22History{width:min(800px,calc(100vw - 24px));max-height:min(82dvh,800px);padding:14px;overflow:auto;background:var(--av2-surface);color:var(--av2-text);border:1px solid var(--av2-border);border-radius:14px;box-shadow:0 16px 60px #0005}
+body.mmh-admin-v2-ui-only #dashboard #adminNoticeView #av22History::backdrop{background:#080d1680}
+body.mmh-admin-v2-ui-only #dashboard #adminNoticeView #av22History .av22-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+body.mmh-admin-v2-ui-only #dashboard #adminNoticeView #av22History .panel{margin:0!important}
+body.mmh-admin-v2-ui-only #dashboard #adminNoticeView #av22History #mmhAdminConfirmV900.show{position:fixed;inset:0;z-index:100;display:grid;place-items:center}
+body.mmh-admin-v2-ui-only #dashboard #adminNoticeView #av22History[data-av22-fallback]{position:static!important;width:100%;max-height:none;margin:12px 0;box-shadow:none}
+</style>
+<script id="mmh-admin-v202-controls">
+function widthBounds(width){const max=Math.max(140,Math.min(330,Math.floor(width*.42),Math.floor(width-330)));return {min:Math.min(160,max),max}}
+function clampWidth(value,width){const b=widthBounds(width);return Math.round(Math.max(b.min,Math.min(b.max,value)))}
+(function setupAdminV22(){
+ const $=id=>document.getElementById(id);
+ const shell=document.querySelector('#adminChatView .admin-chat-shell-v1517'),rail=shell?.querySelector('.admin-chat-members-v1517');
+ if(shell&&rail&&!$('av22ChatDivider')){
+  const d=document.createElement('div');d.id='av22ChatDivider';d.tabIndex=0;d.setAttribute('role','separator');d.setAttribute('aria-orientation','vertical');d.setAttribute('aria-label','调整联系人栏宽度 / Resize contacts');d.setAttribute('aria-controls','acMemberListV1517');rail.after(d);
+  let preferred=208,drag=null;const apply=()=>{const w=shell.clientWidth;if(w<350)return;const b=widthBounds(w),v=clampWidth(preferred,w);shell.style.setProperty('--av22-contact-width',v+'px');d.setAttribute('aria-valuemin',String(b.min));d.setAttribute('aria-valuemax',String(b.max));d.setAttribute('aria-valuenow',String(v))};
+  function set(v){preferred=clampWidth(v,shell.clientWidth);apply()}
+  d.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;drag={id:e.pointerId,x:e.clientX,base:rail.getBoundingClientRect().width};d.setPointerCapture(e.pointerId);e.preventDefault()});
+  d.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)set(drag.base+e.clientX-drag.x)});
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])d.addEventListener(name,e=>{if(drag?.id===e.pointerId)drag=null});
+  d.addEventListener('keydown',e=>{const b=widthBounds(shell.clientWidth),v=rail.getBoundingClientRect().width;const n={ArrowLeft:v-12,ArrowRight:v+12,Home:b.min,End:b.max}[e.key];if(n!==undefined){e.preventDefault();set(n)}});
+  d.addEventListener('dblclick',()=>{preferred=208;apply()});
+  if(typeof ResizeObserver==='function')new ResizeObserver(apply).observe(shell);apply();
+ }
+ const dash=$('dashboard');
+ if(!dash)return;
+ let observer;
+ const initNotice=()=>{
+  const view=$('adminNoticeView'),dialog=$('av22History'),open=$('av22HistoryOpen'),close=$('av22HistoryClose');
+  if(!view||!dialog||!open||!close||open.dataset.av22Ready)return;
+  // Native dialog only when supported; leave original history visible via fallback below.
+  if(typeof dialog.showModal!=='function'){dialog.dataset.av22Fallback='1';dialog.setAttribute('open','');open.hidden=true;close.hidden=true;observer?.disconnect();return}
+  open.dataset.av22Ready='1';
+  const cancelConfirm=()=>{const overlay=$('mmhAdminConfirmV900');if(overlay?.classList.contains('show')&&dialog.contains(overlay))$('mmhAdminConfirmCancelV900')?.click()};
+  const dismiss=()=>{cancelConfirm();if(dialog.open)dialog.close()};
+  open.addEventListener('click',()=>{if(!dash.hidden&&!view.hidden&&!dialog.open)dialog.showModal()});
+  close.addEventListener('click',dismiss);
+  dialog.addEventListener('cancel',e=>{const overlay=$('mmhAdminConfirmV900');if(overlay?.classList.contains('show')&&dialog.contains(overlay)){e.preventDefault();cancelConfirm()}});
+  const hide=new MutationObserver(()=>{if(dash.hidden||view.hidden)dismiss()});
+  hide.observe(dash,{attributes:true,attributeFilter:['hidden']});hide.observe(view,{attributes:true,attributeFilter:['hidden']});
+  observer?.disconnect();
+ };
+ observer=new MutationObserver(initNotice);observer.observe(dash,{childList:true,subtree:true});initNotice();
+})();
+</script>
 </body>
 </html>

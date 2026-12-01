@@ -92,6 +92,27 @@ html[data-av2-theme] body .chart-shell svg [fill="#73b3f5"]{fill:var(--av2-accen
 html[data-av2-theme] body .chart-shell svg circle[stroke="#142034"]{stroke:var(--av2-surface)}
 html[data-av2-theme] body :is(button,a,select,summary):focus-visible{outline-color:var(--av2-accent)!important}
 </style>
+<style id="mmh-analytics-v202">
+
+/* Preserve native selection and change/form behavior; customizable picker when supported. */
+body select{color:var(--av2-text)!important;background:var(--av2-raised)!important;border:1px solid var(--av2-border)!important;border-radius:9px!important;box-shadow:none!important;min-width:0;max-width:100%;font:inherit;cursor:pointer}
+body select:disabled{cursor:not-allowed;opacity:.6}
+body select option{color:var(--av2-text);background:var(--av2-surface)}
+body select:focus-visible{outline:2px solid var(--av2-accent)!important;outline-offset:2px!important}
+@supports (appearance:base-select){
+ body select:not([multiple]):not([size]),body select:not([multiple]):not([size])::picker(select){appearance:base-select}
+ body select:not([multiple]):not([size])::picker(select){border:1px solid var(--av2-border);border-radius:10px;background:var(--av2-surface);color:var(--av2-text);box-shadow:0 8px 24px #0003;padding:4px;margin-block:4px;max-height:min(320px,70vh);overflow:auto}
+ body select:not([multiple]):not([size])::picker-icon{color:var(--av2-muted);margin-inline-start:auto}
+ body select:not([multiple]):not([size]) option{padding:9px 12px;border-radius:6px;min-height:36px;white-space:normal}
+ body select:not([multiple]):not([size]) option:checked{background:var(--av2-raised);color:var(--av2-accent)}
+ body select:not([multiple]):not([size]) option:hover{background:var(--av2-raised)}
+ body select:not([multiple]):not([size]) option:disabled{opacity:.5}
+}
+
+html[data-av2-theme] body .chart-details-summary{display:list-item;min-height:42px;cursor:pointer;padding:11px 8px;border-radius:8px}
+html[data-av2-theme] body .chart-details-summary:hover{background:var(--av2-raised)}
+html[data-av2-theme] body .chart-table-scroll{overflow:auto;max-width:100%}
+</style>
 </head>
 <body><main class="shell">
 <header class="top"><span class="brand">MMHVAULT / ADMIN</span><a class="back" href="/admin.html">Back to admin</a></header>
@@ -158,7 +179,7 @@ async function loadBreakdowns(token,selectedRange,serial){
   }
 }
 
-$('range').addEventListener('change',load);$('refresh').addEventListener('click',load);$('timeZone').addEventListener('change',()=>{if(!latestChart||latestChart.granularity!=='hour'||!window.MMHAnalyticsChart)return;latestChart.timeZone=$('timeZone').value;window.MMHAnalyticsChart.render($('trend'),latestChart.trend,latestChart.granularity,latestChart.range,latestChart.updatedAt,latestChart.timeZone)});let frame=0;window.addEventListener('resize',()=>{if(!latestChart||!window.MMHAnalyticsChart||frame)return;frame=requestAnimationFrame(()=>{frame=0;if(latestChart)window.MMHAnalyticsChart.render($('trend'),latestChart.trend,latestChart.granularity,latestChart.range,latestChart.updatedAt,latestChart.timeZone)})});if(embedded){window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='mmhvault-analytics-refresh')return;void load()});if(typeof ResizeObserver!=='undefined')new ResizeObserver(reportHeight).observe(document.querySelector('.shell'));window.addEventListener('load',reportHeight);reportHeight()}load()})();
+$('range').addEventListener('change',load);$('refresh').addEventListener('click',load);$('timeZone').addEventListener('change',()=>{if(!latestChart||latestChart.granularity!=='hour'||!window.MMHAnalyticsChart)return;latestChart.timeZone=$('timeZone').value;window.MMHAnalyticsChart.render($('trend'),latestChart.trend,latestChart.granularity,latestChart.range,latestChart.updatedAt,latestChart.timeZone)});let frame=0,lastChartWidth=document.querySelector('.shell')?.clientWidth||0;window.addEventListener('resize',()=>{const width=document.querySelector('.shell')?.clientWidth||0;if(width===lastChartWidth)return;lastChartWidth=width;if(!latestChart||!window.MMHAnalyticsChart||frame)return;frame=requestAnimationFrame(()=>{frame=0;if(!latestChart)return;const wasOpen=!!$('trend').querySelector('.chart-details')?.open;window.MMHAnalyticsChart.render($('trend'),latestChart.trend,latestChart.granularity,latestChart.range,latestChart.updatedAt,latestChart.timeZone);const next=$('trend').querySelector('.chart-details');if(next&&wasOpen)next.open=true;reportHeight()})});$('trend').addEventListener('toggle',e=>{if(e.target.matches?.('details.chart-details'))reportHeight()},true);if(embedded){window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='mmhvault-analytics-refresh')return;void load()});if(typeof ResizeObserver!=='undefined')new ResizeObserver(reportHeight).observe(document.querySelector('.shell'));window.addEventListener('load',reportHeight);reportHeight()}load()})();
 </script><script id="mmh-analytics-v201-theme">
 (function analyticsTheme(){
  const media=window.matchMedia('(prefers-color-scheme: light)');
