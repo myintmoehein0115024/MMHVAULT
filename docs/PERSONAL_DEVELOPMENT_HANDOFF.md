@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-01 / V2.0.108 Market screenshot polish (not released)
+
+- Owner requests reversible saved-rate editor, removal of Exchange/Crypto trend buttons, single Gold quote and Energy source check; finish Market then stop and notify owner. Based on approved main 78118c3cccbdb880d13cadefd5f47d25342665f5, excludes Landing draft #221 and all other drafts. Existing canonical pair/storage, ownership/version guard, financial calculations and quote sources unchanged. USD pairs display USD first for readability, editor swap works for any pair, reverses input; unchanged edits reuse original stored value. Exchange/Crypto list trend controls removed; Gold redundant row and empty trend hidden, favorite moved to header, detailed quote remains accessible through top card. No new upstream requests, paid resources, production data/config, Admin/Business edits. EIA free official data is periodic, not realtime; no eligible perpetual free live feed verified. 13 synthetic helper assertions and syntax checks passed; mounted CI pending. app.html was not changed (large-file fetch unavailable); asset cache version remains existing, so verify cache freshness before release. No merge or release approval. Stop condition remains.
+
 ## Latest checkpoint — 2026-12-01 / V2.0.106 Personal Market FX display candidate
 
 - Current Personal V2.0.105 released via fc550d79ee96211ca5fde335a47cb0e4a7db4a08; candidate from main a6ada119175acd252c63abfd0d59b83e5d508630 (includes independent Admin update; no Admin or Business changes). Owner requests selected currency = 1 unit, separate saved personal rate detail icon, Market Overview personal values, and remove unconnected Energy prices.
