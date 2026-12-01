@@ -58,7 +58,7 @@ export function createCurrencyWorker({clock=Date.now,log=console.log}={}){
  async scheduled(e,env,ctx){
   const p=currencyWorkerPermissions(env),now=clock(),t=e?.scheduledTime;
   if(!p.latest||!p.cache||!p.quota||!p.schedule||!env.MARKET_SNAPSHOT||e?.cron!=='0 */2 * * *'||!Number.isSafeInteger(t)||t>now||now-t>=300000||t%7200000>=60000)return;
-  ctx.waitUntil((async()=>{try{const ns=env.MARKET_SNAPSHOT,r=await ns.get(ns.idFromName(INSTANCE)).fetch(INTERNAL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cron:e.cron,scheduledTime:t})});const v=await r.json();const allowed=['updated','already-attempted','paused','invalid-ledger','budget-exhausted','disabled','ignored','invalid-snapshot','upstream-unavailable','superseded','older-snapshot','storage-unavailable'];log('currency-latest-v2104',allowed.includes(v?.status)?v.status:'unavailable')}catch{log('currency-latest-v2104','unavailable')}})());
+  ctx.waitUntil((async()=>{try{const ns=env.MARKET_SNAPSHOT,r=await ns.get(ns.idFromName(INSTANCE)).fetch(INTERNAL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cron:e.cron,scheduledTime:t})});const v=await r.json();const allowed=['updated','already-attempted','paused','invalid-ledger','budget-exhausted','outside-budget-slot','disabled','ignored','invalid-snapshot','upstream-unavailable','superseded','older-snapshot','storage-unavailable'];log('currency-latest-v2104',allowed.includes(v?.status)?v.status:'unavailable')}catch{log('currency-latest-v2104','unavailable')}})());
  }
  };
 }

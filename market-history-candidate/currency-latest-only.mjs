@@ -22,6 +22,9 @@ export function createCurrencyLatestOnly({store,permissions={},budget,fetchCurre
   const now=clock(),time=event?.scheduledTime,slot=Math.floor(now/SLOT);
   if(!ready()||!['latest','cache','quota','schedule'].every(k=>grants[k])||!validBudget(allocation,now)||typeof fetchCurrency!=='function')return 'disabled';
   if(event?.cron!=='0 */2 * * *'||!Number.isSafeInteger(time)||time>now||now-time>=300000||time%SLOT>=60000||Math.floor(time/SLOT)!==slot)return 'ignored';
+  // Admit only scheduled slots beginning within the approved budget window.
+  // A mid-slot allocation start must not exclude an admitted slot from its own ledger count.
+  if(slot*SLOT<allocation.start)return 'outside-budget-slot';
   let claim;
   try{claim=await store.transaction(async tx=>{
    const ledger=await tx.get('currencyLatestLedgerV1');

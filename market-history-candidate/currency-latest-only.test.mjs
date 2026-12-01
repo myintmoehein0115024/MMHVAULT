@@ -21,6 +21,16 @@ export async function run(){
  data.clear();fail=true;eq(await service.scheduled(event()),'storage-unavailable');eq(calls,2);
  fail=false;data.clear();paused=true;eq(await service.scheduled(event()),'paused');eq(calls,3);
  time+=slot;eq(await service.scheduled(event()),'paused');eq(calls,3);
+
+// Mid-slot approvals must not admit a request before the first eligible scheduled slot.
+ data.clear();time=now+1000;paused=false;
+ const boundary=createCurrencyLatestOnly({...opts,budget:{limit:1,start:now+500,end:now+slot*3}});
+ const priorCalls=calls;
+ eq(await boundary.scheduled({...event(),scheduledTime:now}),'outside-budget-slot');
+ eq(calls,priorCalls);eq(data.size,0);
+ time=now+slot;eq(await boundary.scheduled(event()),'updated');eq(calls,priorCalls+1);
+ time=now+slot*2;eq(await boundary.scheduled(event()),'budget-exhausted');eq(calls,priorCalls+1);
+ time=now+slot*3;eq(await boundary.scheduled(event()),'disabled');eq(calls,priorCalls+1);
  return n;
 }
 console.log('Currency latest-only runtime assertions:',await run());
