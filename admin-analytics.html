@@ -63,6 +63,35 @@ body.mmh-analytics-embedded .panel{box-shadow:none}
 @media(max-width:650px){body.mmh-analytics-embedded .shell{padding:4px 0 28px}}
 </style>
 <link rel="stylesheet" href="css/mmhvault-admin-analytics-premium-v1.css?v=1.0.0">
+<style id="mmh-analytics-v201-cleanup">
+/* V2 analytics: appearance only, original metric/chart logic retained. */
+html[data-av2-theme]{color-scheme:dark;--av2-bg:#131923;--av2-surface:#1a2330;--av2-raised:#263344;--av2-border:#343e4c;--av2-text:#f0f0f1;--av2-muted:#b9c3d2;--av2-accent:#91adf2;--av2-positive:#39c9a0;background:var(--av2-bg);color:var(--av2-text)}
+html[data-av2-theme=light]{color-scheme:light;--av2-bg:#f7f8fa;--av2-surface:#fff;--av2-raised:#f0f2f5;--av2-border:#dce0e6;--av2-text:#20242c;--av2-muted:#596372;--av2-accent:#315fba;--av2-positive:#087653}
+html[data-av2-theme] body{background:var(--av2-bg)!important;color:var(--av2-text)!important}
+html[data-av2-theme] body.mmh-analytics-embedded{background:var(--av2-surface)!important}
+html[data-av2-theme] body :is(.panel,.panel.wide,section[aria-labelledby="breakdownsTitle"],.toolbar,.breakdown-card){background:var(--av2-surface)!important;border:1px solid var(--av2-border)!important;border-radius:12px!important;box-shadow:none!important;color:var(--av2-text)!important}
+html[data-av2-theme] body :is(.label,.panel.wide .label,.value,.breakdowns-title,.breakdown-heading,.breakdown-label,.breakdown-total,.brand){color:var(--av2-text)!important}
+html[data-av2-theme] body :is(.sub,.hint,.footer,.chart-note,.chart-empty,.chart-legend,.breakdowns-intro,.breakdown-status,.breakdown-detail,.breakdown-limited,.breakdown-empty,.hour-time-note,.toolbar label){color:var(--av2-muted)!important}
+html[data-av2-theme] body :is(.toolbar select,.toolbar button,.breakdown-actions button,.back){background:var(--av2-raised)!important;border-color:var(--av2-border)!important;color:var(--av2-text)!important;border-radius:9px!important;box-shadow:none!important}
+html[data-av2-theme] body :is(.status,.chart-details-summary){color:var(--av2-accent)!important}
+html[data-av2-theme] body :is(.chart-details,.chart-table-scroll,.chart-table td,.chart-table th){border-color:var(--av2-border)!important}
+html[data-av2-theme] body .chart-table th{background:var(--av2-raised)!important;color:var(--av2-text)!important}
+html[data-av2-theme] body .breakdown-rail{background:var(--av2-border)!important}
+html[data-av2-theme] body .breakdown-rail-fill{background:linear-gradient(90deg,var(--av2-accent),var(--av2-positive))!important}
+html[data-av2-theme] body .grid>.panel{position:relative;overflow:hidden}
+html[data-av2-theme] body .grid>.panel::after{content:"";position:absolute;inset:auto 10px 0;height:2px;background:linear-gradient(90deg,transparent,var(--av2-accent),var(--av2-positive),transparent);pointer-events:none}
+html[data-av2-theme] body .legend-swatch.gold{background:var(--av2-positive)!important}
+html[data-av2-theme] body .legend-swatch.blue{background:var(--av2-accent)!important}
+html[data-av2-theme] body .chart-shell svg text{fill:var(--av2-muted)}
+html[data-av2-theme] body .chart-shell svg line[stroke="#35455f"]{stroke:var(--av2-border)}
+html[data-av2-theme] body .chart-shell svg [stroke="#d9b978"]{stroke:var(--av2-positive)}
+html[data-av2-theme] body .chart-shell svg [fill="#d9b978"]{fill:var(--av2-positive)}
+html[data-av2-theme] body .chart-shell svg stop[stop-color="#d9b978"]{stop-color:var(--av2-positive)}
+html[data-av2-theme] body .chart-shell svg [stroke="#73b3f5"]{stroke:var(--av2-accent)}
+html[data-av2-theme] body .chart-shell svg [fill="#73b3f5"]{fill:var(--av2-accent)}
+html[data-av2-theme] body .chart-shell svg circle[stroke="#142034"]{stroke:var(--av2-surface)}
+html[data-av2-theme] body :is(button,a,select,summary):focus-visible{outline-color:var(--av2-accent)!important}
+</style>
 </head>
 <body><main class="shell">
 <header class="top"><span class="brand">MMHVAULT / ADMIN</span><a class="back" href="/admin.html">Back to admin</a></header>
@@ -130,4 +159,14 @@ async function loadBreakdowns(token,selectedRange,serial){
 }
 
 $('range').addEventListener('change',load);$('refresh').addEventListener('click',load);$('timeZone').addEventListener('change',()=>{if(!latestChart||latestChart.granularity!=='hour'||!window.MMHAnalyticsChart)return;latestChart.timeZone=$('timeZone').value;window.MMHAnalyticsChart.render($('trend'),latestChart.trend,latestChart.granularity,latestChart.range,latestChart.updatedAt,latestChart.timeZone)});let frame=0;window.addEventListener('resize',()=>{if(!latestChart||!window.MMHAnalyticsChart||frame)return;frame=requestAnimationFrame(()=>{frame=0;if(latestChart)window.MMHAnalyticsChart.render($('trend'),latestChart.trend,latestChart.granularity,latestChart.range,latestChart.updatedAt,latestChart.timeZone)})});if(embedded){window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='mmhvault-analytics-refresh')return;void load()});if(typeof ResizeObserver!=='undefined')new ResizeObserver(reportHeight).observe(document.querySelector('.shell'));window.addEventListener('load',reportHeight);reportHeight()}load()})();
-</script></body></html>
+</script><script id="mmh-analytics-v201-theme">
+(function analyticsTheme(){
+ const media=window.matchMedia('(prefers-color-scheme: light)');
+ let parentBody=null;
+ try{if(window.parent!==window&&window.parent.location.origin===window.location.origin&&new URLSearchParams(location.search).get('embedded')==='1')parentBody=window.parent.document.body;}catch{}
+ const apply=()=>{const mode=parentBody?.dataset.av2Theme;document.documentElement.dataset.av2Theme=mode==='light'||mode==='dark'?mode:media.matches?'light':'dark'};
+ apply();media.addEventListener('change',apply);
+ if(parentBody){const observer=new MutationObserver(apply);observer.observe(parentBody,{attributes:true,attributeFilter:['data-av2-theme']});window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});}
+})();
+</script>
+</body></html>
