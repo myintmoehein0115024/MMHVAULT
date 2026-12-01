@@ -1,6 +1,11 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
 
+
+## Latest checkpoint — V2.0.110 approved branch-scoped release gate
+
+- Owner approved only Landing candidate gate upgrade, no release. Exact branch/base and five-path allowlist with pinned index and browser QA blobs. Other branches retain original rules. Added V2 static/Chromium/WebKit steps in existing jobs, no deployment or production requests. Nine widths, three languages, two themes; Chromium screenshots. Syntax and classifier/static checks against fetched candidate and baseline passed in JS harness using mock assertions (not Node/browser or real git). Actual CI pending. Any base or protected path change fails closed. No App Market/Admin/Business or production configuration changes.
+
 ## Latest checkpoint — V2.0.110 candidate QA preparation
 
 - PR #224 exact ed0e05a2b3ba26eb801b34f19261be7ace15f665 legacy Landing CI 46667270033: Chromium failed old L1.64 compositor/stylesheet assertion; static failed old brand PNG assertion. No claim of V2 browser pass. Added candidate-only browser test landing-assets/personal-v2110-contact-browser.cjs for actual homepage 9 viewport widths, EN/ZH/MY, both themes, contact anchor, disabled social templates, three quote placeholders, local assets/no external requests, existing metadata and auth link checks. Syntax parsed only; execution pending, local direct GitHub download unavailable. Shared workflow/scope unchanged; require explicit approval for branch-scoped V2 gate integration retaining legacy gates and protecting unrelated paths. No release.

@@ -1,12 +1,11 @@
 /* V2.0.110 Landing contact candidate. Browser fixture serves only local public HTML and assets.
  * No auth requests, provider calls, external social navigation, or deployment.
- * Not yet wired into the shared release gate; requires separately approved gate integration.
+ * Owner-approved exact-branch isolated gate. --static-only needs no browser.
  */
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
-const {chromium,webkit}=require('playwright');
 const base='f6090728131cb2000615597d51aedbe6a45c7172';
 const origin='https://mmh-landing-v2110.invalid';
 const html=fs.readFileSync('index.html','utf8');
@@ -21,6 +20,8 @@ assert.equal((html.match(/data-contact-placement=/g)||[]).length,2);
 assert.equal((html.match(/class="lc-chip lc-(?:tiktok|telegram)" type="button" disabled/g)||[]).length,4);
 assert.ok(!html.includes('data-v2-i="marketEnergy"'));
 assert.ok(!/href="(?:mailto:|https?:\/\/(?:t\.me|(?:www\.)?tiktok\.com))/i.test(html));
+if(process.argv.includes('--static-only')){console.log('PASS: Landing V2 static metadata, translations, inert contact controls, no Energy or external contact targets');process.exit(0)}
+const {chromium,webkit}=require('playwright');
 const images={'/images/mmhvault-v2-auth-mark.webp':'image/webp','/images/mmhvault-personal-v2-icon-180.png':'image/png','/favicon.png':'image/png','/mmh-manifest-v2.webmanifest':'application/manifest+json'};
 const engine=process.env.MMH_SETTINGS_BROWSER||'chromium';
 assert(['chromium','webkit'].includes(engine));
@@ -59,12 +60,13 @@ assert(['chromium','webkit'].includes(engine));
        return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,clipped:nodes.filter(n=>{const r=n.getBoundingClientRect();return r.width<=0||r.left<-1||r.right>innerWidth+1||n.scrollWidth>n.clientWidth+2}).map(n=>n.className),columns:getComputedStyle(document.querySelector('.lm-grid')).gridTemplateColumns.split(' ').length};
       });
       assert.deepEqual(m.clipped,[],JSON.stringify({width,lang,theme,m}));assert.ok(m.overflow<=1,JSON.stringify({width,lang,theme,m}));assert.equal(m.columns,width<=680?1:3);
+      if(lang==='en'&&(width===390||width===1440)){fs.mkdirSync('landing-qa-screenshots',{recursive:true});await page.screenshot({path:'landing-qa-screenshots/v2110-'+engine+'-'+width+'-'+theme+'.png',fullPage:true,animations:'disabled'})}
      }
     }
     const menu=page.locator('#menuToggle');
     if(await menu.isVisible()){await menu.click();assert.equal(await menu.getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await menu.getAttribute('aria-expanded'),'false')}
     await page.locator('.lc-contact-link').click();assert.equal(new URL(page.url()).hash,'#landing-contact');
-    assert.ok(await page.locator('#landing-contact').isVisible());
+    assert.ok(await page.locator('#landing-contact').isVisible());assert.ok(await page.locator('#landing-contact').evaluate(e=>{const r=e.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0}),'contact anchor must reach visible footer');
     assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
     console.log('PASS '+engine+' '+width+' three languages, both themes, contact anchor, inert social templates, market cards, navigation, no overflow or external requests');
    }finally{await context.close()}
