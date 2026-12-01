@@ -17,6 +17,25 @@ export function currencyProbeAdmission(event,env,now){
  const w=currencyProbeWindow(env,now),t=event?.scheduledTime;
  return !!w&&event?.cron===w.cron&&Number.isSafeInteger(t)&&t>=w.at&&t<w.at+60000&&t<=now;
 }
+// Read-only preflight: fixed timing and status labels, never secrets, payloads or reset.
+export function currencyProbePlan(configuredAt,scheduledAt){
+ if(!Number.isSafeInteger(configuredAt)||!Number.isSafeInteger(scheduledAt)||scheduledAt%60000!==0)return false;
+ return scheduledAt-configuredAt>=20*60000&&scheduledAt-configuredAt<=60*60000;
+}
+export function diagnoseCurrencyProbe(event,env,now){
+ if(env?.MARKET_CURRENCY_ONLY_PROBE!=='true')return 'disabled';
+ if(env.MARKET_QUOTA_VERIFIED!=='true')return 'quota-gate';
+ if(!OFF.every(k=>env[k]==='false'))return 'conflicting-mode';
+ if(!/^\d{13}$/.test(env.MARKET_CURRENCY_ONLY_AT_MS||'')||!/^\d{13}$/.test(env.MARKET_CURRENCY_ONLY_CONFIGURED_AT_MS||''))return 'invalid-config';
+ const at=Number(env.MARKET_CURRENCY_ONLY_AT_MS);
+ if(!currencyProbePlan(Number(env.MARKET_CURRENCY_ONLY_CONFIGURED_AT_MS),at))return 'insufficient-lead';
+ if(now<at)return 'early';
+ if(now>=at+300000)return 'expired';
+ if(!currencyProbeWindow(env,now))return 'cron-config-mismatch';
+ if(!currencyProbeAdmission(event,env,now))return 'event-mismatch';
+ if(!env.MARKET_SNAPSHOT)return 'storage-binding-missing';
+ return 'ready';
+}
 export async function probeCurrencyOnly({store,request,apiKey,makeSignal,authorized=false,now=Date.now()}={}){
  if(authorized!==true||!Number.isSafeInteger(now)||now<=0||typeof store?.sync!=='function'||typeof store?.transaction!=='function')return {status:'disabled'};
  const fetchCurrency=createCurrencyTransport({request,apiKey,makeSignal});
@@ -45,13 +64,15 @@ const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'C
 export class MarketSnapshot{
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(req){
-  if(req.method!=='POST'||req.url!==INTERNAL||!currencyProbeWindow(this.env,Date.now()))return reply(404,{status:'not-found'});
+  if(req.method!=='POST'||req.url!==INTERNAL||!currencyProbeWindow(this.env,Date.now())||!currencyProbePlan(Number(this.env.MARKET_CURRENCY_ONLY_CONFIGURED_AT_MS),Number(this.env.MARKET_CURRENCY_ONLY_AT_MS)))return reply(404,{status:'not-found'});
   return reply(200,safe(await probeCurrencyOnly({store:this.ctx.storage,request:fetch,apiKey:this.env.MARKET_CURRENCY_API_KEY,makeSignal:ms=>AbortSignal.timeout(ms),authorized:true})));
  }
 }
 export function createCurrencyProbeHandler({clock=Date.now,log=console.log}={}){
  return async(event,env,ctx)=>{
-  if(!currencyProbeAdmission(event,env,clock())||!env?.MARKET_SNAPSHOT)return;
+  const reason=diagnoseCurrencyProbe(event,env,clock());
+  log('currency-only-admission-v2104',reason);
+  if(reason!=='ready')return;
   ctx.waitUntil((async()=>{try{const ns=env.MARKET_SNAPSHOT,r=await ns.get(ns.idFromName(INSTANCE)).fetch(INTERNAL,{method:'POST'});log('currency-only-probe-v2104',JSON.stringify(r.ok?safe(await r.json()):{status:'internal-rejected'}))}catch{log('currency-only-probe-v2104','unavailable')}})());
  }
 }
