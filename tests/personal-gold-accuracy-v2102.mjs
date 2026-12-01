@@ -12,3 +12,26 @@ assert.equal(basis('invalid'),null);assert.match(note('16','en'),/not verified/)
 const now=Date.UTC(2026,10,30),q={price:2000,time:now-60000,stale:false,source:'fixture'};
 assert.equal(usable(q,now),true);assert.equal(usable({...q,stale:true},now),false);assert.equal(usable({...q,time:now-900000},now),false);assert.equal(usable({...q,time:now+1},now),false);assert.equal(usable({...q,source:''},now),false);assert.equal(usable({...q,price:0},now),false);assert.equal(usable(null,now),false);
 console.log('PASS: Gold official/legacy weight basis and stale quote guard');
+
+
+const start=src.indexOf('function aggregateDisplayGold('),end=src.indexOf('\nfunction marketSnapshot(){',start);
+assert.ok(start>=0&&end>start);
+const select=new Function('goldUsableReference',src.slice(start,end)+';return aggregateDisplayGold')(usable);
+const aggregate={source:'SetLive',referenceOnly:true,unit:'troy_ounce',currency:'USD',price:300,time:now-1000,stale:false};
+const legacy={price:999,time:now-1000,stale:false,source:'fixture-legacy'};
+const snap=(a=aggregate,l=legacy)=>({gold:l,aggregate:{worldGold:a}});
+assert.equal(select(snap(),now).price,300);
+assert.equal(select(snap({...aggregate,time:now-2000}),now).price,999);
+assert.equal(select(snap({...aggregate,stale:true}),now).price,999);
+assert.equal(select(snap({...aggregate,time:now-900000}),now).price,999);
+assert.equal(select(snap(aggregate,{...legacy,stale:true}),now).price,300);
+assert.equal(select(snap({...aggregate,currency:'MMK'}),now).price,999);
+assert.equal(select(snap({...aggregate,unit:'kyattha'}),now).price,999);
+assert.equal(select(snap({...aggregate,time:now+1}),now).price,999);
+assert.equal(select(snap({...aggregate,source:'wrong-source'}),now).price,999);
+assert.equal(select(snap({...aggregate,referenceOnly:false}),now).price,999);
+assert.equal(select({gold:legacy},now),legacy);
+assert.equal(select({},now),null);
+assert.equal(select(snap({...aggregate,time:now-900000},null),now).stale,true);
+assert.equal(usable(select(snap({...aggregate,time:now-900000},null),now),now),false);
+console.log('PASS: Market Gold source consistency, fresh fallback, wrong-unit denial and stale calculator guard (14 checks)');

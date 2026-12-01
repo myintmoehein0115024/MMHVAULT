@@ -705,6 +705,18 @@ try{
     if(valid){assert.equal(await purity.count(),1);assert.equal(await purity.first().locator('th').textContent(),'16peye');assert.deepEqual(await purity.first().locator('td').allTextContents(),[fmt[200],fmt[210]]);}
     else{assert.equal(await purity.count(),4);assert.ok((await purity.locator('td').allTextContents()).every(v=>v==='—'));}
     assert.ok((await root.locator('[data-gold-quote=international] .mv2-value').textContent()).includes(valid?fmt[300]:fmt[999]));
+    await root.locator('.mv284-gold-convert').click();
+    const calc=root.locator('.mv286-gold-calc');
+    await calc.locator('[data-gold-picker=type]').click();
+    await calc.locator('[data-gold-option=world]').click();
+    await calc.locator('button[data-gold-calc=weight]').click();
+    await calc.locator('[data-gold-picker=unit]').click();
+    await calc.locator('[data-gold-option=ounce]').click();
+    await calc.locator('input[data-gold-calc=weight]').fill('1');
+    assert.equal(await calc.locator('[data-gold-calc=result]').textContent(),(valid?fmt[300]:fmt[999])+' USD','calculator uses same quote as Gold overview');
+    assert.equal(await calc.locator('[data-gold-calc=time]').getAttribute('datetime'),stamp);
+    assert.ok((await calc.locator('[data-gold-calc=time]').textContent()).includes(valid?'SetLive':'fixture-legacy-gold'));
+    await root.locator('.mv280-convert-head .mv285-gold-home').click();
     await root.locator('[data-mv2-section=oil]').click();
     const fuel=root.locator('.mv274-energy-group').first();
     assert.equal(await fuel.locator('.mv2-detail-row').count(),valid?4:3);
