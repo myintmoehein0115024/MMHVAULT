@@ -2,6 +2,10 @@
 
 
 
+## Latest checkpoint — V2.0.111 Landing Market board and single-row Contact (draft)
+
+- User's live screenshot confirms V2.0.110 visible; move Contact into main nav, remove secondary row; retain footer social placeholders, mobile menu uses same link. Landing Market only: 8 FX USD reference pairs, 6 crypto USDT pairs, international XAU spot and 3 weights, all missing values explicitly unavailable; no Energy or invented buy/sell quotes. Existing App code/cache/config unchanged. Current App uses browser FX cache, Gold state and optional crypto shared reader; public shared server permission/availability not verified; no provider requests or new integration. Added exact candidate-only gate using previous approved pattern, preserves older branches; five-file scope and pinned UI/test blobs. JS syntax/static/classifier harness 282 assertions passed; CI pending. No release, paid resources, production or Admin/Business changes.
+
 ## Latest checkpoint — V2.0.110 sync latest main and retain Admin
 
 - Candidate 897321a: CI 46669873837 static and Chromium passed, all nine widths × three languages × two themes; WebKit queued. Four actual Chromium screenshots generated (artifact 15500317258), previous visual QA recorded in PR #224. Latest main f5be35432a282fc27f8ff916d92b43b10e58660f differs from previous f6090728131cb2000615597d51aedbe6a45c7172 only by independent admin.html change. Sync candidate using current main tree and both parents, preserve Admin blob by construction; index and workflow unchanged, only QA base pin, scope reviewed QA blob pin and handoff updated. Exact branch and five-file scope retained, no relaxation. New exact-head CI required; no release, no additional services, costs, production data/config, App Market or Business changes. Public quotes and email/social integrations remain placeholders.

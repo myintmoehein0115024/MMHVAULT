@@ -85,9 +85,40 @@ function verifyLanding110(event,head,baseSha){
 }
 testLanding110Scope();
 
+// Candidate-scoped V2.0.111 Landing gate: exact reviewed branch, base and paths.
+const landing111Base='7a5a196c9ce3e045d35f5c18ce1df758b1ba8310';
+const landing111Branch='personal/v2.0.111-landing-market-board';
+const landing111Paths=["index.html","docs/PERSONAL_DEVELOPMENT_HANDOFF.md","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","landing-assets/personal-v2111-market-browser.cjs"];
+const landing111Blobs={"index.html":"646722a621f61e54993f82330824daf5c797bf40","landing-assets/personal-v2111-market-browser.cjs":"770d50b8af512b9bccc20d73e49a90df66447f2b"};
+function verifyLanding111Scope(event,head,baseSha,paths){
+ assert.equal(event,'pull_request');
+ assert.equal(head,landing111Branch);
+ assert.equal(baseSha,landing111Base,'V2.0.111 base advanced: re-review required');
+ assert.deepEqual([...paths].sort(),[...landing111Paths].sort(),'V2.0.111 exact reviewed path scope required');
+ return 'personal-v2111';
+}
+function testLanding111Scope(){
+ assert.equal(verifyLanding111Scope('pull_request',landing111Branch,landing111Base,landing111Paths),'personal-v2111');
+ for(const path of ['app.html','admin.html','business/index.html','login.html','register/index.html','robots.txt','sitemap.xml','mmh-manifest-v2.webmanifest','production.sql','.github/workflows/deploy.yml'])assert.throws(()=>verifyLanding111Scope('pull_request',landing111Branch,landing111Base,[...landing111Paths,path]));
+ assert.throws(()=>verifyLanding111Scope('push',landing111Branch,landing111Base,landing111Paths));
+ assert.throws(()=>verifyLanding111Scope('pull_request','other-branch',landing111Base,landing111Paths));
+ assert.throws(()=>verifyLanding111Scope('pull_request',landing111Branch,'0'.repeat(40),landing111Paths));
+ assert.throws(()=>verifyLanding111Scope('pull_request',landing111Branch,landing111Base,landing111Paths.slice(1)));
+}
+function verifyLanding111(event,head,baseSha){
+ assert.equal(baseSha,landing111Base,'V2.0.111 base advanced: re-review required');
+ git('merge-base','--is-ancestor',landing111Base,'HEAD');
+ const paths=git('diff','--no-renames','--name-only','-z',landing111Base,'HEAD').toString('utf8').split('\0').filter(Boolean);
+ const mode=verifyLanding111Scope(event,head,baseSha,paths);
+ for(const [path,expected] of Object.entries(landing111Blobs))assert.equal(blob(fs.readFileSync(path)),expected,'Reviewed V2.0.111 file changed: '+path);
+ return mode;
+}
+testLanding111Scope();
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(event==='pull_request'&&head===landing111Branch)return verifyLanding111(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing110Branch)return verifyLanding110(event,head,process.env.MMH_GATE_BASE||'');
  if(event!=='pull_request'||head!==personalBranch)return 'legacy';
  const baseSha=process.env.MMH_GATE_BASE||'';
