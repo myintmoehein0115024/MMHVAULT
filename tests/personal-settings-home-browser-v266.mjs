@@ -702,7 +702,7 @@ try{
     await aggregatePage.keyboard.press('Escape');await dlg.waitFor({state:'hidden'});
     await root.locator('[data-mv2-section=gold]').click();
     const purity=root.locator('.mv285-purity-table tbody tr');
-    if(valid){assert.equal(await purity.count(),1);assert.equal(await purity.first().locator('th').textContent(),'16peye');assert.deepEqual(await purity.first().locator('td').allTextContents(),[fmt[200],fmt[210]]);}
+    if(valid){assert.equal(await purity.count(),1);assert.equal(await purity.first().locator('th').textContent(),'16peye');assert.deepEqual(await purity.first().locator('td').allTextContents(),[fmt[200],fmt[210]]);assert.deepEqual(await purity.first().locator('td[data-quote-status=available]').count(),2);assert.match(await purity.first().locator('td').first().getAttribute('title'),/SetLive/);}
     else{assert.equal(await purity.count(),4);assert.ok((await purity.locator('td').allTextContents()).every(v=>v==='—'));}
     assert.ok((await root.locator('[data-gold-quote=international] .mv2-value').textContent()).includes(valid?fmt[300]:fmt[999]));
     await root.locator('.mv284-gold-convert').click();
@@ -720,7 +720,7 @@ try{
     await root.locator('[data-mv2-section=oil]').click();
     const fuel=root.locator('.mv274-energy-group').first();
     assert.equal(await fuel.locator('.mv2-detail-row').count(),valid?4:3);
-    if(valid){assert.equal(await root.locator('[data-energy-detail=premium-diesel] .mv2-value').textContent(),fmt[50]+' MMK/L');assert.equal(await fuel.locator('.mv2-detail-row').last().locator('span').last().textContent(),fmt[50]+' MMK/L');}
+    if(valid){assert.equal(await root.locator('[data-energy-detail=premium-diesel] .mv2-value').textContent(),fmt[50]+' MMK/L');assert.equal(await fuel.locator('.mv2-detail-row').last().locator('span').last().textContent(),fmt[50]+' MMK/L');assert.match(await fuel.locator('.mv2-note').textContent(),/SetLive/);assert.match(await fuel.locator('.mv2-detail-row').last().getAttribute('aria-label'),/SetLive/);await root.locator('[data-energy-detail=premium-diesel]').click();await dlg.waitFor({state:'visible'});assert.equal(await dlg.locator('[data-energy-quote-status=available]').count(),1);assert.match(await dlg.locator('p').first().textContent(),/SetLive/);await aggregatePage.keyboard.press('Escape');await dlg.waitFor({state:'hidden'});}
     else assert.equal(await root.locator('[data-energy-detail=premium-diesel]').count(),0);
     assert.deepEqual(await root.locator('.mv274-energy-group').last().locator('.mv2-detail-row>span:last-child').allTextContents(),['—','—','—']);
     await root.locator('[data-mv2-section=all]').click();
