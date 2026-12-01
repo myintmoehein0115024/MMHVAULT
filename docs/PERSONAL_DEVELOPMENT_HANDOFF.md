@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-01 / V2.0.110 Landing contact and market draft (not released)
+
+- Owner explicitly resumed Landing after approved V2.0.109 main f6090728131cb2000615597d51aedbe6a45c7172 (PR #223; CI 3/3). New branch from latest main, not stale PR #221. Carry forward only the three public market placeholders from #221 (Exchange, Crypto, international Gold; Energy removed). Add compact header contact anchor, disabled TikTok and Telegram placeholders at top and footer, footer contact column with planned contact@mmhvault.com text (not a working mailto; pending verification). No account identifiers, external links, external scripts, API requests, public data claims, production service activation or costs. Existing logo, theme, auth, business, SEO/PWA preserved via reversible insertion check; 12 EN/ZH/MY translation keys and interaction syntax checked. Responsive browser testing pending. Old #221 gate failed because legacy release checks expect pre-V2 markup/assets; don't weaken or bypass shared gate. Candidate-scoped V2 gate update requires separate owner approval; not modified. Public data sharing/authorization/cache unresolved; no release until exact approval and adequate QA. Do not modify App Market, Admin, Business or other modules.
+
 ## Latest checkpoint — 2026-12-01 / V2.0.109 Energy removal (not released)
 
 - Owner accepted V2.0.108 (main ef544b56538c34fb7101ccf1455c51048397ad43, approved head e4f2b84783bd93e6d7c068b04b135ffa244f1eb3, CI 3/3, PR #222). User requested remove Energy from website if free realtime data unavailable. Fresh official-source checks: EIA periodic, API Ninjas free daily/noncommercial, Twelve Data external display authorization, OilPriceAPI underlying rights not established. No provider activated.
