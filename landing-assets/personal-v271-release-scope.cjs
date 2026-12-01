@@ -115,9 +115,40 @@ function verifyLanding111(event,head,baseSha){
 }
 testLanding111Scope();
 
+// Candidate-scoped V2.0.112 Landing gate: exact reviewed branch, base and paths.
+const landing112Base='798ffdbe33d74ac5472c2cd0d7aa9e20510c4f12';
+const landing112Branch='personal/v2.0.112-public-market-data';
+const landing112Paths=["landing-assets/public-market-v2112.mjs","landing-assets/public-market-v2112.test.mjs","docs/PERSONAL_DEVELOPMENT_HANDOFF.md","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","landing-assets/public-market-v2112-probe.mjs"];
+const landing112Blobs={"index.html":"61e9c4bfb7a81f2560c07d70f6ac87464e75f6c3","landing-assets/personal-v2111-market-browser.cjs":"5e882f45a57c0e61b1807adeeacfcf12d44825f2","landing-assets/public-market-v2112.mjs":"05ce89524e6004882e0840913c315852e902df77","landing-assets/public-market-v2112.test.mjs":"037a5443df03f752a2131cf574017b4182f7d74e","landing-assets/public-market-v2112-probe.mjs":"1300af851b96865fe17c150c72f24ef6ab7a777d"};
+function verifyLanding112Scope(event,head,baseSha,paths){
+ assert.equal(event,'pull_request');
+ assert.equal(head,landing112Branch);
+ assert.equal(baseSha,landing112Base,'V2.0.112 base advanced: re-review required');
+ assert.deepEqual([...paths].sort(),[...landing112Paths].sort(),'V2.0.112 exact reviewed path scope required');
+ return 'personal-v2112';
+}
+function testLanding112Scope(){
+ assert.equal(verifyLanding112Scope('pull_request',landing112Branch,landing112Base,landing112Paths),'personal-v2112');
+ for(const path of ['app.html','admin.html','business/index.html','login.html','register/index.html','robots.txt','sitemap.xml','mmh-manifest-v2.webmanifest','production.sql','.github/workflows/deploy.yml'])assert.throws(()=>verifyLanding112Scope('pull_request',landing112Branch,landing112Base,[...landing112Paths,path]));
+ assert.throws(()=>verifyLanding112Scope('push',landing112Branch,landing112Base,landing112Paths));
+ assert.throws(()=>verifyLanding112Scope('pull_request','other-branch',landing112Base,landing112Paths));
+ assert.throws(()=>verifyLanding112Scope('pull_request',landing112Branch,'0'.repeat(40),landing112Paths));
+ assert.throws(()=>verifyLanding112Scope('pull_request',landing112Branch,landing112Base,landing112Paths.slice(1)));
+}
+function verifyLanding112(event,head,baseSha){
+ assert.equal(baseSha,landing112Base,'V2.0.112 base advanced: re-review required');
+ git('merge-base','--is-ancestor',landing112Base,'HEAD');
+ const paths=git('diff','--no-renames','--name-only','-z',landing112Base,'HEAD').toString('utf8').split('\0').filter(Boolean);
+ const mode=verifyLanding112Scope(event,head,baseSha,paths);
+ for(const [path,expected] of Object.entries(landing112Blobs))assert.equal(blob(fs.readFileSync(path)),expected,'Reviewed V2.0.112 file changed: '+path);
+ return mode;
+}
+testLanding112Scope();
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(event==='pull_request'&&head===landing112Branch)return verifyLanding112(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing111Branch)return verifyLanding111(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing110Branch)return verifyLanding110(event,head,process.env.MMH_GATE_BASE||'');
  if(event!=='pull_request'||head!==personalBranch)return 'legacy';
