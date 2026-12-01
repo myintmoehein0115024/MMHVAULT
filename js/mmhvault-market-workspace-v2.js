@@ -309,6 +309,9 @@ function aggregateFuelText(q,lang){return q?watchFmt(q.price,lang)+' MMK/L':'—
 function aggregateFuelContext(q,lang){if(!q)return '';const c=AGGREGATE_REFERENCE_COPY[lang];return [c.source,c.yangon].join(' · ')}
 function aggregateQuoteContext(q,lang){if(!q)return '';return [AGGREGATE_REFERENCE_COPY[lang].source,overviewQuoteMeta(q,lang),q.stale?EXTRA[lang].stale:EXTRA[lang].fresh].join(' · ')}
 function aggregateFuelCodes(snap){return snap?.aggregate?.fuel?.['premium-diesel']?AGGREGATE_FUEL:AGGREGATE_FUEL.slice(0,3)}
+function goldUsableReference(q,now=Date.now()){
+ return !!q&&q.stale===false&&typeof q.source==='string'&&q.source.trim().length>0&&Number.isFinite(q.price)&&q.price>0&&Number.isFinite(q.time)&&q.time>0&&q.time<=now&&now-q.time<900000;
+}
 function aggregateDisplayGold(snap,now=Date.now()){
  const legacy=snap?.gold??null,q=snap?.aggregate?.worldGold;
  if(!q)return legacy;
@@ -588,9 +591,6 @@ function goldWeightNote(type,lang){
  const labels={en:[ 'Legacy calculator convention (not verified local standard)','Official weight standard'],zh:['旧版计算器换算口径（非已验证本地标准）','官方重量标准'],my:['ယခင် တွက်စက် အလေးချိန်နှုန်း (အတည်ပြုစံ မဟုတ်ပါ)','တရားဝင် အလေးချိန်စံ']};
  const prefix=(labels[lang]||labels.en)[basis.legacy?0:1];
  return prefix+' · 1 kyattha = 16 pae = 128 yway = '+basis.kyattha+' g';
-}
-function goldUsableReference(q,now=Date.now()){
- return !!q&&q.stale===false&&typeof q.source==='string'&&q.source.trim().length>0&&Number.isFinite(q.price)&&q.price>0&&Number.isFinite(q.time)&&q.time>0&&q.time<=now&&now-q.time<900000;
 }
 const goldUnits=['kyattha','pae','yway','gram','ounce'],goldTypes=['16','15','new16','new15','world'];
 const goldCalc=document.createElement('section');goldCalc.className='mv286-gold-calc';goldCalc.hidden=true;

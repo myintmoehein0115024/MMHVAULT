@@ -3,7 +3,10 @@ import {readFileSync} from 'node:fs';
 const src=readFileSync('js/mmhvault-market-workspace-v2.js','utf8');
 const a=src.indexOf('function goldWeightBasis('),b=src.indexOf('const goldUnits=',a);
 assert.ok(a>=0&&b>a);
-const {basis,note,usable}=new Function(src.slice(a,b)+';return {basis:goldWeightBasis,note:goldWeightNote,usable:goldUsableReference}')();
+const {basis,note}=new Function(src.slice(a,b)+';return {basis:goldWeightBasis,note:goldWeightNote}')();
+const guardStart=src.indexOf('function goldUsableReference('),selectorStart=src.indexOf('function aggregateDisplayGold(',guardStart),selectorEnd=src.indexOf('\nfunction marketSnapshot(){',selectorStart);
+assert.ok(guardStart>=0&&selectorStart>guardStart&&selectorEnd>selectorStart&&selectorEnd<src.indexOf('function mount('));
+const {usable,select}=new Function(src.slice(guardStart,selectorEnd)+';return {usable:goldUsableReference,select:aggregateDisplayGold}')();
 for(const type of ['new16','new15','world']){
  const v=basis(type);assert.equal(v.legacy,false);assert.equal(v.kyattha,16.329325);assert.equal(v.pae*16,v.kyattha);assert.equal(v.yway*128,v.kyattha);assert.equal(v.ounce,31.1034768);
 }
@@ -16,7 +19,7 @@ console.log('PASS: Gold official/legacy weight basis and stale quote guard');
 
 const start=src.indexOf('function aggregateDisplayGold('),end=src.indexOf('\nfunction marketSnapshot(){',start);
 assert.ok(start>=0&&end>start);
-const select=new Function('goldUsableReference',src.slice(start,end)+';return aggregateDisplayGold')(usable);
+assert.equal(start,selectorStart);assert.equal(end,selectorEnd);
 const aggregate={source:'SetLive',referenceOnly:true,unit:'troy_ounce',currency:'USD',price:300,time:now-1000,stale:false};
 const legacy={price:999,time:now-1000,stale:false,source:'fixture-legacy'};
 const snap=(a=aggregate,l=legacy)=>({gold:l,aggregate:{worldGold:a}});
