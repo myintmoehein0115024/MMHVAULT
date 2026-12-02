@@ -287,3 +287,45 @@ jobs:
       - name: Read ECB once, no retry, metadata only
         if: ${{ github.run_attempt == 1 }}
         run: node landing-assets/public-market-v2112-ecb-only.mjs --approved-live
+
+  v2112-ecb-review-artifact-once:
+    name: V2.0.112 approved ECB review snapshot (one request)
+    needs: [preflight, browser-qa, webkit-desktop-qa]
+    if: ${{ success() && github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.number == 226 && github.head_ref == 'personal/v2.0.112-public-market-data' && github.event.before == 'ff39fd448901ba49e0e331745dfc47fadcce1f61' && github.event.pull_request.base.sha == 'b177b6f94fb39d11a365543d25f352af4715a81a' && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm approved parent, unchanged generator and exact isolated scope
+        env:
+          APPROVED_PARENT: 'ff39fd448901ba49e0e331745dfc47fadcce1f61'
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse "$CANDIDATE_HEAD^")" = "$APPROVED_PARENT"
+          test "$(git rev-list --parents -n 1 "$CANDIDATE_HEAD" | wc -w)" -eq 2
+          test "$(git diff --name-only "$APPROVED_PARENT" "$CANDIDATE_HEAD" | LC_ALL=C sort)" = "$(printf '%s\n' '.github/workflows/landing-release-check.yml' 'docs/PERSONAL_DEVELOPMENT_HANDOFF.md')"
+          test "$(git hash-object landing-assets/public-market-v2112-ecb-only.mjs)" = 'bb781c4be8d5e91069fb1dcee41cd5b3b303dbf8'
+          test "$(git hash-object landing-assets/public-market-v2112-snapshot-artifact.mjs)" = 'd9197bac55ea32bf8b7f1020ba76dfd268f0346b'
+          test "$(node landing-assets/personal-v271-release-scope.cjs)" = personal-v2112
+          test ! -e "$RUNNER_TEMP/mmhvault-ecb-reference-review.json"
+      - name: Generate isolated reference file from one ECB GET
+        if: ${{ github.run_attempt == 1 }}
+        run: node landing-assets/public-market-v2112-snapshot-artifact.mjs --approved-review-artifact
+      - name: Upload reference-only QA artifact (not website deployment)
+        if: ${{ success() && github.run_attempt == 1 }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmhvault-ecb-reference-review-v2112
+          path: ${{ runner.temp }}/mmhvault-ecb-reference-review.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: false
