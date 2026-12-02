@@ -589,6 +589,33 @@ const directions=[
   ['Transfer','⇄',()=>tr('Transfer','转账','ငွေလွှဲ')]
 ];
 // Browser-local defaults only; no database or network writes.
+// Browser-local memory of confirmed, current-owner entry choice IDs.
+const entryMemoryKey=(user,direction='last')=>'mmh_tx_last_path_v2113:'+user+':'+direction;
+function validatedEntryPath(direction,ids){
+  if(!fixedDirections.includes(direction)||!ids||
+    !['type','transaction','category'].every(k=>typeof ids[k]==='string'&&ids[k].length>0&&ids[k].length<=256))return null;
+  const type=controller.list('type').find(x=>x.id===ids.type&&x.ledgerType===direction);
+  if(!type||!controller.list('transaction',type.id).some(x=>x.id===ids.transaction)||
+    !controller.list('category',ids.transaction).some(x=>x.id===ids.category))return null;
+  const path=safe(()=>controller.path(ids.type,ids.transaction,ids.category));
+  return path?.type===direction?{type:ids.type,transaction:ids.transaction,category:ids.category}:null;
+}
+function rememberEntryPath(user,direction,ids){
+  if(!ready()||!user||user!==owner()||user!==configOwner())return;
+  const path=validatedEntryPath(direction,ids);if(!path)return;
+  const value=JSON.stringify({direction,ids:path});
+  try{localStorage.setItem(entryMemoryKey(user,direction),value);localStorage.setItem(entryMemoryKey(user),value);}catch(_){}
+}
+function restoreEntryPath(direction='last'){
+  const user=owner();
+  if(!ready()||!user||user!==configOwner())return null;
+  try{
+    const value=JSON.parse(localStorage.getItem(entryMemoryKey(user,direction))||'null');
+    if(!value||(direction!=='last'&&value.direction!==direction))return null;
+    const ids=validatedEntryPath(value.direction,value.ids);
+    return ids?{direction:value.direction,ids}:null;
+  }catch(_){return null;}
+}
 const accountMemoryKey=(user,direction)=>'mmh_tx_last_account_v2:'+user+':'+direction;
 function rememberSavedAccounts(user,values){
   if(!user||user!==owner()||user!==configOwner()||
@@ -652,7 +679,7 @@ function ensureDirectionButtons(f,t){
         initializeEntry=false;
         directionFilter=next;
         if(next){
-          selection=firstLinkedPath(next)||{type:'',transaction:'',category:''};
+          selection=restoreEntryPath(next)?.ids||firstLinkedPath(next)||{type:'',transaction:'',category:''};
         }else if(selection.type){
           const chosen=controller.list('type').find(x=>x.id===selection.type);
           if(!chosen)selection={type:'',transaction:'',category:''};
@@ -702,8 +729,9 @@ function form(){
     const initialEntry=initializeEntry&&!cloudConflict;
     if(initialEntry){
       // Initialize only after the current owner's verified hierarchy is ready.
-      directionFilter='Income';
-      selection=firstLinkedPath('Income')||{type:'',transaction:'',category:''};
+      const remembered=restoreEntryPath();
+      directionFilter=remembered?.direction||'Income';
+      selection=remembered?.ids||firstLinkedPath(directionFilter)||{type:'',transaction:'',category:''};
       syncDirectionButtons();
       initializeEntry=false;
     }
@@ -816,7 +844,7 @@ function form(){
       // Refresh the existing visual side/label state after the native locks.
       window.mmhSyncTxAddV141?.();
     }
-    if(initialEntry&&selection.type)restoreSavedAccounts('Income');
+    if(initialEntry&&selection.type)restoreSavedAccounts(directionFilter);
     // V321 native saving and V344 balance protection own separate locks.
     // Never re-enable their shared button while a transaction is in flight
     // or a funding account lacks enough money, even when Manage is valid.
@@ -1036,6 +1064,7 @@ function ledgerInserted(userId,id,values){
       'မှတ်တမ်း သိမ်းပြီးသော်လည်း Manage ချိတ်ဆက်မှု မအတည်ပြုနိုင်ပါ။ ထပ်မသိမ်းပါနှင့်။'));
     return;
   }
+  rememberEntryPath(userId,values.type,current.ids);
   const target={owner:userId,recordId,ids:{...current.ids},
     canonical:{type:values.type,group:values.group,category:values.category},state:'needs-link'};
   linkSync=target;
@@ -1710,7 +1739,7 @@ function boot(){
     window.addEventListener(event,renderRecentEntry);
   schedule();
 }
-window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager',refresh:schedule,onLedgerInserted:ledgerInserted};
+window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
 else boot();
 })();
