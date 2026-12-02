@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-02 / Personal V2.0.113 transaction entry memory (draft)
+
+- Base main dce63f245bb23b313d208f4986e64d7a362a2581 preserves independent Admin V0.3.5. Personal V2.0.109 and Landing V2.0.111 are the last documented released versions; Landing V2.0.112 PR #226 remains separate, no release or Cloudflare operation performed here. Branch personal/v2.0.113-entry-polish; implementation commit d446e88d43525380d436c893fd36054491a3833e. Current hierarchy previously initialized Income and remembered only accounts by direction. New owner-local confirmed choice IDs remember last direction, Type, Transaction and Category globally and per direction; restore only after verified owner and active hierarchy checks, reuse existing account memory, no amounts/notes/receipts, no cloud writes. 13 synthetic helper assertions passed and JS syntax parsed, actual browser/CI and multi-language/device checks pending. Existing app script cache pin needs review before release. Remaining task: scope add-transaction and add-investment loading to original form with official spinning V2 mark, preserve initial auth/owner loading, errors, validation, duplicate-submit locks and financial behavior. No production data/config, Admin/Business changes, extra fees, merge or release. Candidate version assigned independently of Landing V2.0.112.
+
+
 
 
 ## Latest checkpoint — V2.0.111 Market main navigation and no public MMK
