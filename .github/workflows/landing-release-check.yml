@@ -82,6 +82,8 @@ jobs:
           node landing-assets/public-market-v2112-ecb-only.test.mjs
           node --check landing-assets/public-market-v2112-snapshot-artifact.mjs
           node landing-assets/public-market-v2112-snapshot-artifact.test.mjs
+          node --check landing-assets/public-market-v2112-daily-fx.mjs
+          node landing-assets/public-market-v2112-daily-fx.test.mjs
           node --check landing-assets/public-market-v2112-cache.mjs
           node landing-assets/public-market-v2112-cache.test.mjs
           node --check landing-assets/public-market-v2112-worker.mjs
