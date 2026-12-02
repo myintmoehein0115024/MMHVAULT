@@ -6,7 +6,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
-const base='242d0206a7127798835fe2e67db056ea3cc35cd4';
+const base='17b192e70a3da117e0e530f23163f156da176d45';
 const origin='https://mmh-landing-v2112.invalid';
 const html=fs.readFileSync('index.html','utf8');
 const baseline=execFileSync('git',['show',base+':index.html'],{encoding:'utf8'});

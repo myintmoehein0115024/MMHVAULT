@@ -78,6 +78,14 @@ jobs:
           node landing-assets/public-market-v2112.test.mjs
           node --check landing-assets/public-market-v2112-cache.mjs
           node landing-assets/public-market-v2112-cache.test.mjs
+          node --check landing-assets/public-market-v2112-worker.mjs
+          node --check tests/public-market-v2112-runtime-fixture.mjs
+          node --check tests/public-market-v2112-runtime.test.mjs
+      - name: V2.0.112 local SQLite Worker runtime (fixtures only)
+        if: steps.scope.outputs.mode == 'personal-v2112'
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts miniflare@4.20260507.1
+          node tests/public-market-v2112-runtime.test.mjs
 
   browser-qa:
     name: Public responsive browser QA (no auth)
