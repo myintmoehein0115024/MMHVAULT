@@ -1,0 +1,63 @@
+// Isolated browser fixture; never mounts production app or calls a provider.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {chromium} from 'playwright';
+const app=fs.readFileSync('app.html','utf8');
+const module=fs.readFileSync('js/mmhvault-v11-manage-hierarchy-live.mjs','utf8');
+function between(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a+start.length);assert(a>=0&&b>a);return s.slice(a,b)}
+const css=between(app,'<style id="mmh-personal-entry-loading-v2113">','</style>').replace(/^[^>]*>/,'');
+const visual=between(app,'let mmhEntryVisualV2113=null;','function setDataErrorV384');
+const memory=between(module,'const entryMemoryKey=','const accountMemoryKey=');
+const browser=await chromium.launch({headless:true});
+try{
+ for(const width of [390,1440])for(const lang of ['en','zh','my'])for(const reducedMotion of ['no-preference','reduce']){
+  const page=await browser.newPage({viewport:{width,height:900},reducedMotion});
+  let requests=0;
+  await page.route('**/*',r=>{requests++;return r.abort()});
+  await page.setContent('<html lang="'+lang+'"><head><style>#dataLoadOverlayV384{display:none;background:rgb(0,0,0)}#dataLoadOverlayV384.show{display:flex}'+css+'</style></head><body class="mmh-workspace-active"><div id="transactions" class="active"><div id="txTabAdd" class="active"><form id="txForm"><input value="fixture"><div class="v321-form-status warn">Saving</div></form></div></div><div id="invest"><form id="invForm"></form><form id="mmhWalletFormV172"></form></div><div id="mmhP947AccountGuard" hidden></div><div id="dataLoadOverlayV384"><div class="data-load-card-v384"><div class="mmh-v2-transition-logo"></div><div class="data-load-title-v384">Loading</div><div id="dataLoadSubV384" class="data-load-sub-v384"></div></div></div></body></html>');
+  const results=await page.evaluate(({visual,memory})=>{
+   const out=[];function check(label,value){out.push([label,!!value])}
+   const $=id=>document.getElementById(id);
+   let currentSessionUser={id:'fixture-a'},verified=true;
+   const mmhVaultCanQuietVerifyV1239=()=>verified;
+   const nativeStorage=new Map();
+   const localStorage={getItem:k=>nativeStorage.get(k)||null,setItem:(k,v)=>nativeStorage.set(k,v)};
+   const fixedDirections=['Income','Expense','Transfer'];
+   let readyFlag=true,config='fixture-a',archived=false;
+   const ready=()=>readyFlag,owner=()=>currentSessionUser?.id,configOwner=()=>config;
+   const controller={list:(kind,parent)=>kind==='type'?[{id:'t',ledgerType:'Expense'}]:kind==='transaction'&&parent==='t'?[{id:'r'}]:kind==='category'&&parent==='r'&&!archived?[{id:'c'}]:[],path:()=>({type:'Expense'})};
+   const safe=fn=>fn();
+   const run=new Function('$','mmhVaultCanQuietVerifyV1239','localStorage','fixedDirections','ready','owner','configOwner','controller','safe','check','getOwner','getVerified','setOwner','setConfig','setReady','setArchived',`let currentSessionUser=getOwner();`+visual+memory+`
+    const form=$('txForm'),overlay=$('dataLoadOverlayV384'),guard=$('mmhP947AccountGuard');
+    const ids={type:'t',transaction:'r',category:'c'};
+    rememberEntryPath('fixture-a','Expense',ids);
+    check('restore confirmed path',restoreEntryPath()?.ids.category==='c');
+    check('per direction',restoreEntryPath('Expense')?.direction==='Expense'&&!restoreEntryPath('Income'));
+    setArchived(true);check('archived invalid',!restoreEntryPath());setArchived(false);
+    setReady(false);check('unready invalid',!restoreEntryPath());setReady(true);
+    setConfig('fixture-b');check('wrong config owner',!restoreEntryPath());setConfig('fixture-a');
+    setOwner('fixture-b');check('other owner isolated',!restoreEntryPath());setOwner('fixture-a');
+    let token=mmhEntryStartV2113(form);
+    check('start active form',!!token);
+    check('logo shown',getComputedStyle($('mmhEntrySpinnerV2113')).display==='flex');
+    check('input preserved',form.querySelector('input').value==='fixture');
+    check('second start rejected',!mmhEntryStartV2113(form));
+    setDataLoadingV384(true);
+    check('transparent refresh',getComputedStyle(overlay).backgroundColor==='rgba(0, 0, 0, 0)');
+    check('progress visually hidden',getComputedStyle($('dataLoadSubV384')).clipPath==='inset(50%)');
+    check('reduced motion',getComputedStyle(overlay.querySelector('.mmh-v2-transition-logo')).animationName===(matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'mmhEntrySpinV2113'));
+    guard.hidden=false;check('guard fallback',getComputedStyle(overlay).backgroundColor!=='rgba(0, 0, 0, 0)');guard.hidden=true;
+    $('txTabAdd').classList.remove('active');check('navigation fallback',getComputedStyle(overlay).backgroundColor!=='rgba(0, 0, 0, 0)');$('txTabAdd').classList.add('active');
+    setDataLoadingV384(false);mmhEntryEndV2113(token);check('cleanup',!document.body.dataset.mmhEntrySavingV2113&&getComputedStyle($('mmhEntrySpinnerV2113')).display==='none');
+    document.documentElement.classList.add('mmh-v2-first-paint');check('boot fallback',!mmhEntryStartV2113(form));document.documentElement.classList.remove('mmh-v2-first-paint');
+    token=mmhEntryStartV2113(form);window.dispatchEvent(new Event('mmhvault:config-owner-changed'));check('owner event cleanup',!document.body.dataset.mmhEntrySavingV2113);
+    return true;`);
+   run($,mmhVaultCanQuietVerifyV1239,localStorage,fixedDirections,ready,owner,configOwner,controller,safe,check,()=>currentSessionUser,()=>verified,id=>{currentSessionUser={id}},id=>{config=id},v=>{readyFlag=v},v=>{archived=v});
+   return out;
+  },{visual,memory});
+  for(const [label,ok] of results)assert(ok,width+' '+lang+' '+reducedMotion+' '+label);
+  // No network requests are fulfilled; the logo may attempt to load only its relative local asset.
+  await page.close();
+  console.log('isolated fixture passed',width,lang,reducedMotion,results.length);
+ }
+}finally{await browser.close()}
