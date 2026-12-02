@@ -86,6 +86,9 @@ jobs:
         run: |
           npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts miniflare@4.20260507.1
           node tests/public-market-v2112-runtime.test.mjs
+          node --check tests/public-market-v2112-cloud-once.mjs
+          node --check tests/public-market-v2112-cloud-once-fixture.mjs
+          node tests/public-market-v2112-cloud-once.test.mjs
 
   browser-qa:
     name: Public responsive browser QA (no auth)
