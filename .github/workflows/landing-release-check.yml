@@ -76,6 +76,8 @@ jobs:
           node --check landing-assets/public-market-v2112.mjs
           node --check landing-assets/public-market-v2112-probe.mjs
           node landing-assets/public-market-v2112.test.mjs
+          node --check landing-assets/public-market-v2112-static-fx.mjs
+          node landing-assets/public-market-v2112-static-fx.test.mjs
           node --check landing-assets/public-market-v2112-cache.mjs
           node landing-assets/public-market-v2112-cache.test.mjs
           node --check landing-assets/public-market-v2112-worker.mjs
