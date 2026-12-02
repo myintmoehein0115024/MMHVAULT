@@ -86,6 +86,8 @@ jobs:
           node landing-assets/public-market-v2112-daily-fx.test.mjs
           node --check landing-assets/public-market-v2112-git-store.mjs
           node landing-assets/public-market-v2112-git-store.test.mjs
+          node --check landing-assets/public-market-v2112-git-rest.mjs
+          node landing-assets/public-market-v2112-git-rest.test.mjs
           node --check landing-assets/public-market-v2112-shared-reader.mjs
           node landing-assets/public-market-v2112-shared-reader.test.mjs
           node --check landing-assets/public-market-v2112-cache.mjs
