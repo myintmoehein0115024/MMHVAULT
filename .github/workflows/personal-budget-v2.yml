@@ -23,27 +23,6 @@ jobs:
       - run: node tests/personal-settings-currency-v265.mjs
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.51.1 html2canvas@1.4.1 jspdf@2.5.1
       - run: npx playwright install --with-deps chromium
-      - name: Verify V2.0.113 exact isolated candidate scope
-        if: github.head_ref == 'personal/v2.0.113-entry-polish'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$HEAD_REPO" = 'myintmoehein0115024/MMHVAULT'
-          test "$BASE_SHA" = 'dce63f245bb23b313d208f4986e64d7a362a2581'
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          expected="$(printf '%s\n' '.github/workflows/personal-budget-v2.yml' 'app.html' 'docs/PERSONAL_DEVELOPMENT_HANDOFF.md' 'js/mmhvault-v11-manage-hierarchy-live.mjs' 'tests/personal-v2113-entry-isolated.mjs' | LC_ALL=C sort)"
-          actual="$(git diff --name-only "$BASE_SHA" HEAD | LC_ALL=C sort)"
-          test "$actual" = "$expected"
-          test "$(git rev-parse HEAD:app.html)" = '7868c88ea07acebcd3a9df7528afb5d94db2005f'
-          test "$(git rev-parse HEAD:js/mmhvault-v11-manage-hierarchy-live.mjs)" = 'd34365589e2e3cd6e71909d7acf723a7e6a76945'
-          test "$(git rev-parse HEAD:tests/personal-v2113-entry-isolated.mjs)" = 'aa0b248ba863a5cfef9562e863400bf9cef1eae7'
-          test "$(git rev-parse HEAD:images/mmhvault-v2-auth-mark.webp)" = '140fe9415437ae9560600c6a69cee20d3c30c758'
-      - name: Run V2.0.113 isolated entry browser checks
-        if: github.head_ref == 'personal/v2.0.113-entry-polish'
-        run: node --check tests/personal-v2113-entry-isolated.mjs && node tests/personal-v2113-entry-isolated.mjs
       - run: node tests/personal-budget-v2.mjs
       - run: node tests/personal-planning-nav-v263.mjs
 
@@ -95,3 +74,24 @@ jobs:
       - run: node --check tests/personal-settings-font-browser-v265.mjs && node tests/personal-settings-font-browser-v265.mjs
         env:
           MMH_FONTQA_PYTHON: ${{ runner.temp }}/mmh-fontqa/bin/python
+      - name: Verify V2.0.113 exact isolated candidate scope
+        if: github.head_ref == 'personal/v2.0.113-entry-polish'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$HEAD_REPO" = 'myintmoehein0115024/MMHVAULT'
+          test "$BASE_SHA" = 'dce63f245bb23b313d208f4986e64d7a362a2581'
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          expected="$(printf '%s\n' '.github/workflows/personal-budget-v2.yml' 'app.html' 'docs/PERSONAL_DEVELOPMENT_HANDOFF.md' 'js/mmhvault-v11-manage-hierarchy-live.mjs' 'tests/personal-v2113-entry-isolated.mjs' | LC_ALL=C sort)"
+          actual="$(git diff --name-only "$BASE_SHA" HEAD | LC_ALL=C sort)"
+          test "$actual" = "$expected"
+          test "$(git rev-parse HEAD:app.html)" = '7868c88ea07acebcd3a9df7528afb5d94db2005f'
+          test "$(git rev-parse HEAD:js/mmhvault-v11-manage-hierarchy-live.mjs)" = 'd34365589e2e3cd6e71909d7acf723a7e6a76945'
+          test "$(git rev-parse HEAD:tests/personal-v2113-entry-isolated.mjs)" = 'aa0b248ba863a5cfef9562e863400bf9cef1eae7'
+          test "$(git rev-parse HEAD:images/mmhvault-v2-auth-mark.webp)" = '140fe9415437ae9560600c6a69cee20d3c30c758'
+      - name: Run V2.0.113 isolated entry browser checks
+        if: github.head_ref == 'personal/v2.0.113-entry-polish'
+        run: node --check tests/personal-v2113-entry-isolated.mjs && node tests/personal-v2113-entry-isolated.mjs
