@@ -48,3 +48,16 @@ assert.equal(mergePublicReference(correction.snapshot,live,null,now+3600000).fx.
 assert.equal(mergePublicReference(null,{...live,fx:null},correction.snapshot,now+3600000).fx.quotes.THB,4);
 assert.equal(mergePublicReference(null,null,{...first.snapshot,fx:{...first.snapshot.fx,quotes:{...first.snapshot.fx.quotes,MMK:9999}}},now),null);
 console.log('PASS: shared public reference merge, static-only FX fallback, primary source precedence, stale gold and no private fields');
+
+const resumed=Date.parse('2026-12-08T18:00:00Z');
+const resumedXml=xml.replace(date,'2026-12-08');
+assert.equal(readStaticFx(first.snapshot,resumed),null);
+const recovery=exportStaticFx(resumedXml,resumed,first.snapshot);
+assert.equal(recovery.changed,true);
+assert.equal(recovery.snapshot.fx.date,'2026-12-08');
+assert.equal(recovery.snapshot.gold,null);
+assert.throws(()=>exportStaticFx(resumedXml,resumed,{...first.snapshot,fetchedAt:resumed+1}));
+assert.throws(()=>exportStaticFx(resumedXml,resumed,{...first.snapshot,fx:{...first.snapshot.fx,date:'2026-12-03'}}));
+assert.throws(()=>exportStaticFx(resumedXml,resumed,{...first.snapshot,memberId:'private'}));
+assert.throws(()=>exportStaticFx(xml,resumed,first.snapshot));
+console.log('PASS: static FX recovery after an expired reference, strict prior validation and nonregression');

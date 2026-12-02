@@ -3,9 +3,9 @@ import {FX_CODES,validateSnapshot,viewMarket} from './public-market-v2112.mjs';
 import {STATIC_FX_PATH,readStaticFx,mergePublicReference} from './public-market-v2112-static-fx.mjs';
 const PATH='/v1/public-market-reference',INTERVAL=300000,MAX_BYTES=16384;
 const copy={
- en:{none:'No verified quote available',fx:'ECB daily reference · USD cross-rate',gold:'Gold API · USD/troy oz',weight:'Calculated from international spot',wait:'Loading reference data'},
- zh:{none:'暂无有效参考报价',fx:'ECB 每日参考汇率 · USD 换算',gold:'Gold API · 美元/金衡盎司',weight:'按国际现货价格换算',wait:'正在读取参考行情'},
- my:{none:'အတည်ပြု ရည်ညွှန်းဈေး မရရှိသေးပါ',fx:'ECB နေ့စဉ် ရည်ညွှန်းနှုန်း · USD ပြောင်းလဲနှုန်း',gold:'Gold API · USD/troy oz',weight:'နိုင်ငံတကာ လက်ငင်းဈေးမှ တွက်ချက်ထားသည်',wait:'ရည်ညွှန်းဈေးနှုန်း ရယူနေသည်'}
+ en:{none:'No verified quote available',fx:'ECB daily reference · calculated USD rate · information only',gold:'Gold API · USD/troy oz',weight:'Calculated from international spot',wait:'Loading reference data'},
+ zh:{none:'暂无有效参考报价',fx:'ECB 每日参考汇率 · USD 换算 · 仅供参考',gold:'Gold API · 美元/金衡盎司',weight:'按国际现货价格换算',wait:'正在读取参考行情'},
+ my:{none:'အတည်ပြု ရည်ညွှန်းဈေး မရရှိသေးပါ',fx:'ECB နေ့စဉ် ရည်ညွှန်းနှုန်း · USD တွက်ချက်နှုန်း · ကိုးကားရန်သာ',gold:'Gold API · USD/troy oz',weight:'နိုင်ငံတကာ လက်ငင်းဈေးမှ တွက်ချက်ထားသည်',wait:'ရည်ညွှန်းဈေးနှုန်း ရယူနေသည်'}
 };
 let snapshot=null,lastAttempt=-Infinity,inFlight=false,loading=false;
 const root=document.documentElement;

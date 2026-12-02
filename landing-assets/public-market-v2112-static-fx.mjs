@@ -11,7 +11,9 @@ export function readStaticFx(raw,now){
 }
 export function exportStaticFx(xml,now,previous=null){
  if(!Number.isSafeInteger(now)||now<=0)throw Error('invalid clock');
- const old=previous===null?null:readStaticFx(previous,now);
+ // Validate the prior file at its original timestamp so an expired but authentic file
+ // can be replaced after a holiday/outage, without accepting future or malformed state.
+ const old=previous===null?null:(Number.isSafeInteger(previous?.fetchedAt)&&previous.fetchedAt<=now?readStaticFx(previous,previous.fetchedAt):null);
  if(previous!==null&&!old)throw Error('invalid previous snapshot; explicit review required');
  const fx=normalizeEcb(xml,now);
  if(!fx)throw Error('invalid or expired ECB reference');
