@@ -12136,7 +12136,7 @@ html.mmh-desktop-compact-v11110 body.mmh-workspace-active #moreNavMenu.more-nav-
     const amount=Number(get('invAmount').value),price=Number(get('invBuy').value);
     if(!(amount>0&&price>0)){await window.mmhEditDeleteUI.message('Cannot save investment','Enter an amount and a purchase-day price greater than zero.');return;}
     const u=(await db.auth.getUser()).data.user;if(!u){await window.mmhEditDeleteUI.message('Cannot save investment','Please sign in first.');return;}
-    saving=true;
+    saving=true;const entryVisual=mmhEntryStartV2113(get('invForm'));
     try{
       const row={user_id:u.id,type_id:type.id,asset_id:asset.id,type_name:type.name,asset_name:asset.name,
         inv_date:get('invDate').value,source_account:get('invSource').value,amount,fee:Number(get('invFee').value)||0,
@@ -12158,7 +12158,7 @@ html.mmh-desktop-compact-v11110 body.mmh-workspace-active #moreNavMenu.more-nav-
       if(receiptError)await window.mmhEditDeleteUI.message('Investment saved; receipt failed',receiptError.message||String(receiptError));
       else window.mmhEditDeleteUI.toast('Custom investment saved.');
     }catch(err){await window.mmhEditDeleteUI.message('Investment was not saved',err.message||String(err));}
-    finally{saving=false;}
+    finally{mmhEntryEndV2113(entryVisual);saving=false;}
   }
   function init(){
     const form=get('invForm');if(!form)return;
@@ -14775,15 +14775,56 @@ if(toOff){$("toAccount").value="";$("toAmount").value="";}
 let loadAllPromiseV384=null;
 let loadAllPromiseOwnerV1239='',loadAllPromiseEpochV1239=-1;
 let lastLoadErrorV384="";
+// Personal V2.0.113: presentation only, never suppress first-paint or owner guard.
+let mmhEntryVisualV2113=null;
+function mmhEntryVisualAllowedV2113(token){
+  try{return !!token&&token.owner===currentSessionUser?.id&&
+    token.epoch===(Number(window.__mmhSessionEpochV1239)||0)&&
+    !document.documentElement.classList.contains('mmh-v2-first-paint')&&
+    mmhVaultCanQuietVerifyV1239(token.owner)&&
+    document.body.classList.contains('mmh-workspace-active')&&
+    token.form.isConnected&&!!token.form.getClientRects().length;}catch(_){return false;}
+}
+function mmhEntryStartV2113(form){
+  let token=null;
+  try{
+    if(!form||!['txForm','invForm','mmhWalletFormV172'].includes(form.id))return null;
+    token={owner:currentSessionUser?.id,epoch:Number(window.__mmhSessionEpochV1239)||0,form};
+    if(!mmhEntryVisualAllowedV2113(token)||mmhEntryVisualV2113||
+      $('dataLoadOverlayV384')?.classList.contains('show'))return null;
+    mmhEntryVisualV2113=token;
+    document.body.dataset.mmhEntrySavingV2113=form.id;
+    form.setAttribute('data-mmh-entry-saving-v2113','');
+    let mark=$('mmhEntrySpinnerV2113');
+    if(!mark){
+      mark=document.createElement('div');mark.id='mmhEntrySpinnerV2113';
+      mark.setAttribute('role','status');
+      const image=document.createElement('img');image.src='images/mmhvault-v2-auth-mark.webp';
+      image.alt='';image.width=48;image.height=48;mark.append(image);document.body.append(mark);
+    }
+    const lang=document.documentElement.lang.toLowerCase();
+    mark.setAttribute('aria-label',lang.startsWith('zh')?'正在保存':lang.startsWith('my')?'သိမ်းဆည်းနေပါသည်':'Saving');
+    return token;
+  }catch(_){mmhEntryEndV2113(token);return null}
+}
+function mmhEntryEndV2113(token){
+  if(!token||mmhEntryVisualV2113!==token)return;
+  mmhEntryVisualV2113=null;
+  token.form.removeAttribute('data-mmh-entry-saving-v2113');
+  delete document.body.dataset.mmhEntrySavingV2113;
+  $('dataLoadOverlayV384')?.classList.remove('mmh-entry-logo-v2113');
+}
+window.addEventListener('mmhvault:config-owner-changed',()=>mmhEntryEndV2113(mmhEntryVisualV2113));
 function setDataLoadingV384(show,sub="Syncing your private cloud records."){
+  const entry=!!show&&mmhEntryVisualAllowedV2113(mmhEntryVisualV2113);
   // P9.60: Loading may begin while the More menu is still expanded from a previous view.
   // Close transient menus before showing a single, uncluttered loading surface.
-  if(show){try{window.mmhP960CloseTransient?.()}catch(_e){}}
+  if(show&&!entry){try{window.mmhP960CloseTransient?.()}catch(_e){}}
   document.documentElement.classList.toggle('mmh-p960-quiet-loading',!!show && !/^Refreshing /i.test(sub));
   const el=$("dataLoadOverlayV384"),txt=$("dataLoadSubV384");
   if(txt)txt.textContent=sub;
   if(show){window.mmhV2LoadStage?.(10,/^Refreshing /i.test(sub)?"refreshing":"loading");}
-  if(el){el.classList.toggle("show",!!show);el.setAttribute("aria-hidden",show?"false":"true");}
+  if(el){el.classList.toggle("mmh-entry-logo-v2113",entry);el.classList.toggle("show",!!show);el.setAttribute("aria-hidden",show?"false":"true");}
   if(!show)document.documentElement.classList.remove("mmh-v2-first-paint");
 }
 function setDataErrorV384(message=""){lastLoadErrorV384=message||"";const box=$("dataErrorBannerV384"),msg=$("dataErrorMsgV384");if(msg)msg.textContent=message||"";if(box)box.classList.toggle("show",!!message);}
@@ -18321,10 +18362,10 @@ function bind(){
         if(type==='Expense'&&!validPositive(fa)){setStatus(this,'Expense amount must be greater than 0.','err');return;}
         if(type==='Transfer'&&(!validPositive(fa)||!validPositive(ta))){setStatus(this,'Transfer amounts must be greater than 0.','err');return;}
         const submit=this.querySelector('button[type="submit"]'); const key=fp([type,date,cat,from,to,fa,ta,$$('txNote')?.value||'']);
-        txBusy=true;busy(submit,true);setStatus(this,'Saving transaction…','warn');
+        txBusy=true;busy(submit,true);const entryVisual=mmhEntryStartV2113(this);setStatus(this,'Saving transaction…','warn');
         try{ await guardedCall(()=>old.call(this,e)); setStatus(this,'Transaction saved successfully.','ok'); }
         catch(err){console.error('V321 transaction save failed',err);setStatus(this,err?.message||'Unable to save transaction.','err');}
-        finally{txBusy=false;busy(submit,false);}
+        finally{mmhEntryEndV2113(entryVisual);txBusy=false;busy(submit,false);}
       };
       txForm.dataset.v321='bound';
     }
@@ -18340,10 +18381,10 @@ function bind(){
         if(!validPositive(amount)||!validPositive(buy)){setStatus(this,'Investment amount and purchase price must be greater than 0.','err');return;}
         if(asset==='Crypto'&&!symbol){setStatus(this,'Please choose a crypto asset.','err');return;}
         const submit=this.querySelector('button[type="submit"]');
-        invBusy=true;busy(submit,true);setStatus(this,'Saving investment…','warn');
+        invBusy=true;busy(submit,true);const entryVisual=mmhEntryStartV2113(this);setStatus(this,'Saving investment…','warn');
         try{ await guardedCall(()=>old.call(this,e)); setStatus(this,'Investment saved successfully.','ok'); }
         catch(err){console.error('V321 investment save failed',err);setStatus(this,err?.message||'Unable to save investment.','err');}
-        finally{invBusy=false;busy(submit,false);}
+        finally{mmhEntryEndV2113(entryVisual);invBusy=false;busy(submit,false);}
       };
     }
     const rateButton=document.querySelector('button[onclick="saveRates()"]');
@@ -19314,7 +19355,7 @@ window.mmHVaultOpenManagedReceiptV3309 = async function(id,kind){
     symbol?.addEventListener('input',()=>{refreshTradeFormV336();updateInvestFields();});
     window.mmHVaultRefreshTradeFormV336=refreshTradeFormV336;
     // Replace the original form submit with a no-schema-change buy/sell ledger writer.
-    form.onsubmit=async function(e){
+    const saveTradeV336=async function(e){
       e.preventDefault();
       const u=(await db.auth.getUser()).data.user;if(!u)return;
       const tradeSide=(side?.value==='SELL'?'SELL':'BUY'), tradeAsset=asset.value, s=sym(symbol.value);
@@ -19370,6 +19411,10 @@ window.mmHVaultOpenManagedReceiptV3309 = async function(id,kind){
       clearInvestForm(); if($('invSideV336'))$('invSideV336').value='BUY'; refreshTradeFormV336();
       await loadAll();
       return;
+    };
+    form.onsubmit=async function(e){
+      const entryVisual=mmhEntryStartV2113(form);
+      try{return await saveTradeV336.call(this,e);}finally{mmhEntryEndV2113(entryVisual);}
     };
     refreshTradeFormV336();
   }
@@ -35628,7 +35673,7 @@ body.light #settings .cs-panel-v1518{background:linear-gradient(160deg,#fff,#f3f
  function bindComboFields(){host()?.querySelectorAll('.mmh-wallet-combo-v181 input').forEach(input=>{input.closest('.mmh-wallet-combo-v181').addEventListener('pointerdown',ev=>{if(ev.target.closest('button'))return;openCombo(input)});input.addEventListener('pointerdown',()=>openCombo(input));input.addEventListener('focus',()=>openCombo(input));input.addEventListener('input',()=>{const menu=input.closest('.mmh-wallet-combo-v181')?.querySelector('.mmh-wallet-combo-menu-v181');if(menu)renderComboMenu(input,menu,true)});input.addEventListener('keydown',ev=>{if(ev.key==='ArrowDown'){ev.preventDefault();openCombo(input);input.closest('.mmh-wallet-combo-v181').querySelector('button')?.focus()}else if(ev.key==='Escape')closeComboMenus()})});if(!window.__mmhWalletComboOutsideV186){window.__mmhWalletComboOutsideV186=true;document.addEventListener('pointerdown',ev=>{if(!ev.target.closest?.('.mmh-wallet-combo-v181'))closeComboMenus()})}}
  function bind(){bindComboFields();const form=$('mmhWalletFormV172');if(!form)return;$('mmhWalletRecordCloseV184')?.addEventListener('click',()=>window.mmhOpenInvestPortfolioWalletV193?.());$('mmhWalletPortfolioAddV193')?.addEventListener('click',()=>window.mmhOpenInvestWalletAddV193?.());form.addEventListener('submit',save);for(const id of ['mmhWalletTypeV172','mmhWalletAssetV172','mmhWalletFeeAssetV174','mmhWalletQtyV172','mmhWalletFeeV172','mmhWalletPriceV172','mmhWalletFromV172','mmhWalletToV172','mmhWalletNetworkV172'])$(id)?.addEventListener('input',preview);$('mmhWalletTypeV172')?.addEventListener('change',preview);$('mmhWalletAssetV172')?.addEventListener('change',()=>{const s=$('mmhWalletAssetV172').value;if(!$('mmhWalletFeeAssetV174')?.value)$('mmhWalletFeeAssetV174').value=s;const p=livePrice($('mmhWalletFeeAssetV174')?.value||s);if(p>0)$('mmhWalletPriceV172').value=String(p);if(s==='TRX'&&!$('mmhWalletNetworkV172').value)$('mmhWalletNetworkV172').value='TRON';preview()});$('mmhWalletFeeAssetV174')?.addEventListener('change',()=>{const s=$('mmhWalletFeeAssetV174').value,p=livePrice(s);if(p>0)$('mmhWalletPriceV172').value=String(p);preview()});const fs=$('mmhWalletFeeAssetV174')?.value||$('mmhWalletAssetV172')?.value,p=livePrice(fs);if(p>0)$('mmhWalletPriceV172').value=String(p)}
  function preview(){const type=$('mmhWalletTypeV172')?.value||'transfer',sym=$('mmhWalletAssetV172')?.value||'TRX',feeSym=$('mmhWalletFeeAssetV174')?.value||sym,qty=N($('mmhWalletQtyV172')?.value),fee=N($('mmhWalletFeeV172')?.value),price=N($('mmhWalletPriceV172')?.value),held=currentHolding(sym),feeHeld=currentHolding(feeSym);document.querySelector('[data-wallet-to-v172]')?.toggleAttribute('hidden',type==='gas');document.querySelector('[data-wallet-qty-v172]')?.toggleAttribute('hidden',type==='gas');const box=$('mmhWalletPreviewV172');if(!box)return;const afterFee=Math.max(0,feeHeld-fee),feeUSD=fee*price;box.innerHTML=type==='transfer'?`${T('Transfer','转账')} <b>${qty||0} ${E(sym)}</b> · ${T('total holding unchanged','总持仓不变')}${fee>0?` · ${T('network fee','链上手续费')} <b>${fee} ${E(feeSym)}</b> · ${T('fee-asset after','手续费币剩余')} <b>${afterFee.toFixed(8)} ${E(feeSym)}</b>${price>0?` · ≈ $${feeUSD.toFixed(2)}`:''}`:''}`:`${T('Network fee','链上手续费')} <b>${fee||0} ${E(feeSym)}</b> · ${T('holding','持仓')} <b>${feeHeld.toFixed(8)} → ${afterFee.toFixed(8)} ${E(feeSym)}</b>${price>0?` · ≈ $${feeUSD.toFixed(2)}`:''}`}
- async function save(e){e.preventDefault();const btn=$('mmhWalletSaveV172');if(btn)btn.disabled=true;try{const u=(await db.auth.getUser()).data.user;if(!u)throw Error(T('Please sign in again.','请重新登录。'));const type=$('mmhWalletTypeV172').value,sym=$('mmhWalletAssetV172').value.trim().toUpperCase(),feeSym=($('mmhWalletFeeAssetV174')?.value||sym).trim().toUpperCase(),fee=N($('mmhWalletFeeV172').value),qty=type==='transfer'?N($('mmhWalletQtyV172').value):0,price=N($('mmhWalletPriceV172').value)||livePrice(feeSym),from=$('mmhWalletFromV172').value.trim(),to=type==='transfer'?$('mmhWalletToV172').value.trim():'';if(type==='transfer'&&!(qty>0))throw Error(T('Enter the transfer quantity.','请输入转账数量。'));if(type==='gas'&&!(fee>0))throw Error(T('Enter the Gas fee quantity.','请输入 Gas Fee 数量。'));if(type==='transfer'&&(!from||!to))throw Error(T('From wallet and To wallet are required.','转出钱包和转入钱包都需要填写。'));const r=await db.rpc('mmh_record_crypto_wallet_movement_v3',{p_movement_date:$('mmhWalletDateV172').value,p_movement_type:type,p_asset_symbol:sym,p_network:$('mmhWalletNetworkV172').value.trim(),p_from_wallet:from,p_to_wallet:to,p_quantity:qty,p_fee_asset_symbol:feeSym,p_fee_quantity:fee,p_fee_unit_price_usd:price,p_tx_hash:$('mmhWalletHashV172').value.trim(),p_note:$('mmhWalletNoteV172').value.trim()});if(r.error)throw r.error;window.mmhEditDeleteUI?.toast?.(T('Wallet activity saved.','钱包活动已保存。'));if($('mmhWalletQtyV172'))$('mmhWalletQtyV172').value='';if($('mmhWalletFeeV172'))$('mmhWalletFeeV172').value='';if($('mmhWalletHashV172'))$('mmhWalletHashV172').value='';if($('mmhWalletNoteV172'))$('mmhWalletNoteV172').value='';try{await loadAll({force:true})}catch(_e){}await load();window.mmhRenderWalletBreakdownV174?.();preview();window.mmhOpenInvestPortfolioWalletV193?.()}catch(err){await window.mmhEditDeleteUI?.message?.(T('Could not save wallet activity','无法保存钱包记录'),err?.message||String(err))}finally{if(btn)btn.disabled=false}}
+ async function save(e){e.preventDefault();const btn=$('mmhWalletSaveV172');if(btn)btn.disabled=true;const entryVisual=mmhEntryStartV2113($('mmhWalletFormV172'));try{const u=(await db.auth.getUser()).data.user;if(!u)throw Error(T('Please sign in again.','请重新登录。'));const type=$('mmhWalletTypeV172').value,sym=$('mmhWalletAssetV172').value.trim().toUpperCase(),feeSym=($('mmhWalletFeeAssetV174')?.value||sym).trim().toUpperCase(),fee=N($('mmhWalletFeeV172').value),qty=type==='transfer'?N($('mmhWalletQtyV172').value):0,price=N($('mmhWalletPriceV172').value)||livePrice(feeSym),from=$('mmhWalletFromV172').value.trim(),to=type==='transfer'?$('mmhWalletToV172').value.trim():'';if(type==='transfer'&&!(qty>0))throw Error(T('Enter the transfer quantity.','请输入转账数量。'));if(type==='gas'&&!(fee>0))throw Error(T('Enter the Gas fee quantity.','请输入 Gas Fee 数量。'));if(type==='transfer'&&(!from||!to))throw Error(T('From wallet and To wallet are required.','转出钱包和转入钱包都需要填写。'));const r=await db.rpc('mmh_record_crypto_wallet_movement_v3',{p_movement_date:$('mmhWalletDateV172').value,p_movement_type:type,p_asset_symbol:sym,p_network:$('mmhWalletNetworkV172').value.trim(),p_from_wallet:from,p_to_wallet:to,p_quantity:qty,p_fee_asset_symbol:feeSym,p_fee_quantity:fee,p_fee_unit_price_usd:price,p_tx_hash:$('mmhWalletHashV172').value.trim(),p_note:$('mmhWalletNoteV172').value.trim()});if(r.error)throw r.error;window.mmhEditDeleteUI?.toast?.(T('Wallet activity saved.','钱包活动已保存。'));if($('mmhWalletQtyV172'))$('mmhWalletQtyV172').value='';if($('mmhWalletFeeV172'))$('mmhWalletFeeV172').value='';if($('mmhWalletHashV172'))$('mmhWalletHashV172').value='';if($('mmhWalletNoteV172'))$('mmhWalletNoteV172').value='';try{await loadAll({force:true})}catch(_e){}await load();window.mmhRenderWalletBreakdownV174?.();preview();window.mmhOpenInvestPortfolioWalletV193?.()}catch(err){await window.mmhEditDeleteUI?.message?.(T('Could not save wallet activity','无法保存钱包记录'),err?.message||String(err))}finally{mmhEntryEndV2113(entryVisual);if(btn)btn.disabled=false}}
  async function load(){const el=$('mmhWalletHistoryV172');if(!el)return;if(window.mmhWalletDataOwnerV191&&window.mmhWalletDataOwnerV191===currentSessionUser?.id){rows=window.mmhWalletMovementsV174||[];renderHistory();window.mmhRenderWalletBreakdownV174?.();return}try{const u=(await db.auth.getUser()).data.user;if(!u){el.innerHTML=`<div class="mmh-wallet-empty-v172">${T('Please sign in.','请先登录。')}</div>`;return}const r={data:await mmhPersonalReadWalletV191(u.id)};if(currentSessionUser?.id!==u.id)return;rows=r.data||[];window.mmhWalletMovementsV174=rows;window.mmhWalletDataOwnerV191=u.id;renderHistory();window.mmhRenderWalletBreakdownV174?.();window.mmhRenderInvestHistoryV1?.()}catch(err){el.innerHTML=`<div class="mmh-wallet-empty-v172">${E(err?.message||T('Unable to load wallet history.','无法加载钱包记录。'))}</div>`}}
  async function deleteWalletMovementDirectV175(id){const r=await db.rpc('mmh_delete_crypto_wallet_movement_v4',{p_id:id});if(r.error)throw r.error;return {alreadyGone:false}}
  async function removeMovement(id,expectedOwner=currentSessionUser?.id){const uid=currentSessionUser?.id;if(!id||!uid||uid!==expectedOwner||window.mmhWalletDataOwnerV191!==uid)return;const row=(window.mmhWalletMovementsV174||[]).find(x=>x?.user_id===uid&&String(x.id)===String(id));if(!row)return;if(!await window.mmhEditDeleteUI?.confirm?.(T('Delete wallet activity','删除钱包记录'),`${row.from_wallet||'Wallet'} → ${row.to_wallet||'Wallet'}`,T('The linked network-fee holding adjustment will also be reversed.','对应的链上手续费持仓扣减也会一起恢复。')))return;if(currentSessionUser?.id!==uid||window.mmhWalletDataOwnerV191!==uid)return;try{const auth=(await db.auth.getUser()).data.user;if(auth?.id!==uid||currentSessionUser?.id!==uid||window.mmhWalletDataOwnerV191!==uid)return;const result=await deleteWalletMovementDirectV175(id);try{await loadAll({force:true})}catch(_e){}await load();window.mmhRenderWalletBreakdownV174?.();window.mmhRenderInvestHistoryV1?.();window.mmhEditDeleteUI?.toast?.(result.alreadyGone?T('Wallet activity was already removed.','钱包记录已不存在，列表已刷新。'):T('Wallet activity deleted.','钱包记录已删除。'))}catch(err){await window.mmhEditDeleteUI?.message?.(T('Delete failed','删除失败'),err?.message||String(err));return}}
@@ -37454,7 +37499,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.4"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.5-v2113"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -37564,6 +37609,19 @@ html body #mmhvaultAppBootGuardV3282>div>div{color:inherit!important}
 @media(prefers-reduced-motion:reduce){html body #dataLoadOverlayV384#dataLoadOverlayV384 .data-load-spinner-v384{animation:none!important}}
 </style>
 
+<style id="mmh-personal-entry-loading-v2113">
+/* Only existing owner-verified add forms; initial login and account mask stay unchanged. */
+#mmhEntrySpinnerV2113{display:none;position:fixed;inset:0;z-index:9997;align-items:center;justify-content:center;pointer-events:none}
+@keyframes mmhEntrySpinV2113{to{transform:rotate(360deg)}}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))):not(:has(#dataLoadOverlayV384.show)) #mmhEntrySpinnerV2113{display:flex}
+#mmhEntrySpinnerV2113 img{display:block;width:48px;height:48px;object-fit:contain;animation:mmhEntrySpinV2113 1.2s linear infinite}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .data-load-card-v384{min-width:0!important;width:auto!important;padding:0!important}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .mmh-v2-transition-logo{margin:0!important;animation:mmhEntrySpinV2113 1.2s linear infinite!important}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show :is(.mmh-data-progress-row-v2,.data-load-title-v384,.data-load-sub-v384){position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #txForm[data-mmh-entry-saving-v2113] .v321-form-status.warn,html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #invForm[data-mmh-entry-saving-v2113] .v321-form-status.warn{visibility:hidden}
+@media(prefers-reduced-motion:reduce){#mmhEntrySpinnerV2113 img,html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .mmh-v2-transition-logo{animation:none!important}}
+</style>
 <style id="mmh-v2-workspace-overview-visual">
 /* V2 visual-only layer. Existing navigation targets, auth, financial rendering,
    market polling, transaction ticker and Exchange remain authoritative. */
