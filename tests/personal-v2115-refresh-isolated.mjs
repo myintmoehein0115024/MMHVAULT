@@ -98,7 +98,7 @@ try{
    const host=document.createElement('div');document.body.append(host);
    const ring=matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'mmhEntrySpinV2113';
    const out=[];
-   for(const [parent,cls] of [['receiptViewerModalV3297','receipt-viewer-loading-v3297'],['mmhNotifyPopoverV560','np-empty'],['goalListV113','goal-empty-v113'],['recurringListV114','recurring-empty-v114']]){
+   for(const [parent,cls] of [['receiptViewerModalV3297','receipt-viewer-loading-v3297'],['mmhNotifyPopoverV560','np-empty'],['goalListV113','goal-empty-v113'],['recurringListV114','recurring-empty-v114'],['overviewGoalsFixture','pf-planning-empty-v117'],['overviewRecurringFixture','pf-planning-empty-v117'],['reportAnnualBudgetBodyV201','report-budget-fixture']]){
     const outer=document.createElement('div');outer.id=parent;host.append(outer);
     const el=document.createElement('div');el.className=cls+' mmh-local-loading-v2115';el.setAttribute('role','status');el.textContent='Loading fixture';outer.append(el);
     const mark=getComputedStyle(el,'::before'),circle=getComputedStyle(el,'::after');
