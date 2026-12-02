@@ -32420,8 +32420,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       group.append(leaves);groups.append(group);if(id==='account')group.addEventListener('toggle',()=>{if(group.open&&menu?.classList.contains('open'))syncAdmin()});if(viewForPage(currentPage())===id)group.open=true;
     }
     moreGroup.append(groups);scroll.append(moreGroup);
-    if(/iPhone|iPod/i.test(navigator.userAgent)&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)){
-      const check=document.createElement('button');check.type='button';check.className='mmh-more-item-v153';check.id='mmhIOSLayoutDiagnosticV2117';check.textContent=t('iOS layout check','iOS 布局检查','iOS မျက်နှာပြင် စစ်ဆေးရန်');check.onclick=()=>{close();window.dispatchEvent(new Event('mmh:ios-layout-diagnostic'));};scroll.append(check);
+    {
+      const check=document.createElement('button');check.type='button';check.className='mmh-more-item-v153';check.id='mmhIOSLayoutDiagnosticV2117';check.textContent=t('iOS layout check · 118','iOS 布局检查 · 118','iOS မျက်နှာပြင် စစ်ဆေးရန် · 118');check.onclick=()=>{close();window.dispatchEvent(new Event('mmh:ios-layout-diagnostic'));};scroll.append(check);
     }
     const profile=document.createElement('div');profile.className='wv-mobile-drawer-profile';const avatar=document.createElement('span');avatar.textContent=($('headerDisplayName')?.textContent||'M').trim().charAt(0)||'M';const copy=document.createElement('div');const name=document.createElement('b');name.textContent=($('headerDisplayName')?.textContent||'').trim()||t('Member workspace','会员工作区','အဖွဲ့ဝင် လုပ်ငန်းခွင်');const hint=document.createElement('small');hint.textContent=t('Member workspace','会员工作区','အဖွဲ့ဝင် လုပ်ငန်းခွင်');copy.append(name,hint);profile.append(avatar,copy);
     panel.append(head,scroll,profile);syncMobileDrawerProfile(panel);return panel;
@@ -40311,10 +40311,8 @@ reset();
 </script>
 <script id="mmhIOSLayoutCheckV2">
 (()=>{'use strict';
-if(!/iPhone|iPod/i.test(navigator.userAgent))return;
 const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 let enabled=new URLSearchParams(location.search).get('ios-layout-check')==='1';
-if(!enabled&&!standalone())return;
 let taps=0,lastTap=0;
 const panel=document.createElement('pre');
 panel.id='mmhIOSLayoutCheckPanelV2';panel.setAttribute('aria-hidden','true');
@@ -40332,14 +40330,16 @@ const nav=document.getElementById('bottomNav'),main=document.querySelector('main
 const buttons=[...(nav?.querySelectorAll(':scope > button')||[])].filter(e=>e.getClientRects().length);
 const hits=buttons.map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return hit&&e.contains(hit)?'Y':'N'}).join('');
 panel.textContent=[
-'MMH iOS layout check 117 (local only)',
+'MMH iOS layout check 118 (local only)',
 'PWA layout '+(root.getAttribute('data-mmh-ios-layout-v2116')||'native'),
-'mode '+(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches?'standalone':'browser'),
+'mode '+(standalone()?'standalone':'browser')+' native '+String(navigator.standalone)+' media '+String(matchMedia('(display-mode: standalone)').matches)+' iOS UA '+String(/iPhone|iPod/i.test(navigator.userAgent)),
 'screen '+n(screen.width)+' x '+n(screen.height)+' DPR '+n(devicePixelRatio),
 'inner '+n(innerHeight)+' root '+n(root.clientHeight)+' large '+getComputedStyle(probe).height,
 'login height '+(root.getAttribute('data-mmh-ios-auth-height-v2117')||'not captured')+' small '+getComputedStyle(smallProbe).height,
 'visual '+n(v?.height)+' offset '+n(v?.offsetTop)+' scale '+n(v?.scale),
 'safe '+getComputedStyle(probe).paddingBottom+' body '+rect(body),
+'root rect '+rect(root)+' body css '+getComputedStyle(body).height+' min '+getComputedStyle(body).minHeight+' bottom '+getComputedStyle(body).paddingBottom,
+'drawer '+rect(document.querySelector('#moreNavMenu'))+' nav gap to screen '+n(nav?screen.height-nav.getBoundingClientRect().bottom:NaN),
 'header '+rect(head)+' main '+rect(main),
 'nav '+rect(nav)+' '+(cs?.position||'')+' pad '+(cs?.paddingBottom||''),
 'nav top/bottom '+(cs?.top||'')+'/'+(cs?.bottom||'')+' box '+(cs?.boxSizing||''),
@@ -40359,7 +40359,7 @@ document.addEventListener('click',e=>{
  const now=performance.now();taps=now-lastTap<1800?taps+1:1;lastTap=now;
  if(taps===5){taps=0;enabled=!enabled;schedule();}
 },true);
-window.addEventListener('mmh:ios-layout-diagnostic',()=>{if(!standalone()||!document.body.classList.contains('mmh-workspace-active')||document.body.classList.contains('auth-page-active'))return;enabled=!enabled;schedule();});
+window.addEventListener('mmh:ios-layout-diagnostic',()=>{if(!document.body.classList.contains('mmh-workspace-active')||document.body.classList.contains('auth-page-active'))return;enabled=!enabled;schedule();});
 window.addEventListener('resize',schedule,{passive:true});
 window.visualViewport?.addEventListener('resize',schedule,{passive:true});
 window.visualViewport?.addEventListener('scroll',schedule,{passive:true});
