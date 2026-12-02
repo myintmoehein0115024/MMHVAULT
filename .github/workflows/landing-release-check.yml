@@ -91,6 +91,8 @@ jobs:
           node tests/public-market-v2112-cloud-once.test.mjs
           node --check tests/public-market-v2112-cron-once.mjs
           node --check tests/public-market-v2112-cron-once-fixture.mjs
+          node --check tests/public-market-v2112-trigger-probe.mjs
+          node --check tests/public-market-v2112-trigger-probe-fixture.mjs
           node tests/public-market-v2112-cron-once.test.mjs
 
   browser-qa:

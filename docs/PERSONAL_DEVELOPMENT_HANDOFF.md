@@ -1,4 +1,8 @@
 # MMHVAULT Personal handoff — 2026-11-28
+
+## Latest checkpoint — 2026-12-03 / Landing V2.0.112 provider-free cloud probe candidate
+
+- Owner browser commit 2d0a97baa0d30ec5401666fb51a4a71b78e20c61 CI 46959749299 3/3 passed; workerd SQLite, scheduled and replay tests passed; real source probe skipped. Existing isolated Cloudflare deployment disabled, no schedules/public access (read-only verified). New standalone TEST ONLY provider-free probe, no source adapters/imports/global fetch, only internal DO dispatch, distinct object and receipt, exact 5-minute gate, all real-refresh flags disabled, persistent one-shot claim and fixed log labels. Local-only fixture permits receipt inspection; not deployable. 18 mocked gate/dispatch/storage assertions passed. Existing workerd tests preserved and extended, two added test paths pinned, updated test pin and workflow syntax checks; 22 exact paths. New candidate CI required; no cloud changes, external requests, fees or release. Cloud deployment needs separate approval and current free quota confirmation; existing isolated worker only, restore disabled version and remove schedule. Original missing receipt cause unresolved.
 <!-- Owner CI trigger: Landing V2.0.112 -->
 ## Latest checkpoint — 2026-12-03 / Landing V2.0.112 CI trigger recovery
 
