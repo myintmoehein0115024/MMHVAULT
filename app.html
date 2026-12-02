@@ -14778,17 +14778,18 @@ let lastLoadErrorV384="";
 // Personal V2.0.113: presentation only, never suppress first-paint or owner guard.
 let mmhEntryVisualV2113=null;
 function mmhEntryVisualAllowedV2113(token){
-  return !!token&&token.owner===currentSessionUser?.id&&
+  try{return !!token&&token.owner===currentSessionUser?.id&&
     token.epoch===(Number(window.__mmhSessionEpochV1239)||0)&&
     !document.documentElement.classList.contains('mmh-v2-first-paint')&&
     mmhVaultCanQuietVerifyV1239(token.owner)&&
     document.body.classList.contains('mmh-workspace-active')&&
-    token.form.isConnected&&!!token.form.getClientRects().length;
+    token.form.isConnected&&!!token.form.getClientRects().length;}catch(_){return false;}
 }
 function mmhEntryStartV2113(form){
+  let token=null;
   try{
     if(!form||!['txForm','invForm','mmhWalletFormV172'].includes(form.id))return null;
-    const token={owner:currentSessionUser?.id,epoch:Number(window.__mmhSessionEpochV1239)||0,form};
+    token={owner:currentSessionUser?.id,epoch:Number(window.__mmhSessionEpochV1239)||0,form};
     if(!mmhEntryVisualAllowedV2113(token)||mmhEntryVisualV2113||
       $('dataLoadOverlayV384')?.classList.contains('show'))return null;
     mmhEntryVisualV2113=token;
@@ -14804,7 +14805,7 @@ function mmhEntryStartV2113(form){
     const lang=document.documentElement.lang.toLowerCase();
     mark.setAttribute('aria-label',lang.startsWith('zh')?'正在保存':lang.startsWith('my')?'သိမ်းဆည်းနေပါသည်':'Saving');
     return token;
-  }catch(_){return null}
+  }catch(_){mmhEntryEndV2113(token);return null}
 }
 function mmhEntryEndV2113(token){
   if(!token||mmhEntryVisualV2113!==token)return;
@@ -37612,14 +37613,14 @@ html body #mmhvaultAppBootGuardV3282>div>div{color:inherit!important}
 /* Only existing owner-verified add forms; initial login and account mask stay unchanged. */
 #mmhEntrySpinnerV2113{display:none;position:fixed;inset:0;z-index:9997;align-items:center;justify-content:center;pointer-events:none}
 @keyframes mmhEntrySpinV2113{to{transform:rotate(360deg)}}
-html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active)):not(:has(#mmhP947AccountGuard:not([hidden]))):not(:has(#dataLoadOverlayV384.show)) #mmhEntrySpinnerV2113{display:flex}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))):not(:has(#dataLoadOverlayV384.show)) #mmhEntrySpinnerV2113{display:flex}
 #mmhEntrySpinnerV2113 img{display:block;width:48px;height:48px;object-fit:contain;animation:mmhEntrySpinV2113 1.2s linear infinite}
-html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
-#dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .data-load-card-v384{min-width:0!important;width:auto!important;padding:0!important}
-#dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .mmh-v2-transition-logo{margin:0!important;animation:mmhEntrySpinV2113 1.2s linear infinite!important}
-#dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show :is(.mmh-data-progress-row-v2,.data-load-title-v384,.data-load-sub-v384){position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
-#txForm[data-mmh-entry-saving-v2113] .v321-form-status.warn,#invForm[data-mmh-entry-saving-v2113] .v321-form-status.warn{visibility:hidden}
-@media(prefers-reduced-motion:reduce){#mmhEntrySpinnerV2113 img,#dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .mmh-v2-transition-logo{animation:none!important}}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .data-load-card-v384{min-width:0!important;width:auto!important;padding:0!important}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .mmh-v2-transition-logo{margin:0!important;animation:mmhEntrySpinV2113 1.2s linear infinite!important}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show :is(.mmh-data-progress-row-v2,.data-load-title-v384,.data-load-sub-v384){position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #txForm[data-mmh-entry-saving-v2113] .v321-form-status.warn,html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #invForm[data-mmh-entry-saving-v2113] .v321-form-status.warn{visibility:hidden}
+@media(prefers-reduced-motion:reduce){#mmhEntrySpinnerV2113 img,html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .mmh-v2-transition-logo{animation:none!important}}
 </style>
 <style id="mmh-v2-workspace-overview-visual">
 /* V2 visual-only layer. Existing navigation targets, auth, financial rendering,
