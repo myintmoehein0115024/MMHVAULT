@@ -26,3 +26,19 @@ export function parseStaticFx(text,now){
  if(typeof text!=='string'||text.length>MAX)return null;
  try{return readStaticFx(JSON.parse(text),now)}catch{return null}
 }
+
+// Shared pure reader for both public clients; never merges into account/manual FX state.
+// Prefer the newest source date; a valid primary wins over a static file on equal dates.
+export function mergePublicReference(previous,primary,fallback,now){
+ const old=validateSnapshot(previous,now),live=validateSnapshot(primary,now),file=readStaticFx(fallback,now);
+ let fx=null,gold=null;
+ for(const candidate of [old,file,live]){
+  if(candidate?.fx&&(!fx||candidate.fx.date>fx.date||(candidate.fx.date===fx.date&&candidate.fetchedAt>=fx.fetchedAt)))fx={...candidate.fx,fetchedAt:candidate.fetchedAt};
+  if(candidate?.gold&&(!gold||candidate.gold.at>=gold.at))gold=candidate.gold;
+ }
+ if(live?.fx&&fx&&live.fx.date===fx.date&&(!old?.fx||old.fx.date!==fx.date||live.fetchedAt>=old.fetchedAt))fx={...live.fx,fetchedAt:live.fetchedAt};
+ const latest=Math.max(0,...[old,live,file].filter(Boolean).map(x=>x.fetchedAt));
+ if(!latest)return null;
+ const publicFx=fx?{source:fx.source,date:fx.date,base:fx.base,quotes:fx.quotes}:null;
+ return validateSnapshot({version:1,fetchedAt:latest,fx:publicFx,gold},now);
+}

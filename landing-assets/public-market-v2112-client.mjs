@@ -1,5 +1,6 @@
 // Public-only read adapter. No direct provider access, personal rates or auth.
 import {FX_CODES,validateSnapshot,viewMarket} from './public-market-v2112.mjs';
+import {STATIC_FX_PATH,readStaticFx,mergePublicReference} from './public-market-v2112-static-fx.mjs';
 const PATH='/v1/public-market-reference',INTERVAL=300000,MAX_BYTES=16384;
 const copy={
  en:{none:'No verified quote available',fx:'ECB daily reference · USD cross-rate',gold:'Gold API · USD/troy oz',weight:'Calculated from international spot',wait:'Loading reference data'},
@@ -31,9 +32,12 @@ async function refresh(){
  lastAttempt=Date.now();inFlight=true;loading=true;render();
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
  try{
-  const r=await fetch(PATH,{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal});
-  const next=validateSnapshot(await readBounded(r),Date.now());
-  if(next&&(!snapshot||next.fetchedAt>=snapshot.fetchedAt))snapshot=next;
+  const read=async path=>{
+   try{return await readBounded(await fetch(path,{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal}))}catch{return null}
+  };
+  const next=validateSnapshot(await read(PATH),Date.now());
+  const fallback=!next?.fx&&!controller.signal.aborted?readStaticFx(await read(STATIC_FX_PATH),Date.now()):null;
+  snapshot=mergePublicReference(snapshot,next,fallback,Date.now());
  }catch{}finally{clearTimeout(timer);loading=false;inFlight=false;render()}
 }
 const paint=()=>{render();void refresh()};
