@@ -1,5 +1,6 @@
 // Inert data-only GitHub store. No token, network, branch creation or CLI on import.
 // The caller must explicitly supply a repository-bound REST adapter. Never use for main.
+import {randomUUID} from 'node:crypto';
 import {planDailyClaim} from './public-market-v2112-daily-fx.mjs';
 export const DATA_REPOSITORY='myintmoehein0115024/MMHVAULT';
 export const DATA_BRANCH='personal-market-data-v2112';
@@ -48,7 +49,11 @@ export function createDailyFxGitStore({repository,call,clock=Date.now}={}){
    insist(sha(blob?.sha),'blob creation failed');
    const tree=await call('POST','/git/trees',{tree:[{path:STATE_PATH,mode:'100644',type:'blob',sha:blob.sha}]});
    insist(sha(tree?.sha),'tree creation failed');
-   const commit=await call('POST','/git/commits',{message:reservation?'market data: reserve daily ECB request':'market data: save verified ECB reference',tree:tree.sha,parents:[current.head]});
+   // Identical Git trees, parent, message and second-resolution metadata can yield
+   // identical commit SHAs. An up-to-date ref PATCH may succeed for both callers.
+   // Unique commit messages ensure competing reservations are distinct commits.
+   const message=(reservation?'market data: reserve daily ECB request':'market data: save verified ECB reference')+' ['+randomUUID()+']';
+   const commit=await call('POST','/git/commits',{message,tree:tree.sha,parents:[current.head]});
    insist(sha(commit?.sha)&&commit.tree?.sha===tree.sha&&commit.parents?.length===1&&commit.parents[0].sha===current.head,'commit ancestry mismatch');
    const update=await call('PATCH',WRITE_REF,{sha:commit.sha,force:false});
    insist(update?.ref===REF&&update.object?.sha===commit.sha,'ref update unconfirmed');
