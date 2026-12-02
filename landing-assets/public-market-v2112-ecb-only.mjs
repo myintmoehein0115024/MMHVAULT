@@ -1,7 +1,7 @@
 // Isolated one-shot ECB-only read. Import is inert; no filesystem, publication, gold or credentials.
 import {ENDPOINTS,FX_CODES,normalizeEcb,validateSnapshot} from './public-market-v2112.mjs';
 import {pathToFileURL} from 'node:url';
-export async function probeEcbOnce({fetcher,clock=Date.now}={}){
+export async function probeEcbOnce({fetcher,clock=Date.now,onVerified}={}){
  if(typeof fetcher!=='function')throw TypeError('explicit fetch adapter required');
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
  let bytes=0;
@@ -24,6 +24,7 @@ export async function probeEcbOnce({fetcher,clock=Date.now}={}){
    const expected=rates[c]/rates.USD;
    if(!Number.isFinite(expected)||expected<=0||Math.abs(snapshot.fx.quotes[c]-expected)>Math.max(1e-12,expected*1e-12))throw Error('ECB cross-rate mismatch');
   }
+  if(onVerified!==undefined){if(typeof onVerified!=='function')throw TypeError('invalid verification callback');await onVerified({xml,now,snapshot})}
   return {attempts:1,sourceDate:snapshot.fx.date,currencies:FX_CODES.length,bytes,verified:true};
  }finally{clearTimeout(timer)}
 }
