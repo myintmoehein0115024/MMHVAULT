@@ -79,10 +79,11 @@
     <div id="afDetailV1520" hidden>
      <div class="admin-feedback-person-v1520"><div class="af-premium-avatar-v1" aria-hidden="true">M</div><div><strong id="afPersonEmailV1520">—</strong><small id="afPersonMetaV1520"></small></div><span class="af-premium-history-v1">历史反馈</span></div>
      <div id="afList" class="admin-feedback-thread-v1520" aria-label="反馈记录列表"></div><div class="pagination av29-feedback-pages"><button type="button" id="av29FeedbackPrev">上一页</button><small id="av29FeedbackPage"></small><button type="button" id="av29FeedbackNext">下一页</button></div>
-     <section id="afPremiumDockV1" class="af-premium-dock-v1" aria-label="回复所选反馈" hidden>
-      <div class="af-premium-dock-title-v1"><strong>处理选中的反馈</strong><small>选择上方记录后，设置状态并回复会员</small></div>
+     <dialog id="afPremiumDockV1" class="af-premium-dock-v1" aria-labelledby="av33FeedbackTitle">
+      <div class="av33-dialog-head"><strong id="av33FeedbackTitle">处理反馈</strong><button id="av33FeedbackClose" type="button" aria-label="关闭">×</button></div>
       <div id="afPremiumEditorHostV1"></div>
-     </section>
+      <button id="av33FeedbackCancel" type="button">取消</button>
+     </dialog>
     </div>
    </section>
   </div>
@@ -347,7 +348,57 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
 })();
 </script>
 <script defer src="js/mmhvault-admin-premium-workspace-v1.js?v=1.1.0"></script>
-<script defer src="js/mmhvault-admin-feedback-premium-v1.js?v=1.1.0"></script>
+<script id="mmh-admin-v033-feedback-dialog">
+(()=>{'use strict';
+ const init=()=>{
+ const $=id=>document.getElementById(id),view=$('adminFeedbackView'),list=$('afList'),dock=$('afPremiumDockV1'),host=$('afPremiumEditorHostV1'),dash=$('dashboard'),search=$('afPremiumSearchV1'),rating=$('afPremiumRatingV1'),sort=$('afPremiumSortV1');
+ if(!view||!list||!dock||!host||!dash||!search||!rating||!sort)return;
+ if(view.classList.contains('af-premium-enhanced-v1'))return;
+ let active=null,debounce=null,watch=null;
+ const cards=()=>Array.from(list.querySelectorAll(':scope > .af-thread-card-v1520'));
+ const busy=()=>!!active?.form.querySelector('button[type=submit]')?.disabled;
+ function finish(restore=true){
+  const a=active;active=null;watch?.disconnect();watch=null;
+  if(dock.open)dock.close();
+  if(!a)return;
+  if(restore&&!a.form.querySelector('button[type=submit]')?.disabled){a.field.value=a.reply;a.select.value=a.status;}
+  dock.append($('av33FeedbackCancel'));
+  if(a.card.isConnected&&list.contains(a.card))a.card.append(a.form);else host.replaceChildren();
+  a.card.dataset.active='false';a.trigger.setAttribute('aria-pressed','false');
+  if(a.trigger.isConnected&&!dash.hidden&&!view.hidden)a.trigger.focus({preventScroll:true});
+ }
+ function select(card,trigger){
+  if(active||dash.hidden||view.hidden||!list.contains(card)||typeof dock.showModal!=='function')return;
+  const form=card.querySelector(':scope > form.af-editor-inline-v1520'),field=form?.querySelector('textarea'),select=form?.querySelector('select'),result=form?.querySelector('.af-result');
+  if(!form||!field||!select||!result||!card.dataset.feedbackId)return;
+  active={card,trigger,form,field,select,reply:field.value,status:select.value};
+  host.replaceChildren(form);form.querySelector('.af-editor-foot-v1520')?.insertBefore($('av33FeedbackCancel'),form.querySelector('button[type=submit]'));result.textContent='';card.dataset.active='true';trigger.setAttribute('aria-pressed','true');
+  $('av33FeedbackTitle').textContent='处理反馈 · '+(card.querySelector('.af-thread-head-v1520 b')?.textContent||'反馈');
+  watch=new MutationObserver(()=>{if(active?.form===form&&result.textContent.startsWith('已保存')){const msg=$('afMessage');if(msg)msg.textContent=result.textContent;finish(false)}});
+  watch.observe(result,{childList:true,subtree:true,characterData:true});
+  dock.showModal();$('av33FeedbackClose').focus({preventScroll:true});
+ }
+ function setup(){
+  if(active&&!list.contains(active.card))finish();
+  for(const card of cards()){
+   if(!card.dataset.feedbackId||card.querySelector('.af-premium-select-v1'))continue;
+   const b=document.createElement('button');b.type='button';b.className='af-premium-select-v1';b.textContent='处理';b.setAttribute('aria-pressed','false');b.setAttribute('aria-label','处理和回复此条反馈');b.addEventListener('click',()=>select(card,b));card.querySelector('.af-thread-head-v1520')?.append(b);
+  }
+ }
+ const dismiss=()=>{if(!busy())finish()};
+ $('av33FeedbackClose').addEventListener('click',dismiss);$('av33FeedbackCancel').addEventListener('click',dismiss);
+ dock.addEventListener('cancel',e=>{e.preventDefault();dismiss()});
+ dock.addEventListener('close',()=>{if(!dock.open&&active)finish()});
+ new MutationObserver(setup).observe(list,{childList:true});
+ const rerender=()=>{if(!dash.hidden&&!view.hidden)window.mmhFeedbackPremiumRerenderV1?.()};
+ search.addEventListener('input',()=>{clearTimeout(debounce);debounce=setTimeout(rerender,180)});rating.addEventListener('change',rerender);sort.addEventListener('change',rerender);
+ const hide=new MutationObserver(()=>{if(dash.hidden||view.hidden){clearTimeout(debounce);if(active)finish(!busy())}});
+ hide.observe(dash,{attributes:true,attributeFilter:['hidden']});hide.observe(view,{attributes:true,attributeFilter:['hidden']});
+ view.classList.add('af-premium-enhanced-v1');setup();
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
 
 <style id="mmhvault-v2-admin-notice-confirm-20261125">
 /* V2 notice surfaces; admin currently uses its existing dark theme. */
@@ -1097,6 +1148,24 @@ html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard button.av32-image-tri
 #av32ImagePreview [hidden]{display:none!important}
 html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard:not([hidden])>#adminFeedbackView.af-premium-feedback-v1:not([hidden]){grid-template-columns:minmax(0,1fr)!important;min-width:0!important}
 html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView :is(.af-premium-workspace-v1,.admin-feedback-shell-v1520,.admin-feedback-detail-v1520,#afDetailV1520,#afList){min-width:0!important;max-width:100%!important}
+</style>
+<style id="mmh-admin-v033-dialog-layout">
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView #afList .af-editor-inline-v1520{display:none!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView #afPremiumDockV1:not([open]){display:none!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView #afPremiumDockV1[open]{display:block!important;position:fixed!important;inset:0!important;margin:auto!important;width:min(520px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;height:max-content!important;max-height:calc(100dvh - 24px)!important;padding:18px!important;box-sizing:border-box!important;overflow:auto!important;border:1px solid var(--av2-border)!important;border-radius:12px!important;background:var(--av2-surface)!important;color:var(--av2-text)!important}
+#afPremiumDockV1::backdrop{background:rgba(0,0,0,.5)}
+#av33FeedbackTitle{font-size:16px;overflow-wrap:anywhere;min-width:0}
+.av33-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+#av33FeedbackClose{width:32px;min-width:32px;height:32px;min-height:32px;padding:0;font-size:20px}
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView #afPremiumDockV1 textarea{height:108px!important;min-height:80px!important;max-height:40vh!important;width:100%!important;resize:vertical}
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView #afPremiumDockV1 .af-editor-foot-v1520{flex-direction:row!important;align-items:center!important;flex-wrap:wrap;gap:8px}
+#av33FeedbackCancel{min-height:32px;margin:0!important;width:auto!important;min-width:64px!important;background:var(--av2-raised)!important;color:var(--av2-text)!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-admin-page="registered-users"]:not([hidden]) #adminUsageView #users :is(.av29-user-head,.user.admin-user-v787){grid-template-columns:minmax(96px,1fr) minmax(140px,1.45fr) minmax(140px,1.45fr) 60px 154px 94px 154px 56px!important;min-width:894px}
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminUsageView #users :is(.av29-user-date,.activity>span){white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;font-variant-numeric:tabular-nums;text-align:start!important}
+@supports(appearance:base-select){
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-filters-v1 select{appearance:base-select!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard #adminFeedbackView .af-premium-filters-v1 select::picker(select){appearance:base-select!important;background:var(--av2-surface);color:var(--av2-text);border:1px solid var(--av2-border);border-radius:8px}
+}
 </style>
 </body>
 </html>
