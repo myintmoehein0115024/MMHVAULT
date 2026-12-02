@@ -254,3 +254,34 @@ jobs:
         run: test "$(node landing-assets/personal-v271-release-scope.cjs)" = personal-v2112
       - name: Read ECB and Gold API once each, no retry
         run: node landing-assets/public-market-v2112-probe.mjs
+
+  v2112-ecb-approved-once:
+    name: V2.0.112 approved ECB-only isolated verification
+    needs: [preflight, browser-qa, webkit-desktop-qa]
+    if: ${{ success() && github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.number == 226 && github.head_ref == 'personal/v2.0.112-public-market-data' && github.event.before == '23a48b13ecf22a6cbe79d9572fd59359d1bc5fce' && github.event.pull_request.base.sha == 'b177b6f94fb39d11a365543d25f352af4715a81a' && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm approved parent, unchanged probe, and exact isolated scope
+        env:
+          APPROVED_PARENT: '23a48b13ecf22a6cbe79d9572fd59359d1bc5fce'
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse "$CANDIDATE_HEAD^")" = "$APPROVED_PARENT"
+          test "$(git rev-list --parents -n 1 "$CANDIDATE_HEAD" | wc -w)" -eq 2
+          test "$(git diff --name-only "$APPROVED_PARENT" "$CANDIDATE_HEAD" | LC_ALL=C sort)" = "$(printf '%s\n' '.github/workflows/landing-release-check.yml' 'docs/PERSONAL_DEVELOPMENT_HANDOFF.md')"
+          test "$(git hash-object landing-assets/public-market-v2112-ecb-only.mjs)" = '8e8ba078f17c04be4f99a2b0ef910d0538d7506d'
+          test "$(node landing-assets/personal-v271-release-scope.cjs)" = personal-v2112
+      - name: Read ECB once, no retry, metadata only
+        if: ${{ github.run_attempt == 1 }}
+        run: node landing-assets/public-market-v2112-ecb-only.mjs --approved-live
