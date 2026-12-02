@@ -96,7 +96,7 @@ jobs:
           test "$(git rev-parse HEAD:js/mmhvault-v11-manage-hierarchy-live.mjs)" = 'd34365589e2e3cd6e71909d7acf723a7e6a76945'
           test "$(git rev-parse HEAD:tests/personal-v2113-entry-isolated.mjs)" = 'aa0b248ba863a5cfef9562e863400bf9cef1eae7'
           test "$(git rev-parse HEAD:images/mmhvault-v2-auth-mark.webp)" = '140fe9415437ae9560600c6a69cee20d3c30c758'
-          test "$(git rev-parse HEAD:tests/personal-settings-currency-v265.mjs)" = 'e2400cae690ef4ec3abec53cfeea614beb02e117'
+          test "$(git rev-parse HEAD:tests/personal-settings-currency-v265.mjs)" = '188c0052a9515127e6ba6f4e38fded5ac510035d'
           test "$(git rev-parse HEAD:tests/personal-settings-install-browser-v265.mjs)" = '5ad2e665661c0e9a0912cca5989f09f1e4e7aa17'
           test "$(git rev-parse HEAD:index.html)" = '61e9c4bfb7a81f2560c07d70f6ac87464e75f6c3'
           test "$(git rev-parse HEAD:.github/workflows/landing-release-check.yml)" = '9937b0c7eaf2c51895fd792bc520e19948fa79c0'
