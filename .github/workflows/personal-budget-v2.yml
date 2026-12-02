@@ -11,7 +11,7 @@ concurrency:
 jobs:
   synthetic-browser:
     env:
-      MMH_PERSONAL_BASELINE: ${{ (github.head_ref == 'personal/v2.0.113-entry-polish' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'dce63f245bb23b313d208f4986e64d7a362a2581' || github.head_ref == 'personal/v2.0.114-entry-ring-forecast' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'aad80c909d0c3414c2b485fe65bfe300baa042b9') && 'dce63f245bb23b313d208f4986e64d7a362a2581' || '' }}
+      MMH_PERSONAL_BASELINE: ${{ (github.head_ref == 'personal/v2.0.113-entry-polish' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'dce63f245bb23b313d208f4986e64d7a362a2581' || github.head_ref == 'personal/v2.0.114-entry-ring-forecast' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'bf590d7c6c42c38f79b64a3b582eddea74f62f64') && 'dce63f245bb23b313d208f4986e64d7a362a2581' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -36,7 +36,7 @@ jobs:
       - run: node --check tests/personal-settings-details-browser-v267.mjs && node tests/personal-settings-details-browser-v267.mjs
   settings-webkit:
     env:
-      MMH_PERSONAL_BASELINE: ${{ (github.head_ref == 'personal/v2.0.113-entry-polish' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'dce63f245bb23b313d208f4986e64d7a362a2581' || github.head_ref == 'personal/v2.0.114-entry-ring-forecast' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'aad80c909d0c3414c2b485fe65bfe300baa042b9') && 'dce63f245bb23b313d208f4986e64d7a362a2581' || '' }}
+      MMH_PERSONAL_BASELINE: ${{ (github.head_ref == 'personal/v2.0.113-entry-polish' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'dce63f245bb23b313d208f4986e64d7a362a2581' || github.head_ref == 'personal/v2.0.114-entry-ring-forecast' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'bf590d7c6c42c38f79b64a3b582eddea74f62f64') && 'dce63f245bb23b313d208f4986e64d7a362a2581' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -113,7 +113,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$HEAD_REPO" = 'myintmoehein0115024/MMHVAULT'
-          test "$BASE_SHA" = 'aad80c909d0c3414c2b485fe65bfe300baa042b9'
+          test "$BASE_SHA" = 'bf590d7c6c42c38f79b64a3b582eddea74f62f64'
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           expected="$(printf '%s\n' '.github/workflows/personal-budget-v2.yml' 'app.html' 'docs/PERSONAL_DEVELOPMENT_HANDOFF.md' 'tests/personal-v2114-visual-isolated.mjs' | LC_ALL=C sort)"
           actual="$(git diff --name-only "$BASE_SHA" HEAD | LC_ALL=C sort)"
