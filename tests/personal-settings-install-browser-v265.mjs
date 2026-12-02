@@ -227,10 +227,11 @@ try{
  // Compare against the exact released V2.0.70 Git blobs, not the obsolete L1.70 Landing template.
  // Revert only two approved PWA references per file; everything else must be byte-identical.
  const gitBlobHash=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+ if(process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581')assert.equal(gitBlobHash(readFileSync(new URL('../index.html',import.meta.url))),'61e9c4bfb7a81f2560c07d70f6ac87464e75f6c3','exact released V2.0.111 homepage');
  const baseline=[
    [
      "index.html",
-     "b33125d3c107319506347b8dcdedb76813a61a76",
+     process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?"503998df5c095fb094461e25e9d5ee6975826e1e":"b33125d3c107319506347b8dcdedb76813a61a76",
      [
        [
          "/images/mmhvault-personal-v2-icon-180.png",
@@ -322,7 +323,7 @@ try{
  const baseline=candidate.replace('/images/mmhvault-personal-v2-icon-180.png','/apple-touch-icon.png?v=pwa24-20261029').replace('./mmh-manifest-v2.webmanifest?v=personal-v271','./mmh-manifest-v2.webmanifest');
  const {createHash}=await import('node:crypto');
  const bytes=Buffer.from(baseline);
- assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),'b33125d3c107319506347b8dcdedb76813a61a76','exact released V2.0.70 homepage');
+ assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),(process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'503998df5c095fb094461e25e9d5ee6975826e1e':'b33125d3c107319506347b8dcdedb76813a61a76'),'exact pinned reverse-PWA homepage');
  const instance=await browserType.launch({headless:true});
  const origin='https://mmh-public-v271.invalid';
  const assets={'/images/mmhvault-v2-auth-mark.webp':'image/webp','/favicon.png':'image/png','/apple-touch-icon.png':'image/png','/images/mmhvault-personal-v2-icon-180.png':'image/png','/mmh-manifest-v2.webmanifest':'application/manifest+json'};
