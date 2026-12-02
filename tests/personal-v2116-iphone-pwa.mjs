@@ -27,3 +27,60 @@ const cases=[
 for(const [opts,mode,height] of cases){const got=scenario(opts);assert.equal(got.mode,mode,JSON.stringify(opts));assert.equal(got.height,height,JSON.stringify(opts))}
 assert(diagnostic.includes("document.addEventListener('click',e=>"));assert(diagnostic.includes('.wv-mobile-brand-v2'));assert(diagnostic.includes('taps===5'));assert(!diagnostic.includes('e.isPrimary'));
 console.log('PASS: 15 simulated iPhone layout cases and four diagnostic source checks; no physical device verification');
+
+ // Real browser engine, synthetic isolated workspace and screen geometry; not installed iOS.
+if(process.env.MMH_PWA_BROWSER){
+ const kind=process.env.MMH_PWA_BROWSER;
+ assert(['chromium','webkit'].includes(kind));
+ const playwright=await import('playwright');
+ const browser=await playwright[kind].launch({headless:true});
+ const css=app.match(/<style id="mmhIOSMobileViewportV2">([\s\S]*?)<\/style>/)[1];
+ const baseCSS='*{box-sizing:border-box}html,body{margin:0;width:100%;height:100dvh}body{--mmh-mobile-nav-total:86px;--mmh-mobile-nav-pad:34px;--mmh-mobile-header-total:60px;position:relative}#header{position:fixed;inset:0 0 auto;height:60px;touch-action:manipulation}main.wrap{position:fixed;inset:60px 0 86px}#bottomNav{position:fixed;inset:auto 0 0;height:86px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-bottom:34px;background:#ddd;z-index:10}#bottomNav button{min-width:0;touch-action:manipulation}';
+ try{
+  for(const c of [{width:390,height:764,screen:844,standalone:true},{width:430,height:852,screen:932,standalone:true},{width:390,height:844,screen:844,standalone:true},{width:390,height:764,screen:844,standalone:false}]){
+   const context=await browser.newContext({viewport:{width:c.width,height:c.height},screen:{width:c.width,height:c.screen},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
+   await context.route('**/*',route=>route.abort());
+   const page=await context.newPage();
+   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+   try{
+    await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+baseCSS+css+'</style><body class="mmh-workspace-active"><header id="header"><span class="wv-mobile-brand-v2" style="display:inline-block;padding:12px">MMHVAULT</span><button id="other" style="float:right">Other</button></header><main class="wrap"><input id="field" aria-label="Test input"></main><nav id="bottomNav" class="bottom-nav">'+Array.from({length:6},(_,i)=>'<button type="button" data-index="'+i+'">'+i+'</button>').join('')+'</nav></body>');
+    await page.evaluate(c=>{
+      Object.defineProperty(navigator,'standalone',{configurable:true,value:c.standalone});
+      Object.defineProperty(screen,'width',{configurable:true,value:c.width});
+      Object.defineProperty(screen,'height',{configurable:true,value:c.screen});
+      window.testHits=[];
+      document.querySelectorAll('#bottomNav button').forEach(b=>b.addEventListener('click',()=>window.testHits.push(Number(b.dataset.index))));
+    },c);
+    await page.addScriptTag({content:source});
+    await page.addScriptTag({content:diagnostic});
+    await page.waitForFunction(()=>document.readyState==='complete');
+    if(c.standalone)await page.waitForFunction(()=>document.documentElement.getAttribute('data-mmh-ios-layout-v2116')==='large');
+    const geometry=await page.evaluate(()=>{const body=document.body.getBoundingClientRect(),nav=document.getElementById('bottomNav').getBoundingClientRect();return {body:body.height,bottom:nav.bottom,viewport:innerHeight,mode:document.documentElement.getAttribute('data-mmh-ios-layout-v2116'),hits:[...document.querySelectorAll('#bottomNav button')].every(b=>{const r=b.getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return b.contains(e)})}});
+    assert.equal(geometry.mode,c.standalone?'large':null,JSON.stringify(c));
+    assert(Math.abs(geometry.bottom-geometry.viewport)<=2,JSON.stringify(geometry));
+    assert(geometry.hits,JSON.stringify(geometry));
+    for(let i=0;i<6;i++)await page.locator('#bottomNav button').nth(i).click();
+    assert.deepEqual(await page.evaluate(()=>window.testHits),[0,1,2,3,4,5]);
+    if(c.standalone){
+     const panel=page.locator('#mmhIOSLayoutCheckPanelV2');
+     assert.equal(await panel.isVisible(),false);
+     for(let i=0;i<5;i++)await page.locator('#other').click();
+     assert.equal(await panel.isVisible(),false);
+     for(let i=0;i<5;i++)await page.locator('.wv-mobile-brand-v2').click();
+     await panel.waitFor({state:'visible'});
+     assert((await panel.textContent()).includes('hit YYYYYY'));
+     for(let i=0;i<5;i++)await page.locator('.wv-mobile-brand-v2').click();
+     await panel.waitFor({state:'hidden'});
+     await page.locator('#field').focus();
+     await page.waitForFunction(()=>!document.documentElement.classList.contains('mmh-iphone-pwa-full-v2'));
+     await page.locator('#field').blur();
+     await page.waitForFunction(()=>document.documentElement.getAttribute('data-mmh-ios-layout-v2116')==='large');
+     await page.evaluate(()=>document.body.classList.add('auth-page-active'));
+     await page.waitForFunction(()=>!document.documentElement.classList.contains('mmh-iphone-pwa-full-v2'));
+    }else assert.equal(await page.locator('#mmhIOSLayoutCheckPanelV2').count(),0);
+    assert.deepEqual(errors,[]);
+   }finally{await context.close()}
+  }
+  console.log('PASS: '+kind+' 4 isolated mobile browser contexts; six navigation targets, diagnostic click toggle, focus/auth and browser exclusion. Screen geometry simulated; no physical iOS verification.');
+ }finally{await browser.close()}
+}
