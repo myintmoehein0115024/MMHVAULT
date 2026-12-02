@@ -6,6 +6,8 @@ const app=fs.readFileSync('app.html','utf8');
 const module=fs.readFileSync('js/mmhvault-v11-manage-hierarchy-live.mjs','utf8');
 function between(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a+start.length);assert(a>=0&&b>a);return s.slice(a,b)}
 const css=between(app,'<style id="mmh-personal-entry-loading-v2113">','</style>').replace(/^[^>]*>/,'')+between(app,'<style id="mmh-personal-refresh-loading-v2115">','</style>').replace(/^[^>]*>/,'');
+const localCss=between(app,'<style id="mmh-personal-local-loading-v2115">','</style>').replace(/^[^>]*>/,'');
+assert.equal((app.match(/mmh-local-loading-v2115" role="status"/g)||[]).length,7);
 const visual=between(app,'let mmhEntryVisualV2113=null;','function setDataErrorV384');
 const memory=between(module,'const entryMemoryKey=','const accountMemoryKey=');
 const logo=fs.readFileSync('images/mmhvault-v2-auth-mark.webp');
@@ -16,7 +18,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:900},reducedMotion,colorScheme});
   let blocked=0;
   await page.route('**/*',r=>{if(r.request().url()==='https://fixture.invalid/images/mmhvault-v2-auth-mark.webp')return r.fulfill({contentType:'image/webp',body:logo});blocked++;return r.abort()});
-  await page.setContent('<html lang="'+lang+'"><head><base href="https://fixture.invalid/"><style>#dataLoadOverlayV384{display:none;background:rgb(0,0,0)}#dataLoadOverlayV384.show{display:flex}'+css+'</style></head><body class="mmh-workspace-active '+(colorScheme==='light'?'light':'')+'"><div id="transactions" class="active"><div id="txTabAdd" class="active"><form id="txForm"><input value="fixture"><div class="v321-form-status warn">Saving</div></form></div></div><div id="invest"><form id="invForm"><input value="fixture"></form><form id="mmhWalletFormV172"><input value="fixture"></form></div><div id="mmhP947AccountGuard" hidden></div><div id="dataLoadOverlayV384"><div class="data-load-card-v384"><div class="mmh-v2-transition-logo"></div><div class="data-load-title-v384">Loading</div><div id="dataLoadSubV384" class="data-load-sub-v384"></div></div></div></body></html>');
+  await page.setContent('<html lang="'+lang+'"><head><base href="https://fixture.invalid/"><style>#dataLoadOverlayV384{display:none;background:rgb(0,0,0)}#dataLoadOverlayV384.show{display:flex}'+css+localCss+'</style></head><body class="mmh-workspace-active '+(colorScheme==='light'?'light':'')+'"><div id="transactions" class="active"><div id="txTabAdd" class="active"><form id="txForm"><input value="fixture"><div class="v321-form-status warn">Saving</div></form></div></div><div id="invest"><form id="invForm"><input value="fixture"></form><form id="mmhWalletFormV172"><input value="fixture"></form></div><div id="mmhP947AccountGuard" hidden></div><div id="dataLoadOverlayV384"><div class="data-load-card-v384"><div class="mmh-v2-transition-logo"></div><div class="data-load-title-v384">Loading</div><div id="dataLoadSubV384" class="data-load-sub-v384"></div></div></div></body></html>');
   const results=await page.evaluate(({visual,memory})=>{
    const out=[];function check(label,value){out.push([label,!!value])}
    const $=id=>document.getElementById(id);
@@ -53,6 +55,7 @@ try{
     setDataLoadingV384(false);check('ordinary cleanup',!overlay.classList.contains('show')&&!overlay.classList.contains('mmh-refresh-logo-v2115'));
     setVerified(false);setDataLoadingV384(true);check('unverified fallback',!overlay.classList.contains('mmh-refresh-logo-v2115')&&getComputedStyle(overlay).backgroundColor!=='rgba(0, 0, 0, 0)');setDataLoadingV384(false);setVerified(true);
     document.documentElement.classList.add('mmh-v2-first-paint');setDataLoadingV384(true);check('first load fallback',!overlay.classList.contains('mmh-refresh-logo-v2115'));setDataLoadingV384(false);
+    document.documentElement.classList.remove('mmh-v2-first-paint');
     guard.hidden=false;setDataLoadingV384(true);check('masked start fallback',!overlay.classList.contains('mmh-refresh-logo-v2115'));setDataLoadingV384(false);guard.hidden=true;
     document.body.classList.add('auth-page-active');setDataLoadingV384(true);check('auth route fallback',!overlay.classList.contains('mmh-refresh-logo-v2115'));setDataLoadingV384(false);document.body.classList.remove('auth-page-active');
     ledger.remove();$('transactions').classList.add('active');
@@ -91,10 +94,29 @@ try{
    return out;
   },{visual,memory});
   for(const [label,ok] of results)assert(ok,width+' '+lang+' '+reducedMotion+' '+label);
+  const local=await page.evaluate(()=>{
+   const host=document.createElement('div');document.body.append(host);
+   const ring=matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'mmhEntrySpinV2113';
+   const out=[];
+   for(const [parent,cls] of [['receiptViewerModalV3297','receipt-viewer-loading-v3297'],['mmhNotifyPopoverV560','np-empty'],['goalListV113','goal-empty-v113'],['recurringListV114','recurring-empty-v114']]){
+    const outer=document.createElement('div');outer.id=parent;host.append(outer);
+    const el=document.createElement('div');el.className=cls+' mmh-local-loading-v2115';el.setAttribute('role','status');el.textContent='Loading fixture';outer.append(el);
+    const mark=getComputedStyle(el,'::before'),circle=getComputedStyle(el,'::after');
+    out.push([cls+' mark',mark.backgroundImage.includes('mmhvault-v2-auth-mark.webp')&&mark.animationName==='none']);
+    out.push([cls+' ring',circle.width==='54px'&&circle.animationName===ring]);
+    out.push([cls+' status',el.textContent==='Loading fixture'&&el.getAttribute('role')==='status'&&getComputedStyle(el).color==='rgba(0, 0, 0, 0)']);
+    el.classList.remove('mmh-local-loading-v2115');el.textContent='Unable to load';
+    out.push([cls+' error unaffected',getComputedStyle(el,'::after').content==='none'&&getComputedStyle(el).color!=='rgba(0, 0, 0, 0)']);
+   }
+   const btn=document.createElement('button');btn.setAttribute('aria-busy','true');btn.innerHTML='<span class="mmh-busy-spinner-v760" aria-hidden="true"></span>Saving';host.append(btn);
+   const spinner=btn.firstElementChild;out.push(['button mark',getComputedStyle(spinner).animationName==='none'&&getComputedStyle(spinner).backgroundImage.includes('mmhvault-v2-auth-mark.webp')]);out.push(['button ring',getComputedStyle(spinner,'::after').animationName===ring]);out.push(['button accessible label',btn.textContent==='Saving'&&btn.getAttribute('aria-busy')==='true']);
+   return out;
+  });
+  for(const [label,ok] of local)assert(ok,width+' '+lang+' '+reducedMotion+' '+label);
   await page.waitForFunction(()=>document.querySelector('#mmhEntrySpinnerV2113 img')?.naturalWidth>0);
   assert.equal(blocked,0,'unexpected resource request');
   await page.close();
-  console.log('isolated fixture passed',width,lang,reducedMotion,colorScheme,results.length+2);
+  console.log('isolated fixture passed',width,lang,reducedMotion,colorScheme,results.length+local.length+2);
  }
 }finally{await browser.close()}
 
