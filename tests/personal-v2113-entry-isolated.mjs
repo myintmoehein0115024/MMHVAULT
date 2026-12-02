@@ -8,13 +8,15 @@ function between(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a+start.l
 const css=between(app,'<style id="mmh-personal-entry-loading-v2113">','</style>').replace(/^[^>]*>/,'');
 const visual=between(app,'let mmhEntryVisualV2113=null;','function setDataErrorV384');
 const memory=between(module,'const entryMemoryKey=','const accountMemoryKey=');
+const logo=fs.readFileSync('images/mmhvault-v2-auth-mark.webp');
+assert(logo.length>100,'official logo asset missing');
 const browser=await chromium.launch({headless:true});
 try{
- for(const width of [390,1440])for(const lang of ['en','zh','my'])for(const reducedMotion of ['no-preference','reduce']){
-  const page=await browser.newPage({viewport:{width,height:900},reducedMotion});
-  let requests=0;
-  await page.route('**/*',r=>{requests++;return r.abort()});
-  await page.setContent('<html lang="'+lang+'"><head><style>#dataLoadOverlayV384{display:none;background:rgb(0,0,0)}#dataLoadOverlayV384.show{display:flex}'+css+'</style></head><body class="mmh-workspace-active"><div id="transactions" class="active"><div id="txTabAdd" class="active"><form id="txForm"><input value="fixture"><div class="v321-form-status warn">Saving</div></form></div></div><div id="invest"><form id="invForm"></form><form id="mmhWalletFormV172"></form></div><div id="mmhP947AccountGuard" hidden></div><div id="dataLoadOverlayV384"><div class="data-load-card-v384"><div class="mmh-v2-transition-logo"></div><div class="data-load-title-v384">Loading</div><div id="dataLoadSubV384" class="data-load-sub-v384"></div></div></div></body></html>');
+ for(const width of [390,1440])for(const lang of ['en','zh','my'])for(const reducedMotion of ['no-preference','reduce'])for(const colorScheme of ['light','dark']){
+  const page=await browser.newPage({viewport:{width,height:900},reducedMotion,colorScheme});
+  let blocked=0;
+  await page.route('**/*',r=>{if(r.request().url()==='https://fixture.invalid/images/mmhvault-v2-auth-mark.webp')return r.fulfill({contentType:'image/webp',body:logo});blocked++;return r.abort()});
+  await page.setContent('<html lang="'+lang+'"><head><base href="https://fixture.invalid/"><style>#dataLoadOverlayV384{display:none;background:rgb(0,0,0)}#dataLoadOverlayV384.show{display:flex}'+css+'</style></head><body class="mmh-workspace-active '+(colorScheme==='light'?'light':'')+'"><div id="transactions" class="active"><div id="txTabAdd" class="active"><form id="txForm"><input value="fixture"><div class="v321-form-status warn">Saving</div></form></div></div><div id="invest"><form id="invForm"><input value="fixture"></form><form id="mmhWalletFormV172"><input value="fixture"></form></div><div id="mmhP947AccountGuard" hidden></div><div id="dataLoadOverlayV384"><div class="data-load-card-v384"><div class="mmh-v2-transition-logo"></div><div class="data-load-title-v384">Loading</div><div id="dataLoadSubV384" class="data-load-sub-v384"></div></div></div></body></html>');
   const results=await page.evaluate(({visual,memory})=>{
    const out=[];function check(label,value){out.push([label,!!value])}
    const $=id=>document.getElementById(id);
@@ -51,13 +53,25 @@ try{
     setDataLoadingV384(false);mmhEntryEndV2113(token);check('cleanup',!document.body.dataset.mmhEntrySavingV2113&&getComputedStyle($('mmhEntrySpinnerV2113')).display==='none');
     document.documentElement.classList.add('mmh-v2-first-paint');check('boot fallback',!mmhEntryStartV2113(form));document.documentElement.classList.remove('mmh-v2-first-paint');
     token=mmhEntryStartV2113(form);window.dispatchEvent(new Event('mmhvault:config-owner-changed'));check('owner event cleanup',!document.body.dataset.mmhEntrySavingV2113);
+    const tx=$('transactions'),invest=$('invest');
+    tx.classList.remove('active');invest.classList.add('active','mmh-invest-entry-nav-active');
+    for(const id of ['invForm','mmhWalletFormV172']){
+      token=mmhEntryStartV2113($(id));check(id+' start',!!token);
+      check(id+' logo',getComputedStyle($('mmhEntrySpinnerV2113')).display==='flex');
+      check(id+' input',$(id).querySelector('input').value==='fixture');
+      setDataLoadingV384(true);check(id+' refresh',getComputedStyle(overlay).backgroundColor==='rgba(0, 0, 0, 0)');
+      window.__mmhSessionEpochV1239=1;
+      setDataLoadingV384(true);check(id+' epoch fallback',!overlay.classList.contains('mmh-entry-logo-v2113'));
+      setDataLoadingV384(false);mmhEntryEndV2113(token);window.__mmhSessionEpochV1239=0;
+    }
     return true;`);
    run($,mmhVaultCanQuietVerifyV1239,localStorage,fixedDirections,ready,owner,configOwner,controller,safe,check,()=>currentSessionUser,()=>verified,id=>{currentSessionUser={id}},id=>{config=id},v=>{readyFlag=v},v=>{archived=v});
    return out;
   },{visual,memory});
   for(const [label,ok] of results)assert(ok,width+' '+lang+' '+reducedMotion+' '+label);
-  // No network requests are fulfilled; the logo may attempt to load only its relative local asset.
+  await page.waitForFunction(()=>document.querySelector('#mmhEntrySpinnerV2113 img')?.naturalWidth>0);
+  assert.equal(blocked,0,'unexpected resource request');
   await page.close();
-  console.log('isolated fixture passed',width,lang,reducedMotion,results.length);
+  console.log('isolated fixture passed',width,lang,reducedMotion,colorScheme,results.length+2);
  }
 }finally{await browser.close()}
