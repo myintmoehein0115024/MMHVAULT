@@ -182,6 +182,11 @@ jobs:
           else
             node landing-assets/personal-v2111-market-browser.cjs
           fi
+      - name: Verify public data branch browser CORS (one GET, zero provider requests)
+        if: ${{ success() && steps.scope.outputs.mode == 'personal-v2112' && github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.number == 226 && github.head_ref == 'personal/v2.0.112-public-market-data' && github.event.before == '4c2beb43153f3394a790c55277e9c35f18826d73' && github.event.pull_request.base.sha == 'b177b6f94fb39d11a365543d25f352af4715a81a' && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          node --check landing-assets/public-market-v2112-transport-probe.cjs
+          node landing-assets/public-market-v2112-transport-probe.cjs
       - name: Upload public-only visual snapshots
         if: always()
         uses: actions/upload-artifact@v4
