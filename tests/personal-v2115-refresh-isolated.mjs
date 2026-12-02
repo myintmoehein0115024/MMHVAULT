@@ -7,7 +7,10 @@ const module=fs.readFileSync('js/mmhvault-v11-manage-hierarchy-live.mjs','utf8')
 function between(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a+start.length);assert(a>=0&&b>a);return s.slice(a,b)}
 const css=between(app,'<style id="mmh-personal-entry-loading-v2113">','</style>').replace(/^[^>]*>/,'')+between(app,'<style id="mmh-personal-refresh-loading-v2115">','</style>').replace(/^[^>]*>/,'');
 const localCss=between(app,'<style id="mmh-personal-local-loading-v2115">','</style>').replace(/^[^>]*>/,'');
-assert.equal((app.match(/mmh-local-loading-v2115" role="status"/g)||[]).length,7);
+assert.equal((app.match(/mmh-local-loading-v2115" role="status"/g)||[]).length,9);
+const report=fs.readFileSync("js/mmhvault-report-period-v201.js","utf8");
+assert.equal((report.match(/mmh-local-loading-v2115" role="status"/g)||[]).length,1);
+assert.equal((report.match(/pending\.className=\x27mmh-local-loading-v2115\x27;pending\.setAttribute\(\x27role\x27,\x27status\x27\)/g)||[]).length,1);
 const visual=between(app,'let mmhEntryVisualV2113=null;','function setDataErrorV384');
 const memory=between(module,'const entryMemoryKey=','const accountMemoryKey=');
 const logo=fs.readFileSync('images/mmhvault-v2-auth-mark.webp');

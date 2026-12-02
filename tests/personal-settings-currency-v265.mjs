@@ -519,7 +519,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert(annual.includes('rateText=F(0)'));assert(annual.includes('rate=fx(c)'));
  assert(annual.includes("'mmhvault:personal-display-currency-changed','mmhvault:exchange-reference-updated'"));
  assert(annual.includes("reportCurrencyV115')?.addEventListener('change',rerender)"));
- assert(app.includes('js/mmhvault-report-period-v201.js?v=2.0.65.3'));
+ assert(app.includes('js/mmhvault-report-period-v201.js?v='+(process.env.MMH_PERSONAL_REPORT_BASELINE === '474a046913ac82a1d2750ae84341a39181593339'?'2.0.115':'2.0.65.3')));
  console.log('PASS: annual legacy Report shared display FX, unavailable values, refresh and unchanged budget source rate');
 }
 
@@ -528,19 +528,21 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  const decl=annual.slice(annual.indexOf('  let viewReady='),annual.indexOf('  function loadPrefs'));
  const budget=annual.slice(annual.indexOf('  async function renderBudget'),annual.indexOf('  function init'));
  let uid='a',code='USD',rate=1,active=true,sourcesReady=true,host={hidden:false},mount=makeMount();
- function makeMount(){return {innerHTML:'',textContent:'',querySelector(){return this.innerHTML.includes('report-annual-budget-metrics-v201')?{}:null}}}
+ function makeMount(){return {innerHTML:'',textContent:'',pendingNode:null,replaceChildren(node){this.pendingNode=node;this.innerHTML='';this.textContent=node.textContent},querySelector(){return this.innerHTML.includes('report-annual-budget-metrics-v201')?{}:null}}}
  const requests=[];
  const db={from(){return {select(){return this},eq(_k,u){this.uid=u;return this},gte(_k,y){this.year=y;return this},lt(){return new Promise(resolve=>requests.push({uid:this.uid,year:this.year,resolve}))}}}};
  const root={classList:{contains:()=>active}};
  const get=id=>id==='reports'?root:id==='reportAnnualViewV201'?host:id==='reportAnnualBudgetBodyV201'?mount:null;
- const api=new Function('$','owner','currency','db','fx','F','collectYear','tr','text','n','console','annualSourcesReadyV265','sourceNoticeV265',
+ const api=new Function('$','owner','currency','db','fx','F','collectYear','tr','text','n','console','annualSourcesReadyV265','sourceNoticeV265','document',
  "const rootId='reports',state={mode:'year',year:'2025'};"+decl+budget+
  ";return {renderBudget,annualExportTokenV265,resetAnnualBudgetV265,state,rerender(){annualRenderEpochV265++;annualReadyV265=null},pending(){return budgetCache.pending}};")
- (get,()=>uid,()=>code,db,()=>rate,v=>code+' '+v,()=>({individual:50}),s=>s,String,Number,{warn(){}},()=>sourcesReady,()=> 'source unavailable');
+ (get,()=>uid,()=>code,db,()=>rate,v=>code+' '+v,()=>({individual:50}),s=>s,String,Number,{warn(){}},()=>sourcesReady,()=> 'source unavailable',{createElement(tag){assert.equal(tag,'div');return {className:'',textContent:'',attributes:{},setAttribute(k,v){this.attributes[k]=v}}}});
  function rerender(){mount=makeMount();api.rerender();return api.renderBudget()}
  function change(u,y){uid=u;api.state.year=y;api.resetAnnualBudgetV265();return rerender()}
  function finish(i,value){requests[i].resolve({data:value})}
- const a=change('a','2025'),other=change('b','2025'),again=change('a','2025');
+ const a=change('a','2025');
+ if(process.env.MMH_PERSONAL_REPORT_BASELINE === '474a046913ac82a1d2750ae84341a39181593339'){await rerender();assert.equal(requests.length,1);assert.equal(api.annualExportTokenV265(),null);assert.equal(mount.pendingNode?.className,'mmh-local-loading-v2115');assert.equal(mount.pendingNode?.attributes.role,'status');assert.equal(mount.pendingNode?.textContent,'Loading budgets…');}
+ const other=change('b','2025'),again=change('a','2025');
  assert.equal(requests.length,3);assert.equal(requests[1].uid,'b');
  finish(0,[{budget_month:'2025-01-01',currency:'USD',monthly_amount:900}]);await a;
  assert.equal(api.annualExportTokenV265(),null);assert.equal(api.pending(),true);
