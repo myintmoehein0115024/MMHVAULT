@@ -18,12 +18,13 @@ try{
  await mf.dispose();mf=setup();
  assert.equal((await mf.dispatchFetch(url,{method:'POST'})).status,403);
  assert.equal((await mf.dispatchFetch(url,{method:'POST',headers:{'X-MMH-Test':'wrong'}})).status,403);
- assert.equal((await mf.dispatchFetch(url,{method:'POST',headers,body:'bad'})).status,400);
+ assert.equal((await mf.dispatchFetch(url,{method:'POST',headers,body:'bad'})).status,400);assert.equal(await count(),0);
  assert.equal((await mf.dispatchFetch(url+'?x=1',{method:'POST',headers})).status,404);
  assert.equal((await mf.dispatchFetch('https://mmh-test.invalid/v1/public-market-reference',{headers})).status,404);
  assert.equal((await (await mf.dispatchFetch(url,{headers})).json()).claimed,false);assert.equal(await count(),0);
- const runs=await Promise.all(Array.from({length:16},()=>mf.dispatchFetch(url,{method:'POST',headers})));
- assert.equal(runs.filter(x=>x.status===200).length,1);assert.equal(runs.filter(x=>x.status===409).length,15);assert.equal(await count(),2);
+ const runs=await Promise.all(Array.from({length:16},(_,i)=>mf.dispatchFetch(url,{method:'POST',headers,...(i%2?{body:''}:{})})));
+ const statuses=runs.map(r=>r.status);console.log('one-shot response statuses',JSON.stringify(statuses));
+ assert.equal(runs.filter(x=>x.status===200).length,1,JSON.stringify(statuses));assert.equal(runs.filter(x=>x.status===409).length,15,JSON.stringify(statuses));assert.equal(await count(),2);
  const snap=await (await mf.dispatchFetch(url,{headers})).json();assert.equal(snap.claimed,true);assert.equal(snap.snapshot.fx.quotes.THB,3);assert.equal(snap.snapshot.gold.price,2000);assert.equal(Object.hasOwn(snap.snapshot.fx.quotes,'MMK'),false);
  await mf.dispose();mf=setup();assert.equal((await mf.dispatchFetch(url,{method:'POST',headers})).status,409);assert.equal(await count(),2);
  console.log('PASS: isolated one-shot authenticated test; expired/disabled flags; 16 concurrent attempts; durable replay protection after restart; no real provider calls');

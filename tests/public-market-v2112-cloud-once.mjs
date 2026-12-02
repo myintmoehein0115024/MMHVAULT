@@ -13,6 +13,24 @@ function authorized(req,env){
  let mismatch=0;for(let i=0;i<expected.length;i++)mismatch|=expected.charCodeAt(i)^actual.charCodeAt(i);
  return mismatch===0;
 }
+// workerd may represent an empty POST as a zero-byte stream rather than null.
+async function emptyPost(req){
+ const length=req.headers.get('Content-Length');
+ if(length!==null&&length!=='0')return false;
+ if(req.body===null)return true;
+ const reader=req.body.getReader();
+ let timer;
+ try{
+  const limit=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1000)});
+  for(let i=0;i<8;i++){
+   const part=await Promise.race([reader.read(),limit]);
+   if(!part)return false;
+   if(part.done)return true;
+   if(part.value?.byteLength!==0)return false;
+  }
+  return false;
+ }catch{return false}finally{clearTimeout(timer);void reader.cancel().catch(()=>{});}
+}
 export class PublicMarketSnapshot extends Base {
  constructor(ctx,env){super(ctx,env);this.storage=ctx.storage}
  async fetch(request){
@@ -35,7 +53,8 @@ export default {
   const u=new URL(request.url);
   if(u.pathname!==PATH||u.search||!enabled(env)||!['GET','POST'].includes(request.method))return no(404);
   if(request.headers.has('Authorization')||request.headers.has('Cookie')||!authorized(request,env))return no(403);
-  if(request.method==='POST'&&request.body!==null)return no(400);
+  if(request.method==='POST'&&!(await emptyPost(request)))return no(400);
+  if(!enabled(env))return no(404);
   try{const stub=env.PUBLIC_MARKET.get(env.PUBLIC_MARKET.idFromName(NAME));
    return await stub.fetch(ORIGIN+(request.method==='POST'?'/once-run':'/once-read'),{method:request.method});
   }catch{return no(503)}
