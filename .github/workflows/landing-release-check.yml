@@ -102,6 +102,9 @@ jobs:
           node tests/public-market-v2112-cron-once.test.mjs
 
   browser-qa:
+    permissions:
+      contents: read
+      actions: read
     name: Public responsive browser QA (no auth)
     runs-on: ${{ github.event_name == 'pull_request' && (github.head_ref == 'personal/v2.0.71-settings-device-guide' || github.head_ref == 'personal/v2.0.110-landing-contact' || github.head_ref == 'personal/v2.0.111-landing-market-board' || github.head_ref == 'personal/v2.0.112-public-market-data') && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 12
@@ -152,6 +155,21 @@ jobs:
       - name: V2.0.110 homepage responsive contact and market QA (Chromium)
         if: steps.scope.outputs.mode == 'personal-v2110'
         run: node landing-assets/personal-v2110-contact-browser.cjs
+      - name: Download previously verified ECB review artifact (no provider request)
+        if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.number == 226 && github.head_ref == 'personal/v2.0.112-public-market-data' && github.event.before == '3fb94cc685eb3321bdec8492b6fea7e581a6da7a' && github.event.pull_request.base.sha == 'b177b6f94fb39d11a365543d25f352af4715a81a' && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/download-artifact@v4
+        with:
+          name: mmhvault-ecb-reference-review-v2112
+          path: ${{ runner.temp }}/mmhvault-ecb-replay
+          github-token: ${{ github.token }}
+          run-id: 46982618367
+          repository: ${{ github.repository }}
+      - name: Verify exact replay artifact before browser QA
+        if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.number == 226 && github.head_ref == 'personal/v2.0.112-public-market-data' && github.event.before == '3fb94cc685eb3321bdec8492b6fea7e581a6da7a' && github.event.pull_request.base.sha == 'b177b6f94fb39d11a365543d25f352af4715a81a' && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          test -f "$RUNNER_TEMP/mmhvault-ecb-replay/mmhvault-ecb-reference-review.json"
+          echo "2cedf34dbd397b6a2897fcfe304649ff16bd01589276cb5b56af6aede6e441af  $RUNNER_TEMP/mmhvault-ecb-replay/mmhvault-ecb-reference-review.json" | sha256sum -c -
+          echo "MMH_ECB_REVIEW_FILE=$RUNNER_TEMP/mmhvault-ecb-replay/mmhvault-ecb-reference-review.json" >> "$GITHUB_ENV"
       - name: V2.0.111 homepage responsive contact and market QA (Chromium)
         if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112'
         run: |

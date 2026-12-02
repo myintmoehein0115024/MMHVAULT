@@ -26,6 +26,15 @@ if(process.argv.includes('--static-only')){console.log('PASS: Landing V2 static 
 const {chromium,webkit}=require('playwright');
 const images={'/images/mmhvault-v2-auth-mark.webp':'image/webp','/images/mmhvault-personal-v2-icon-180.png':'image/png','/favicon.png':'image/png','/mmh-manifest-v2.webmanifest':'application/manifest+json'};
 const engine=process.env.MMH_SETTINGS_BROWSER||'chromium';
+const reviewPath=process.env.MMH_ECB_REVIEW_FILE;
+const review=reviewPath?JSON.parse(fs.readFileSync(reviewPath,'utf8')):null;
+if(review){
+ const digest=require('node:crypto').createHash('sha256').update(fs.readFileSync(reviewPath)).digest('hex');
+ assert.equal(digest,'2cedf34dbd397b6a2897fcfe304649ff16bd01589276cb5b56af6aede6e441af','exact approved review file');
+ assert.equal(review.fx.date,'2026-12-02');assert.equal(review.gold,null);
+ assert.deepEqual(Object.keys(review.fx.quotes).sort(),['THB','CNY','SGD','JPY','MYR','EUR','GBP'].sort());
+ assert.ok(Object.values(review.fx.quotes).every(v=>Number.isFinite(v)&&v>0));
+}
 assert(['chromium','webkit'].includes(engine));
 (async()=>{
  const browser=await (engine==='webkit'?webkit:chromium).launch({headless:true});
@@ -38,9 +47,10 @@ assert(['chromium','webkit'].includes(engine));
      const u=new URL(route.request().url());
      if(u.origin===origin&&u.pathname==='/')return route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:html});
      if(u.origin===origin&&['/landing-assets/public-market-v2112-client.mjs','/landing-assets/public-market-v2112.mjs','/landing-assets/public-market-v2112-static-fx.mjs'].includes(u.pathname))return route.fulfill({status:200,contentType:'application/javascript',body:fs.readFileSync(u.pathname.slice(1))});
-     if(u.origin===origin&&u.pathname==='/v1/public-market-reference'&&!u.search){hits++;assert.equal(route.request().method(),'GET');assert.ok(!route.request().headers().cookie&&!route.request().headers().authorization);const now=Date.now(),date=new Date(now).toISOString().slice(0,10);if(['offline','fallback','fallback-stale','fallback-invalid'].includes(mode))return route.fulfill({status:503,body:''});const snapshot={version:1,fetchedAt:now,fx:{source:'ECB statistics (calculated USD cross-rates)',date,base:'USD',quotes:{THB:30,CNY:7,SGD:1.3,JPY:150,MYR:4,EUR:.9,GBP:.8}},gold:{source:'Gold API',symbol:'XAU',unit:'USD/troy oz',at:now-(mode==='stale'?900001:1000),price:2000}};if(mode==='invalid')snapshot.memberId='fixture-forbidden';return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(snapshot)});}
+     if(u.origin===origin&&u.pathname==='/v1/public-market-reference'&&!u.search){hits++;assert.equal(route.request().method(),'GET');assert.ok(!route.request().headers().cookie&&!route.request().headers().authorization);const now=Date.now(),date=new Date(now).toISOString().slice(0,10);if(['offline','fallback','fallback-stale','fallback-invalid','review'].includes(mode))return route.fulfill({status:503,body:''});const snapshot={version:1,fetchedAt:now,fx:{source:'ECB statistics (calculated USD cross-rates)',date,base:'USD',quotes:{THB:30,CNY:7,SGD:1.3,JPY:150,MYR:4,EUR:.9,GBP:.8}},gold:{source:'Gold API',symbol:'XAU',unit:'USD/troy oz',at:now-(mode==='stale'?900001:1000),price:2000}};if(mode==='invalid')snapshot.memberId='fixture-forbidden';return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(snapshot)});}
      if(u.origin===origin&&u.pathname==='/landing-assets/public-market-reference.json'&&!u.search){
       staticHits++;assert.equal(route.request().method(),'GET');assert.ok(!route.request().headers().cookie&&!route.request().headers().authorization);
+      if(mode==='review'){assert.ok(review);return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(review)})}
       if(!['fallback','fallback-stale','fallback-invalid'].includes(mode))return route.fulfill({status:404,body:''});
       const now=Date.now(),date=new Date(now-(mode==='fallback-stale'?5*86400000:0)).toISOString().slice(0,10);
       const file={version:1,fetchedAt:now,fx:{source:'ECB statistics (calculated USD cross-rates)',date,base:'USD',quotes:{THB:31,CNY:7,SGD:1.3,JPY:150,MYR:4,EUR:.9,GBP:.8}},gold:null};
@@ -87,6 +97,36 @@ assert(['chromium','webkit'].includes(engine));
     assert.equal(hits,1,'no polling on theme/language/navigation');assert.equal(staticHits,0,'no fallback when primary FX valid');
     if(width===390){for(const state of ['stale','invalid','offline']){mode=state;await page.reload({waitUntil:'load'});await page.waitForFunction(()=>!document.querySelector('#landing-market-gold [data-lm-source]').textContent.includes('Loading')&&document.querySelector('#landing-market-gold [data-lm-source]').textContent.includes('မရရှိ'));assert.ok(await page.locator('#landing-market-gold [data-lm-quote],#landing-market-gold [data-lm-weight]').evaluateAll(ns=>ns.every(n=>n.textContent==='—')));if(state==='stale')assert.notEqual(await page.locator('[data-lm-quote="THB"]').textContent(),'—');else assert.equal(await page.locator('[data-lm-quote="THB"]').textContent(),'—');}assert.equal(hits,4);assert.equal(staticHits,2);
      for(const state of ['fallback','fallback-stale','fallback-invalid']){mode=state;await page.reload({waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#landing-market-gold [data-lm-source]').textContent.includes('မရရှိ'));assert.ok(await page.locator('#landing-market-gold [data-lm-quote],#landing-market-gold [data-lm-weight]').evaluateAll(ns=>ns.every(n=>n.textContent==='—')));if(state==='fallback'){assert.notEqual(await page.locator('[data-lm-quote="THB"]').textContent(),'—');assert.ok((await page.locator('#landing-market-fx [data-lm-source]').textContent()).includes('ECB'));}else assert.equal(await page.locator('[data-lm-quote="THB"]').textContent(),'—');}assert.equal(hits,7);assert.equal(staticHits,5);}
+
+    if(review&&(width===390||width===1440)){
+     const before=hits,staticBefore=staticHits;mode='review';
+     // Replay at capture time; never relabel old quotes.
+     await page.clock.setFixedTime(new Date(review.fetchedAt));
+     await page.reload({waitUntil:'load'});
+     await page.waitForFunction(()=>document.querySelector('#landing-market-fx [data-lm-source]').textContent.includes('2026-12-02'));
+     for(const lang of ['en','zh','my']){
+      await page.locator('#langToggle').click();await page.locator('[data-lang-choice="'+lang+'"]').click();
+      for(const theme of ['light','dark']){
+       await page.locator('#themeToggle').click();await page.locator('[data-theme-choice="'+theme+'"]').click();
+       assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
+       const locale=lang==='zh'?'zh-CN':lang;
+       const expected=Object.entries(review.fx.quotes);
+       const actual=await page.evaluate(({expected,locale})=>expected.map(([code,value])=>({code,display:document.querySelector('#landing-market-fx [data-lm-quote="'+code+'"]').textContent,expected:new Intl.NumberFormat(locale,{minimumFractionDigits:4,maximumFractionDigits:4}).format(value)})),{expected,locale});
+       for(const row of actual)assert.equal(row.display,row.expected,'exact real-data display '+row.code);
+       assert.ok((await page.locator('#landing-market-fx [data-lm-source]').textContent()).includes('2026-12-02'));
+       assert.ok(await page.locator('#landing-market-gold [data-lm-quote],#landing-market-gold [data-lm-weight],#landing-market-crypto [data-lm-quote]').evaluateAll(ns=>ns.every(n=>n.textContent==='—')));
+       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+       assert.ok(!/\bMMK\b/i.test(await page.locator('#landing-market').innerText()));
+      }
+     }
+     assert.equal(hits,before+1);assert.equal(staticHits,staticBefore+1);
+     await page.clock.setFixedTime(new Date(review.fetchedAt+5*86400000));
+     await page.reload({waitUntil:'load'});
+     await page.waitForFunction(()=>document.querySelector('#landing-market-fx [data-lm-source]').textContent.includes('မရရှိ'));
+     assert.ok(await page.locator('#landing-market-fx [data-lm-quote]').evaluateAll(ns=>ns.every(n=>n.textContent==='—')));
+     assert.equal(hits,before+2);assert.equal(staticHits,staticBefore+2);
+     console.log('PASS real ECB artifact replay '+engine+' '+width+' 7 currencies, 3 languages, 2 themes, expired data hidden, no provider requests');
+    }
     assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
     console.log('PASS '+engine+' '+width+' three languages, both themes, contact anchor, inert social templates, market cards, navigation, no overflow or external requests');
    }finally{await context.close()}
