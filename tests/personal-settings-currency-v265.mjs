@@ -946,8 +946,8 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
   'landing-assets/landing-browser-check.cjs':'12a1200c4891bb060f2fee6337c76c415884aa86',
   'landing-assets/landing-webkit-check.cjs':'1af0ce4402e673bb7edb605d41552af098fe9d19',
   'landing-assets/landing-release-check.cjs':'f8b6af9a4adfb882a126a1f5599f07ede9dfd856',
-  '.github/workflows/landing-release-check.yml':process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'9937b0c7eaf2c51895fd792bc520e19948fa79c0':'75b3a4613ec3b894b79d1bbc961d5ab34399b3a8',
-  'landing-assets/personal-v271-release-scope.cjs':process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'7b972151e7eb3c636c6b918c69ce18df0a3e5d74':'554baaa11e0a429a4a6c6f1d2bf3e4c88731de19',
+  '.github/workflows/landing-release-check.yml':process.env.MMH_PERSONAL_V2112_BASELINE === '8f4b2a2cf926a5a930a99e660149980b94af4f6c'?'ac552d7847789c64443d7fe8351d64e4d52ea506':process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'9937b0c7eaf2c51895fd792bc520e19948fa79c0':'75b3a4613ec3b894b79d1bbc961d5ab34399b3a8',
+  'landing-assets/personal-v271-release-scope.cjs':process.env.MMH_PERSONAL_V2112_BASELINE === '8f4b2a2cf926a5a930a99e660149980b94af4f6c'?'ebb054a82547518e97b058eaa6ac9dd350002188':process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'7b972151e7eb3c636c6b918c69ce18df0a3e5d74':'554baaa11e0a429a4a6c6f1d2bf3e4c88731de19',
   'landing-assets/personal-v271-public-browser.cjs':'b57f9b1e5f0afcb6d0f78f9bf2bd3e23820d63fa'
  };
  const bytes=path=>readFileSync(new URL('../'+path,import.meta.url));

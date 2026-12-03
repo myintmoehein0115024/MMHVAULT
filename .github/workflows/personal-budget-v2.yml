@@ -11,7 +11,8 @@ concurrency:
 jobs:
   synthetic-browser:
     env:
-      MMH_PERSONAL_REPORT_BASELINE: ${{ (github.head_ref == 'personal/v2.0.115-unified-loading' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '474a046913ac82a1d2750ae84341a39181593339' || github.head_ref == 'personal/v2.0.116-iphone-pwa-bottom' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '34eb574525b37d418506c874277ed05e0e20874f' || github.head_ref == 'personal/v2.0.117-iphone-auth-viewport' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '46b3579434ca10a75343af03efbbbfdc40c9ef63' || github.head_ref == 'personal/v2.0.118-ios-diagnostic' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'd02a0b3ac51121a98151471ad9fa846542696939') && '474a046913ac82a1d2750ae84341a39181593339' || '' }}
+      MMH_PERSONAL_V2112_BASELINE: ${{ github.head_ref == 'personal/v2.0.112-market-data-sync' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '8f4b2a2cf926a5a930a99e660149980b94af4f6c' && '8f4b2a2cf926a5a930a99e660149980b94af4f6c' || '' }}
+      MMH_PERSONAL_REPORT_BASELINE: ${{ (github.head_ref == 'personal/v2.0.115-unified-loading' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '474a046913ac82a1d2750ae84341a39181593339' || github.head_ref == 'personal/v2.0.116-iphone-pwa-bottom' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '34eb574525b37d418506c874277ed05e0e20874f' || github.head_ref == 'personal/v2.0.117-iphone-auth-viewport' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '46b3579434ca10a75343af03efbbbfdc40c9ef63' || github.head_ref == 'personal/v2.0.118-ios-diagnostic' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'd02a0b3ac51121a98151471ad9fa846542696939' || github.head_ref == 'personal/v2.0.112-market-data-sync' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '8f4b2a2cf926a5a930a99e660149980b94af4f6c') && '474a046913ac82a1d2750ae84341a39181593339' || '' }}
       MMH_PERSONAL_BASELINE: ${{ (github.head_ref == 'personal/v2.0.113-entry-polish' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'dce63f245bb23b313d208f4986e64d7a362a2581' || github.head_ref == 'personal/v2.0.114-entry-ring-forecast' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'bf590d7c6c42c38f79b64a3b582eddea74f62f64' || github.head_ref == 'personal/v2.0.115-unified-loading' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '474a046913ac82a1d2750ae84341a39181593339' || github.head_ref == 'personal/v2.0.116-iphone-pwa-bottom' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '34eb574525b37d418506c874277ed05e0e20874f' || github.head_ref == 'personal/v2.0.117-iphone-auth-viewport' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '46b3579434ca10a75343af03efbbbfdc40c9ef63' || github.head_ref == 'personal/v2.0.118-ios-diagnostic' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'd02a0b3ac51121a98151471ad9fa846542696939') && 'dce63f245bb23b313d208f4986e64d7a362a2581' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -19,9 +20,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.head_ref == 'personal/v2.0.112-market-data-sync' && '0' || '1' }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify V2.0.112 exact Gold integration candidate before legacy QA
+        if: github.head_ref == 'personal/v2.0.112-market-data-sync'
+        env:
+          MMH_GATE_EVENT: ${{ github.event_name }}
+          MMH_GATE_HEAD: ${{ github.head_ref }}
+          MMH_GATE_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          test "$HEAD_REPO" = 'myintmoehein0115024/MMHVAULT'
+          test "$MMH_GATE_BASE" = '8f4b2a2cf926a5a930a99e660149980b94af4f6c'
+          test "$(git rev-parse HEAD:landing-assets/personal-v271-release-scope.cjs)" = 'ebb054a82547518e97b058eaa6ac9dd350002188'
+          test "$(git rev-parse HEAD:tests/personal-settings-currency-v265.mjs)" = 'e7e5f4e8684604fcc587a46e4ec52864b0b6d204'
+          test "$(git rev-parse HEAD:tests/personal-settings-install-browser-v265.mjs)" = 'cbb1b5ccd0faf592bbbd43d79d6dcda9da916776'
+          test "$(node landing-assets/personal-v271-release-scope.cjs)" = 'personal-v2112-data-sync'
       - run: node --check tests/personal-budget-v2.mjs && node --check tests/personal-planning-nav-v263.mjs && node --check tests/personal-goals-v263.mjs && node --check js/mmhvault-forecast-v1.js && node --check tests/personal-recurring-v264.mjs
       - run: node tests/personal-settings-currency-v265.mjs
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.51.1 html2canvas@1.4.1 jspdf@2.5.1
@@ -37,6 +54,7 @@ jobs:
       - run: node --check tests/personal-settings-details-browser-v267.mjs && node tests/personal-settings-details-browser-v267.mjs
   settings-webkit:
     env:
+      MMH_PERSONAL_V2112_BASELINE: ${{ github.head_ref == 'personal/v2.0.112-market-data-sync' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '8f4b2a2cf926a5a930a99e660149980b94af4f6c' && '8f4b2a2cf926a5a930a99e660149980b94af4f6c' || '' }}
       MMH_PERSONAL_BASELINE: ${{ (github.head_ref == 'personal/v2.0.113-entry-polish' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'dce63f245bb23b313d208f4986e64d7a362a2581' || github.head_ref == 'personal/v2.0.114-entry-ring-forecast' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'bf590d7c6c42c38f79b64a3b582eddea74f62f64' || github.head_ref == 'personal/v2.0.115-unified-loading' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '474a046913ac82a1d2750ae84341a39181593339' || github.head_ref == 'personal/v2.0.116-iphone-pwa-bottom' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '34eb574525b37d418506c874277ed05e0e20874f' || github.head_ref == 'personal/v2.0.117-iphone-auth-viewport' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == '46b3579434ca10a75343af03efbbbfdc40c9ef63' || github.head_ref == 'personal/v2.0.118-ios-diagnostic' && github.event.pull_request.head.repo.full_name == 'myintmoehein0115024/MMHVAULT' && github.event.pull_request.base.sha == 'd02a0b3ac51121a98151471ad9fa846542696939') && 'dce63f245bb23b313d208f4986e64d7a362a2581' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -44,9 +62,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.head_ref == 'personal/v2.0.112-market-data-sync' && '0' || '1' }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify V2.0.112 exact Gold integration candidate before legacy QA
+        if: github.head_ref == 'personal/v2.0.112-market-data-sync'
+        env:
+          MMH_GATE_EVENT: ${{ github.event_name }}
+          MMH_GATE_HEAD: ${{ github.head_ref }}
+          MMH_GATE_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          test "$HEAD_REPO" = 'myintmoehein0115024/MMHVAULT'
+          test "$MMH_GATE_BASE" = '8f4b2a2cf926a5a930a99e660149980b94af4f6c'
+          test "$(git rev-parse HEAD:landing-assets/personal-v271-release-scope.cjs)" = 'ebb054a82547518e97b058eaa6ac9dd350002188'
+          test "$(git rev-parse HEAD:tests/personal-settings-currency-v265.mjs)" = 'e7e5f4e8684604fcc587a46e4ec52864b0b6d204'
+          test "$(git rev-parse HEAD:tests/personal-settings-install-browser-v265.mjs)" = 'cbb1b5ccd0faf592bbbd43d79d6dcda9da916776'
+          test "$(node landing-assets/personal-v271-release-scope.cjs)" = 'personal-v2112-data-sync'
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.51.1
       - run: npx playwright install --with-deps webkit
       - run: node tests/personal-settings-install-browser-v265.mjs
