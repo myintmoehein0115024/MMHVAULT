@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {createDailyFxGitStore,DATA_REPOSITORY,DATA_BRANCH,STATE_PATH} from './public-market-v2112-git-store.mjs';
 import {planDailyClaim,runDailyFx} from './public-market-v2112-daily-fx.mjs';
-import {FX_CODES,ENDPOINTS} from './public-market-v2112.mjs';
+import {FX_CODES,ENDPOINTS,viewMarket} from './public-market-v2112.mjs';
+import {createGitDataRestCaller} from './public-market-v2112-git-rest.mjs';
+import {createSharedReferenceReader,marketReferenceView} from './public-market-v2112-shared-reader.mjs';
 const now=Date.parse('2026-12-03T16:37:00Z'),next=now+86400000;
 let time=now,seq=0,head,failPatch=false,ambiguous=false,foreign=false,requests=0,patches=0;
 const blobs=new Map(),trees=new Map(),commits=new Map(),objects=new Map();
@@ -14,7 +16,7 @@ head=commit(tree([{path:STATE_PATH,mode:'100644',type:'blob',sha:blob('null\n')}
 const ref='refs/heads/'+DATA_BRANCH,readRef='/git/ref/heads/'+DATA_BRANCH,writeRef='/git/refs/heads/'+DATA_BRANCH;
 const refValue=()=>({ref,object:{type:'commit',sha:head}});
 const clone=x=>JSON.parse(JSON.stringify(x));
-const call=async(method,path,body)=>{
+const fakeGit=async(method,path,body)=>{
  if(method==='GET'&&path===readRef)return refValue();
  if(method==='GET'&&path.startsWith('/git/commits/'))return clone(commits.get(path.split('/').pop()));
  if(method==='GET'&&path.startsWith('/git/trees/')){const sha=path.split('/').pop();return {sha,truncated:false,tree:foreign?[...trees.get(sha),{path:'app.html'}]:clone(trees.get(sha))}}
@@ -25,6 +27,15 @@ const call=async(method,path,body)=>{
  if(method==='PATCH'&&path===writeRef){patches++;assert.equal(body.force,false);if(failPatch||(body.sha!==head&&commits.get(body.sha).parents[0].sha!==head))throw Error('non-fast-forward');head=body.sha;if(ambiguous)throw Error('response lost');return refValue()}
  throw Error('unexpected API '+method+' '+path);
 };
+// Exercise the actual scoped HTTP transport in front of the same Git object fixture.
+const root='https://api.github.com/repos/'+DATA_REPOSITORY,token='fixture_only_not_a_real_token';
+let gitRequests=0,providerFailure=false;
+const call=createGitDataRestCaller({repository:DATA_REPOSITORY,token,fetcher:async(url,opts)=>{
+ gitRequests++;assert.ok(url.startsWith(root+'/git/'));assert.equal(opts.headers.Authorization,'Bearer '+token);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');
+ const path=url.slice(root.length);assert.ok(!path.includes('/main'));
+ const result=await fakeGit(opts.method,path,opts.body===undefined?undefined:JSON.parse(opts.body));
+ return new Response(JSON.stringify(result),{headers:{'content-type':'application/json'}});
+}});
 const store=createDailyFxGitStore({repository:DATA_REPOSITORY,call,clock:()=>time});
 assert.throws(()=>createDailyFxGitStore({repository:'wrong',call}));assert.equal(await store.read(),null);
 const first=planDailyClaim(null,now).state;
@@ -38,7 +49,7 @@ const run=()=>runDailyFx({enabled:true,event:'schedule',store,clock:()=>time,fet
  requests++;assert.equal(url,ENDPOINTS.fx);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');
  const date=new Date(time).toISOString().slice(0,10);
  const xml='<Cube time="'+date+'"><Cube currency="USD" rate="1.2"/>'+FX_CODES.filter(c=>c!=='EUR').map(c=>'<Cube currency="'+c+'" rate="3.6"/>').join('')+'</Cube>';
- return new Response(xml,{status:200,headers:{'content-type':'text/xml'}});
+ return new Response(xml,{status:providerFailure?503:200,headers:{'content-type':'text/xml'}});
 }});
 failPatch=true;assert.equal((await run()).status,'not-claimed');assert.equal(requests,0);failPatch=false;
 ambiguous=true;assert.equal((await run()).status,'not-claimed');assert.equal(requests,0);ambiguous=false;
@@ -50,3 +61,37 @@ assert.equal(await store.compareAndSwap(state,{...state,day:'2026-12-04'}),false
 assert.equal(await store.compareAndSwap(state,{...state,snapshot:null}),false);
 assert.equal(await store.compareAndSwap(state,undefined),false);
 console.log('PASS: isolated Git data store, exact one-file tree, non-force updates, 16 competing commits, lost response blocks ECB, no rollback (mock REST/network)');
+
+// Full chain: scheduled core -> approved provider fixture -> Git transport and
+// content-addressed storage -> separate Landing and Market public consumers.
+time=Date.parse('2026-12-08T16:37:00Z');
+const full=await Promise.all(Array.from({length:16},()=>run()));
+assert.equal(full.filter(x=>x.status==='saved').length,1);
+assert.equal(requests,2);
+const persisted=await store.read();
+assert.equal(persisted.day,'2026-12-08');assert.equal(persisted.snapshot.fx.date,persisted.day);
+let publicReads=0;
+const publicURL='https://raw.githubusercontent.com/'+DATA_REPOSITORY+'/'+DATA_BRANCH+'/'+STATE_PATH;
+const publicFetcher=async(path,opts)=>{
+ assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.headers,undefined);
+ if(['/v1/public-market-reference','/landing-assets/public-market-reference.json'].includes(path))return new Response('',{status:404,headers:{'content-type':'text/plain'}});
+ assert.equal(path,publicURL);publicReads++;
+ const saved=await store.read();
+ return new Response(JSON.stringify(saved),{headers:{'content-type':'text/plain; charset=utf-8'}});
+};
+const landing=createSharedReferenceReader({fetcher:publicFetcher,clock:()=>time,allowBranch:true});
+const market=createSharedReferenceReader({fetcher:publicFetcher,clock:()=>time,allowBranch:true});
+const [l,m]=await Promise.all([landing.refresh(),market.refresh()]);
+assert.deepEqual(l,persisted.snapshot);assert.deepEqual(m,l);assert.equal(publicReads,2);
+assert.deepEqual(viewMarket(l,time).fx,marketReferenceView(m,time).quotes);
+assert.equal(requests,2);assert.equal((await run()).status,'not-due');assert.equal(requests,2);
+time=Date.parse('2026-12-09T16:37:00Z');providerFailure=true;
+assert.equal((await run()).status,'failed');assert.equal(requests,3);
+assert.equal((await run()).status,'not-due');assert.equal(requests,3);
+assert.deepEqual((await store.read()).snapshot,persisted.snapshot);
+assert.deepEqual(await landing.refresh(),persisted.snapshot);assert.deepEqual(await market.refresh(),persisted.snapshot);
+time+=5*86400000;
+assert.ok(Object.values(viewMarket(landing.read(),time).fx).every(x=>x===null));
+assert.ok(Object.values(marketReferenceView(market.read(),time).quotes).every(x=>x===null));
+assert.equal(requests,3);assert.ok(gitRequests>0);
+console.log('PASS: full daily refresh chain, real modules with mock HTTP/Git/ECB, 16 concurrent schedules, two isolated consumers, no retry on failure and expired quotes hidden');
