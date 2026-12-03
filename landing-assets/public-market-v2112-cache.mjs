@@ -12,15 +12,18 @@ export function durableStorageAdapter(storage){
  if(typeof storage?.transactionSync!=='function'||typeof storage?.kv?.get!=='function'||typeof storage?.kv?.put!=='function'||typeof storage?.sync!=='function')throw TypeError('SQLite durable storage required');
  return {read:()=>storage.kv.get(KEY),mutate:fn=>storage.transactionSync(()=>{const r=fn(storage.kv.get(KEY));if(r.write)storage.kv.put(KEY,r.state);return r.value}),flush:()=>storage.sync()};
 }
-export function createDurablePublicMarket({store,fetcher,clock=Date.now}={}){
+export function createDurablePublicMarket({store,fetcher,clock=Date.now,dailyFxOnly=false}={}){
+ if(typeof dailyFxOnly!=='boolean')throw TypeError('explicit boolean daily policy');
  if(typeof store?.read!=='function'||typeof store?.mutate!=='function'||typeof store?.flush!=='function'||typeof fetcher!=='function')throw TypeError('explicit adapters required');
  const now=()=>{const n=clock();if(!Number.isSafeInteger(n)||n<=0||n>Number.MAX_SAFE_INTEGER-3600000)throw Error('invalid clock');return n};
- async function read(){const t=now(),s=stateOf(await store.read());return validateSnapshot({version:1,fetchedAt:t,fx:s.fx.quote,gold:s.gold.quote},t)}
+ async function read(){const t=now(),s=stateOf(await store.read());return validateSnapshot({version:1,fetchedAt:t,fx:s.fx.quote,gold:dailyFxOnly?null:s.gold.quote},t)}
  async function reserve(){
   const t=now();
   const claims=await store.mutate(raw=>{
    const s=stateOf(raw),due=[];
-   for(const name of kinds){const slot=s[name];if(t<slot.nextAt)continue;if(s.seq===Number.MAX_SAFE_INTEGER)throw Error('ticket overflow');slot.ticket=++s.seq;slot.nextAt=t+PERIOD[name];due.push({name,ticket:slot.ticket})}
+   const date=new Date(t),dayStart=Math.floor(t/86400000)*86400000;
+   if(dailyFxOnly&&(!Number.isFinite(date.getTime())||date.getUTCDay()===0||date.getUTCDay()===6||t-dayStart<(16*60+37)*60000))return {state:s,value:due,write:false};
+   for(const name of dailyFxOnly?['fx']:kinds){const slot=s[name];if(t<slot.nextAt)continue;if(s.seq===Number.MAX_SAFE_INTEGER)throw Error('ticket overflow');slot.ticket=++s.seq;slot.nextAt=dailyFxOnly?dayStart+86400000:t+PERIOD[name];due.push({name,ticket:slot.ticket})}
    return {state:s,value:due,write:due.length>0};
   });
   if(claims.length)await store.flush(); // confirm durable reservation BEFORE upstream I/O
