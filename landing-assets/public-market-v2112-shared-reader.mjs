@@ -18,7 +18,8 @@ async function readBounded(response,mime){
  const bytes=new Uint8Array(size);let n=0;for(const p of parts){bytes.set(p,n);n+=p.byteLength}
  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
 }
-export function createSharedReferenceReader({fetcher,clock=Date.now,allowBranch=false}={}){
+export function createSharedReferenceReader({fetcher,clock=Date.now,allowBranch=false,goldOnly=false}={}){
+ if(typeof goldOnly!=='boolean'||goldOnly&&allowBranch!==false)throw TypeError('invalid gold-only policy');
  if(typeof fetcher!=='function')throw TypeError('explicit fetch adapter required');
  let snapshot=null,flight=null,lastAttempt=-Infinity;
  const read=()=>validateSnapshot(snapshot,clock());
@@ -33,7 +34,9 @@ export function createSharedReferenceReader({fetcher,clock=Date.now,allowBranch=
    try{return await readBounded(await fetcher(path,{method:'GET',credentials:'omit',redirect:'error',cache:raw?'default':'no-store',...(raw?{mode:'cors',referrerPolicy:'no-referrer'}:{}),signal:ctl.signal}),raw?/^text\/plain\b/i:/^application\/json\b/i)}catch{return null}
   };
   flight=(async()=>{
-   const next=validateSnapshot(await load(PATH),clock());
+   const raw=await load(PATH);
+   if(goldOnly){const next=raw?.fx===null?validateSnapshot(raw,clock()):null;snapshot=mergePublicReference(snapshot,next,null,clock());return read()}
+   const next=validateSnapshot(raw,clock());
    let fallback=!next?.fx?readStaticFx(await load(STATIC_FX_PATH),clock()):null;
    if(allowBranch===true&&!next?.fx&&!fallback)fallback=readBranchReference(await load(RAW,true),clock());
    snapshot=mergePublicReference(snapshot,next,fallback,clock());
@@ -50,3 +53,6 @@ export function marketReferenceView(snapshot,now,base='USD'){
  const quotes=Object.fromEntries(FX_CODES.map(code=>[code,Number.isFinite(anchor)&&anchor>0&&Number.isFinite(rates[code])?rates[code]/anchor:null]));
  return {source:v.fxDate?'ECB statistics (calculated USD cross-rates)':null,date:v.fxDate,base,quotes};
 }
+
+// Public Market display shape only; no account, saved rate or valuation writes.
+export function marketGoldReferenceView(snapshot,now){const safe=snapshot?.fx===null?validateSnapshot(snapshot,now):null,v=viewMarket(safe,now),g=safe?.gold;return {quote:g?{price:g.price,time:g.at,source:g.source,unit:g.unit,stale:false}:null,weights:v.weights}}
