@@ -40,7 +40,7 @@ jobs:
         id: scope
         run: |
           MODE="$(node landing-assets/personal-v271-release-scope.cjs)"
-          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui) ;; *) exit 1 ;; esac
+          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui|personal-v2112-data-sync) ;; *) exit 1 ;; esac
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
       - name: JavaScript syntax
         run: node --check landing-assets/landing.js
@@ -60,10 +60,23 @@ jobs:
           node --check landing-assets/personal-v2110-contact-browser.cjs
           node landing-assets/personal-v2110-contact-browser.cjs --static-only
       - name: V2.0.111 exact public homepage invariants
-        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui'
+        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui' || steps.scope.outputs.mode == 'personal-v2112-data-sync'
         run: |
           node --check landing-assets/personal-v2111-market-browser.cjs
-          if [ "${{ steps.scope.outputs.mode }}" = "personal-v2112-ui" ]; then
+          if [ "${{ steps.scope.outputs.mode }}" = "personal-v2112-data-sync" ]; then
+            node landing-assets/personal-v2112-ui-browser.cjs --static-only
+            node --check landing-assets/personal-v2112-data-sync-browser.cjs
+            node landing-assets/personal-v2112-data-sync-browser.cjs --static-only
+            node landing-assets/public-market-v2112-cache.test.mjs
+            node landing-assets/public-market-v2112-daily-fx.test.mjs
+            node landing-assets/public-market-v2112-ecb-only.test.mjs
+            node landing-assets/public-market-v2112-git-rest.test.mjs
+            node landing-assets/public-market-v2112-git-store.test.mjs
+            node landing-assets/public-market-v2112-shared-reader.test.mjs
+            node landing-assets/public-market-v2112-snapshot-artifact.test.mjs
+            node landing-assets/public-market-v2112-static-fx.test.mjs
+            node landing-assets/public-market-v2112.test.mjs
+          elif [ "${{ steps.scope.outputs.mode }}" = "personal-v2112-ui" ]; then
             node --check landing-assets/personal-v2112-ui-browser.cjs
             node landing-assets/personal-v2112-ui-browser.cjs --static-only
           else
@@ -72,7 +85,7 @@ jobs:
 
   browser-qa:
     name: Public responsive browser QA (no auth)
-    runs-on: ${{ github.event_name == 'pull_request' && (github.head_ref == 'personal/v2.0.71-settings-device-guide' || github.head_ref == 'personal/v2.0.110-landing-contact' || github.head_ref == 'personal/v2.0.111-landing-market-board' || github.head_ref == 'personal/v2.0.112-landing-ui-only') && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'pull_request' && (github.head_ref == 'personal/v2.0.71-settings-device-guide' || github.head_ref == 'personal/v2.0.110-landing-contact' || github.head_ref == 'personal/v2.0.111-landing-market-board' || github.head_ref == 'personal/v2.0.112-landing-ui-only' || github.head_ref == 'personal/v2.0.112-market-data-sync') && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -85,7 +98,7 @@ jobs:
         id: scope
         run: |
           MODE="$(node landing-assets/personal-v271-release-scope.cjs)"
-          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui) ;; *) exit 1 ;; esac
+          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui|personal-v2112-data-sync) ;; *) exit 1 ;; esac
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
       - name: Install test-only browser driver
         if: steps.scope.outputs.mode == 'legacy'
@@ -114,7 +127,7 @@ jobs:
           npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
           npx playwright install --with-deps chromium
       - name: Install V2.0.111 isolated Chromium driver
-        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui'
+        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui' || steps.scope.outputs.mode == 'personal-v2112-data-sync'
         run: |
           npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
           npx playwright install --with-deps chromium
@@ -122,9 +135,11 @@ jobs:
         if: steps.scope.outputs.mode == 'personal-v2110'
         run: node landing-assets/personal-v2110-contact-browser.cjs
       - name: V2.0.111 homepage responsive contact and market QA (Chromium)
-        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui'
+        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui' || steps.scope.outputs.mode == 'personal-v2112-data-sync'
         run: |
-          if [ "${{ steps.scope.outputs.mode }}" = "personal-v2112-ui" ]; then
+          if [ "${{ steps.scope.outputs.mode }}" = "personal-v2112-data-sync" ]; then
+            node landing-assets/personal-v2112-data-sync-browser.cjs
+          elif [ "${{ steps.scope.outputs.mode }}" = "personal-v2112-ui" ]; then
             node landing-assets/personal-v2112-ui-browser.cjs
           else
             node landing-assets/personal-v2111-market-browser.cjs
@@ -155,7 +170,7 @@ jobs:
         id: scope
         run: |
           MODE="$(node landing-assets/personal-v271-release-scope.cjs)"
-          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui) ;; *) exit 1 ;; esac
+          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui|personal-v2112-data-sync) ;; *) exit 1 ;; esac
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
       - name: Install isolated WebKit test driver
         if: steps.scope.outputs.mode == 'legacy'
@@ -188,7 +203,7 @@ jobs:
           npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
           npx playwright install webkit
       - name: Install V2.0.111 isolated WebKit driver
-        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui'
+        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui' || steps.scope.outputs.mode == 'personal-v2112-data-sync'
         run: |
           npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
           npx playwright install webkit
@@ -198,11 +213,13 @@ jobs:
           MMH_SETTINGS_BROWSER: webkit
         run: node landing-assets/personal-v2110-contact-browser.cjs
       - name: V2.0.111 homepage responsive contact and market QA (WebKit)
-        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui'
+        if: steps.scope.outputs.mode == 'personal-v2111' || steps.scope.outputs.mode == 'personal-v2112-ui' || steps.scope.outputs.mode == 'personal-v2112-data-sync'
         env:
           MMH_SETTINGS_BROWSER: webkit
         run: |
-          if [ "${{ steps.scope.outputs.mode }}" = "personal-v2112-ui" ]; then
+          if [ "${{ steps.scope.outputs.mode }}" = "personal-v2112-data-sync" ]; then
+            node landing-assets/personal-v2112-data-sync-browser.cjs
+          elif [ "${{ steps.scope.outputs.mode }}" = "personal-v2112-ui" ]; then
             node landing-assets/personal-v2112-ui-browser.cjs
           else
             node landing-assets/personal-v2111-market-browser.cjs

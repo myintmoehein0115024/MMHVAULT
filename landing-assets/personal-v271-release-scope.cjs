@@ -137,9 +137,32 @@ assert.throws(()=>verifyLanding112UiScope('pull_request',landing112UiBranch,'0'.
 assert.throws(()=>verifyLanding112UiScope('push',landing112UiBranch,landing112UiBase,landing112UiPaths));
 assert.throws(()=>verifyLanding112UiScope('pull_request',landing112UiBranch,landing112UiBase,landing112UiPaths.slice(1)));
 
+// Isolated data reconciliation: preserve shipped HTML and all production paths.
+const dataSyncBase='8f4b2a2cf926a5a930a99e660149980b94af4f6c',dataSyncBranch='personal/v2.0.112-market-data-sync';
+const dataSyncPaths=[".github/workflows/landing-release-check.yml","docs/PERSONAL_DEVELOPMENT_HANDOFF.md","landing-assets/personal-v2112-data-sync-browser.cjs","landing-assets/personal-v271-release-scope.cjs","landing-assets/public-market-v2112-cache.mjs","landing-assets/public-market-v2112-cache.test.mjs","landing-assets/public-market-v2112-client.mjs","landing-assets/public-market-v2112-daily-fx.mjs","landing-assets/public-market-v2112-daily-fx.test.mjs","landing-assets/public-market-v2112-ecb-only.mjs","landing-assets/public-market-v2112-ecb-only.test.mjs","landing-assets/public-market-v2112-git-rest.mjs","landing-assets/public-market-v2112-git-rest.test.mjs","landing-assets/public-market-v2112-git-store.mjs","landing-assets/public-market-v2112-git-store.test.mjs","landing-assets/public-market-v2112-reference-panel.mjs","landing-assets/public-market-v2112-shared-reader.mjs","landing-assets/public-market-v2112-shared-reader.test.mjs","landing-assets/public-market-v2112-snapshot-artifact.mjs","landing-assets/public-market-v2112-snapshot-artifact.test.mjs","landing-assets/public-market-v2112-static-fx.mjs","landing-assets/public-market-v2112-static-fx.test.mjs","landing-assets/public-market-v2112-worker.mjs","landing-assets/public-market-v2112.mjs","landing-assets/public-market-v2112.test.mjs"];
+const dataSyncBlobs={"landing-assets/public-market-v2112-cache.mjs":"f1657f04d684046c2b04da4a8dfb345449c0a1ea","landing-assets/public-market-v2112-cache.test.mjs":"59ee92a5241e7f53c64350fd593d4648f6b6c9fc","landing-assets/public-market-v2112-client.mjs":"affbd94cf3807b700218399d84e8a388857c370d","landing-assets/public-market-v2112-daily-fx.mjs":"6657d7e4c912f1110f825af8d4b1325f35ff2fb6","landing-assets/public-market-v2112-daily-fx.test.mjs":"085fe44b8efbb81229db98863b876d72d25172f9","landing-assets/public-market-v2112-ecb-only.mjs":"bb781c4be8d5e91069fb1dcee41cd5b3b303dbf8","landing-assets/public-market-v2112-ecb-only.test.mjs":"9d582e4d1261960d02e08bbf5dfc36ffefbd64b3","landing-assets/public-market-v2112-git-rest.mjs":"a9ec383772e7d91dd0d2d467c144aa17c3d6ac05","landing-assets/public-market-v2112-git-rest.test.mjs":"e042c88cd9019d0311f46fd7df01e9fca43dc25e","landing-assets/public-market-v2112-git-store.mjs":"3e7ba2912fa399e4e0c2b806c855d503f0fe7afb","landing-assets/public-market-v2112-git-store.test.mjs":"cf5817e1d2e7acb395c19b4892dc269a09215aaa","landing-assets/public-market-v2112-reference-panel.mjs":"d924f9f62a0126380edfbf5215a047394c868089","landing-assets/public-market-v2112-shared-reader.mjs":"f4994ccf49604da718611a90e88602fa770ca0c5","landing-assets/public-market-v2112-shared-reader.test.mjs":"f3e62263c51003189cde417c33faf4d5cf1d9673","landing-assets/public-market-v2112-snapshot-artifact.mjs":"d9197bac55ea32bf8b7f1020ba76dfd268f0346b","landing-assets/public-market-v2112-snapshot-artifact.test.mjs":"65570a846c9a7d2a6c96257719f95dbd13ad19d3","landing-assets/public-market-v2112-static-fx.mjs":"b956f8e2c92231412af0487eee85afe6147f94f7","landing-assets/public-market-v2112-static-fx.test.mjs":"6779000b032d028d8da3614433e0541afcee5548","landing-assets/public-market-v2112-worker.mjs":"449ac26606a853f06ebaabe7929f8db493c1963b","landing-assets/public-market-v2112.mjs":"5dd5d3f32e272ece313a42e6b576e33cc2a74557","landing-assets/public-market-v2112.test.mjs":"037a5443df03f752a2131cf574017b4182f7d74e","landing-assets/personal-v2112-data-sync-browser.cjs":"3c0229bb0096276003486e359249c49c7797a9ab","index.html":"6a1bf4b6b1ba9893b69490e925ea309d88c2a618","landing-assets/personal-v2112-ui-browser.cjs":"195be074ecabb453b28f1eed1af188356769a44b"};
+function verifyDataSyncScope(event,head,baseSha,paths){
+ assert.equal(event,'pull_request');assert.equal(head,dataSyncBranch);assert.equal(baseSha,dataSyncBase);
+ assert.deepEqual([...paths].sort(),[...dataSyncPaths].sort());
+ return 'personal-v2112-data-sync';
+}
+function verifyDataSync(event,head,baseSha){
+ git('merge-base','--is-ancestor',dataSyncBase,'HEAD');
+ const paths=git('diff','--no-renames','--name-only','-z',dataSyncBase,'HEAD').toString('utf8').split('\0').filter(Boolean);
+ const mode=verifyDataSyncScope(event,head,baseSha,paths);
+ for(const [path,expected] of Object.entries(dataSyncBlobs))assert.equal(blob(fs.readFileSync(path)),expected,'Unreviewed data sync blob: '+path);
+ return mode;
+}
+assert.equal(verifyDataSyncScope('pull_request',dataSyncBranch,dataSyncBase,dataSyncPaths),'personal-v2112-data-sync');
+for(const path of ['index.html','app.html','admin.html','business/index.html','login.html','production.sql','reference-state.json','.github/workflows/deploy.yml','landing-assets/public-market-v2112-git-write-probe.mjs'])assert.throws(()=>verifyDataSyncScope('pull_request',dataSyncBranch,dataSyncBase,[...dataSyncPaths,path]));
+assert.throws(()=>verifyDataSyncScope('push',dataSyncBranch,dataSyncBase,dataSyncPaths));
+assert.throws(()=>verifyDataSyncScope('pull_request',dataSyncBranch,'0'.repeat(40),dataSyncPaths));
+assert.throws(()=>verifyDataSyncScope('pull_request',dataSyncBranch,dataSyncBase,dataSyncPaths.slice(1)));
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(head===dataSyncBranch)return verifyDataSync(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing112UiBranch)return verifyLanding112Ui(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing111Branch)return verifyLanding111(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing110Branch)return verifyLanding110(event,head,process.env.MMH_GATE_BASE||'');
