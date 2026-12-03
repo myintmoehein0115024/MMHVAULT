@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {Miniflare} from 'miniflare';
+const dir=await mkdtemp(join(tmpdir(),'mmh-cloud-once-'));
+const url='https://mmh-test.invalid/__mmh_market_test_once',token='fixture-only-not-a-real-token-123456789';
+const headers={'X-MMH-Test':token},deadline=String(Date.now()+600000);
+const setup=(flag='1',until=deadline,pub='0',refresh='0')=>new Miniflare({modules:true,modulesRoot:resolve('.'),scriptPath:resolve('tests/public-market-v2112-cloud-once-fixture.mjs'),compatibilityDate:'2026-05-01',host:'127.0.0.1',durableObjects:{PUBLIC_MARKET:{className:'PublicMarketSnapshot',useSQLite:true}},durableObjectsPersist:dir,bindings:{MARKET_TEST_ENABLED:flag,MARKET_TEST_UNTIL_MS:until,MARKET_TEST_TOKEN:token,MARKET_PUBLIC_ENABLED:pub,MARKET_REFRESH_ENABLED:refresh}});
+let mf=setup('0');
+const count=async()=>{const ns=await mf.getDurableObjectNamespace('PUBLIC_MARKET');return Number(await (await ns.get(ns.idFromName('public-market-cloud-test-v1')).fetch('https://internal.market.invalid/fixture-count')).json())};
+try{
+ assert.equal((await mf.dispatchFetch(url,{method:'POST',headers})).status,404);assert.equal(await count(),0);
+ await mf.dispose();mf=setup('1',String(Date.now()-1));
+ assert.equal((await mf.dispatchFetch(url,{method:'POST',headers})).status,404);assert.equal(await count(),0);
+ await mf.dispose();mf=setup('1',deadline,'1','0');
+ assert.equal((await mf.dispatchFetch(url,{method:'POST',headers})).status,404);assert.equal(await count(),0);
+ await mf.dispose();mf=setup();
+ assert.equal((await mf.dispatchFetch(url,{method:'POST'})).status,403);
+ assert.equal((await mf.dispatchFetch(url,{method:'POST',headers:{'X-MMH-Test':'wrong'}})).status,403);
+ assert.equal((await mf.dispatchFetch(url,{method:'POST',headers,body:'bad'})).status,400);assert.equal(await count(),0);
+ assert.equal((await mf.dispatchFetch(url+'?x=1',{method:'POST',headers})).status,404);
+ assert.equal((await mf.dispatchFetch('https://mmh-test.invalid/v1/public-market-reference',{headers})).status,404);
+ assert.equal((await (await mf.dispatchFetch(url,{headers})).json()).claimed,false);assert.equal(await count(),0);
+ const runs=await Promise.all(Array.from({length:16},(_,i)=>mf.dispatchFetch(url,{method:'POST',headers,...(i%2?{body:''}:{})})));
+ const statuses=runs.map(r=>r.status);console.log('one-shot response statuses',JSON.stringify(statuses));
+ assert.equal(runs.filter(x=>x.status===200).length,1,JSON.stringify(statuses));assert.equal(runs.filter(x=>x.status===409).length,15,JSON.stringify(statuses));assert.equal(await count(),2);
+ const snap=await (await mf.dispatchFetch(url,{headers})).json();assert.equal(snap.claimed,true);assert.equal(snap.snapshot.fx.quotes.THB,3);assert.equal(snap.snapshot.gold.price,2000);assert.equal(Object.hasOwn(snap.snapshot.fx.quotes,'MMK'),false);
+ await mf.dispose();mf=setup();assert.equal((await mf.dispatchFetch(url,{method:'POST',headers})).status,409);assert.equal(await count(),2);
+ console.log('PASS: isolated one-shot authenticated test; expired/disabled flags; 16 concurrent attempts; durable replay protection after restart; no real provider calls');
+}finally{await mf.dispose();await rm(dir,{recursive:true,force:true})}
