@@ -35,9 +35,10 @@ jobs:
           set -euo pipefail
           test "$HEAD_REPO" = 'myintmoehein0115024/MMHVAULT'
           test "$MMH_GATE_BASE" = '8f4b2a2cf926a5a930a99e660149980b94af4f6c'
-          test "$(git rev-parse HEAD:landing-assets/personal-v271-release-scope.cjs)" = 'ebb054a82547518e97b058eaa6ac9dd350002188'
-          test "$(git rev-parse HEAD:tests/personal-settings-currency-v265.mjs)" = 'e7e5f4e8684604fcc587a46e4ec52864b0b6d204'
+          test "$(git rev-parse HEAD:landing-assets/personal-v271-release-scope.cjs)" = '10e923fc1077b94cf1e19b3ff496903f284f6598'
+          test "$(git rev-parse HEAD:tests/personal-settings-currency-v265.mjs)" = '4ae61a08c0dfed28e6502a4c0e3c496a29190112'
           test "$(git rev-parse HEAD:tests/personal-settings-install-browser-v265.mjs)" = 'cbb1b5ccd0faf592bbbd43d79d6dcda9da916776'
+          test "$(git rev-parse HEAD:tests/personal-settings-home-browser-v266.mjs)" = '9fe04854ab290233c4a2a6d92ca6161aa8f712d0'
           test "$(node landing-assets/personal-v271-release-scope.cjs)" = 'personal-v2112-data-sync'
       - run: node --check tests/personal-budget-v2.mjs && node --check tests/personal-planning-nav-v263.mjs && node --check tests/personal-goals-v263.mjs && node --check js/mmhvault-forecast-v1.js && node --check tests/personal-recurring-v264.mjs
       - run: node tests/personal-settings-currency-v265.mjs
@@ -77,9 +78,10 @@ jobs:
           set -euo pipefail
           test "$HEAD_REPO" = 'myintmoehein0115024/MMHVAULT'
           test "$MMH_GATE_BASE" = '8f4b2a2cf926a5a930a99e660149980b94af4f6c'
-          test "$(git rev-parse HEAD:landing-assets/personal-v271-release-scope.cjs)" = 'ebb054a82547518e97b058eaa6ac9dd350002188'
-          test "$(git rev-parse HEAD:tests/personal-settings-currency-v265.mjs)" = 'e7e5f4e8684604fcc587a46e4ec52864b0b6d204'
+          test "$(git rev-parse HEAD:landing-assets/personal-v271-release-scope.cjs)" = '10e923fc1077b94cf1e19b3ff496903f284f6598'
+          test "$(git rev-parse HEAD:tests/personal-settings-currency-v265.mjs)" = '4ae61a08c0dfed28e6502a4c0e3c496a29190112'
           test "$(git rev-parse HEAD:tests/personal-settings-install-browser-v265.mjs)" = 'cbb1b5ccd0faf592bbbd43d79d6dcda9da916776'
+          test "$(git rev-parse HEAD:tests/personal-settings-home-browser-v266.mjs)" = '9fe04854ab290233c4a2a6d92ca6161aa8f712d0'
           test "$(node landing-assets/personal-v271-release-scope.cjs)" = 'personal-v2112-data-sync'
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.51.1
       - run: npx playwright install --with-deps webkit
