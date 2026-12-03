@@ -1,0 +1,55 @@
+name: Personal Gold API one-shot isolated review (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2112-gold-api-once-20261203']
+    paths: ['.github/workflows/personal-v2112-gold-api-once.yml']
+permissions:
+  contents: read
+jobs:
+  gold-review:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event_name == 'push' && github.ref == 'refs/heads/personal/v2112-gold-api-once-20261203' && github.event.before == '8249d704a6ed044017fbeb2e116ffb3c33d88c3e' && github.event.created == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout exact approved candidate, no persistent credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '8249d704a6ed044017fbeb2e116ffb3c33d88c3e'
+          persist-credentials: false
+      - name: Confirm candidate identity and perform one bounded read
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '8249d704a6ed044017fbeb2e116ffb3c33d88c3e'
+          node --version
+          node --input-type=module <<'NODE'
+          import {spawnSync} from 'node:child_process';
+          import {ENDPOINTS,fetchPublicSource,validateSnapshot,viewMarket} from './landing-assets/public-market-v2112.mjs';
+          const requireCheck=(condition,label)=>{if(!condition)throw Error(label)};
+          let attempts=0, raw=null;
+          const result=await fetchPublicSource('gold',async(url,opts)=>{
+            requireCheck(attempts===0&&url==='https://api.gold-api.com/price/XAU'&&url===ENDPOINTS.gold&&opts.method==='GET'&&opts.credentials==='omit'&&opts.redirect==='error','request scope rejected');
+            attempts++;
+            console.log('GOLD_ONE_SHOT_ATTEMPT=1');
+            const proc=spawnSync('curl',['-q','--silent','--show-error','--retry','0','--max-redirs','0','--connect-timeout','5','--max-time','8','--max-filesize','65536','--proto','=https','--noproxy','*','--write-out','\\n%{http_code}\\n%{content_type}',url],{encoding:'utf8',timeout:10000,maxBuffer:70000});
+            if(proc.status!==0||proc.error){console.log('GOLD_TRANSPORT_EXIT='+String(proc.status));throw Error('transport failed')}
+            const text=proc.stdout, last=text.lastIndexOf('\n'), prior=text.lastIndexOf('\n',last-1);
+            requireCheck(prior>=0,'response metadata missing');
+            const status=text.slice(prior+1,last),mime=text.slice(last+1),body=text.slice(0,prior);
+            console.log('GOLD_HTTP_STATUS='+status);
+            requireCheck(status==='200'&&/^application\/json\b/i.test(mime)&&Buffer.byteLength(body)<=65536,'response rejected');
+            raw=JSON.parse(body);
+            return new Response(body,{status:200,headers:{'content-type':mime}});
+          });
+          requireCheck(attempts===1&&result&&raw,'no validated gold response');
+          const now=Date.now();
+          const snapshot=validateSnapshot({version:1,fetchedAt:now,fx:null,gold:result},now);
+          requireCheck(snapshot?.fx===null&&snapshot?.gold?.symbol==='XAU'&&snapshot.gold.unit==='USD/troy oz'&&snapshot.gold.source==='Gold API','snapshot scope or unit failed');
+          requireCheck(typeof raw.price==='number'&&raw.price===snapshot.gold.price&&Date.parse(raw.updatedAt)===snapshot.gold.at,'source fidelity failed');
+          requireCheck(now>=snapshot.gold.at&&now-snapshot.gold.at<900000,'quote freshness failed');
+          const view=viewMarket(snapshot,now),[gram,ounce,kyattha]=view.weights;
+          const near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(1e-10,Math.abs(b)*1e-12);
+          requireCheck(near(gram*31.1034768,raw.price)&&near(ounce,raw.price)&&near(kyattha/16.329325,gram),'conversion failed');
+          requireCheck(Object.values(view.fx).every(x=>x===null)&&view.fxDate===null,'FX leak');
+          console.log('GOLD_CHECKS='+JSON.stringify({attempts,symbol:'XAU',unit:'USD/troy oz',sourceAt:new Date(snapshot.gold.at).toISOString(),verifiedAt:new Date(now).toISOString(),ageSeconds:Math.floor((now-snapshot.gold.at)/1000),sourceFidelity:true,gram:true,troyOunce:true,kyattha:true,fxAbsent:true}));
+          NODE
