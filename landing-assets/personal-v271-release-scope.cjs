@@ -115,9 +115,32 @@ function verifyLanding111(event,head,baseSha){
 }
 testLanding111Scope();
 
+// V2.0.112 UI-only release candidate: separate from archived live-data work.
+const landing112UiBase='b177b6f94fb39d11a365543d25f352af4715a81a',landing112UiBranch='personal/v2.0.112-landing-ui-only';
+const landing112UiPaths=["index.html","landing-assets/personal-v2112-ui-browser.cjs","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","docs/PERSONAL_DEVELOPMENT_HANDOFF.md"];
+const landing112UiBlobs={"index.html":"6a1bf4b6b1ba9893b69490e925ea309d88c2a618","landing-assets/personal-v2112-ui-browser.cjs":"195be074ecabb453b28f1eed1af188356769a44b"};
+function verifyLanding112UiScope(event,head,baseSha,paths){
+ assert.equal(event,'pull_request');assert.equal(head,landing112UiBranch);assert.equal(baseSha,landing112UiBase);
+ assert.deepEqual([...paths].sort(),[...landing112UiPaths].sort());
+ return 'personal-v2112-ui';
+}
+function verifyLanding112Ui(event,head,baseSha){
+ git('merge-base','--is-ancestor',landing112UiBase,'HEAD');
+ const paths=git('diff','--no-renames','--name-only','-z',landing112UiBase,'HEAD').toString('utf8').split('\0').filter(Boolean);
+ const mode=verifyLanding112UiScope(event,head,baseSha,paths);
+ for(const [path,expected] of Object.entries(landing112UiBlobs))assert.equal(blob(fs.readFileSync(path)),expected,'Reviewed UI-only file changed: '+path);
+ return mode;
+}
+assert.equal(verifyLanding112UiScope('pull_request',landing112UiBranch,landing112UiBase,landing112UiPaths),'personal-v2112-ui');
+for(const path of ['app.html','admin.html','business.html','business/index.html','login.html','sw.js','landing-assets/public-market-v2112-client.mjs','production.sql','.github/workflows/deploy.yml'])assert.throws(()=>verifyLanding112UiScope('pull_request',landing112UiBranch,landing112UiBase,[...landing112UiPaths,path]));
+assert.throws(()=>verifyLanding112UiScope('pull_request',landing112UiBranch,'0'.repeat(40),landing112UiPaths));
+assert.throws(()=>verifyLanding112UiScope('push',landing112UiBranch,landing112UiBase,landing112UiPaths));
+assert.throws(()=>verifyLanding112UiScope('pull_request',landing112UiBranch,landing112UiBase,landing112UiPaths.slice(1)));
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(event==='pull_request'&&head===landing112UiBranch)return verifyLanding112Ui(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing111Branch)return verifyLanding111(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing110Branch)return verifyLanding110(event,head,process.env.MMH_GATE_BASE||'');
  if(event!=='pull_request'||head!==personalBranch)return 'legacy';
