@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {ENDPOINTS,FX_CODES} from './public-market-v2112.mjs';
-import {PERIOD,durableStorageAdapter,createDurablePublicMarket,servePublicSnapshot} from './public-market-v2112-cache.mjs';
-import worker from './public-market-v2112-worker.mjs';
+import {PERIOD,GOLD_ONLY_PERIOD,durableStorageAdapter,createDurablePublicMarket,servePublicSnapshot} from './public-market-v2112-cache.mjs';
+import worker,{PublicMarketSnapshot} from './public-market-v2112-worker.mjs';
 let raw,flushFail=false,fail=false,calls=[];
 const clone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
 const storage={kv:{get:()=>clone(raw),put:(_,v)=>{raw=clone(v)}},transactionSync:fn=>fn(),sync:async()=>{if(flushFail)throw Error('disk unavailable')}};
@@ -34,7 +34,7 @@ const bad=await servePublicSnapshot(new Request('https://test.invalid/v1/public-
 raw={version:99};await assert.rejects(()=>make().refresh());assert.equal(calls.length,5);
 console.log('PASS: atomic reserve, restart persistence, concurrent refresh, cooldown, failed flush, expiry, public GET without provider calls (simulated storage/network)');
 
-// Daily ECB-only Worker policy: simulated storage and injected source, no real network.
+// Archived daily FX policy regression only. Never activate this provider.
 raw=undefined;fail=false;calls=[];t=Date.parse('2026-12-03T16:36:59Z');
 const daily=()=>createDurablePublicMarket({store:durableStorageAdapter(storage),fetcher,clock:()=>t,dailyFxOnly:true});
 await daily().refresh();assert.equal(calls.length,0);
@@ -47,10 +47,24 @@ t=Date.parse('2026-12-04T16:37:00Z');fail=true;await daily().refresh();await dai
 t=Date.parse('2026-12-05T17:00:00Z');await daily().refresh();assert.equal(calls.length,2);
 t=Date.parse('2026-12-07T16:37:00Z');flushFail=true;await assert.rejects(()=>daily().refresh());assert.equal(calls.length,2);flushFail=false;await daily().refresh();assert.equal(calls.length,2);
 raw.gold.quote={source:'Gold API',symbol:'XAU',unit:'USD/troy oz',at:t-1000,price:2000};assert.equal((await daily().read()).gold,null);
-let dispatch=[];const env={MARKET_PUBLIC_ENABLED:'1',MARKET_REFRESH_ENABLED:'1',PUBLIC_MARKET:{idFromName:n=>n,get:()=>({fetch:async(url,opts)=>{dispatch.push([url,opts?.method]);return Response.json({version:1,fetchedAt:Date.now(),fx:null,gold:null})}})}};
-const request=new Request('https://test.invalid/v1/public-market-reference');const event={cron:'37 16 * * 1-5'};
-for(const flags of [{},{MARKET_FREE_PLAN_CONFIRMED:'1'},{MARKET_ECB_REUSE_APPROVED:'1'},{MARKET_FREE_PLAN_CONFIRMED:'true',MARKET_ECB_REUSE_APPROVED:'1'}]){const e={...env,...flags};assert.equal((await worker.fetch(request,e)).status,503);await worker.scheduled(event,e)}
-assert.equal(dispatch.length,0);const approvedEnv={...env,MARKET_FREE_PLAN_CONFIRMED:'1',MARKET_ECB_REUSE_APPROVED:'1'};
-await worker.scheduled({cron:'*/5 * * * *'},approvedEnv);assert.equal(dispatch.length,0);await worker.scheduled(event,{...approvedEnv,MARKET_REFRESH_ENABLED:'0'});assert.equal(dispatch.length,0);
+console.log('PASS: archived daily FX reservation regression (mock only)');
+// Gold-only policy: independent storage key, 10-minute minimum reservation interval, no FX.
+const keyed=new Map();const ks={kv:{get:k=>clone(keyed.get(k)),put:(k,v)=>keyed.set(k,clone(v))},transactionSync:fn=>fn(),sync:async()=>{if(flushFail)throw Error('disk unavailable')}};
+const oldStore=durableStorageAdapter(ks);oldStore.mutate(()=>({state:raw,write:true}));
+const goldStore=durableStorageAdapter(ks,{goldOnly:true});assert.equal(goldStore.read(),undefined);
+fail=false;calls=[];t=Date.parse('2026-12-03T12:00:00Z');
+const gold=()=>createDurablePublicMarket({store:goldStore,fetcher,clock:()=>t,goldOnly:true});
+assert.throws(()=>createDurablePublicMarket({store:goldStore,fetcher,clock:()=>t,goldOnly:true,dailyFxOnly:true}));
+await Promise.all(Array.from({length:32},()=>gold().refresh()));assert.deepEqual(calls,[ENDPOINTS.gold]);assert.equal((await gold().read()).gold.price,2000);assert.equal((await gold().read()).fx,null);assert.equal(keyed.size,2);assert.deepEqual(oldStore.read(),raw);
+t+=GOLD_ONLY_PERIOD-1;await gold().refresh();assert.equal(calls.length,1);t++;fail=true;await gold().refresh();await gold().refresh();assert.equal(calls.length,2);assert.equal((await gold().read()).gold.price,2000);
+t+=GOLD_ONLY_PERIOD;flushFail=true;await assert.rejects(()=>gold().refresh());assert.equal(calls.length,2);flushFail=false;await gold().refresh();assert.equal(calls.length,2);assert.equal((await gold().read()).gold,null);assert.ok(calls.every(url=>url===ENDPOINTS.gold));
+let dispatch=[];let packet={version:1,fetchedAt:Date.now(),fx:null,gold:null};const env={MARKET_PUBLIC_ENABLED:'1',MARKET_REFRESH_ENABLED:'1',PUBLIC_MARKET:{idFromName:n=>n,get:()=>({fetch:async(url,opts)=>{dispatch.push([url,opts?.method]);return Response.json(packet)}})}};
+const request=new Request('https://test.invalid/v1/public-market-reference');const event={cron:'*/10 * * * *'};
+for(const flags of [{},{MARKET_FREE_PLAN_CONFIRMED:'1'},{MARKET_GOLD_DISPLAY_APPROVED:'1'},{MARKET_FREE_PLAN_CONFIRMED:'true',MARKET_GOLD_DISPLAY_APPROVED:'1'}]){const e={...env,...flags};assert.equal((await worker.fetch(request,e)).status,503);await worker.scheduled(event,e)}
+assert.equal(dispatch.length,0);const approvedEnv={...env,MARKET_FREE_PLAN_CONFIRMED:'1',MARKET_GOLD_DISPLAY_APPROVED:'1'};
+await worker.scheduled({cron:'37 16 * * 1-5'},approvedEnv);await worker.scheduled({cron:'*/5 * * * *'},approvedEnv);assert.equal(dispatch.length,0);await worker.scheduled(event,{...approvedEnv,MARKET_REFRESH_ENABLED:'0'});assert.equal(dispatch.length,0);
 await worker.scheduled(event,approvedEnv);assert.equal(dispatch.length,1);assert.equal(dispatch[0][1],'POST');assert.equal((await worker.fetch(request,approvedEnv)).status,200);assert.equal(dispatch.length,2);
-console.log('PASS: daily ECB-only policy, no gold, blocked unapproved reads and refresh, exact cron, no retry, failed durable flush (mock only)');
+packet={...packet,fx:{unexpected:true}};assert.equal((await worker.fetch(request,approvedEnv)).status,503);
+assert.throws(()=>PublicMarketSnapshot.prototype.sourceFetch.call({env:approvedEnv},ENDPOINTS.fx,{}),/source disabled/);
+assert.throws(()=>PublicMarketSnapshot.prototype.sourceFetch.call({env},ENDPOINTS.gold,{}),/source disabled/);
+console.log('PASS: Gold-only policy, independent storage, one attempt per 10 minutes, no FX requests, expired quote hidden, disabled gates, exact cron (mock only)');
