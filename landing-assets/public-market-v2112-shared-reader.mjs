@@ -56,3 +56,11 @@ export function marketReferenceView(snapshot,now,base='USD'){
 
 // Public Market display shape only; no account, saved rate or valuation writes.
 export function marketGoldReferenceView(snapshot,now){const safe=snapshot?.fx===null?validateSnapshot(snapshot,now):null,v=viewMarket(safe,now),g=safe?.gold;return {quote:g?{price:g.price,time:g.at,source:g.source,unit:g.unit,stale:false}:null,weights:v.weights}}
+
+// Disabled-by-default transport adapter for the existing App XAU producer.
+// Pure quote conversion only: the App retains its existing personal FX and valuation logic.
+export function createAppGoldSpotReader({enabled=false,fetcher,clock=Date.now}={}){
+ if(typeof enabled!=='boolean')throw TypeError('explicit release switch required');
+ const reader=enabled?createSharedReferenceReader({fetcher,clock,goldOnly:true}):null;
+ return Object.freeze({enabled,async read(){if(!reader)throw Error('shared gold disabled');const v=marketGoldReferenceView(await reader.refresh(),clock()),q=v.quote;if(!q)throw Error('shared gold unavailable');return {symbol:'XAU',currency:'USD',price:q.price,updatedAt:new Date(q.time).toISOString()}}});
+}

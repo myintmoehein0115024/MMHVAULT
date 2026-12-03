@@ -14388,21 +14388,22 @@ $("txDate").value=today();$("invDate").value=today();$("month").value=today().sl
 fetchCryptoPrices();fetchGoldPrice();
 let mmhvaultMarketPollV322=null,mmhvaultMarketLastRunV1522=Date.now(),mmhvaultGoldLastRunV296=mmhvaultMarketLastRunV1522;
 const mmhvaultLegacyMarketActiveV296=()=>document.getElementById('dashboard')?.classList.contains('active') || document.getElementById('invest')?.classList.contains('active');
-const mmhvaultMarketPageActiveV1522=()=>mmhvaultLegacyMarketActiveV296() || (mmhSharedReferenceRequestedV296() && document.getElementById('exchange')?.classList.contains('active'));
+const mmhvaultGoldMarketActiveV2112=()=>mmhvaultLegacyMarketActiveV296() || (MMH_GOLD_SHARED_ENABLED_V2112 && document.getElementById('exchange')?.classList.contains('active'));
+const mmhvaultMarketPageActiveV1522=()=>mmhvaultGoldMarketActiveV2112() || (mmhSharedReferenceRequestedV296() && document.getElementById('exchange')?.classList.contains('active'));
 function stopMarketPollingV1522(){if(mmhvaultMarketPollV322){clearTimeout(mmhvaultMarketPollV322);mmhvaultMarketPollV322=null;}}
 function runMarketPollV1522(){
   if(document.visibilityState==='hidden'||!mmhvaultMarketPageActiveV1522()){stopMarketPollingV1522();return;}
   if(!mmhSharedReferenceRequestedV296()){mmhvaultMarketLastRunV1522=Date.now();fetchCryptoPrices();fetchGoldPrice();scheduleMarketPollingV1522(60000);return;}
   const now=Date.now();
   if(now-mmhvaultMarketLastRunV1522>=60000){mmhvaultMarketLastRunV1522=now;fetchCryptoPrices();}
-  if(mmhvaultLegacyMarketActiveV296()&&now-mmhvaultGoldLastRunV296>=55000){mmhvaultGoldLastRunV296=now;fetchGoldPrice();}
+  if(mmhvaultGoldMarketActiveV2112()&&now-mmhvaultGoldLastRunV296>=55000){mmhvaultGoldLastRunV296=now;fetchGoldPrice();}
   scheduleMarketPollingV1522();
 }
 function scheduleMarketPollingV1522(delay=60000){
   stopMarketPollingV1522();
   if(document.visibilityState==='hidden'||!mmhvaultMarketPageActiveV1522())return;
   if(!mmhSharedReferenceRequestedV296()){mmhvaultMarketPollV322=setTimeout(()=>{mmhvaultMarketPollV322=null;runMarketPollV1522();},Math.max(250,delay));return;}
-  const now=Date.now(),cryptoDelay=60000-(now-mmhvaultMarketLastRunV1522),goldDelay=mmhvaultLegacyMarketActiveV296()?60000-(now-mmhvaultGoldLastRunV296):Infinity;
+  const now=Date.now(),cryptoDelay=60000-(now-mmhvaultMarketLastRunV1522),goldDelay=mmhvaultGoldMarketActiveV2112()?60000-(now-mmhvaultGoldLastRunV296):Infinity;
   mmhvaultMarketPollV322=setTimeout(()=>{mmhvaultMarketPollV322=null;runMarketPollV1522();},Math.max(250,Math.min(cryptoDelay,goldDelay)));
 }
 function resumeMarketPollingV1522(refreshIfStale=false){
@@ -15812,6 +15813,14 @@ function editTx(id){
 }
 const GOLD_SPOT_CACHE_V1='mmhvault_xau_usd_spot_v1';
 const GOLD_SPOT_URL_V1='https://api.gold-api.com/price/XAU';
+// Gold shared transport remains OFF until exact candidate and delivery are approved.
+const MMH_GOLD_SHARED_ENABLED_V2112=false;
+let mmhGoldSharedReaderV2112=null;
+async function readSharedGoldSpotV2112(){
+  if(!MMH_GOLD_SHARED_ENABLED_V2112)throw Error('Shared gold disabled');
+  if(!mmhGoldSharedReaderV2112){const {createAppGoldSpotReader}=await import('/landing-assets/public-market-v2112-shared-reader.mjs');mmhGoldSharedReaderV2112=createAppGoldSpotReader({enabled:true,fetcher:(...args)=>fetch(...args)});}
+  return mmhGoldSharedReaderV2112.read();
+}
 const GOLD_SPOT_MAX_AGE_V1=15*60*1000;
 let goldMarketState={pricePerOzMMK:0,pricePerKyattha:0,updatedAt:null,source:'',stale:true};
 let goldSpotQuoteV1=null,goldSpotErrorV1='',goldSpotBusyV1=false;
@@ -15857,9 +15866,14 @@ async function fetchGoldPrice(){
   goldSpotBusyV1=true;goldSpotErrorV1='';renderGoldPriceV1();
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
   try{
-    const response=await fetch(GOLD_SPOT_URL_V1,{cache:'no-store',signal:controller.signal});
-    if(!response.ok)throw Error('HTTP '+response.status);
-    const data=await response.json(),price=Number(data?.price),stamp=Date.parse(data?.updatedAt);
+    let data;
+    if(MMH_GOLD_SHARED_ENABLED_V2112)data=await readSharedGoldSpotV2112();
+    else{
+      const response=await fetch(GOLD_SPOT_URL_V1,{cache:'no-store',signal:controller.signal});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      data=await response.json();
+    }
+    const price=Number(data?.price),stamp=Date.parse(data?.updatedAt);
     if(data?.symbol!=='XAU'||(data?.currency&&data.currency!=='USD')||!Number.isFinite(price)||price<=0||!Number.isFinite(stamp)||stamp>Date.now()+60000)throw Error('Invalid XAU/USD quote or timestamp');
     goldSpotQuoteV1={price,updatedAt:new Date(stamp).toISOString(),cached:false};
     try{localStorage.setItem(GOLD_SPOT_CACHE_V1,JSON.stringify({price,updatedAt:goldSpotQuoteV1.updatedAt}));}catch(_e){}
