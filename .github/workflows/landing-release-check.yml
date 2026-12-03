@@ -367,3 +367,36 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: false
+
+  v2112-approved-git-write-once:
+    name: V2.0.112 approved isolated Git write verification
+    needs: [preflight, browser-qa, webkit-desktop-qa]
+    if: ${{ success() && github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.number == 226 && github.head_ref == 'personal/v2.0.112-public-market-data' && github.event.before == '9c9d060b2d94eeb89fce95c4884a66c438ad6990' && github.event.pull_request.base.sha == 'b177b6f94fb39d11a365543d25f352af4715a81a' && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm exact approved parent and one-time test scope
+        env:
+          APPROVED_PARENT: '9c9d060b2d94eeb89fce95c4884a66c438ad6990'
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse "$CANDIDATE_HEAD^")" = "$APPROVED_PARENT"
+          test "$(git rev-list --parents -n 1 "$CANDIDATE_HEAD" | wc -w)" -eq 2
+          test "$(git diff --name-only "$APPROVED_PARENT" "$CANDIDATE_HEAD" | LC_ALL=C sort)" = "$(printf '%s\n' '.github/workflows/landing-release-check.yml' 'docs/PERSONAL_DEVELOPMENT_HANDOFF.md' 'landing-assets/personal-v271-release-scope.cjs' 'landing-assets/public-market-v2112-git-write-probe.mjs' | LC_ALL=C sort)"
+          test "$(git hash-object landing-assets/public-market-v2112-git-write-probe.mjs)" = 'aa93a939c08e2709cf86dd8ee51632986c915d56'
+          test "$(node landing-assets/personal-v271-release-scope.cjs)" = personal-v2112
+          node --check landing-assets/public-market-v2112-git-write-probe.mjs
+      - name: Write one historical reservation only (no provider requests)
+        env:
+          MMH_WRITE_TOKEN: ${{ github.token }}
+        run: node landing-assets/public-market-v2112-git-write-probe.mjs --approved-isolated-write
