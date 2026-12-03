@@ -108,6 +108,13 @@ jobs:
           node --check tests/public-market-v2112-trigger-probe.mjs
           node --check tests/public-market-v2112-trigger-probe-fixture.mjs
           node tests/public-market-v2112-cron-once.test.mjs
+      - name: Verify isolated Git storage transport (four read-only GETs)
+        if: ${{ success() && steps.scope.outputs.mode == 'personal-v2112' && github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.pull_request.number == 226 && github.head_ref == 'personal/v2.0.112-public-market-data' && github.event.before == 'cb4817a05e246eac821736ccea96475b4861fec9' && github.event.pull_request.base.sha == 'b177b6f94fb39d11a365543d25f352af4715a81a' && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          MMH_READ_TOKEN: ${{ github.token }}
+        run: |
+          node --check landing-assets/public-market-v2112-git-read-probe.mjs
+          node landing-assets/public-market-v2112-git-read-probe.mjs --isolated-read
 
   browser-qa:
     permissions:
