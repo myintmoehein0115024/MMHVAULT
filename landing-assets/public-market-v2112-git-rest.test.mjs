@@ -12,6 +12,15 @@ const fetcher=async(url,opts)=>{hits.push({url,opts});assert.ok(url.startsWith(r
 };
 assert.throws(()=>createGitDataRestCaller({repository:'other',token,fetcher}));
 assert.throws(()=>createGitDataRestCaller({repository:DATA_REPOSITORY,token:'x\nInjected',fetcher}));
+// GitHub installation tokens are opaque. Accept new JWT-style separators/length
+// without decoding them; reject all whitespace, controls and header delimiters.
+const newer='ghs_12345_'+('A'.repeat(140))+'.'+('B'.repeat(420))+'.'+('C'.repeat(120));
+let newerHits=0;
+const newerCall=createGitDataRestCaller({repository:DATA_REPOSITORY,token:newer,fetcher:async(url,opts)=>{
+ newerHits++;assert.equal(url,root+ref);assert.equal(opts.headers.Authorization,'Bearer '+newer);return new Response('{"ok":true}',{headers:{'content-type':'application/json'}});
+}});
+assert.deepEqual(await newerCall('GET',ref),{ok:true});assert.equal(newerHits,1);
+for(const bad of [newer+'\n',newer+'\r',newer+' ',newer+'\t',newer+';',newer+'é','A'.repeat(8193),'short'])assert.throws(()=>createGitDataRestCaller({repository:DATA_REPOSITORY,token:bad,fetcher}));
 const call=createGitDataRestCaller({repository:DATA_REPOSITORY,token,fetcher});
 const tree={tree:[{path:STATE_PATH,mode:'100644',type:'blob',sha}]},commit={message:'market data: reserve daily ECB request [00000000-0000-4000-8000-000000000001]',tree:sha,parents:[sha]};
 for(const [method,path,body] of [['GET',ref],['GET','/git/commits/'+sha],['GET','/git/trees/'+sha],['GET','/git/blobs/'+sha],['POST','/git/blobs',{content:'null\n',encoding:'utf-8'}],['POST','/git/trees',tree],['POST','/git/commits',commit],['PATCH',update,{sha,force:false}]]){assert.deepEqual(await call(method,path,body),{ok:true})}

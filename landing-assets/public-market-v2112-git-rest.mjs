@@ -22,7 +22,7 @@ async function readJSON(response){
  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
 }
 export function createGitDataRestCaller({repository,token,fetcher}={}){
- if(repository!==DATA_REPOSITORY||typeof token!=='string'||!/^[-_a-zA-Z0-9]{16,512}$/.test(token)||typeof fetcher!=='function')throw TypeError('explicit repository, credential and transport required');
+ if(repository!==DATA_REPOSITORY||typeof token!=='string'||!(token.length>=16&&token.length<=8192&&!/[^-_.a-zA-Z0-9]/.test(token))||typeof fetcher!=='function')throw TypeError('explicit repository, credential and transport required');
  return async function call(method,path,body){
   if(typeof path!=='string'||!permitted(method,path,body))throw Error('data transport scope rejected');
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
