@@ -36,7 +36,7 @@ export function prepareAppPreview(source,key){
  return html;
 }
 export function prepareLoginPreview(source,key,email){
- if(!/^sb_publishable_[A-Za-z0-9_-]{12,}$/.test(key)||! /^[A-Za-z0-9._+-]*v117qa[A-Za-z0-9._+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/i.test(email))throw Error('dedicated staging account required');
+ if(!/^sb_publishable_[A-Za-z0-9_-]{12,}$/.test(key)||! /^qa_gold_v2112@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/i.test(email))throw Error('dedicated staging account required');
  let html=replaceOnce(source,'__AUTH_STAGING_PUBLISHABLE_KEY__',key);
  html=replaceOnce(html,sdk,sdkLocal);
  const old=html.match(/<meta http-equiv="Content-Security-Policy" content="[^"]+">/g);
