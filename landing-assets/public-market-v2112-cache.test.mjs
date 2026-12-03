@@ -38,7 +38,10 @@ console.log('PASS: atomic reserve, restart persistence, concurrent refresh, cool
 raw=undefined;fail=false;calls=[];t=Date.parse('2026-12-03T16:36:59Z');
 const daily=()=>createDurablePublicMarket({store:durableStorageAdapter(storage),fetcher,clock:()=>t,dailyFxOnly:true});
 await daily().refresh();assert.equal(calls.length,0);
-t++;await Promise.all(Array.from({length:32},()=>daily().refresh()));assert.deepEqual(calls,[ENDPOINTS.fx]);
+t+=999;await daily().refresh();assert.equal(calls.length,0); // 16:36:59.999 UTC
+ t+=1;assert.equal(new Date(t).toISOString(),'2026-12-03T16:37:00.000Z');
+ await Promise.all(Array.from({length:32},()=>daily().refresh()));assert.deepEqual(calls,[ENDPOINTS.fx]);
+ assert.equal((await daily().read()).fx.quotes.THB,3);assert.equal((await daily().read()).gold,null);
 t+=60000;await daily().refresh();assert.equal(calls.length,1);
 t=Date.parse('2026-12-04T16:37:00Z');fail=true;await daily().refresh();await daily().refresh();assert.equal(calls.length,2);
 t=Date.parse('2026-12-05T17:00:00Z');await daily().refresh();assert.equal(calls.length,2);
