@@ -6,7 +6,7 @@ const ISSUER='https://ldivswlhtgmznzwhzsoi.supabase.co/auth/v1';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const jwt=/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/;
 export function createTrustedQaVerifier({owner,email,auth,sessionActive,clock=Date.now}={}){
- if(!uuid.test(owner||'')||typeof email!=='string'||!/^[A-Za-z0-9._+-]*v117qa[A-Za-z0-9._+-]*@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/i.test(email)||typeof auth?.getClaims!=='function'||typeof auth?.getUser!=='function'||typeof sessionActive!=='function'||typeof clock!=='function')throw Error('trusted staging verifier configuration required');
+ if(!uuid.test(owner||'')||typeof email!=='string'||!/^qa_gold_v2112@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/i.test(email)||typeof auth?.getClaims!=='function'||typeof auth?.getUser!=='function'||typeof sessionActive!=='function'||typeof clock!=='function')throw Error('trusted staging verifier configuration required');
  let closed=false;
  const verify=async authorization=>{
   if(closed||typeof authorization!=='string'||authorization.length>8192)return null;
