@@ -1,0 +1,72 @@
+// Actual candidate homepage browser QA, all network intercepted, synthetic quotes only.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chromium} from 'playwright-core';
+import {FX,COINS} from '../landing-assets/public-market-board-v2112.mjs';
+const origin='https://landing-board.invalid',html=readFileSync('index.html','utf8');
+const paths=new Set(['/landing-assets/public-market-board-v2112.mjs','/landing-assets/public-market-board-client-v2112.mjs','/images/mmhvault-v2-auth-mark.webp','/images/mmhvault-personal-v2-icon-180.png','/favicon.png','/mmh-manifest-v2.webmanifest']);
+const mime=p=>p.endsWith('.mjs')?'application/javascript':p.endsWith('.webp')?'image/webp':p.endsWith('.png')?'image/png':'application/manifest+json';
+const browser=await chromium.launch({executablePath:process.env.QA_CHROME,headless:true,args:['--no-sandbox','--disable-background-networking']});
+let count=0,requests=0;
+const check=(x,msg)=>{assert.ok(x,msg);count++};
+try{
+ for(const width of [390,1440]){
+  const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+  let mode='valid',hits=0;const unexpected=[],errors=[];
+  await context.route('**/*',async route=>{
+   const req=route.request(),u=new URL(req.url());
+   if(u.origin===origin&&u.pathname==='/')return route.fulfill({status:200,contentType:'text/html',body:html});
+   if(u.origin===origin&&paths.has(u.pathname))return route.fulfill({status:200,contentType:mime(u.pathname),body:readFileSync(u.pathname.slice(1))});
+   if(u.origin===origin&&u.pathname==='/v1/public-market-board'&&!u.search){
+    hits++;requests++;assert.equal(req.method(),'GET');assert.ok(!req.headers().cookie&&!req.headers().authorization);
+    if(mode==='offline')return route.fulfill({status:503,body:''});
+    const now=Date.now(),at=now-1000;
+    const data={version:1,fx:{source:'ExchangeRate.fun',at,quotes:Object.fromEntries(FX.map((k,i)=>[k,1+i]))},crypto:{source:'CoinXview',at,quotes:Object.fromEntries(COINS.map((k,i)=>[k,{price:100+i,change24h:i===0?-2:i===1?3:null}]))},gold:{source:'Gold API',at,price:2000}};
+    if(mode==='partial')data.crypto=null;
+    if(mode==='stale')for(const k of ['fx','crypto','gold'])data[k].at=now-10800001;
+    if(mode==='invalid')data.memberId='forbidden';
+    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
+   }
+   if(u.href==='https://static.cloudflareinsights.com/beacon.min.js')return route.fulfill({status:200,contentType:'application/javascript',body:''});
+   unexpected.push(u.origin+u.pathname);return route.abort();
+  });
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  const open=async()=>{await page.goto(origin+'/#landing-market',{waitUntil:'load'});await page.locator('#landing-market').scrollIntoViewIfNeeded()};
+  const quote=(id,k)=>page.locator('#landing-market-'+id+' [data-lm-quote="'+k+'"]');
+  await open();await page.waitForFunction(()=>document.querySelector('[data-lm-quote="XAU"]').textContent!=='—');
+  for(const lang of ['en','zh','my']){
+   await page.locator('#langToggle').click();await page.locator('[data-lang-choice="'+lang+'"]').click();
+   for(const theme of ['light','dark']){
+    await page.locator('#themeToggle').click();await page.locator('[data-theme-choice="'+theme+'"]').click();
+    await page.waitForFunction(()=>document.querySelector('[data-lm-board-source="gold"] a')?.textContent==='Gold API');
+    check(await page.locator('html').getAttribute('data-theme')===theme,'theme');
+    check(await page.locator('html').getAttribute('lang')===(lang==='zh'?'zh-CN':lang),'language');
+    check(await page.locator('#landing-market .lm-card').count()===3,'three cards');
+    for(const k of FX)check(await quote('fx',k).textContent()!=='—','FX '+k);
+    for(const k of COINS)check(await quote('crypto',k).textContent()!=='—','crypto '+k);
+    check(await quote('gold','XAU').textContent()!=='—','gold');
+    check(await page.locator('#landing-market [data-lm-weight]').evaluateAll(ns=>ns.every(n=>n.textContent!=='—')),'weights');
+    check(await page.locator('[data-lm-change="BTC"]').getAttribute('data-direction')==='down','negative');
+    check(await page.locator('[data-lm-change="ETH"]').getAttribute('data-direction')==='up','positive');
+    check(await page.locator('[data-lm-change="BNB"]').textContent()==='—','missing change');
+    check(await page.locator('[data-lm-board-source="crypto"] a').getAttribute('href')==='https://coinxview.com/','attribution');
+    check(!/\bMMK\b/.test(await page.locator('#landing-market').innerText()),'no MMK');
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'viewport overflow');
+    check(await page.locator('#landing-market .lm-card').evaluateAll(ns=>ns.every(n=>n.scrollWidth<=n.clientWidth+2)),'card overflow');
+   }
+  }
+  check(hits===1,'no fetch on theme/language');
+  for(const next of ['partial','stale','invalid','offline']){
+   mode=next;const prev=hits;await open();await page.waitForFunction(()=>!document.querySelector('[data-lm-board-status]').textContent.includes('Loading'));
+   await page.waitForTimeout(400);
+   check(hits===prev+1,'one attempt '+next);
+   check(await quote('crypto','BTC').textContent()==='—','crypto unavailable');
+   check(await quote('gold','XAU').textContent()===(next==='partial'?await quote('gold','XAU').textContent():'—'),'no stale gold');
+   if(next==='partial'){check(await quote('fx','THB').textContent()!=='—','partial FX');check(await quote('gold','XAU').textContent()!=='—','partial gold')}
+   else check(await quote('fx','THB').textContent()==='—','no stale FX');
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
+  await context.close();
+ }
+ console.log(JSON.stringify({passed:count,syntheticEndpointReads:requests,realProviderRequests:0,scope:'actual candidate index Chromium; mocked shared endpoint'}));
+}finally{await browser.close()}
