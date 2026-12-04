@@ -18,7 +18,7 @@ async function main(){
   ca:process.env.MMH_QA_CA,
   password:process.env.MMH_QA_PASSWORD
  };
- const r=await runLiveCacheQa({Pool:pg.Pool,config,approved:true});
+ const r=await runLiveCacheQa({Pool:pg.Pool,config,approved:true,emit:event=>console.log(JSON.stringify({qaDiagnostic:event}))});
  if(!r.overlap||!r.distinctBackends||r.accepted!==1||r.blocked!==1||!r.blankRestored||r.syntheticOnly!==true)throw Error("Live QA evidence incomplete");
  console.log(JSON.stringify({overlap:true,distinctBackends:true,accepted:1,blocked:1,blankRestored:true,syntheticOnly:true}));
 }
