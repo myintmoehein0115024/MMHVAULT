@@ -1,4 +1,5 @@
 name: Personal Landing all-card browser QA (NO DEPLOY)
+# Revalidate after independent document reload fixture correction.
 on:
   push:
     branches: ['personal/v2.0.112-landing-live-board']
