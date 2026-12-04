@@ -11429,7 +11429,6 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
 <label>Category<select id="txFilterCategory"><option value="">All</option></select></label>
 <label>Account<select id="txFilterAccount"><option value="">All</option></select></label>
 </div><div class="actions" style="margin-top:0;justify-content:flex-end;gap:8px"><button class="btn" onclick="clearTxFilters()" type="button">↺ Clear Filters</button><button class="btn" onclick="exportTransactionsCSV()" type="button">Export CSV</button></div>
-<div class="tx-display-toolbar-v265"><small id="txDisplayHintV265"></small><details id="txDisplayPickerV265"><summary><span></span><span aria-hidden="true">⌄</span></summary><div class="pf-display-menu-v265" role="group"><label for="txDisplaySearchV265"></label><input id="txDisplaySearchV265" type="search" autocomplete="off" spellcheck="false"><div class="ap-currency-list-v2"></div><select aria-label="Reference currency"><option value="GLOBAL">Follow default</option><option value="NATIVE">Original currency only</option><option>USD</option><option>THB</option><option>MMK</option><option>CNY</option></select></div></details></div>
 <div class="scroll" id="txList"></div>
 </div></div>
 </section>
@@ -22270,17 +22269,9 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
   // V2.0.65: a reference display only; original ledger values remain authoritative.
   const txDisplayCodesV265=window.MMHPersonalDisplayCurrenciesV265||['USD','THB','MMK','CNY'];
   const txDisplayOwnerV265=()=>typeof currentSessionUser!=='undefined'&&currentSessionUser?.id===MMHVAULT_CONFIG_OWNER?String(currentSessionUser.id):'';
-  function txDisplayChoiceV265(){
-    const id=txDisplayOwnerV265();if(!id)return 'GLOBAL';
-    try{const c=localStorage.getItem('mmhvault_tx_display_currency_v265_'+id);return c==='NATIVE'||txDisplayCodesV265.includes(c)?c:'GLOBAL'}catch(_){return 'GLOBAL'}
-  }
   function txDisplayCurrencyV265(){
-    const id=txDisplayOwnerV265(),c=txDisplayChoiceV265();if(c!=='GLOBAL')return c;
+    const id=txDisplayOwnerV265(); // History always follows Settings; ignore obsolete local overrides.
     try{const v=id&&JSON.parse(localStorage.getItem('mmhvault_settings_display_v2_'+id)||'{}')?.currency;return txDisplayCodesV265.includes(v)?v:'USD'}catch(_){return 'USD'}
-  }
-  function txSaveDisplayV265(c){
-    const id=txDisplayOwnerV265();if(!id||!(c==='GLOBAL'||c==='NATIVE'||txDisplayCodesV265.includes(c)))return false;
-    try{const key='mmhvault_tx_display_currency_v265_'+id;if(c==='GLOBAL')localStorage.removeItem(key);else localStorage.setItem(key,c);return true}catch(_){return false}
   }
   function txReferenceV265(t,amount,account){
     const id=txDisplayOwnerV265(),target=txDisplayCurrencyV265();
@@ -22302,32 +22293,6 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
   function txDisplayMoneyV265(t,amount,account){
     const native=txMoneyV720(amount,account),ref=txReferenceV265(t,amount,account);
     return ref?native+'\n'+ref:native;
-  }
-  function txDisplayTextV265(en,zh,my){const l=String(document.documentElement.lang||'en').toLowerCase();return l.startsWith('zh')?zh:l.startsWith('my')||l.startsWith('bur')?my:en}
-  function bindTxDisplayPickerV265(){
-    const p=$('txDisplayPickerV265');if(!p)return;
-    const summary=p.querySelector('summary'),select=p.querySelector('select'),search=p.querySelector('input'),list=p.querySelector('.ap-currency-list-v2'),group=p.querySelector('.pf-display-menu-v265'),label=p.querySelector('label'),hint=$('txDisplayHintV265'),tr=txDisplayTextV265;
-    const sync=()=>{
-      for(const c of txDisplayCodesV265){if(!Array.from(select.options).some(o=>o.value===c)){const o=document.createElement('option');o.value=o.textContent=c;select.append(o)}}
-      const choice=txDisplayChoiceV265(),code=txDisplayCurrencyV265(),caption=tr('Reference currency','参考币种','ကိုးကားငွေကြေး');
-      select.options[0].textContent=tr('Follow default','跟随默认币种','မူလငွေကြေးအတိုင်း');select.options[1].textContent=tr('Original currency only','仅原始币种','မူရင်းငွေကြေးသာ');select.value=choice;select.setAttribute('aria-label',caption);
-      const shared=window.MMHCurrencyPickerV3;
-      summary.querySelector('span').textContent=code==='NATIVE'?select.options[1].textContent:(shared?.flag?.(code)||'')+code+(choice==='GLOBAL'?' · '+tr('Default','默认','မူလ'):'');
-      summary.setAttribute('aria-label',caption+': '+summary.textContent);
-      hint.textContent=tr('Original amounts · ≈ current FX reference','原始金额 · ≈ 当前汇率参考','မူရင်းပမာဏ · ≈ လက်ရှိငွေလဲနှုန်း ကိုးကားချက်');
-      let ready=false;try{if(shared?.render){shared.render({select,search,list,group,label:caption,includeNative:true});ready=true}}catch(_){}
-      label.hidden=search.hidden=list.hidden=!ready;select.hidden=ready;
-    };
-    if(!p.__mmhTxDisplayV265){
-      p.__mmhTxDisplayV265=true;
-      const choose=c=>{if(!txSaveDisplayV265(c)){sync();return}p.open=false;sync();summary.focus({preventScroll:true});if($('transactions')?.classList.contains('active'))window.mmhvaultScheduleTransactionRenderV34241?.()};
-      select.addEventListener('change',()=>choose(select.value));
-      p.addEventListener('click',e=>{const b=e.target.closest('[data-ap-currency]');if(b){e.preventDefault();choose(b.dataset.apCurrency)}});
-      p.addEventListener('toggle',()=>{if(p.open){search.value='';sync();list.scrollTop=0}});
-      p.addEventListener('keydown',e=>{if(e.key==='Escape'){p.open=false;summary.focus({preventScroll:true})}});
-    }
-    // Do not reset an open search during a background update.
-    if(!p.open)sync();
   }
   const txPrimaryV720=t=>{
     const useTo=Number(t?.to_amount)>0;
@@ -22440,7 +22405,6 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
   }
 
   function renderPartial(){
-    bindTxDisplayPickerV265();
     refreshTxFilters();
     const rs=rows(), list=$('txList');
     if(!$('txResultCount')||!list)return;
@@ -22470,7 +22434,6 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
   window.mmhvaultInvalidateTransactionRenderV34241=function(){lastOrderKey=null;lastRowsKey=null;};
   window.mmhvaultScheduleTransactionRenderV34241=function(){if(queued)return;queued=true;const cb=()=>{queued=false;try{renderPartial();publishTransactionListRenderedV1534('scheduled-render');}catch(e){console.warn('[MMHVAULT] tx partial render',e);}};requestAnimationFrame?requestAnimationFrame(cb):setTimeout(cb,0);};
   for(const event of ['mmhvault:personal-display-currency-changed','mmhvault:config-owner-changed','mmhvault:exchange-reference-updated','mmhvault:account-reference-fx-updated','mmhvault-language-change','mmhvault:page-visible'])window.addEventListener(event,()=>{
-    const picker=$('txDisplayPickerV265');if(event==='mmhvault:config-owner-changed'||event==='mmhvault-language-change'){if(picker)picker.open=false;}
     if($('transactions')?.classList.contains('active'))window.mmhvaultScheduleTransactionRenderV34241?.();
   });
   window.MM_HVAULT_PERFORMANCE_V34241={version:'3.42.41',partialTransactionDOM:true,keyedMobileCards:true,desktopRowPatch:true};
@@ -29510,7 +29473,7 @@ function txKey(){return 'mmhvault_transaction_defaults_v2_'+(currentSessionUser?
 function txPrefs(){try{const value=JSON.parse(localStorage.getItem(txKey())||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(_){return {}}}
 function optionsFor(type){return type==='Transfer'?[...($('fromAccount')?.options||[])].map(o=>[o.value,o.textContent]):(window.CATS?.[type]||[]).filter(x=>x!=='Data Adjustment').map(x=>[x,x]);}
 function refreshDefaults(){const saved=txPrefs();for(const type of ['Expense','Income','Transfer']){const el=$('stDefault'+type);if(!el)continue;const previous=document.activeElement===el?el.value:saved[type]||'';const choices=[['','Use existing default'],...optionsFor(type)];el.replaceChildren(...choices.map(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}));el.value=choices.some(x=>x[0]===previous)?previous:'';}}
-function applyTxDefault(){const type=$('txType')?.value,v=txPrefs()[type];if(!v)return;const target=$(type==='Transfer'?'fromAccount':'txCategory');if(target&&[...target.options].some(o=>o.value===v)&& (type==='Transfer'||$('txGroup')?.value===type)){target.value=v;if(type==='Transfer')target.dispatchEvent(new Event('change',{bubbles:true}));}}
+function applyTxDefault(){const type=$('txType')?.value,v=txPrefs()[type];if(!v)return;const target=$(type==='Transfer'?'fromAccount':'txCategory');if(type==='Transfer'){const id=currentSessionUser?.id;if(!id||id!==MMHVAULT_CONFIG_OWNER)return;try{const saved=JSON.parse(localStorage.getItem('mmh_tx_last_account_v2:'+id+':Transfer')||'null');if(saved?.from&&saved?.to&&saved.from!==saved.to&&[...target.options].some(o=>o.value===saved.from&&!o.disabled&&!o.closest('optgroup')?.disabled)&&[...$('toAccount').options].some(o=>o.value===saved.to&&!o.disabled&&!o.closest('optgroup')?.disabled))return;}catch(_){return;}}if(target&&[...target.options].some(o=>o.value===v)&& (type==='Transfer'||$('txGroup')?.value===type)){target.value=v;if(type==='Transfer')target.dispatchEvent(new Event('change',{bubbles:true}));}}
 function syncPrefControls(){for(const name of ['overview','budget','currency','theme']){const el=$('stPref_'+name);if(el)el.value=prefs[name]}for(const name of ['decimals','round']){const el=$('stPref_'+name);if(el)el.checked=!!prefs[name]}const theme=document.querySelector('input[name="theme"][value="'+prefs.theme+'"]');if(theme)theme.checked=true;window.mmhRefreshSettingsCombosV272?.()}
 function init(){const root=$('settings');if(!root)return;const account=$('settingsPanelAccountV371');const top=account.querySelector('.panel');const main=document.createElement('div');main.id='stPreferences';top.after(main);
 for(const id of ['accountAvatarV372','accountDisplayNameV372']){const e=$(id);e.tabIndex=0;e.setAttribute('role','button');e.setAttribute('aria-label','Edit profile');const open=()=>window.mmhOpenSettingsSectionV3?.('profile',e);e.addEventListener('click',open);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();open()}})}
