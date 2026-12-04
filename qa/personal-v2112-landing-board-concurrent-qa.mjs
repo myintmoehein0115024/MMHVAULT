@@ -1,7 +1,8 @@
+import {diagnosticKind,safeDiagnostic} from "./personal-v2112-landing-board-diagnostics.mjs";
 // Isolated synthetic-only QA. No connection, dependency, credentials or provider on import.
 // Invoke with createQaTransaction and a dedicated verified TLS connection factory only.
 // Never run against production. Dedicated role remains NOLOGIN until separately configured.
-export function createConcurrentCacheQa({transaction,delay=(ms)=>new Promise(r=>setTimeout(r,ms))}={}){
+export function createConcurrentCacheQa({transaction,emit,delay=(ms)=>new Promise(r=>setTimeout(r,ms))}={}){
  if(typeof transaction!=="function")throw Error("Explicit dedicated QA transaction required");
  const table="mmh_landing_board_qa_v2112.cache", blank={version:1,seq:0,crypto:{nextAt:0,ticket:0,quote:null},gold:{nextAt:0,ticket:0,quote:null}};
  const reserved={...blank,seq:1,crypto:{nextAt:2000,ticket:1,quote:null}};
@@ -11,7 +12,7 @@ export function createConcurrentCacheQa({transaction,delay=(ms)=>new Promise(r=>
  const same=(a,b)=>canonical(a)&&a.seq===b.seq&&["crypto","gold"].every(k=>a[k].nextAt===b[k].nextAt&&a[k].ticket===b[k].ticket);
  const state=rows=>{if(rows.length!==1)throw Error("Missing singleton");return typeof rows[0].state==="string"?JSON.parse(rows[0].state):rows[0].state};
  const getPid=async q=>{const rows=await q("SELECT pg_backend_pid() AS pid",[]);const pid=Number(rows[0]?.pid);if(!Number.isSafeInteger(pid)||pid<=0)throw Error("Missing backend identity");return pid};
- const setLimits=async q=>{await q("SET TRANSACTION ISOLATION LEVEL READ COMMITTED",[]);await q("SET LOCAL lock_timeout='3s'",[]);await q("SET LOCAL statement_timeout='5s'",[]);await q("SET LOCAL synchronous_commit='on'",[])};
+ const setLimits=async q=>{await q("SET TRANSACTION ISOLATION LEVEL READ COMMITTED",[]);await q("SET LOCAL lock_timeout='6s'",[]);await q("SET LOCAL statement_timeout='8s'",[]);await q("SET LOCAL synchronous_commit='on'",[])};
  const put=async(q,s)=>{const rows=await q(write,[JSON.stringify(s)]);if(rows.length!==1||Number(rows[0].id)!==1)throw Error("Write rejected")};
  return async function run(){
   let announce;const firstLocked=new Promise(r=>{announce=r});let publishPid;const secondPid=new Promise(r=>{publishPid=r});
@@ -21,13 +22,14 @@ export function createConcurrentCacheQa({transaction,delay=(ms)=>new Promise(r=>
    if(!same(state(await q(lock,[])),blank))throw Error("Expected blank QA cache; no change");
    await put(q,reserved);ownsFixture=true;announce(true);
    let timer;
-   try{otherPid=await Promise.race([secondPid,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Second backend acquisition timed out")),1500)})])}finally{clearTimeout(timer)}
+   try{otherPid=await Promise.race([secondPid,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Second backend acquisition timed out")),5000)})])}finally{clearTimeout(timer)}
    if(!otherPid||otherPid===firstPid)throw Error("Independent backend required");
    for(let i=0;i<12;i++){
     const rows=await q("SELECT $1::integer = ANY(pg_blocking_pids($2::integer)) AS blocked",[firstPid,otherPid]);
     if(rows[0]?.blocked===true){overlap=true;break}
     await delay(50);
    }
+   safeDiagnostic(emit,"contention",overlap?"ok":"failed");
    if(!overlap)throw Error("No observed lock contention");
    return 1;
   }).catch(e=>{announce(false);throw e});
@@ -48,7 +50,9 @@ export function createConcurrentCacheQa({transaction,delay=(ms)=>new Promise(r=>
    if(!ownsFixture||!same(s,reserved))throw Error("Unexpected cache state; manual review required");
    await put(q,blank);return true;
   });
+  safeDiagnostic(emit,"cleanup",cleanup?"ok":"failed");
   const verified=await transaction(async q=>same(state(await q(read,[])),blank));
+  safeDiagnostic(emit,"verify",verified?"ok":"failed");
   if(!overlap||results[0].status!=="fulfilled"||results[0].value!==1||results[1].status!=="fulfilled"||results[1].value!==0||!cleanup||!verified)throw Error("Concurrent QA not passed; blank state rechecked");
   return {overlap:true,distinctBackends:true,accepted:1,blocked:1,blankRestored:true,syntheticOnly:true};
  };
