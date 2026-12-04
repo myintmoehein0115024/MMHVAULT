@@ -1,0 +1,30 @@
+name: Personal Landing all-card browser QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-live-board']
+    paths: ['.github/workflows/personal-landing-board-qa.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic-browser:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Obtain pinned browser test dependency
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - name: Execute isolated browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          export QA_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$QA_CHROME"
+          node --check landing-assets/public-market-board-v2112.mjs
+          node --check landing-assets/public-market-board-client-v2112.mjs
+          node qa/personal-v2112-landing-board-browser.test.mjs
