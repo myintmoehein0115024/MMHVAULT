@@ -20,7 +20,8 @@ export function createConcurrentCacheQa({transaction,delay=(ms)=>new Promise(r=>
    await setLimits(q);firstPid=await getPid(q);
    if(!same(state(await q(lock,[])),blank))throw Error("Expected blank QA cache; no change");
    await put(q,reserved);ownsFixture=true;announce(true);
-   otherPid=await secondPid;
+   let timer;
+   try{otherPid=await Promise.race([secondPid,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Second backend acquisition timed out")),1500)})])}finally{clearTimeout(timer)}
    if(!otherPid||otherPid===firstPid)throw Error("Independent backend required");
    for(let i=0;i<12;i++){
     const rows=await q("SELECT $1::integer = ANY(pg_blocking_pids($2::integer)) AS blocked",[firstPid,otherPid]);
