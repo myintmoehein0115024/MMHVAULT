@@ -1,0 +1,43 @@
+name: Personal Gold enrollment SDK QA (NO DEPLOY)
+on:
+  push:
+    branches: ['qa/personal-v2112-gold-auth-staging']
+    paths: ['.github/workflows/personal-gold-enrollment-qa.yml']
+permissions:
+  contents: read
+jobs:
+  isolated-browser:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.ref == 'refs/heads/qa/personal-v2112-gold-auth-staging' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Obtain exact public packages without installation scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mmh-gold-pack node_modules/playwright-core
+          cd /tmp/mmh-gold-pack
+          for spec in '@supabase/supabase-js@2.57.4' 'playwright-core@1.56.1'; do
+            npm view "$spec" dist.integrity --registry=https://registry.npmjs.org > expected
+            npm pack "$spec" --ignore-scripts --json --registry=https://registry.npmjs.org > packed.json
+            node --input-type=module -e 'import fs from "node:fs";import crypto from "node:crypto";const p=JSON.parse(fs.readFileSync("packed.json"))[0];const actual="sha512-"+crypto.createHash("sha512").update(fs.readFileSync(p.filename)).digest("base64");if(!p.integrity||actual!==p.integrity||actual!==fs.readFileSync("expected","utf8").trim())throw Error("Package integrity mismatch");console.log("Verified package:",p.name,p.version);'
+          done
+          tar -xzf supabase-supabase-js-2.57.4.tgz package/dist/umd/supabase.js
+          tar -xzf playwright-core-1.56.1.tgz --strip-components=1 -C "$GITHUB_WORKSPACE/node_modules/playwright-core"
+          test -s /tmp/mmh-gold-pack/package/dist/umd/supabase.js
+      - name: Synthetic-only SDK browser acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          export QA_SDK_FILE=/tmp/mmh-gold-pack/package/dist/umd/supabase.js
+          export QA_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$QA_CHROME"
+          node --check qa/gold-enrollment-start.mjs
+          node --check qa/personal-v2112-gold-enrollment-browser.test.mjs
+          node qa/personal-v2112-gold-enrollment-browser.test.mjs
