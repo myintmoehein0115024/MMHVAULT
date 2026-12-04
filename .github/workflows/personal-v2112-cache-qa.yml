@@ -1,0 +1,76 @@
+name: Personal V2.0.112 isolated cache QA
+on:
+  push:
+    branches:
+      - personal/v2.0.112-landing-live-board
+    paths:
+      - .github/workflows/personal-v2112-cache-qa.yml
+      - qa/landing-v2112-runner/live-request.json
+permissions:
+  contents: read
+concurrency:
+  group: personal-v2112-isolated-cache-qa
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.ref == 'refs/heads/personal/v2.0.112-landing-live-board' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      live: ${{ steps.gate.outputs.live }}
+    steps:
+      - name: Checkout exact public candidate
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=2 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Verify locked dependency and run credential-free tests
+        working-directory: qa/landing-v2112-runner
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --omit=optional --no-audit --no-fund --fetch-retries=0 --fetch-timeout=30000 --registry=https://registry.npmjs.org/
+          npm audit --omit=dev --omit=optional --audit-level=high --fetch-retries=0 --registry=https://registry.npmjs.org/
+          node run.mjs preflight
+      - name: Require isolated explicit activation commit
+        id: gate
+        run: |
+          set -euo pipefail
+          marker=qa/landing-v2112-runner/live-request.json
+          if test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = "$marker" &&
+             test "$(git log -1 --format=%s)" = 'QA approved: one-shot Landing staging cache test' &&
+             test "$(git diff-tree --no-commit-id --name-status -r HEAD)" = "$(printf 'A\t%s' "$marker")"; then
+            PARENT="$(git rev-parse HEAD^)" node --input-type=module -e 'import fs from "node:fs"; const m=JSON.parse(fs.readFileSync("qa/landing-v2112-runner/live-request.json","utf8")); if(m.syntheticOnly!==true||m.approved!==true||m.parent!==process.env.PARENT)process.exit(1);'
+            echo 'live=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'live=false' >> "$GITHUB_OUTPUT"
+          fi
+  live:
+    needs: preflight
+    if: needs.preflight.outputs.live == 'true' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Owner must configure this isolated environment with required review,
+    # branch restriction and temporary QA-only secrets before activation.
+    environment: mmh-landing-v2112-qa
+    steps:
+      - name: Checkout exact public candidate
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install locked dependency without credentials
+        working-directory: qa/landing-v2112-runner
+        run: npm ci --ignore-scripts --omit=optional --no-audit --no-fund --fetch-retries=0 --fetch-timeout=30000 --registry=https://registry.npmjs.org/
+      - name: Execute approved synthetic cache QA only
+        working-directory: qa/landing-v2112-runner
+        env:
+          MMH_QA_APPROVED: one-shot-synthetic-cache
+          MMH_QA_PROJECT_REF: ${{ secrets.MMH_QA_PROJECT_REF }}
+          MMH_QA_HOST: ${{ secrets.MMH_QA_HOST }}
+          MMH_QA_CA: ${{ secrets.MMH_QA_CA }}
+          MMH_QA_PASSWORD: ${{ secrets.MMH_QA_PASSWORD }}
+        run: node run.mjs live
