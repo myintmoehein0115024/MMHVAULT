@@ -1,0 +1,21 @@
+name: Personal Landing bounded provider check (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-live-board']
+    paths: ['.github/workflows/personal-landing-provider-once.yml']
+permissions:
+  contents: read
+jobs:
+  one-shot:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: One GET per approved provider
+        run: node qa/personal-v2112-landing-provider-once.mjs
