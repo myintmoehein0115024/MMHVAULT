@@ -57,11 +57,11 @@ try{
   }
   check(hits===1,'no fetch on theme/language');
   for(const next of ['partial','stale','invalid','offline']){
-   mode=next;const prev=hits;await open();await page.waitForFunction(()=>!document.querySelector('[data-lm-board-status]').textContent.includes('Loading'));
-   await page.waitForTimeout(400);
+   mode=next;const prev=hits;const response=page.waitForResponse(r=>r.url()===origin+'/v1/public-market-board');await page.reload({waitUntil:'load'});await page.locator('#landing-market').scrollIntoViewIfNeeded();await response;
+   await page.waitForFunction(partial=>{const status=document.querySelector('[data-lm-board-status]').textContent;return /Some market data|部分行情已获取|အချက်အလက်အချို့ ရရှိသည်/.test(status)===partial&&/Some market data|部分行情已获取|အချက်အလက်အချို့ ရရှိသည်|Verified public data unavailable|暂无已验证的公开行情|အတည်ပြုထားသော အချက်အလက် မရရှိသေးပါ/.test(status)},next==='partial');
    check(hits===prev+1,'one attempt '+next);
    check(await quote('crypto','BTC').textContent()==='—','crypto unavailable');
-   check(await quote('gold','XAU').textContent()===(next==='partial'?await quote('gold','XAU').textContent():'—'),'no stale gold');
+   if(next!=='partial')check(await quote('gold','XAU').textContent()==='—','no stale gold');
    if(next==='partial'){check(await quote('fx','THB').textContent()!=='—','partial FX');check(await quote('gold','XAU').textContent()!=='—','partial gold')}
    else check(await quote('fx','THB').textContent()==='—','no stale FX');
   }
