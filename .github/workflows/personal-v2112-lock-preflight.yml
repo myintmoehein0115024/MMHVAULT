@@ -1,0 +1,39 @@
+name: Personal V2.0.112 dependency lock preflight
+on:
+  push:
+    branches:
+      - personal/v2.0.112-landing-live-board
+    paths:
+      - qa/landing-v2112-runner/package.json
+permissions:
+  contents: read
+jobs:
+  synthetic-only:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.ref == 'refs/heads/personal/v2.0.112-landing-live-board' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch exact public candidate without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Execute synthetic fixtures only
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module -e 'import {runSyntheticPreflight} from "./qa/personal-v2112-landing-board-live-qa.mjs"; console.log(JSON.stringify(await runSyntheticPreflight()));'
+      - name: Generate dependency lock without executing package scripts
+        working-directory: qa/landing-v2112-runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --fetch-retries=0 --fetch-timeout=30000 --registry=https://registry.npmjs.org/
+          node -e 'const p=require("./package-lock.json"); if(p.packages["node_modules/pg"].version!=="8.23.1")process.exit(1)'
+          test "$(wc -c < package-lock.json)" -lt 50000
+          echo "QA_PUBLIC_LOCK_BEGIN"
+          cat package-lock.json
+          echo "QA_PUBLIC_LOCK_END"
