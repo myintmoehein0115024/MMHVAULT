@@ -5,7 +5,7 @@ on:
       - personal/v2.0.112-landing-live-board
     paths:
       - .github/workflows/personal-v2112-cache-qa.yml
-      - qa/landing-v2112-runner/live-request.json
+      - qa/landing-v2112-runner/live-request-v2.json
 permissions:
   contents: read
 concurrency:
@@ -33,15 +33,16 @@ jobs:
           npm ci --ignore-scripts --omit=optional --no-audit --no-fund --fetch-retries=0 --fetch-timeout=30000 --registry=https://registry.npmjs.org/
           npm audit --omit=dev --omit=optional --audit-level=high --fetch-retries=0 --registry=https://registry.npmjs.org/
           node run.mjs preflight
+          test ! -e live-request-v2.json || test -f live-request-v2.json
       - name: Require isolated explicit activation commit
         id: gate
         run: |
           set -euo pipefail
-          marker=qa/landing-v2112-runner/live-request.json
+          marker=qa/landing-v2112-runner/live-request-v2.json
           if test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = "$marker" &&
-             test "$(git log -1 --format=%s)" = 'QA approved: one-shot Landing staging cache test' &&
+             test "$(git log -1 --format=%s)" = 'QA approved: one-shot Landing staging cache diagnostic test v2' &&
              test "$(git diff-tree --no-commit-id --name-status -r HEAD)" = "$(printf 'A\t%s' "$marker")"; then
-            PARENT="$(git rev-parse HEAD^)" node --input-type=module -e 'import fs from "node:fs"; const m=JSON.parse(fs.readFileSync("qa/landing-v2112-runner/live-request.json","utf8")); if(m.syntheticOnly!==true||m.approved!==true||m.parent!==process.env.PARENT)process.exit(1);'
+            PARENT="$(git rev-parse HEAD^)" node --input-type=module -e 'import fs from "node:fs"; const m=JSON.parse(fs.readFileSync("qa/landing-v2112-runner/live-request-v2.json","utf8")); if(m.syntheticOnly!==true||m.approved!==true||m.attempt!==2||m.parent!==process.env.PARENT)process.exit(1);'
             echo 'live=true' >> "$GITHUB_OUTPUT"
           else
             echo 'live=false' >> "$GITHUB_OUTPUT"
