@@ -1,22 +1,26 @@
+import {diagnosticKind,safeDiagnostic} from "./personal-v2112-landing-board-diagnostics.mjs";
 // Isolated QA only. No network, credentials or connection on import.
 // The caller must supply a trusted direct/session connection factory with CA and hostname verification.
-// The dedicated QA runtime role has not been created; never substitute postgres or service_role.
-export function createQaTransaction({connect}={}){
+// Use only the dedicated QA runtime role; never substitute postgres or service_role.
+export function createQaTransaction({connect,emit}={}){
  if(typeof connect!=="function")throw Error("Explicit verified TLS connection factory required");
  const expectedRole="mmh_landing_board_qa_v2112_runtime";
  return async function transaction(work){
   if(typeof work!=="function")throw Error("Transaction callback required");
-  let client, began=false, committed=false, open=false, failed=false, busy=false, queryFailed=false;
+  let client, began=false, committed=false, open=false, failed=false, busy=false, queryFailed=false,stage="connect";
   try{
    client=await connect();
    if(!client||typeof client.query!=="function"||typeof client.release!=="function")throw Error("Invalid connection");
    // Direct/session connection only; certificate/hostname verification belongs to the concrete factory.
+   stage="identity";
    const identity=await client.query("SELECT current_user::text AS role, session_user::text AS login, r.rolsuper AS superuser, r.rolbypassrls AS bypassrls, r.rolcreaterole AS createrole, r.rolcreatedb AS createdb, coalesce(s.ssl,false) AS tls FROM pg_roles r LEFT JOIN pg_stat_ssl s ON s.pid=pg_backend_pid() WHERE r.rolname=current_user",[]);
    const i=identity?.rows?.[0];
    if(identity?.rows?.length!==1||i.role!==expectedRole||i.login!==expectedRole||i.superuser!==false||i.bypassrls!==false||i.createrole!==false||i.createdb!==false||i.tls!==true)throw Error("Unsafe QA connection identity");
+   safeDiagnostic(emit,"identity","ok");stage="begin";
    began=true;
    const begin=await client.query("BEGIN",[]);
    if(begin?.command!=="BEGIN")throw Error("Unconfirmed BEGIN");
+   safeDiagnostic(emit,"begin","ok");stage="query";
    open=true;
    const query=async(sql,params=[])=>{
     if(!open||busy||queryFailed)throw Error("Closed or invalid transaction query");
@@ -25,20 +29,21 @@ export function createQaTransaction({connect}={}){
      const result=await client.query(sql,params);
      if(!Array.isArray(result?.rows))throw Error("Invalid query result");
      return result.rows;
-    }catch(e){queryFailed=true;throw e}
+    }catch(e){queryFailed=true;safeDiagnostic(emit,"query",diagnosticKind(e));throw e}
     finally{busy=false}
    };
    const value=await work(query);
    open=false;
    if(busy||queryFailed)throw Error("Unfinished or failed transaction query");
+   stage="commit";
    const result=await client.query("COMMIT",[]);
    if(result?.command!=="COMMIT")throw Error("Unconfirmed COMMIT");
-   committed=true;
+   committed=true;safeDiagnostic(emit,"commit","ok");
    return value;
   }catch(e){
-   failed=true;open=false;
+   failed=true;open=false;safeDiagnostic(emit,stage,diagnosticKind(e));
    if(client&&began&&!committed&&!busy){
-    try{await client.query("ROLLBACK",[])}catch{}
+    try{const r=await client.query("ROLLBACK",[]);safeDiagnostic(emit,"rollback",r?.command==="ROLLBACK"?"ok":"failed")}catch(e){safeDiagnostic(emit,"rollback",diagnosticKind(e))}
    }
    // Never return a reservation on uncertain commit; never auto-retry.
    throw Error("QA transaction failed; no automatic retry");
