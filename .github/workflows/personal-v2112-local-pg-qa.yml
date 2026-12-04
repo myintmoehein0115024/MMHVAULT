@@ -1,0 +1,57 @@
+name: Personal V2.0.112 disposable PostgreSQL QA
+on:
+  push:
+    branches:
+      - personal/v2.0.112-landing-live-board
+    paths:
+      - .github/workflows/personal-v2112-local-pg-qa.yml
+      - qa/landing-v2112-runner/local-cache-qa.mjs
+permissions:
+  contents: read
+jobs:
+  local-postgres:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.ref == 'refs/heads/personal/v2.0.112-landing-live-board' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact candidate
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install locked QA dependency
+        working-directory: qa/landing-v2112-runner
+        run: npm ci --ignore-scripts --omit=optional --no-audit --no-fund --fetch-retries=0 --fetch-timeout=30000 --registry=https://registry.npmjs.org/
+      - name: Isolated local TLS and PostgreSQL transactions
+        working-directory: qa/landing-v2112-runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          bindir="$(pg_config --bindir)"
+          test -x "$bindir/initdb"
+          test -x "$bindir/pg_ctl"
+          export PATH="$bindir:$PATH"
+          export MMH_LOCAL_ONLY=1
+          export MMH_LOCAL_DIR="$(mktemp -d "$RUNNER_TEMP/mmh-local-pg-XXXXXX")"
+          cleanup() {
+            if test -f "$MMH_LOCAL_DIR/data/postmaster.pid"; then
+              pg_ctl -D "$MMH_LOCAL_DIR/data" -m immediate -w stop >/dev/null 2>&1 || return 1
+            fi
+            rm -rf -- "$MMH_LOCAL_DIR"
+          }
+          trap cleanup EXIT
+          initdb -D "$MMH_LOCAL_DIR/data" -U qa_bootstrap --auth-local=trust --auth-host=scram-sha-256 >/dev/null
+          cat > "$MMH_LOCAL_DIR/data/pg_hba.conf" <<'HBA'
+          local all qa_bootstrap trust
+          local all all reject
+          hostssl postgres mmh_landing_board_qa_v2112_runtime 127.0.0.1/32 scram-sha-256
+          host all all 0.0.0.0/0 reject
+          host all all ::0/0 reject
+          HBA
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout "$MMH_LOCAL_DIR/server.key" -out "$MMH_LOCAL_DIR/server.crt" 2>/dev/null
+          chmod 600 "$MMH_LOCAL_DIR/server.key"
+          pg_ctl -D "$MMH_LOCAL_DIR/data" -l "$MMH_LOCAL_DIR/server.log" -o "-h 127.0.0.1 -p 55432 -k $MMH_LOCAL_DIR -c ssl=on -c ssl_cert_file=$MMH_LOCAL_DIR/server.crt -c ssl_key_file=$MMH_LOCAL_DIR/server.key" -w start
+          node local-cache-qa.mjs
