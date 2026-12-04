@@ -1,6 +1,9 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
+// M001: pin the approved main baseline; keep legacy explicit baseline modes.
+const personalBaselineM001=process.env.MMH_PERSONAL_BASELINE??'8f4b2a2cf926a5a930a99e660149980b94af4f6c';
+const reportBaselineM001=process.env.MMH_PERSONAL_REPORT_BASELINE??(personalBaselineM001==='8f4b2a2cf926a5a930a99e660149980b94af4f6c'?'474a046913ac82a1d2750ae84341a39181593339':'');
 const start=app.indexOf('  const cashflowCurrenciesV918=');
 const end=app.indexOf('  window.mmhRestoreAnalyzeCurrencyV918=restoreCurrencyV918;',start);
 assert(start>=0&&end>start,'source anchors');
@@ -537,7 +540,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert(annual.includes('rateText=F(0)'));assert(annual.includes('rate=fx(c)'));
  assert(annual.includes("'mmhvault:personal-display-currency-changed','mmhvault:exchange-reference-updated'"));
  assert(annual.includes("reportCurrencyV115')?.addEventListener('change',rerender)"));
- assert(app.includes('js/mmhvault-report-period-v201.js?v='+(process.env.MMH_PERSONAL_REPORT_BASELINE === '474a046913ac82a1d2750ae84341a39181593339'?'2.0.115':'2.0.65.3')));
+ assert(app.includes('js/mmhvault-report-period-v201.js?v='+(reportBaselineM001 === '474a046913ac82a1d2750ae84341a39181593339'?'2.0.115':'2.0.65.3')));
  console.log('PASS: annual legacy Report shared display FX, unavailable values, refresh and unchanged budget source rate');
 }
 
@@ -559,7 +562,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  function change(u,y){uid=u;api.state.year=y;api.resetAnnualBudgetV265();return rerender()}
  function finish(i,value){requests[i].resolve({data:value})}
  const a=change('a','2025');
- if(process.env.MMH_PERSONAL_REPORT_BASELINE === '474a046913ac82a1d2750ae84341a39181593339'){await rerender();assert.equal(requests.length,1);assert.equal(api.annualExportTokenV265(),null);assert.equal(mount.pendingNode?.className,'mmh-local-loading-v2115');assert.equal(mount.pendingNode?.attributes.role,'status');assert.equal(mount.pendingNode?.textContent,'Loading budgets…');}
+ if(reportBaselineM001 === '474a046913ac82a1d2750ae84341a39181593339'){await rerender();assert.equal(requests.length,1);assert.equal(api.annualExportTokenV265(),null);assert.equal(mount.pendingNode?.className,'mmh-local-loading-v2115');assert.equal(mount.pendingNode?.attributes.role,'status');assert.equal(mount.pendingNode?.textContent,'Loading budgets…');}
  const other=change('b','2025'),again=change('a','2025');
  assert.equal(requests.length,3);assert.equal(requests[1].uid,'b');
  finish(0,[{budget_month:'2025-01-01',currency:'USD',monthly_amount:900}]);await a;
@@ -964,8 +967,8 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
   'landing-assets/landing-browser-check.cjs':'12a1200c4891bb060f2fee6337c76c415884aa86',
   'landing-assets/landing-webkit-check.cjs':'1af0ce4402e673bb7edb605d41552af098fe9d19',
   'landing-assets/landing-release-check.cjs':'f8b6af9a4adfb882a126a1f5599f07ede9dfd856',
-  '.github/workflows/landing-release-check.yml':process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'9937b0c7eaf2c51895fd792bc520e19948fa79c0':'75b3a4613ec3b894b79d1bbc961d5ab34399b3a8',
-  'landing-assets/personal-v271-release-scope.cjs':process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'7b972151e7eb3c636c6b918c69ce18df0a3e5d74':'554baaa11e0a429a4a6c6f1d2bf3e4c88731de19',
+  '.github/workflows/landing-release-check.yml':personalBaselineM001==='8f4b2a2cf926a5a930a99e660149980b94af4f6c'?'8da3de63ac091b6ddc35fcecb1fc0ed5bf75a0c4':personalBaselineM001 === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'9937b0c7eaf2c51895fd792bc520e19948fa79c0':'75b3a4613ec3b894b79d1bbc961d5ab34399b3a8',
+  'landing-assets/personal-v271-release-scope.cjs':personalBaselineM001==='8f4b2a2cf926a5a930a99e660149980b94af4f6c'?'c36b6f7774d755754d5762eceaf446bbce5b3c91':personalBaselineM001 === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'7b972151e7eb3c636c6b918c69ce18df0a3e5d74':'554baaa11e0a429a4a6c6f1d2bf3e4c88731de19',
   'landing-assets/personal-v271-public-browser.cjs':'b57f9b1e5f0afcb6d0f78f9bf2bd3e23820d63fa'
  };
  const bytes=path=>readFileSync(new URL('../'+path,import.meta.url));
