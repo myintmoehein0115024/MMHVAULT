@@ -16,12 +16,12 @@ try{
   const unexpected=[],errors=[];
   const at=Date.now()-1000;
   const board={version:1,fx:null,crypto:{source:'CoinXview',at,quotes:Object.fromEntries(COINS.map((k,i)=>[k,{price:100+i,change24h:i===0?-2:i===1?3:null}]))},gold:{source:'Gold API',at,price:2000}};
-  const shell='<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--uv-text:#202020;--uv-card:#fff;--uv-muted:#666;--uv-line:#ccc;--uv-raised:#eee}html[data-theme=dark]{color-scheme:dark;--uv-text:#eee;--uv-card:#151515;--uv-muted:#bbb;--uv-line:#444;--uv-raised:#333}body{margin:8px;background:var(--uv-card);color:var(--uv-text);font-family:Arial,sans-serif}#exchange{min-width:0;display:grid;gap:12px}button,input,select{font:inherit}*{box-sizing:border-box}[hidden]{display:none!important}</style></head><body><main id="exchange" class="active"><header class="ex-template-head"></header><div id="mmhExchangeV2StagingRoot"></div></main><script>const MMH_CRYPTO_SHARED_SOURCE_V296=null;let mmhSharedMarketReaderV296=null;const currentSessionUser={id:"fixture-user"};const livePrices={BTC:{price:999}};const goldMarketState={spotUSD:888,updatedAt:Date.now(),source:"legacy",stale:false};</script><script src="/js/mmhvault-market-workspace-v2.js"></script></body></html>';
+  const shell='<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--uv-text:#202020;--uv-card:#fff;--uv-muted:#666;--uv-line:#ccc;--uv-raised:#eee}html[data-theme=dark]{color-scheme:dark;--uv-text:#eee;--uv-card:#151515;--uv-muted:#bbb;--uv-line:#444;--uv-raised:#333}body{margin:8px;background:var(--uv-card);color:var(--uv-text);font-family:Arial,sans-serif}#exchange{min-width:0;display:grid;gap:12px}button,input,select{font:inherit}*{box-sizing:border-box}[hidden]{display:none!important}</style></head><body><main id="exchange" class="active"><header class="ex-template-head"></header><div id="mmhExchangeV2StagingRoot"></div></main><script>const MMH_CRYPTO_SHARED_SOURCE_V296=null;let mmhSharedMarketReaderV296=null;const currentSessionUser={id:"fixture-user"};const livePrices={BTC:{price:999}};const goldMarketState={spotUSD:888,updatedAt:Date.now(),source:"legacy",stale:false};</script><script src="/js/mmhvault-market-workspace-v2.js"></script></body></html>';
   await context.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url());
-   if(u.origin===origin&&u.pathname==='/')return route.fulfill({contentType:'text/html',body:shell});
-   if(u.origin===origin&&u.pathname==='/js/mmhvault-market-workspace-v2.js')return route.fulfill({contentType:'application/javascript',body:enabled?workspace.replace(gate,gate.replace('false','true')):workspace});
-   if(u.origin===origin&&['/js/mmhvault-shared-market-display-v2112.mjs','/landing-assets/public-market-board-v2112.mjs'].includes(u.pathname))return route.fulfill({contentType:'application/javascript',body:readFileSync(u.pathname.slice(1))});
+   if(u.origin===origin&&u.pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:shell});
+   if(u.origin===origin&&u.pathname==='/js/mmhvault-market-workspace-v2.js')return route.fulfill({contentType:'application/javascript; charset=utf-8',body:enabled?workspace.replace(gate,gate.replace('false','true')):workspace});
+   if(u.origin===origin&&['/js/mmhvault-shared-market-display-v2112.mjs','/landing-assets/public-market-board-v2112.mjs'].includes(u.pathname))return route.fulfill({contentType:'application/javascript; charset=utf-8',body:readFileSync(u.pathname.slice(1))});
    if(u.origin===origin&&u.pathname==='/v1/public-market-board'&&!u.search){hits++;reads++;assert.equal(req.method(),'GET');assert.ok(!req.headers().cookie&&!req.headers().authorization);return route.fulfill(mode==='offline'?{status:503,body:''}:{contentType:'application/json',body:JSON.stringify(board)})}
    unexpected.push(u.origin+u.pathname);return route.abort();
   });
@@ -42,11 +42,11 @@ try{
     const btcChange=page.locator('[data-crypto-code=BTC] .mv289-change');const actual=await btcChange.textContent();const classes=await btcChange.getAttribute('class');
     assert.ok(classes.split(/\s+/).includes('mv2-down'),JSON.stringify({lang,theme,width,actual,classes}));
     assert.equal(Number(actual.replace(/[^0-9.]/g,'')),Math.abs(board.crypto.quotes.BTC.change24h),JSON.stringify({lang,theme,width,actual,classes}));
-    check(/%/.test(actual),'negative change percentage unit');
+    check(actual==='↓ 2.00%','negative change direction and exact UTF-8 label');
     const eth=page.locator('[data-crypto-code=ETH] .mv289-change.mv2-up');
     check(Number((await eth.textContent()).replace(/[^0-9.]/g,''))===3,'positive change');
     const bnb=await page.locator('[data-crypto-code=BNB]').evaluate(row=>({cells:Array.from(row.cells,c=>c.textContent.trim()),changeMarkers:row.querySelectorAll('.mv289-change').length}));
-    check(bnb.changeMarkers===0&&bnb.cells.length===4&&/^[—–-]$/.test(bnb.cells[2]),JSON.stringify({check:'missing change stays empty',lang,theme,width,bnb}));
+    check(bnb.changeMarkers===0&&bnb.cells.length===4&&bnb.cells[2]==='—',JSON.stringify({check:'missing change stays empty',lang,theme,width,bnb}));
     check(await page.locator('.mv289-crypto-updated').getAttribute('datetime')===new Date(at).toISOString(),'source timestamp preserved');
     await page.locator('[data-mv2-section=gold]').click();
     const goldCard=page.locator('[data-gold-quote=international]');
