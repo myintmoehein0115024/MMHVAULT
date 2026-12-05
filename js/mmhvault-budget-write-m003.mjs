@@ -9,7 +9,7 @@ export async function persistBudgetM003({db,payload,expectedToken,fields,makeTok
  const values={...payload,budget_write_token:token};
  let query;
  if(expectedToken===null){query=db.from('budgets').insert(values);}
- else{const {user_id,budget_month,...patch}=values;query=db.from('budgets').update(patch).eq('user_id',user_id).eq('budget_month',budget_month).eq('budget_write_token',expectedToken);}
+ else{const {user_id,budget_month,...patch}=values;query=db.from('budgets').update({...patch,budget_expected_token:expectedToken}).eq('user_id',user_id).eq('budget_month',budget_month).eq('budget_write_token',expectedToken);}
  const {data,error}=await query.select(fields).maybeSingle();
  if(error){if(error.code==='23505'||error.code==='23514')throw Error('Budget changed or protected. Reload before saving.');throw error;}
  if(!data)throw Error('Budget changed on another device. Reload before saving.');
