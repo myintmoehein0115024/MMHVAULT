@@ -1,0 +1,65 @@
+// Real local store + synthetic sources + independent Landing/App display consumers.
+import assert from "node:assert/strict";
+import {createPostgresBoardStore} from "../personal-v2112-landing-board-postgres-store.mjs";
+import {createBoardService,readOnlyBoardResponse} from "../../landing-assets/public-market-board-service-v2112.mjs";
+import {createSharedMarketDisplay} from "../../js/mmhvault-shared-market-display-v2112.mjs";
+import {renderBoard} from "../../landing-assets/public-market-board-client-v2112.mjs";
+import {COINS,MAX_AGE} from "../../landing-assets/public-market-board-v2112.mjs";
+
+export async function runSharedSnapshotQa(transaction){
+ let now=Date.now(),loads={crypto:0,gold:0},reads=0,checks=0;
+ const check=(condition,label)=>{assert.ok(condition,label);checks++};
+ const store=createPostgresBoardStore({transaction});
+ const quote=(kind)=>kind==="crypto"?{source:"CoinXview",at:now,quotes:Object.fromEntries(COINS.map((symbol,i)=>[symbol,{price:100+i,change24h:i===0?-2:i===1?3:null}]))}:{source:"Gold API",at:now,price:2000};
+ const load=async kind=>{loads[kind]++;return quote(kind)};
+ const policy={cryptoDisplayApproved:true,goldDisplayApproved:true,freeQuotaVerified:true,refreshEnabled:true,publicEnabled:true};
+ const service=createBoardService({store,load,clock:()=>now,policy});
+ const other=createBoardService({store,load,clock:()=>now,policy});
+ const origin="https://qa.invalid",endpoint="/v1/public-market-board";
+ const initial=await service.read();
+ check(initial.crypto===null&&initial.gold===null&&initial.fx===null,"initial empty");
+ const noPolicy=createBoardService({store,load,clock:()=>now});
+ check((await readOnlyBoardResponse(new Request(origin+endpoint),noPolicy)).status===503,"policy closed");
+ const refreshes=await Promise.all([service.refresh(),other.refresh()]);
+ check(refreshes.reduce((n,x)=>n+x.reserved,0)===2&&loads.crypto===1&&loads.gold===1,"atomic reservation once per source");
+ const read=async (p,opts)=>{
+  assert.equal(p,endpoint);assert.equal(opts.method,"GET");assert.equal(opts.credentials,"omit");
+  reads++;return readOnlyBoardResponse(new Request(origin+p,{method:"GET"}),service);
+ };
+ const disabled=createSharedMarketDisplay({fetcher:read,clock:()=>now});
+ check((await disabled.refresh()).gold===null&&reads===0,"default off");
+ const app=createSharedMarketDisplay({fetcher:read,clock:()=>now,enabled:true});
+ const [a,b]=await Promise.all([app.refresh(),app.refresh()]);
+ check(reads===1&&a.gold.price===b.gold.price,"app read deduplicated");
+ const landing=(await (await read(endpoint,{method:"GET",credentials:"omit"})).json());
+ const cells=new Map();
+ const doc={documentElement:{dataset:{language:"en"}},querySelector(s){if(!cells.has(s))cells.set(s,{textContent:"",dataset:{},replaceChildren(){},append(){}});return cells.get(s)},createElement(){return {}},createTextNode(s){return s}};
+ check(renderBoard(doc,landing,now)===2,"Landing two source cards");
+ check(a.crypto.BTC.price===landing.crypto.quotes.BTC.price&&a.crypto.BTC.time===landing.crypto.at&&a.crypto.BTC.source===landing.crypto.source,"identical crypto values");
+ check(a.gold.price===landing.gold.price&&a.gold.time===landing.gold.at&&a.gold.source===landing.gold.source,"identical gold values");
+ check(cells.get('#landing-market-crypto [data-lm-quote="BTC"]').textContent==="100.00","Landing crypto rendering");
+ check(cells.get('#landing-market-gold [data-lm-quote="XAU"]').textContent==="2,000.00","Landing gold rendering");
+ check(a.crypto.BTC.unit==="USD"&&a.gold.unit==="USD/troy oz"&&a.fx===null,"units explicit and FX disabled");
+ check(a.crypto.BNB.change===null,"unavailable changes not fabricated");
+ check(!("ADA" in a.crypto)&&!JSON.stringify(a).includes("MMK"),"no unsupported quotes");
+ const blocked=await readOnlyBoardResponse(new Request(origin+endpoint,{headers:{Authorization:"fixture"}}),service);
+ check(blocked.status===400,"auth header denied");
+ check((await readOnlyBoardResponse(new Request(origin+endpoint,{headers:{Cookie:"fixture=1"}}),service)).status===400,"cookie denied");
+ check((await readOnlyBoardResponse(new Request(origin+endpoint,{method:"POST"}),service)).status===404,"no mutation route");
+ check((await readOnlyBoardResponse(new Request(origin+endpoint+"?refresh=1"),service)).status===404,"no visitor refresh");
+ await app.refresh();await service.read();
+ check(loads.crypto===1&&loads.gold===1&&reads===2,"reads never refresh providers");
+ const prior=app.snapshot();now+=300000;
+ const older={...landing,crypto:{...landing.crypto,at:landing.crypto.at-1,quotes:{...landing.crypto.quotes,BTC:{price:1,change24h:0}}}};
+ const isolated=createSharedMarketDisplay({fetcher:async()=>Response.json(older),clock:()=>now,enabled:true});
+ check((await isolated.refresh()).crypto.BTC.price===1,"independent valid sample");
+ await app.refresh();
+ check(app.snapshot().crypto.BTC.time===prior.crypto.BTC.time,"timestamp preserved");
+ now+=MAX_AGE.crypto;
+ check(Object.keys(app.snapshot().crypto).length===0&&app.snapshot().gold===null,"expired data hidden");
+ app.stop();check((await app.refresh()).gold===null,"stopped reader clears memory");
+ await store.mutate(s=>({state:{version:1,seq:0,crypto:{nextAt:0,ticket:0,quote:null},gold:{nextAt:0,ticket:0,quote:null}},write:true,value:true}));
+ const restored=await store.read();
+ check(restored.seq===0&&restored.crypto.quote===null&&restored.gold.quote===null,"disposable database restored");
+ return {passed:checks,syntheticSourceCalls:loads.crypto+loads.gold,sharedEndpointReads:reads,realProviderRequests:0,appAdapterOnly:true};
+}
