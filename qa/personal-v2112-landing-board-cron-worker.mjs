@@ -15,7 +15,7 @@ export function prepareCronWindow({now,at}={}){
  if(!Number.isSafeInteger(now)||!Number.isSafeInteger(at)||at-now<MIN_LEAD||at-now>3600000)throw Error('Propagation lead invalid');
  return Object.freeze({cron:cronFor(at),scheduledTime:at,until:at+MAX_WINDOW,leadMinutes:(at-now)/60000,enabled:false});
 }
-// Diagnostic only: the original exact-time and isolation requirements are unchanged.
+// Bounded UTC-minute compatibility; all other isolation requirements are unchanged.
 function gateFailure(event,env,now){
  try{
   const at=Number(env.MARKET_QA_START_MS),until=Number(env.MARKET_QA_UNTIL_MS);
@@ -24,7 +24,11 @@ function gateFailure(event,env,now){
   if(!Number.isSafeInteger(now))return 'invalid-clock';
   if(until!==at+MAX_WINDOW)return 'invalid-window';
   if(!(now>=at&&now<until))return 'outside-window';
-  if(event?.scheduledTime!==at)return 'scheduled-time-mismatch';
+  // Accept only an epoch-millisecond event in the authorized UTC minute.
+  // A delayed delivery must never expand the authorized date or admission window.
+  const scheduled=event?.scheduledTime;
+  if(!Number.isSafeInteger(scheduled)||scheduled<at||scheduled>=at+60000)return 'scheduled-time-mismatch';
+  if(scheduled>now)return 'scheduled-time-future';
   if(event.cron!==cronFor(at))return 'cron-expression-mismatch';
   if(!/^[a-f0-9]{64}$/.test(env.MARKET_QA_INTERNAL_TOKEN||''))return 'internal-token-format';
   if(!/^[a-f0-9]{64}$/.test(env.MARKET_QA_TOKEN_SHA256||''))return 'token-digest-format';
