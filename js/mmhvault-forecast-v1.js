@@ -589,7 +589,7 @@
    const ref={owner:activeOwner,month,state,status:'loading',row:null,helpers:null};budgetRefM002=ref;
    Promise.resolve().then(async()=>{
     if(!budgetCurrentM002(ref)||typeof db==='undefined')throw Error('Unavailable');
-    const [helpers,result]=await Promise.all([import('./js/mmhvault-budget-link-m002.mjs?v=m002'),db.from('budgets').select('user_id,budget_month,currency,monthly_amount').eq('user_id',ref.owner).eq('budget_month',ref.month+'-01').maybeSingle()]);
+    const [helpers,result]=await Promise.all([import('./mmhvault-budget-link-m002.mjs?v=m002'),db.from('budgets').select('user_id,budget_month,currency,monthly_amount').eq('user_id',ref.owner).eq('budget_month',ref.month+'-01').maybeSingle()]);
     if(!budgetCurrentM002(ref))return;
     if(result.error)throw result.error;
     const data=result.data;
