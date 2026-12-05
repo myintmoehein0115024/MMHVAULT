@@ -25763,7 +25763,7 @@ html body #invest .invest-entry .receipt-dropzone-v3300{width:100%!important;max
   const personalLimits=()=>state.row?.personal_category_budgets??{};
   const baseFields='user_id,budget_month,currency,monthly_amount,category_budgets,updated_at';
   const extendedFields=baseFields+',personal_category_budgets';
-  const guardedFields=extendedFields+',budget_write_token';
+  const guardedFields=extendedFields+',budget_write_token,budget_expected_token';
   const missingBudgetField=(e,name)=>['42703','PGRST204'].includes(e?.code)&&String(e?.message||'').includes(name);
   const missingPersonalField=e=>missingBudgetField(e,'personal_category_budgets');
   const validPersonalLimits=x=>!!x&&typeof x==='object'&&!Array.isArray(x)&&Object.values(x).every(v=>(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))&&Number(v)>=0);
@@ -25880,7 +25880,7 @@ html body #invest .invest-entry .receipt-dropzone-v3300{width:100%!important;max
       const read=fields=>db.from('budgets').select(fields).eq('user_id',owner).eq('budget_month',month+'-01').maybeSingle();
       let response=await read(guardedFields),guarded=!response.error,supported=guarded;
       if(request!==state.request||user()?.id!==owner)return;
-      if(missingBudgetField(response.error,'budget_write_token')){guarded=false;response=await read(extendedFields);supported=!response.error;}
+      if(missingBudgetField(response.error,'budget_write_token')||missingBudgetField(response.error,'budget_expected_token')){guarded=false;response=await read(extendedFields);supported=!response.error;}
       if(request!==state.request||user()?.id!==owner)return;
       if(missingPersonalField(response.error)){guarded=false;supported=false;response=await read(baseFields)}
       const {data,error}=response;
@@ -25888,7 +25888,7 @@ html body #invest .invest-entry .receipt-dropzone-v3300{width:100%!important;max
       if(supported&&data&&Object.hasOwn(data,'personal_category_budgets')&&!validPersonalLimits(data.personal_category_budgets))throw Error('Personal budget unavailable');
       state.personalEnabled=supported&&(!data||Object.hasOwn(data,'personal_category_budgets'));
       if(data&&(data.user_id!==owner||data.budget_month!==month+'-01'||!codes().includes(data.currency)))throw Error('Budget unavailable');
-      state.guardEnabled=guarded&&state.personalEnabled&&(!data||/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.budget_write_token||''));state.persistedToken=state.guardEnabled&&data?data.budget_write_token:null;
+      state.guardEnabled=guarded&&state.personalEnabled&&(!data||/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.budget_write_token||'')&&data.budget_expected_token===null);state.persistedToken=state.guardEnabled&&data?data.budget_write_token:null;
       state.row=data||null;state.loadedMonth=month;state.loadedOwner=owner;state.currency=data?.currency||inferDefaultCurrency();
     }catch(err){
       if(request!==state.request||user()?.id!==owner)return;
