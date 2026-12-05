@@ -1,0 +1,46 @@
+// QA-only Cron wrapper around the already tested synthetic Worker.
+// No HTTP trigger, no external provider calls, no active schedule/configuration.
+import boardWorker,{PublicMarketSnapshot} from './personal-v2112-landing-board-durable-worker.mjs';
+export {PublicMarketSnapshot};
+const TAG='landing-cron-qa-20261205-a';
+const MAX_WINDOW=300000,MIN_LEAD=1200000;
+const flags=['MARKET_PUBLIC_ENABLED','MARKET_REFRESH_ENABLED','MARKET_CRON_TEST_ENABLED','MARKET_TRIGGER_PROBE_ENABLED'];
+const fixedStages=new Set(['closed','storage-unavailable','claim-failed','already-consumed','setup','empty','concurrency','cooldown','consumers','expiry','cleanup-failed','object-version-mismatch','binding-unavailable','complete']);
+export function cronFor(at){
+ if(!Number.isSafeInteger(at)||at<=0||at%60000!==0||at>8640000000000000)throw Error('Invalid exact UTC minute');
+ const d=new Date(at);
+ return [d.getUTCMinutes(),d.getUTCHours(),d.getUTCDate(),d.getUTCMonth()+1,'*'].join(' ');
+}
+export function prepareCronWindow({now,at}={}){
+ if(!Number.isSafeInteger(now)||!Number.isSafeInteger(at)||at-now<MIN_LEAD||at-now>3600000)throw Error('Propagation lead invalid');
+ return Object.freeze({cron:cronFor(at),scheduledTime:at,until:at+MAX_WINDOW,leadMinutes:(at-now)/60000,enabled:false});
+}
+function eventAllowed(event,env,now){
+ try{
+  const at=Number(env.MARKET_QA_START_MS),until=Number(env.MARKET_QA_UNTIL_MS);
+  return env.MARKET_QA_CRON_ENABLED==='1'&&env.MARKET_QA_ENABLED==='1'&&flags.every(k=>env[k]==='0')&&Number.isSafeInteger(now)&&until===at+MAX_WINDOW&&now>=at&&now<until&&event?.scheduledTime===at&&event.cron===cronFor(at)&&/^[a-f0-9]{64}$/.test(env.MARKET_QA_INTERNAL_TOKEN||'')&&/^[a-f0-9]{64}$/.test(env.MARKET_QA_TOKEN_SHA256||'');
+ }catch{return false}
+}
+export function createCronHandler({invoke=(req,env)=>boardWorker.fetch(req,env),clock=Date.now,emit=record=>console.log(JSON.stringify(record))}={}){
+ const record=(result)=>{const safe=Object.freeze({tag:TAG,syntheticOnly:true,...result});emit(safe);return safe};
+ return {
+  async fetch(){return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}})},
+  async scheduled(event,env){
+   if(!eventAllowed(event,env,clock()))return record({pass:false,stage:'cron-gate-closed',invoked:false});
+   let r,data;
+   try{
+    r=await invoke(new Request('https://internal.market.invalid/__mmh-landing-board-qa',{method:'POST',headers:{'X-MMH-QA-Token':env.MARKET_QA_INTERNAL_TOKEN}}),env);
+    data=await r.json();
+   }catch{record({pass:false,stage:'cron-invoke-failed',invoked:true});throw Error('Isolated Cron QA failed')}
+   if(data?.tag!=='board-qa-20261205-a'||data.syntheticOnly!==true||!fixedStages.has(data.stage)){
+    record({pass:false,stage:'cron-version-mismatch',invoked:true});throw Error('Isolated Cron QA failed');
+   }
+   if(r.status===409&&data.stage==='already-consumed')return record({pass:false,stage:'already-consumed',invoked:true});
+   if(r.status===200&&data.pass===true&&data.stage==='complete'&&data.mockProviderCalls===2&&data.consumerReads===2&&data.concurrentRefreshes===8&&data.realProviderCalls===0&&data.cacheCleanup===true&&data.oneShotMarkerRetained===true){
+    return record({pass:true,stage:'complete',invoked:true,mockProviderCalls:2,consumerReads:2,concurrentRefreshes:8,realProviderCalls:0,cacheCleanup:true,oneShotMarkerRetained:true});
+   }
+   record({pass:false,stage:data.stage==='complete'?'cron-invalid-result':data.stage,invoked:true});throw Error('Isolated Cron QA failed');
+  }
+ };
+}
+export default createCronHandler();
