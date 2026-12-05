@@ -1,3 +1,4 @@
+import {runSharedSnapshotQa} from "./shared-snapshot-qa.mjs";
 // Disposable CI PostgreSQL only. No Supabase, remote hosts, real credentials or provider calls.
 import {readFileSync,realpathSync} from "node:fs";
 import {execFileSync} from "node:child_process";
@@ -62,6 +63,8 @@ async function main(){
   let denied=false;
   try{await transaction(q=>q("DELETE FROM mmh_landing_board_qa_v2112.cache WHERE id=1"))}catch{denied=true}
   check(denied);
+  const shared=await runSharedSnapshotQa(transaction);
+  console.log(JSON.stringify({sharedSnapshotQa:shared}));
   console.log(JSON.stringify({localPostgres:true,scramVerifierAccepted:true,tlsVerified:true,distinctBackends:true,observedContention:true,accepted:1,blocked:1,rollbackVerified:true,deleteDenied:true,blankRestored:true,remoteDatabase:false}));
  }finally{try{await pool.end()}finally{adminSql(`ALTER ROLE ${role} NOLOGIN PASSWORD NULL;`)}}
 }
