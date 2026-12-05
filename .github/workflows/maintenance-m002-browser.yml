@@ -1,0 +1,33 @@
+name: M002 isolated browser QA (NO DEPLOY)
+on:
+  push:
+    branches: ['maintenance/m002-budget-future']
+    paths: ['.github/workflows/maintenance-m002-browser.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run standalone M002 regression tests
+        run: |
+          node --check tests/maintenance-m002-browser.mjs
+          node tests/maintenance-m002-budget-link.mjs
+          node tests/maintenance-m002-budget-ui.mjs
+          node tests/maintenance-m002-forecast-reference.mjs
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/maintenance-m002-browser.mjs
+        env:
+          MMH_M002_BROWSER: ${{ matrix.browser }}
