@@ -13,6 +13,6 @@ export async function persistBudgetM003({db,payload,expectedToken,fields,makeTok
  const {data,error}=await query.select(fields).maybeSingle();
  if(error){if(error.code==='23505'||error.code==='23514')throw Error('Budget changed or protected. Reload before saving.');throw error;}
  if(!data)throw Error('Budget changed on another device. Reload before saving.');
- if(data.user_id!==payload.user_id||data.budget_month!==payload.budget_month||data.currency!==payload.currency||data.budget_write_token!==token||Number(data.monthly_amount)!==payload.monthly_amount||!sameBudgetMap(payload.category_budgets,data.category_budgets)||!sameBudgetMap(payload.personal_category_budgets,data.personal_category_budgets))throw Error('Saved budget could not be verified. Reload before retrying.');
+ if(data.user_id!==payload.user_id||data.budget_month!==payload.budget_month||data.currency!==payload.currency||data.budget_write_token!==token||data.budget_expected_token!==null||Number(data.monthly_amount)!==payload.monthly_amount||!sameBudgetMap(payload.category_budgets,data.category_budgets)||!sameBudgetMap(payload.personal_category_budgets,data.personal_category_budgets))throw Error('Saved budget could not be verified. Reload before retrying.');
  return data;
 }
