@@ -25820,7 +25820,7 @@ html body #invest .invest-entry .receipt-dropzone-v3300{width:100%!important;max
   const config=()=>typeof MMHVAULT_CONFIG!=='undefined'&&MMHVAULT_CONFIG?MMHVAULT_CONFIG:{categories:{}};
   const expenseCategories=()=>{
     const cats=config().categories||{},blocked=new Set([...(cats.Personal||[]),...(cats.LoanExpense||[]),...((config().archivedCategories||{}).Personal||[]),...((config().archivedCategories||{}).LoanExpense||[])].map(mmhVaultCategoryKeyV1231));
-    return Array.isArray(cats.Expense)?cats.Expense.filter(Boolean).map(String).filter(name=>!blocked.has(mmhVaultCategoryKeyV1231(name))):[];
+    return Array.isArray(cats.Expense)?cats.Expense.filter(Boolean).map(String).filter(name=>m003||!blocked.has(mmhVaultCategoryKeyV1231(name))):[];
   };
   const format=v=>num(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
   const money=v=>(symbols[state.currency]||state.currency)+' '+format(v);
@@ -25843,7 +25843,7 @@ html body #invest .invest-entry .receipt-dropzone-v3300{width:100%!important;max
   function inferDefaultCurrency(){try{const c=JSON.parse(localStorage.getItem('mmhvault_settings_display_v2_'+user()?.id)||'{}')?.currency;if(codes().includes(c))return c}catch{}return 'USD'}
   function rowMonth(){return state.month+'-01'}
   function rawCategoryBudgets(){const x=state.row?.category_budgets;return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}
-  function budgetCategories(){const current=expenseCategories(),saved=Object.keys(rawCategoryBudgets());return [...new Set([...current,...saved])].filter(Boolean)}
+  function budgetCategories(){const current=expenseCategories(),saved=Object.keys(rawCategoryBudgets()),historical=m003?[...spending().by.keys()]:[];return [...new Set([...current,...saved,...historical])].filter(Boolean)}
   function monthlyAmount(){return Math.max(0,num(state.row?.monthly_amount))}
   function categoryBudget(name){return Math.max(0,num(rawCategoryBudgets()[name]))}
   function usageLevel(pct){return pct>=100?'over':pct>=80?'watch':'good'}
@@ -25868,7 +25868,7 @@ html body #invest .invest-entry .receipt-dropzone-v3300{width:100%!important;max
   async function load(month=state.month){
     const u=user(),owner=u?.id||'',request=++state.request;
     if(!owner||typeof db==='undefined'){
-      state.currencyDraft=false;state.row=null;state.loadedMonth='';state.loadedOwner='';state.loading=false;render();return;
+      state.personalEnabled=false;state.personalRowsReady=false;state.currencyDraft=false;state.row=null;state.loadedMonth='';state.loadedOwner='';state.loading=false;render();return;
     }
     state.month=month;state.row=null;state.loadedMonth='';state.loadedOwner='';state.currencyDraft=false;state.personalEnabled=false;state.personalRowsReady=false;
     state.loading=true;render();
@@ -36391,7 +36391,7 @@ body.light .mmh-notify-metric-v125>strong{color:#18384f}
 #forecast #mmhForecastRootV1 .fc-plan-entry:focus-visible{outline:2px solid var(--wv-accent,#91adf2);outline-offset:2px}
 @media(max-width:560px){#forecast #mmhForecastRootV1 .fc-head-actions{width:100%;justify-content:flex-end}}
 </style>
-<script src="js/mmhvault-forecast-v1.js?v=2.0.65.3-m002"></script>
+<script src="js/mmhvault-forecast-v1.js?v=2.0.65.3-m003"></script>
 <script defer src="js/mmhvault-life-planner-v1.js?v=9.49.0"></script>
 <script defer src="js/mmhvault-life-habits-v21.js?v=2.6.0"></script>
 <script defer src="js/mmhvault-life-spending-v31.js?v=9.49.0"></script>
