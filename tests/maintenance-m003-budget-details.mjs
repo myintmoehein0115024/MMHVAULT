@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {budgetDetailsM003,forecastBudgetM003,convertBudgetDraftM003} from '../js/mmhvault-budget-details-m003.mjs';
+import {budgetDetailsM003,forecastBudgetM003,convertBudgetDraftM003,savedForecastBudgetM003} from '../js/mmhvault-budget-details-m003.mjs';
 const owner='synthetic-a',currency='THB',month='2026-12',rate=c=>({USD:1,THB:35,JPY:150}[c]??null);
 const expense=(category,group,amount,date='2026-12-06')=>({user_id:owner,tx_date:date,type:'Expense',category,group,from_account:'THB',from_amount:amount});
 const rows=[{user_id:owner,tx_date:'2026-12-01',type:'Income',group:'Income',category:'Salary',to_account:'THB',to_amount:40000},expense('Dining','Expense',2000),expense('Family','Personal',3000),expense('Shared','Expense',400),expense('Shared','Personal',600),expense('Old','Personal',500),expense('Loan','Loans',99999),expense('Investment','Expense',99999),expense('Data Adjustment','Expense',99999),expense('Family','Personal',99999,'2026-11-30')];
@@ -45,3 +45,20 @@ assert.equal(Object.hasOwn(special.personalCategories,'__proto__'),true);
 assert.equal(special.personalCategories['__proto__'],1);
 assert.equal(special.personalCategories.constructor,2);
 console.log('PASS: atomic two-group budget draft conversion');
+
+active=true;
+const forecast={owner,month,incomeUsd:40000/35,expenseUsd:25000/35};
+const forecastArgs={snapshot,owner,month,currency,budgetLoaded:true,budget,forecast};
+const saved=savedForecastBudgetM003(forecastArgs);
+near(saved.planned,23500);near(saved.forecastSpending,25000);near(saved.difference,-1500);near(saved.plannedShare,.5875);near(saved.forecastShare,.625);
+assert.equal(saved.status,'set');
+assert.equal(savedForecastBudgetM003({...forecastArgs,budget:null}).status,'not-set');
+assert.equal(savedForecastBudgetM003({...forecastArgs,budgetLoaded:false}).status,'unavailable');
+assert.equal(savedForecastBudgetM003({...forecastArgs,budget:{...budget,user_id:'foreign'}}).status,'unavailable');
+assert.equal(savedForecastBudgetM003({...forecastArgs,budget:{...budget,personal_category_budgets:{Family:-1}}}).status,'unavailable');
+assert.equal(savedForecastBudgetM003({...forecastArgs,budget:{...budget,personal_category_budgets:undefined}}).status,'unavailable');
+assert.equal(savedForecastBudgetM003({...forecastArgs,budget:{...budget,currency:'MMK'}}).status,'missing-rate');
+assert.equal(savedForecastBudgetM003({...forecastArgs,forecast:{...forecast,month:'2027-01'}}),null);
+assert.equal(savedForecastBudgetM003({...forecastArgs,forecast:{...forecast,expenseUsd:NaN}}),null);
+assert.equal(savedForecastBudgetM003({...forecastArgs,snapshot:{...snapshot,isCurrent:()=>false}}),null);
+console.log('PASS: saved combined budget vs full forecast comparison');
