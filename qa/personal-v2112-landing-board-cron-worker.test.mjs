@@ -22,7 +22,17 @@ for(const [e,v,t,reason] of [
  [event,{...env,MARKET_QA_UNTIL_MS:String(at+300001)},at,'invalid-window'],
  [event,env,at+300000,'outside-window'],
  [{...event,scheduledTime:at/1000},env,at,'scheduled-time-mismatch'],
- [{...event,scheduledTime:at+6351},env,at+6351,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:at-1},env,at,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:at+60000},env,at+60000,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:at+1},env,at,'scheduled-time-future'],
+ [{...event,scheduledTime:at+0.5},env,at+1000,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:String(at)},env,at,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:NaN},env,at,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:Infinity},env,at,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:at+86400000},env,at,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:Date.UTC(2027,11,5,8,30)},env,at,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:at+6351,cron:'* * * * *'},env,at+6351,'cron-expression-mismatch'],
+ [{...event,scheduledTime:at+6351},env,at+300000,'outside-window'],
  [{...event,cron:'* * * * *'},env,at,'cron-expression-mismatch'],
  [event,{...env,MARKET_QA_INTERNAL_TOKEN:'private-invalid-token'},at,'internal-token-format'],
  [event,{...env,MARKET_QA_TOKEN_SHA256:'private-invalid-digest'},at,'token-digest-format']
@@ -35,6 +45,11 @@ check(calls===0,'no internal calls when invalid');
 check((await handler.fetch(new Request('https://qa.invalid/__mmh-landing-board-qa',{method:'POST',headers:{'X-MMH-QA-Token':token}}),env)).status===404,'HTTP always closed');
 now=at+1000;
 check((await handler.scheduled(event,env)).pass===true&&calls===1,'valid exact-time call');
+for(const [offset,delivery] of [[6351,6351],[59999,59999],[0,299999],[59999,299999]]){
+ now=at+delivery;const before=calls;
+ const outcome=await handler.scheduled({...event,scheduledTime:at+offset},env);
+ check(outcome.pass===true&&calls===before+1,'authorized minute and admission window');
+}
 body={tag:result.tag,syntheticOnly:true,pass:false,stage:'already-consumed'};status=409;
 check((await handler.scheduled(event,env)).stage==='already-consumed','replay rejected by object');
 status=200;body={...result,realProviderCalls:1};await assert.rejects(handler.scheduled(event,env),/Isolated Cron QA failed/);passed++;
