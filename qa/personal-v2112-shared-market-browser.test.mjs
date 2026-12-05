@@ -39,7 +39,7 @@ try{
     check((await page.locator('[data-mv2-value=gold]').textContent()).includes('XAU/USD'),'gold explicit');
     await page.locator('[data-mv2-section=crypto]').click();
     check((await page.locator('[data-crypto-code=BTC]').innerText()).includes('USD'),'BTC row USD');
-    check((await page.locator('[data-crypto-code=BTC]').innerText()).includes('-2.00%')||lang==='my','negative reported change');
+    check((await page.locator('[data-crypto-code=BTC] .mv289-change.mv2-down').textContent())==='↓ 2.00%','negative reported change and down direction');
     await page.locator('[data-mv2-section=gold]').click();
     check((await page.locator('[data-gold-quote=international]').innerText()).includes('USD'),'gold card unit');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'viewport overflow');
@@ -47,7 +47,7 @@ try{
   }
   check(hits===1,'one endpoint read across views and languages');
   check(await page.evaluate(()=>livePrices.BTC.price===999&&goldMarketState.spotUSD===888&&MMH_CRYPTO_SHARED_SOURCE_V296===null),'legacy state untouched');
-  mode='offline';await page.reload();await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');
+  mode='offline';const unavailable=page.waitForResponse(r=>r.url()===origin+'/v1/public-market-board'&&r.status()===503);await page.reload();await unavailable;await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');
   check(await page.locator('[data-mv2-value=gold]').textContent()==='—','no legacy fallback in shared display');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await context.close();
