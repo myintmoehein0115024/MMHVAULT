@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {budgetDetailsM003,forecastBudgetM003} from '../js/mmhvault-budget-details-m003.mjs';
+import {budgetDetailsM003,forecastBudgetM003,convertBudgetDraftM003} from '../js/mmhvault-budget-details-m003.mjs';
 const owner='synthetic-a',currency='THB',month='2026-12',rate=c=>({USD:1,THB:35,JPY:150}[c]??null);
 const expense=(category,group,amount,date='2026-12-06')=>({user_id:owner,tx_date:date,type:'Expense',category,group,from_account:'THB',from_amount:amount});
 const rows=[{user_id:owner,tx_date:'2026-12-01',type:'Income',group:'Income',category:'Salary',to_account:'THB',to_amount:40000},expense('Dining','Expense',2000),expense('Family','Personal',3000),expense('Shared','Expense',400),expense('Shared','Personal',600),expense('Old','Personal',500),expense('Loan','Loans',99999),expense('Investment','Expense',99999),expense('Data Adjustment','Expense',99999),expense('Family','Personal',99999,'2026-11-30')];
@@ -27,3 +27,21 @@ const f=forecastBudgetM003({details:d,owner,month,currency,income:40000,forecast
 assert.equal(forecastBudgetM003({details:d,owner,month:'2027-01',currency,income:40000,forecastSpending:25000}),null);
 active=false;assert.equal(budgetDetailsM003(args),null);
 console.log('PASS: group-separated budget prototype');
+
+const draft={currency:'THB',monthly:15000,categories:{Shared:3500},personalCategories:{Shared:7000,Family:3500}};
+const original=JSON.stringify(draft);
+const convertDraft=(to,r=rate,d=draft)=>convertBudgetDraftM003({draft:d,to,codes:snapshot.currencies,rate:r});
+assert.deepEqual(convertDraft('USD'),{currency:'USD',monthly:428.57,categories:{Shared:100},personalCategories:{Shared:200,Family:100}});
+assert.equal(convertDraft('MMK'),null);
+assert.equal(convertDraft('USD',rate,{...draft,personalCategories:{Family:-1}}),null);
+assert.equal(convertDraft('USD',rate,{...draft,personalCategories:{Family:0.01}}),null);
+assert.equal(convertDraft('USD',rate,{...draft,categories:{Shared:0.01}}),null);
+assert.equal(convertDraft('USD',rate,{...draft,personalCategories:null}),null);
+assert.equal(JSON.stringify(draft),original);
+assert.deepEqual(convertDraft('THB'),draft);
+const special=convertDraft('USD',rate,{...draft,personalCategories:Object.fromEntries([['__proto__',35],['constructor',70]])});
+assert.equal(Object.getPrototypeOf(special.personalCategories),Object.prototype);
+assert.equal(Object.hasOwn(special.personalCategories,'__proto__'),true);
+assert.equal(special.personalCategories['__proto__'],1);
+assert.equal(special.personalCategories.constructor,2);
+console.log('PASS: atomic two-group budget draft conversion');
