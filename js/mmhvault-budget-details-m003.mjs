@@ -68,3 +68,20 @@ export function convertBudgetDraftM003({draft,to,codes,rate}){
  const categories=group(draft.categories),personalCategories=group(draft.personalCategories);
  return monthly===null||categories===null||personalCategories===null?null:{currency:to,monthly,categories,personalCategories};
 }
+
+/* Compare persisted limits with all scenario spending, without changing the scenario. */
+export function savedForecastBudgetM003({snapshot,owner,month,currency,budgetLoaded,budget,forecast}){
+ const period=range(month),current=()=>!!owner&&snapshot?.owner===owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
+ if(!period||!current()||!snapshot.currencies?.includes(currency)||forecast?.owner!==owner||forecast.month!==month||!valid(forecast.incomeUsd)||!valid(forecast.expenseUsd))return null;
+ const rate=snapshot.displayRate,income=convertBudgetDisplay(forecast.incomeUsd,'USD',currency,rate),forecastSpending=convertBudgetDisplay(forecast.expenseUsd,'USD',currency,rate);
+ if(income===null||forecastSpending===null||!current())return null;
+ let status='unavailable',planned=null;
+ if(budgetLoaded&&budget===null)status='not-set';
+ else if(budgetLoaded&&budget?.user_id===owner&&budget.budget_month===period.start&&snapshot.currencies.includes(budget.currency)&&valid(number(budget.monthly_amount))&&obj(budget.personal_category_budgets)){
+  const total=sum([number(budget.monthly_amount),...Object.values(budget.personal_category_budgets).map(number)]);
+  if(total===0)status='not-set';
+  else if(total!==null){planned=convertBudgetDisplay(total,budget.currency,currency,rate);status=planned===null?'missing-rate':'set';}
+ }
+ if(!current())return null;
+ return {status,planned,forecastSpending,income,plannedShare:share(planned,income),forecastShare:share(forecastSpending,income),difference:planned===null?null:planned-forecastSpending};
+}
