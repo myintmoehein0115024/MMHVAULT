@@ -33,7 +33,7 @@ try{
   for(const lang of ['en','zh','my']){
    await page.evaluate(lang=>{document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);window.dispatchEvent(new Event('mmhvault-language-change'))},lang);
    for(const theme of ['light','dark']){
-    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    await page.evaluate(t=>{document.documentElement.dataset.theme=t;document.body.classList.toggle('light',t==='light');},theme);
     await page.locator('[data-mv2-section=all]').click();
     check((await page.locator('[data-mv2-value=crypto]').textContent()).includes('BTC/USD'),'USD explicit');
     check((await page.locator('[data-mv2-value=gold]').textContent()).includes('XAU/USD'),'gold explicit');
@@ -43,8 +43,17 @@ try{
     assert.ok(classes.split(/\s+/).includes('mv2-down'),JSON.stringify({lang,theme,width,actual,classes}));
     assert.equal(Number(actual.replace(/[^0-9.]/g,'')),Math.abs(board.crypto.quotes.BTC.change24h),JSON.stringify({lang,theme,width,actual,classes}));
     check(/%/.test(actual),'negative change percentage unit');
+    const eth=page.locator('[data-crypto-code=ETH] .mv289-change.mv2-up');
+    check(Number((await eth.textContent()).replace(/[^0-9.]/g,''))===3,'positive change');
+    check((await page.locator('[data-crypto-code=BNB] td').nth(1).textContent()).trim()==='—','missing change stays empty');
+    check(await page.locator('.mv289-crypto-updated').getAttribute('datetime')===new Date(at).toISOString(),'source timestamp preserved');
     await page.locator('[data-mv2-section=gold]').click();
-    check((await page.locator('[data-gold-quote=international]').innerText()).includes('USD'),'gold card unit');
+    const goldCard=page.locator('[data-gold-quote=international]');
+    const label=await goldCard.locator('.mv2-value').textContent();
+    const unit={en:'USD per troy ounce',zh:'美元 / 金衡盎司',my:'USD / troy ounce'}[lang];
+    const value=await page.evaluate(({lang,price})=>new Intl.NumberFormat(lang==='zh'?'zh-CN':lang,{maximumSignificantDigits:10}).format(price),{lang,price:board.gold.price});
+    check(label===value+' '+unit,JSON.stringify({check:'gold value and localized unit',lang,theme,width,label,expected:value+' '+unit}));
+    check(await goldCard.getAttribute('data-gold-availability')==='available','gold available');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'viewport overflow');
    }
   }
