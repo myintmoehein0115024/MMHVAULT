@@ -1,0 +1,56 @@
+// Browser isolation: actual Market workspace script, minimal page shell, synthetic endpoint.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chromium} from 'playwright-core';
+import {COINS} from '../landing-assets/public-market-board-v2112.mjs';
+const origin='https://market-qa.invalid',workspace=readFileSync('js/mmhvault-market-workspace-v2.js','utf8');
+const gate='const BOARD_DISPLAY_V2112_ENABLED=false;';
+assert.equal(workspace.split(gate).length,2);
+const browser=await chromium.launch({executablePath:process.env.QA_CHROME,headless:true,args:['--no-sandbox','--disable-background-networking']});
+let passed=0,reads=0;
+const check=(x,label)=>{assert.ok(x,label);passed++};
+try{
+ for(const width of [390,1440]){
+  const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+  let enabled=false,hits=0,mode='valid';
+  const unexpected=[],errors=[];
+  const at=Date.now()-1000;
+  const board={version:1,fx:null,crypto:{source:'CoinXview',at,quotes:Object.fromEntries(COINS.map((k,i)=>[k,{price:100+i,change24h:i===0?-2:i===1?3:null}]))},gold:{source:'Gold API',at,price:2000}};
+  const shell='<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--uv-text:#202020;--uv-card:#fff;--uv-muted:#666;--uv-line:#ccc;--uv-raised:#eee}html[data-theme=dark]{color-scheme:dark;--uv-text:#eee;--uv-card:#151515;--uv-muted:#bbb;--uv-line:#444;--uv-raised:#333}body{margin:8px;background:var(--uv-card);color:var(--uv-text);font-family:Arial,sans-serif}#exchange{min-width:0;display:grid;gap:12px}button,input,select{font:inherit}*{box-sizing:border-box}[hidden]{display:none!important}</style></head><body><main id="exchange" class="active"><header class="ex-template-head"></header><div id="mmhExchangeV2StagingRoot"></div></main><script>const MMH_CRYPTO_SHARED_SOURCE_V296=null;let mmhSharedMarketReaderV296=null;const currentSessionUser={id:"fixture-user"};const livePrices={BTC:{price:999}};const goldMarketState={spotUSD:888,updatedAt:Date.now(),source:"legacy",stale:false};</script><script src="/js/mmhvault-market-workspace-v2.js"></script></body></html>';
+  await context.route('**/*',async route=>{
+   const req=route.request(),u=new URL(req.url());
+   if(u.origin===origin&&u.pathname==='/')return route.fulfill({contentType:'text/html',body:shell});
+   if(u.origin===origin&&u.pathname==='/js/mmhvault-market-workspace-v2.js')return route.fulfill({contentType:'application/javascript',body:enabled?workspace.replace(gate,gate.replace('false','true')):workspace});
+   if(u.origin===origin&&['/js/mmhvault-shared-market-display-v2112.mjs','/landing-assets/public-market-board-v2112.mjs'].includes(u.pathname))return route.fulfill({contentType:'application/javascript',body:readFileSync(u.pathname.slice(1))});
+   if(u.origin===origin&&u.pathname==='/v1/public-market-board'&&!u.search){hits++;reads++;assert.equal(req.method(),'GET');assert.ok(!req.headers().cookie&&!req.headers().authorization);return route.fulfill(mode==='offline'?{status:503,body:''}:{contentType:'application/json',body:JSON.stringify(board)})}
+   unexpected.push(u.origin+u.pathname);return route.abort();
+  });
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin);await page.locator('#exchange[data-market-v2-mounted]').waitFor();
+  check(hits===0,'disabled gate no requests');
+  check(await page.locator('[data-mv2-value=gold]').textContent()!=='—','legacy gold retained');
+  enabled=true;await page.reload();await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent.includes('BTC/USD'));
+  for(const lang of ['en','zh','my']){
+   await page.evaluate(lang=>{document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);window.dispatchEvent(new Event('mmhvault-language-change'))},lang);
+   for(const theme of ['light','dark']){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    await page.locator('[data-mv2-section=all]').click();
+    check((await page.locator('[data-mv2-value=crypto]').textContent()).includes('BTC/USD'),'USD explicit');
+    check((await page.locator('[data-mv2-value=gold]').textContent()).includes('XAU/USD'),'gold explicit');
+    await page.locator('[data-mv2-section=crypto]').click();
+    check((await page.locator('[data-crypto-code=BTC]').innerText()).includes('USD'),'BTC row USD');
+    check((await page.locator('[data-crypto-code=BTC]').innerText()).includes('-2.00%')||lang==='my','negative reported change');
+    await page.locator('[data-mv2-section=gold]').click();
+    check((await page.locator('[data-gold-quote=international]').innerText()).includes('USD'),'gold card unit');
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'viewport overflow');
+   }
+  }
+  check(hits===1,'one endpoint read across views and languages');
+  check(await page.evaluate(()=>livePrices.BTC.price===999&&goldMarketState.spotUSD===888&&MMH_CRYPTO_SHARED_SOURCE_V296===null),'legacy state untouched');
+  mode='offline';await page.reload();await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');
+  check(await page.locator('[data-mv2-value=gold]').textContent()==='—','no legacy fallback in shared display');
+  assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
+  await context.close();
+ }
+ console.log(JSON.stringify({passed,sharedEndpointReads:reads,realProviderRequests:0,scope:'actual Market workspace, isolated page shell, synthetic quotes'}));
+}finally{await browser.close()}
