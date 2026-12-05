@@ -49,3 +49,22 @@ export function forecastBudgetM003({details,owner,month,currency,income,forecast
  const planned=details.status==='set'&&valid(details.planned)?details.planned:null;
  return {planned,forecastSpending,income,plannedShare:share(planned,income),forecastShare:share(forecastSpending,income),difference:planned===null?null:planned-forecastSpending,status:planned===null?'unavailable':forecastSpending>planned?'over':forecastSpending===planned?'equal':'within'};
 }
+
+/* Convert both category groups together; no storage, no implicit save.
+   A failed rate or a positive limit rounded to zero rejects the entire draft. */
+export function convertBudgetDraftM003({draft,to,codes,rate}){
+ if(!draft||!Array.isArray(codes)||!codes.includes(draft.currency)||!codes.includes(to)||typeof rate!=='function'||!valid(number(draft.monthly))||!obj(draft.categories)||!obj(draft.personalCategories))return null;
+ const convert=v=>{
+  const n=number(v),converted=convertBudgetDisplay(n,draft.currency,to,rate);
+  if(converted===null)return null;
+  const rounded=Number(converted.toFixed(2));
+  return valid(rounded)&&!(n>0&&rounded===0)?rounded:null;
+ };
+ const monthly=convert(draft.monthly);
+ const group=limits=>{
+  const pairs=Object.entries(limits).map(([name,v])=>[name,convert(v)]);
+  return pairs.some(([,v])=>v===null)?null:Object.fromEntries(pairs);
+ };
+ const categories=group(draft.categories),personalCategories=group(draft.personalCategories);
+ return monthly===null||categories===null||personalCategories===null?null:{currency:to,monthly,categories,personalCategories};
+}
