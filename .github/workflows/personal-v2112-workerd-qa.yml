@@ -1,0 +1,24 @@
+name: Personal V2.0.112 local workerd storage QA
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-live-board']
+    paths: ['.github/workflows/personal-v2112-workerd-qa.yml','qa/personal-v2112-landing-board-workerd.test.mjs']
+permissions:
+  contents: read
+jobs:
+  local-runtime:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact candidate
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install pinned local runtime only
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund --fetch-retries=0 --registry=https://registry.npmjs.org/ miniflare@4.20260730.0
+      - name: Run local SQLite Worker QA without secrets
+        run: node qa/personal-v2112-landing-board-workerd.test.mjs
