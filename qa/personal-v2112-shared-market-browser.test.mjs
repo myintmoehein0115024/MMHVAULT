@@ -7,6 +7,12 @@ const origin='https://market-qa.invalid',workspace=readFileSync('js/mmhvault-mar
 const gate='const BOARD_DISPLAY_V2112_ENABLED=false;';
 assert.equal(workspace.split(gate).length,2);
 const browser=await chromium.launch({executablePath:process.env.QA_CHROME,headless:true,args:['--no-sandbox','--disable-background-networking']});
+const mainApp=process.env.QA_MAIN_APP?readFileSync(process.env.QA_MAIN_APP,'utf8'):null;
+if(mainApp){
+ assert.match(mainApp,/<script src="js\/mmhvault-market-workspace-v2\.js\?[^"]+" defer><\/script>/);
+ assert.match(mainApp,/const MMH_CRYPTO_SHARED_SOURCE_V296=null;/);
+ assert.match(mainApp,/<section class="page" id="exchange">/);
+}
 let passed=0,reads=0;
 const check=(x,label)=>{assert.ok(x,label);passed++};
 try{
@@ -16,13 +22,23 @@ try{
   const unexpected=[],errors=[];
   const at=Date.now()-1000;
   const board={version:1,fx:null,crypto:{source:'CoinXview',at,quotes:Object.fromEntries(COINS.map((k,i)=>[k,{price:100+i,change24h:i===0?-2:i===1?3:null}]))},gold:{source:'Gold API',at,price:2000}};
-  const shell='<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--uv-text:#202020;--uv-card:#fff;--uv-muted:#666;--uv-line:#ccc;--uv-raised:#eee}html[data-theme=dark]{color-scheme:dark;--uv-text:#eee;--uv-card:#151515;--uv-muted:#bbb;--uv-line:#444;--uv-raised:#333}body{margin:8px;background:var(--uv-card);color:var(--uv-text);font-family:Arial,sans-serif}#exchange{min-width:0;display:grid;gap:12px}button,input,select{font:inherit}*{box-sizing:border-box}[hidden]{display:none!important}</style></head><body><main id="exchange" class="active"><header class="ex-template-head"></header><div id="mmhExchangeV2StagingRoot"></div></main><script>const MMH_CRYPTO_SHARED_SOURCE_V296=null;let mmhSharedMarketReaderV296=null;const currentSessionUser={id:"fixture-user"};const livePrices={BTC:{price:999}};const goldMarketState={spotUSD:888,updatedAt:Date.now(),source:"legacy",stale:false};</script><script src="/js/mmhvault-market-workspace-v2.js"></script></body></html>';
+  let shell='<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--uv-text:#202020;--uv-card:#fff;--uv-muted:#666;--uv-line:#ccc;--uv-raised:#eee}html[data-theme=dark]{color-scheme:dark;--uv-text:#eee;--uv-card:#151515;--uv-muted:#bbb;--uv-line:#444;--uv-raised:#333}body{margin:8px;background:var(--uv-card);color:var(--uv-text);font-family:Arial,sans-serif}#exchange{min-width:0;display:grid;gap:12px}button,input,select{font:inherit}*{box-sizing:border-box}[hidden]{display:none!important}</style></head><body><main id="exchange" class="active"><header class="ex-template-head"></header><div id="mmhExchangeV2StagingRoot"></div></main><script>const MMH_CRYPTO_SHARED_SOURCE_V296=null;let mmhSharedMarketReaderV296=null;const currentSessionUser={id:"fixture-user"};const livePrices={BTC:{price:999}};const goldMarketState={spotUSD:888,updatedAt:Date.now(),source:"legacy",stale:false};</script><script src="/js/mmhvault-market-workspace-v2.js"></script></body></html>';
+  if(mainApp){
+   // Inert parse of latest-main document. Only import the real Market DOM; do not
+   // execute its inline scripts, auth, other modules or external resources.
+   const actual=mainApp.match(/<section class="page" id="exchange">[\s\S]*?(?=\n<section class="page" id=")/)?.[0];
+   assert.ok(actual&&actual.includes('mmhExchangeV2StagingRoot')&&actual.includes('ex-template-head'),'actual main Market subtree');
+   const prepare='<script>const original=new DOMParser().parseFromString('+JSON.stringify(actual).replaceAll('<','\\u003c')+', "text/html");const real=original.querySelector("#exchange");if(!real)throw Error("Missing main Market markup");for(const node of real.querySelectorAll("script,iframe,object,embed,link"))node.remove();for(const node of [real,...real.querySelectorAll("*")]){for(const a of [...node.attributes])if(/^on/i.test(a.name))node.removeAttribute(a.name)}real.classList.add("active");document.querySelector("#exchange").replaceWith(document.importNode(real,true));</script>';
+   shell=shell.replace('<script src="/js/mmhvault-market-workspace-v2.js"></script>',prepare+'<script src="/js/mmhvault-market-workspace-v2.js"></script>');
+  }
   await context.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url());
    if(u.origin===origin&&u.pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:shell});
    if(u.origin===origin&&u.pathname==='/js/mmhvault-market-workspace-v2.js')return route.fulfill({contentType:'application/javascript; charset=utf-8',body:enabled?workspace.replace(gate,gate.replace('false','true')):workspace});
    if(u.origin===origin&&['/js/mmhvault-shared-market-display-v2112.mjs','/landing-assets/public-market-board-v2112.mjs'].includes(u.pathname))return route.fulfill({contentType:'application/javascript; charset=utf-8',body:readFileSync(u.pathname.slice(1))});
    if(u.origin===origin&&u.pathname==='/v1/public-market-board'&&!u.search){hits++;reads++;assert.equal(req.method(),'GET');assert.ok(!req.headers().cookie&&!req.headers().authorization);return route.fulfill(mode==='offline'?{status:503,body:''}:{contentType:'application/json',body:JSON.stringify(board)})}
+   // Main's inert markup may contain image assets. Abort without external traffic.
+   if(mainApp&&req.resourceType()==='image')return route.abort();
    unexpected.push(u.origin+u.pathname);return route.abort();
   });
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
@@ -65,5 +81,5 @@ try{
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await context.close();
  }
- console.log(JSON.stringify({passed,sharedEndpointReads:reads,realProviderRequests:0,scope:'actual Market workspace, isolated page shell, synthetic quotes'}));
+ console.log(JSON.stringify({passed,sharedEndpointReads:reads,realProviderRequests:0,scope:mainApp?'actual latest-main Market markup and candidate workspace, isolated shell, synthetic quotes':'actual Market workspace, isolated page shell, synthetic quotes'}));
 }finally{await browser.close()}
