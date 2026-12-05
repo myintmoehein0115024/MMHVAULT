@@ -1,0 +1,24 @@
+name: Personal V2.0.112 Cron candidate QA (NO REMOTE)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-live-board']
+    paths: ['.github/workflows/personal-v2112-cron-qa.yml','qa/personal-v2112-landing-board-cron-worker*.mjs']
+permissions:
+  contents: read
+jobs:
+  offline-cron:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout exact candidate
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=1 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Validate closed internal Cron handler
+        run: |
+          node --check qa/personal-v2112-landing-board-cron-worker.mjs
+          node qa/personal-v2112-landing-board-cron-worker.test.mjs
