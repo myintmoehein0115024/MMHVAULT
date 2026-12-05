@@ -56,3 +56,35 @@ export function budgetIncomeAllocation({snapshot,owner,month,currency,budgetLoad
  });
  return current()?result:null;
 }
+
+/* Compare a saved monthly budget with the existing forecast; never apply or add it automatically. */
+export function futureBudgetComparison({snapshot,owner,month,currency,budgetLoaded=false,budget=null,forecast}){
+ const range=monthRange(month);
+ const current=()=>!!owner&&snapshot?.owner===owner&&snapshot.ready===true&&typeof snapshot.isCurrent==='function'&&snapshot.isCurrent()===true;
+ if(!range||!current()||!snapshot.currencies?.includes(currency)||forecast?.owner!==owner||forecast.month!==month)return null;
+ const income=convertBudgetDisplay(forecast.incomeUsd,'USD',currency,snapshot.displayRate);
+ const personal=convertBudgetDisplay(forecast.personalUsd,'USD',currency,snapshot.displayRate);
+ const result={month,currency,income,personal,personalShare:share(personal,income),budgetState:'unavailable',budget:null,budgetShare:null,difference:null};
+ if(!current())return null;
+ if(!budgetLoaded)return result;
+ if(budget===null){result.budgetState='not-set';return result;}
+ if(budget.user_id!==owner||budget.budget_month!==range.start||!snapshot.currencies.includes(budget.currency))return result;
+ const total=amount(budget.monthly_amount);
+ if(!nonnegative(total))return result;
+ if(total===0){result.budgetState='not-set';return result;}
+ const planned=convertBudgetDisplay(total,budget.currency,currency,snapshot.displayRate);
+ if(!current())return null;
+ if(planned===null){result.budgetState='missing-rate';return result;}
+ result.budgetState='set';result.budget=planned;result.budgetShare=share(planned,income);
+ result.difference=personal===null||!Number.isFinite(planned-personal)?null:planned-personal;
+ return result;
+}
+/* Currency changes are all-or-nothing, preserving the input draft on unavailable FX. */
+export function convertBudgetDraft({draft,to,codes,rate}){
+ if(!draft||!Array.isArray(codes)||!codes.includes(draft.currency)||!codes.includes(to)||typeof rate!=='function')return null;
+ const categories=draft.categories;
+ if(!categories||typeof categories!=='object'||Array.isArray(categories))return null;
+ const values=[draft.monthly,...Object.values(categories)].map(v=>convertBudgetDisplay(v,draft.currency,to,rate));
+ if(values.some(v=>v===null))return null;
+ return {currency:to,monthly:values[0],categories:Object.fromEntries(Object.keys(categories).map((name,i)=>[name,values[i+1]]))};
+}
