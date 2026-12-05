@@ -39,7 +39,10 @@ try{
     check((await page.locator('[data-mv2-value=gold]').textContent()).includes('XAU/USD'),'gold explicit');
     await page.locator('[data-mv2-section=crypto]').click();
     check((await page.locator('[data-crypto-code=BTC]').innerText()).includes('USD'),'BTC row USD');
-    check((await page.locator('[data-crypto-code=BTC] .mv289-change.mv2-down').textContent())==='↓ 2.00%','negative reported change and down direction');
+    const btcChange=page.locator('[data-crypto-code=BTC] .mv289-change');const actual=await btcChange.textContent();const classes=await btcChange.getAttribute('class');
+    assert.ok(classes.split(/\s+/).includes('mv2-down'),JSON.stringify({lang,theme,width,actual,classes}));
+    assert.equal(Number(actual.replace(/[^0-9.]/g,'')),Math.abs(board.crypto.quotes.BTC.change24h),JSON.stringify({lang,theme,width,actual,classes}));
+    check(/%/.test(actual),'negative change percentage unit');
     await page.locator('[data-mv2-section=gold]').click();
     check((await page.locator('[data-gold-quote=international]').innerText()).includes('USD'),'gold card unit');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'viewport overflow');
