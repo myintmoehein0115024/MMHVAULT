@@ -1,5 +1,5 @@
 /* MMHVAULT · Future Asset Forecast v1.7 · Compact extras and mobile month layout
- * Owner-scoped, locally stored what-if estimates. Never writes ledger, investments, FX or Supabase.
+ * Owner-scoped what-if estimates. M002 reads only the selected owner's monthly budget; never writes ledger, investments, FX or Supabase.
  */
 (()=>{'use strict';
  if(window.__MMH_FORECAST_V1)return;window.__MMH_FORECAST_V1=true;
@@ -312,7 +312,7 @@
     try{localStorage.setItem(localKey(activeOwner),JSON.stringify({...state,viewCurrency:validViewCcy(viewChoice)?viewChoice:undefined,version:3}));dirty=false;updateSaveStatus();return true}
     catch(e){console.warn('[MMHVAULT Forecast] Storage unavailable',e);showWarning(tr('Could not save settings on this device. Check browser storage.','保存失败，请检查浏览器存储是否可用。'));return false}
   }
- function syncOwner(){const id=owner();if(id!==activeOwner){activeOwner=id;viewChoice=readViewChoice(id);state=getState(id);dirty=false;lastFirst='';selectedMonth='';extraRate='JPY';modal='';modalReturn=[];modalOrigin='';monthScroll=0;if(!id)el('mmhDailyDashboardV13')?.remove()}if(state)state.viewCurrency=resolveViewCurrency(id,viewChoice)}
+ function syncOwner(){const id=owner();if(id!==activeOwner){budgetRefM002=null;activeOwner=id;viewChoice=readViewChoice(id);state=getState(id);dirty=false;lastFirst='';selectedMonth='';extraRate='JPY';modal='';modalReturn=[];modalOrigin='';monthScroll=0;if(!id)el('mmhDailyDashboardV13')?.remove()}if(state)state.viewCurrency=resolveViewCurrency(id,viewChoice)}
  function active(){return !!el(PAGE)?.classList.contains('active')}
  function ratesNow(){
   const obj=window.rates||(typeof rates!=='undefined'?rates:null);
@@ -561,6 +561,54 @@
   const content=modal==='daily'?dailyEditHTML():modal==='plan'?regular:modal==='fx'?fx:modal==='target'?target:modal==='months'?monthTable(dates):`<div id="fc-month-list" class="fc-months">${selectedMonth?monthHtml(selectedMonth,dates.indexOf(selectedMonth),modal==='edit'):''}</div>`;
   return `<div class="fc-dialog-overlay"><section class="fc-dialog" role="dialog" aria-modal="true" aria-labelledby="fc-dialog-title"><header class="fc-dialog-header"><div class="fc-row-actions">${modalReturn.length?iconButton('back',tr('Back','返回'),'data-fc-back-modal="1"'):''}<h2 id="fc-dialog-title">${esc(title)}</h2></div>${iconButton('close',tr('Close','关闭'),'data-fc-close-modal="1"')}</header><div class="fc-dialog-body"><p class="fc-warning" id="fc-dialog-warning" role="status" hidden></p>${content}</div><footer class="fc-dialog-footer">${['plan','fx','target','edit','daily'].includes(modal)?`<small>${tr('Forecast changes are saved using Save settings.','预测调整通过保存设置生效。')}</small><button type="button" class="fc-btn fc-save-primary" data-fc-action="save">${tr('Save settings','保存设置')}</button>`:''}<button type="button" class="fc-btn" data-fc-close-modal="1">${tr('Done','完成')}</button></footer></section></div>`
  }
+
+ // M002: same-month saved Budget comparison. Never alters the scenario or ledger.
+ let budgetRefM002=null;
+ const budgetTextM002=(en,zh,my)=>language()==='my'?my:language()==='zh'?zh:en;
+ const budgetOwnerM002=()=>!!activeOwner&&activeOwner===owner()&&typeof MMHVAULT_CONFIG_OWNER!=='undefined'&&MMHVAULT_CONFIG_OWNER===activeOwner&&window.mmhWalletDataOwnerV191===activeOwner&&['ready','dirty'].includes(window.mmhvaultDataStateV334?.status);
+ const budgetCurrentM002=ref=>!!ref&&ref===budgetRefM002&&active()&&budgetOwnerM002()&&ref.owner===activeOwner&&ref.month===selectedMonth&&ref.state===state;
+ function budgetPanelM002(){
+  const t=budgetTextM002;
+  return '<section class="fc-panel" id="fc-budget-reference-m002" aria-live="polite"><h2>'+esc(t('Monthly budget comparison','月度预算对比','လစဉ် ဘတ်ဂျက် နှိုင်းယှဉ်မှု'))+'</h2><p class="fc-muted" id="fc-budget-note-m002"></p><div class="fc-breakdown">'+[
+   ['income',t('Forecast income','预测收入','ခန့်မှန်း ဝင်ငွေ')],
+   ['personal',t('Forecast personal spending','预测个人消费','ခန့်မှန်း ကိုယ်ပိုင်အသုံးစရိတ်')],
+   ['budget',t('Saved monthly budget','已保存月度预算','သိမ်းထားသော လစဉ်ဘတ်ဂျက်')],
+   ['difference',t('Budget minus forecast spending','预算与预测支出差额','ဘတ်ဂျက်နှင့် ခန့်မှန်းအသုံးစရိတ် ကွာခြားချက်')]
+  ].map(([key,label])=>'<div><small>'+esc(label)+'</small><strong id="fc-budget-'+key+'-m002">—</strong><em id="fc-budget-'+key+'-share-m002"></em></div>').join('')+'</div></section>';
+ }
+ function renderBudgetReferenceM002(out){
+  if(!el('fc-budget-reference-m002'))return;
+  const t=budgetTextM002,set=(key,value)=>{const node=el('fc-budget-'+key+'-m002');if(node)node.textContent=value};
+  const pct=n=>Number.isFinite(n)?(n*100).toFixed(1)+'%':'—';
+  for(const key of ['income','personal','budget','difference']){set(key,'—');set(key+'-share','')}
+  const month=selectedMonth,row=out.rows.find(r=>r.date===month),note=value=>set('note',monthLabel(month)+' · '+value);
+  if(!budgetOwnerM002()||!validMonth(month)||!row||row.invalidCcy||!validDisplayRate(out.fx)){budgetRefM002=null;note(t('Data or exchange rate unavailable','数据或汇率暂不可用','အချက်အလက် သို့ ငွေလဲနှုန်း မရရှိသေးပါ'));return}
+  set('income',displayMoney(row.incomeU,out.fx));set('personal',displayMoney(row.personalU,out.fx));
+  set('personal-share',pct(row.incomeU>0?row.personalU/row.incomeU:null));
+  if(!budgetCurrentM002(budgetRefM002)){
+   const ref={owner:activeOwner,month,state,status:'loading',row:null,helpers:null};budgetRefM002=ref;
+   Promise.resolve().then(async()=>{
+    if(!budgetCurrentM002(ref)||typeof db==='undefined')throw Error('Unavailable');
+    const [helpers,result]=await Promise.all([import('./js/mmhvault-budget-link-m002.mjs?v=m002'),db.from('budgets').select('user_id,budget_month,currency,monthly_amount').eq('user_id',ref.owner).eq('budget_month',ref.month+'-01').maybeSingle()]);
+    if(!budgetCurrentM002(ref))return;
+    if(result.error)throw result.error;
+    const data=result.data;
+    if(data&&(data.user_id!==ref.owner||data.budget_month!==ref.month+'-01'))throw Error('Unavailable');
+    ref.helpers=helpers;ref.row=data||null;ref.status='ready';
+   }).catch(()=>{if(budgetCurrentM002(ref))ref.status='unavailable'}).finally(()=>{if(budgetCurrentM002(ref))renderBudgetReferenceM002(calculate())});
+  }
+  const ref=budgetRefM002;
+  if(ref.status!=='ready'){note(ref.status==='loading'?t('Reading saved budget…','正在读取已保存预算…','သိမ်းထားသော ဘတ်ဂျက်ကို ဖတ်နေသည်…'):t('Saved budget unavailable','已保存预算暂不可用','သိမ်းထားသော ဘတ်ဂျက် မရရှိသေးပါ'));return}
+  const codes=typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140);
+  const rate=c=>{if(c==='USD')return 1;const n=out.fx[c];if(Number.isFinite(n)&&n>0)return n;try{const saved=window.MMHExchangeEffectiveFXV2?.getUsdRate?.(c);return typeof saved==='number'&&Number.isFinite(saved)&&saved>0?saved:null}catch{return null}};
+  const result=ref.helpers.futureBudgetComparison({snapshot:{owner:ref.owner,ready:true,currencies:codes,displayRate:rate,isCurrent:()=>budgetCurrentM002(ref)},owner:ref.owner,month,currency:'USD',budgetLoaded:true,budget:ref.row,forecast:{owner:ref.owner,month,incomeUsd:row.incomeU,personalUsd:row.personalU}});
+  if(!result||result.budgetState!=='set'){note(result?.budgetState==='not-set'?t('No budget saved for this month','本月未设置预算','ယခုလအတွက် ဘတ်ဂျက် မသတ်မှတ်ရသေးပါ'):t('Budget or exchange rate unavailable','预算或汇率暂不可用','ဘတ်ဂျက် သို့ ငွေလဲနှုန်း မရရှိသေးပါ'));return}
+  set('budget',displayMoney(result.budget,out.fx));set('budget-share',pct(result.budgetShare));
+  set('difference',displaySigned(result.difference,out.fx));
+  note(t('Read-only reference · forecast exchange rates · not added to expenses','只读参考 · 按预测汇率换算 · 不重复计入支出','ဖတ်ရန်သာ · ခန့်မှန်းငွေလဲနှုန်း · အသုံးစရိတ်ထဲ ထပ်မထည့်ပါ'));
+ }
+ function invalidateBudgetReferenceM002(){budgetRefM002=null;if(active()&&state&&el('fc-budget-reference-m002'))renderBudgetReferenceM002(calculate())}
+
  function layout(){
   const root=el(ROOT);if(!root)return;
   const first=startKey(),end=effectiveEnd(first),max=shift(first,239),dates=range(first,end);
@@ -588,6 +636,7 @@
     </section>
     <section class="fc-panel"><h2>${tr('Projected asset growth','预计资产增长曲线')}</h2><p class="fc-muted">${tr('Monthly cash-flow estimates; no assumed investment gains.','按每月现金流计算；不预设投资收益。')}</p><div class="fc-chart" id="fc-chart" style="margin-top:8px"></div></section>
     <section class="fc-panel fc-month-panel"><div class="fc-monthhead"><div><h2>${tr('Month-by-month forecast','逐月资产预测')}</h2><p>${tr('Choose a month to adjust its individual plan.','选择月份，单独调整该月计划。')}</p></div><div class="fc-row-actions">${dates.length?monthChoice(dates):''}${iconButton('list',tr('All months','全部月份'),'data-fc-open-modal="months"')}</div></div>${selectedMonth?monthTable([selectedMonth]):''}</section>
+    ${budgetPanelM002()}
     <p class="fc-footer">${tr('Forecast settings are stored locally for each user, not in Supabase or cloud backup. Changing a currency automatically converts the current number to preserve its estimated USD value; you can then edit it. Real income/expenses and exchange rates are never changed. Current Dashboard assets, saved exchange rates, and the current month are re-read whenever this forecast refreshes. Future crypto/gold prices are assumed unchanged.','所有预测设置仅存于当前浏览器，按用户分别保存，不写入 Supabase 或云端备份。切换币种时会自动换算原金额以维持其美元估值，随后可修改数字；不影响任何真实收支或正式汇率。刷新时重新读取 Dashboard 资产、已保存汇率和当前月份。未来加密货币及黄金价格暂视为不变。')}</p>
   </div>${modalHTML(dates,regular,fx,target)}`;
   syncForecastOverlay();
@@ -652,6 +701,7 @@
    });
   });
   drawChart(out);
+  renderBudgetReferenceM002(out);
   syncDailyPanelVisibility();
   updateDailyPanel();
   mountDashboardDaily();
@@ -813,7 +863,7 @@
  function dateChanged(){syncOwner();resetDailyMonthOnCalendarChange();if(active()){if(lastFirst!==startKey()){layout();return}updateOutputs()}else if(el('dashboard')?.classList.contains('active'))mountDashboardDaily()}
  function stopMidnight(){if(midnightTimer){clearTimeout(midnightTimer);midnightTimer=0}}
  function scheduleMidnight(){stopMidnight();if(!(active()||el('dashboard')?.classList.contains('active'))||document.hidden)return;const now=new Date(),tomorrow=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,2);midnightTimer=setTimeout(()=>{midnightTimer=0;dateChanged();scheduleMidnight()},Math.max(1000,tomorrow-now))}
- function onVisible(){syncOwner();resetDailyMonthOnCalendarChange();if(active()){layout();scheduleMidnight()}else{const overlay=el(ROOT)?.querySelector('.fc-dialog-overlay');if(overlay?.hasAttribute('popover')&&overlay.matches(':popover-open'))overlay.hidePopover();closeForecastPickers();modal='';modalReturn=[];modalOrigin='';stopMidnight();if(el('dashboard')?.classList.contains('active'))mountDashboardDaily()}}
+ function onVisible(){syncOwner();resetDailyMonthOnCalendarChange();if(active()){layout();scheduleMidnight()}else{budgetRefM002=null;const overlay=el(ROOT)?.querySelector('.fc-dialog-overlay');if(overlay?.hasAttribute('popover')&&overlay.matches(':popover-open'))overlay.hidePopover();closeForecastPickers();modal='';modalReturn=[];modalOrigin='';stopMidnight();if(el('dashboard')?.classList.contains('active'))mountDashboardDaily()}}
  function init(){
   syncPlanningNavV263();
   for(const event of ['mmhvault-language-change','languagechange','mmhvault:page-visible'])window.addEventListener(event,syncPlanningNavV263,{passive:true});
@@ -847,6 +897,7 @@
   for(const name of ['mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault-language-change','languagechange']){
    window.addEventListener(name,()=>{if(active()){if(['mmhvault-language-change','languagechange','mmhvault:config-owner-changed'].includes(name))onVisible();else dateChanged()}else{if(name==='mmhvault:config-owner-changed')syncOwner();if(name==='mmhvault:page-visible'){onVisible()}if(el('dashboard')?.classList.contains('active')){if(['mmhvault-language-change','languagechange'].includes(name)){el('mmhDailyDashboardV13')?.remove()}watchDashboard();scheduleMidnight()}}},{passive:true});
   }
+  window.addEventListener('mmhvault:budget-changed',invalidateBudgetReferenceM002,{passive:true});
   window.addEventListener('mmhvault:personal-display-currency-changed',()=>{syncOwner();if(active())layout()},{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMidnight();else onVisible()},{passive:true});
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
