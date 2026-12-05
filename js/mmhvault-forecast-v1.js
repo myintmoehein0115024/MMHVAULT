@@ -599,7 +599,7 @@
     const data=result.data;
     if(data&&(data.user_id!==ref.owner||data.budget_month!==ref.month+'-01'))throw Error('Unavailable');
     ref.helpers=helpers;ref.row=data||null;
-    if(extended&&(!data||Object.hasOwn(data,'personal_category_budgets'))){ref.m003=await import('./mmhvault-budget-details-m003.mjs?v=m003');if(!budgetCurrentM002(ref))return;}
+    if(extended&&data&&Object.hasOwn(data,'personal_category_budgets')){ref.m003=await import('./mmhvault-budget-details-m003.mjs?v=m003');if(!budgetCurrentM002(ref))return;}
     ref.status='ready';
    }).catch(()=>{if(budgetCurrentM002(ref))ref.status='unavailable'}).finally(()=>{if(budgetCurrentM002(ref))renderBudgetReferenceM002(calculate())});
   }
