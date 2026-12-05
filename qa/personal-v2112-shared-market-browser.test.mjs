@@ -45,7 +45,8 @@ try{
     check(/%/.test(actual),'negative change percentage unit');
     const eth=page.locator('[data-crypto-code=ETH] .mv289-change.mv2-up');
     check(Number((await eth.textContent()).replace(/[^0-9.]/g,''))===3,'positive change');
-    check((await page.locator('[data-crypto-code=BNB] td').nth(1).textContent()).trim()==='—','missing change stays empty');
+    const bnb=await page.locator('[data-crypto-code=BNB]').evaluate(row=>({cells:Array.from(row.cells,c=>c.textContent.trim()),changeMarkers:row.querySelectorAll('.mv289-change').length}));
+    check(bnb.changeMarkers===0&&bnb.cells.length===4&&/^[—–-]$/.test(bnb.cells[2]),JSON.stringify({check:'missing change stays empty',lang,theme,width,bnb}));
     check(await page.locator('.mv289-crypto-updated').getAttribute('datetime')===new Date(at).toISOString(),'source timestamp preserved');
     await page.locator('[data-mv2-section=gold]').click();
     const goldCard=page.locator('[data-gold-quote=international]');
