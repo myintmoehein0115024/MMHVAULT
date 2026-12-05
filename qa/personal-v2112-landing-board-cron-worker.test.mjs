@@ -15,6 +15,22 @@ assert.throws(()=>cronFor(at+1));passed++;
 for(const [e,v,t] of [[event,{...env,MARKET_QA_CRON_ENABLED:'0'},at],[event,{...env,MARKET_QA_ENABLED:'0'},at],[event,{...env,MARKET_PUBLIC_ENABLED:'1'},at],[event,{...env,MARKET_REFRESH_ENABLED:'1'},at],[event,{...env,MARKET_CRON_TEST_ENABLED:'1'},at],[event,{...env,MARKET_TRIGGER_PROBE_ENABLED:'1'},at],[{...event,scheduledTime:at+60000},env,at],[{...event,cron:'* * * * *'},env,at],[event,env,at-1],[event,env,at+300000],[event,{...env,MARKET_QA_UNTIL_MS:String(at+300001)},at],[event,{...env,MARKET_QA_INTERNAL_TOKEN:'bad'},at],[event,{...env,MARKET_QA_TOKEN_SHA256:'bad'},at]]){
  now=t;check((await handler.scheduled(e,v)).invoked===false,'closed gate');
 }
+for(const [e,v,t,reason] of [
+ [event,{...env,MARKET_QA_CRON_ENABLED:'0'},at,'qa-disabled'],
+ [event,{...env,MARKET_PUBLIC_ENABLED:'1'},at,'isolation-flags'],
+ [event,env,NaN,'invalid-clock'],
+ [event,{...env,MARKET_QA_UNTIL_MS:String(at+300001)},at,'invalid-window'],
+ [event,env,at+300000,'outside-window'],
+ [{...event,scheduledTime:at/1000},env,at,'scheduled-time-mismatch'],
+ [{...event,scheduledTime:at+6351},env,at+6351,'scheduled-time-mismatch'],
+ [{...event,cron:'* * * * *'},env,at,'cron-expression-mismatch'],
+ [event,{...env,MARKET_QA_INTERNAL_TOKEN:'private-invalid-token'},at,'internal-token-format'],
+ [event,{...env,MARKET_QA_TOKEN_SHA256:'private-invalid-digest'},at,'token-digest-format']
+]){
+ now=t;const outcome=await handler.scheduled(e,v);
+ check(outcome.stage==='cron-gate-closed'&&outcome.reason===reason&&outcome.invoked===false,'sanitized gate reason '+reason);
+}
+check(!JSON.stringify(logs).includes('private-invalid-token')&&!JSON.stringify(logs).includes('private-invalid-digest'),'diagnostic values not logged');
 check(calls===0,'no internal calls when invalid');
 check((await handler.fetch(new Request('https://qa.invalid/__mmh-landing-board-qa',{method:'POST',headers:{'X-MMH-QA-Token':token}}),env)).status===404,'HTTP always closed');
 now=at+1000;
