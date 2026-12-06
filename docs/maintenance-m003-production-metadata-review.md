@@ -1,0 +1,13 @@
+# M003 final production metadata review — release gate (not executable)
+Reviewed candidate b2c5457a1368a997a989e7439b9307c41b618b9d.
+Authorized catalog-only inspection completed. No application rows, account rows or financial records queried; no database changes or account operations. This public repository record intentionally omits live ACL snapshots, role topology, function names/bodies and operational details.
+
+## Candidate revision
+The proposed additive schema and guard remain the basis of the release. Existing timestamp trigger semantics were confirmed compatible by source inspection. No replacement of timestamp trigger, existing foreign key, RLS, MFA or currency constraints. PostgreSQL 17 includes MAINTAIN in table privileges, so update the review-only ACL delta to remove all non-CRUD privileges from ordinary application roles and check all eight effective table privileges, column-level access and inherited grants. Existing privileged background processing must retain its existing access and behavior. Use RESTRICT, not CASCADE, for ACL revocation. No grants or changes to unrelated objects. Existing reminder calculation semantics are out of scope; do not claim Personal-inclusive background reminders.
+
+## Remaining release gates
+Before requesting production execution, run the revised eight-privilege contract in an isolated temporary staging fixture, including preservation of background-reader access, exact timestamp semantics, MFA simulation, owner isolation, token rotation, old-client protection and synthetic FK cascade/rollback. Confirm all temporary objects absent afterward. Actual authentication account removal and HTTPS/concurrency are not proven by catalog inspection; no real account deletion. Browser and exact production integration remain unverified.
+
+Prepare a separate transaction review with a fixed catalog fingerprint, explicit lock and statement timeout, precondition checks inside the acquired lock, additive DDL only, postcondition checks for unchanged existing columns/defaults, constraints, policies, triggers and effective privileges. Any unexpected dependency, role grant, name conflict, policy mismatch or timeout aborts the transaction. Existing budget amounts and category maps must not be changed. UUID default may rewrite storage while initializing tokens; assess lock window at execution. No destructive rollback after Personal data is written. Verify API schema availability before enabling new app; preserve latest main admin changes.
+
+This record is documentation only; no automatic migrations, CI dispatch, production deployment, or paid resources. Separate approval is required for staging test and for any production write.
