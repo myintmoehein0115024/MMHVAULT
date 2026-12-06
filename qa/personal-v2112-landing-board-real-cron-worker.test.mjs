@@ -13,6 +13,8 @@ let passed=0,network=0;
 const check=(v,m)=>{assert.ok(v,m);passed++};
 function fixture(mode='ok',bindings=env){
  const kv=new Map(),calls=[],logs=[];
+ // Match the SQLite-backed Durable Object KV API, not only Map.set.
+ kv.put=(key,value)=>kv.set(key,value);
  const storage={kv,transactionSync(fn){const old=new Map(kv);try{return fn()}catch(e){kv.clear();for(const [k,v] of old)kv.set(k,v);throw e}},async sync(){if(mode==='flush-failure')throw Error('fixture failed')}};
  const Fake=createRealTrialClass({fetcher:async(url,options)=>{
   calls.push(url);check(options.method==='GET'&&options.credentials==='omit'&&options.redirect==='error','bounded read-only transport');
