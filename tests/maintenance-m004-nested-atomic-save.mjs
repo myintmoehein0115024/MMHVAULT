@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {emptyHierarchy,addType,addTransaction,addCategory} from '../js/mmhvault-v11-manage-hierarchy-model.mjs';
+import {emptyNestedConfig,changeNestedConfig} from '../js/mmhvault-nested-persistence-m004.mjs';
+import {exactTransactionId,createAtomicSaveFixture,recoverAtomicSave} from '../js/mmhvault-nested-atomic-save-m004.mjs';
+let n=0;const ck=(v,m)=>{assert.ok(v,m);n++},reject=(f,m)=>{assert.throws(f,undefined,m);n++};
+const a='owner-a',b='owner-b',auth={owner:a,aal:'aal2'},authB={owner:b,aal:'aal2'};
+function setup(o){let i=0;const id=()=>o+'-'+(++i),g=emptyHierarchy(o);const t=addType(g,o,'Expense','Expense',id),x=addTransaction(g,o,'Expense',t.id,'Expense|Expense',id),c=addCategory(g,o,'Dining',x.id,id),ids={type:t.id,transaction:x.id,category:c.id};
+ let nested=emptyNestedConfig(o);for(const [nid,name,parent] of [['a','Breakfast',null],['b','Drinks','a'],['c','Coffee','b']])nested=changeNestedConfig(nested,o,g,ids,{kind:'add',id:nid,name,parent});return {graph:g,nested,ids}}
+const aa=setup(a),bb=setup(b);
+let stage='';const s=createAtomicSaveFixture({owners:{[a]:aa,[b]:bb},fault:p=>{if(p===stage)throw Error('synthetic failure')}});
+const cmd=(operationId,expectedRevision,path=['a','b','c'],ids=aa.ids)=>({operationId,expectedRevision,path,ids,fixturePayload:'synthetic'});
+ck(exactTransactionId('9007199254740993')==='9007199254740993','unsafe JS bigint exact');ck(exactTransactionId('9223372036854775807')==='9223372036854775807','max bigint exact');
+for(const bad of [9007199254740993,'9223372036854775808','0','01','1e3','-1',null])reject(()=>exactTransactionId(bad),'invalid exact ID');
+reject(()=>s.save({...auth,aal:'aal1'},cmd('mfa',3)),'MFA');
+reject(()=>s.save(authB,cmd('foreign',3)),'foreign root');
+reject(()=>s.save(auth,{...cmd('substitute',3),recordId:'123'}),'no supplied ledger ID');
+reject(()=>s.save(auth,cmd('stale',2)),'stale revision');
+reject(()=>s.save(auth,cmd('badpath',3,['a','c'])),'invalid ancestry');
+for(const point of ['after-ledger','after-root-link','after-nested-link','after-receipt']){
+ stage=point;reject(()=>s.save(auth,cmd('op1',3)),point);const d=s.inspect(auth);ck(!d.ledger.length&&!d.receipts.length&&!d.nested.links.length&&!Object.keys(d.graph.links).length&&d.nested.revision===3,'atomic rollback '+point);
+}
+stage='';const one=s.save(auth,cmd('op1',3));ck(one.recordId==='9007199254740993'&&one.path[2].name==='Coffee','first exact receipt');
+ck(s.save(auth,cmd('op1',3)).recordId===one.recordId&&s.inspect(auth).ledger.length===1,'same command no duplicate');
+reject(()=>s.save(auth,{...cmd('op1',3),fixturePayload:'different'}),'collision');
+const two=s.save(auth,cmd('op2',4,['a']));ck(two.recordId==='9007199254740994'&&two.path.length===1,'same category second distinct row');
+ck(s.inspect(auth).nested.links.find(x=>x.recordId===one.recordId).path.length===3,'first unchanged');
+const third=s.save(authB,cmd('op1',3,['a'],bb.ids));ck(third.recordId!==one.recordId&&s.inspect(authB).ledger.length===1,'separate owner operation');
+ck(s.receipt(authB,'op2')===null,'receipt isolation');
+let owner=a,configOwner=a;
+const confirmed=async id=>{const d=s.inspect(auth);return {row:d.ledger.find(x=>x.id===id),graph:d.graph,nested:d.nested}};
+const recover=(operationId,extra={})=>recoverAtomicSave({currentOwner:()=>owner,configOwner:()=>configOwner,expectedOwner:a,operationId,readReceipt:async id=>s.receipt(auth,id),readConfirmed:confirmed,...extra});
+ck((await recover('op1')).status==='verified','read-only reload recovery');ck(s.inspect(auth).ledger.length===2,'no recovery insert');
+ck((await recover('missing')).status==='pending','unknown receipt not success');
+ck((await recover('op1',{readConfirmed:()=>confirmed(two.recordId)})).status==='unverified','same category substitution rejected');
+ck((await recover('op1',{readReceipt:async()=>({...one,recordId:9007199254740993})})).status==='unverified','rounded receipt rejected');
+s.manage(auth,aa.ids,{kind:'rename',id:'c',name:'Tea'});s.manage(auth,aa.ids,{kind:'archive',id:'b'});
+ck((await recover('op1')).receipt.path[2].name==='Coffee','recover original snapshot after archive and rename');
+ck((await recover('op1',{readReceipt:async()=>{owner=b;configOwner=b;return one}})).status==='session-changed','owner switch during receipt');owner=a;configOwner=a;
+ck((await recover('op1',{readConfirmed:async id=>{owner=b;configOwner=b;return confirmed(id)}})).status==='session-changed','owner switch during readback');owner=a;configOwner=a;
+const rev=s.inspect(auth).nested.revision,rootOnly=s.save(auth,cmd('root-only',rev,[]));ck(rootOnly.path.length===0&&s.inspect(auth).nested.links.length===2,'legacy root only');
+ck((await recover('root-only')).status==='verified','root only readback');
+const max=createAtomicSaveFixture({owners:{[a]:aa},firstId:'9223372036854775807'});ck(max.save(auth,cmd('last',3)).recordId==='9223372036854775807','max save');reject(()=>max.save(auth,cmd('overflow',4)),'overflow no insert');ck(max.inspect(auth).ledger.length===1,'overflow leaves state unchanged');
+console.log('PASS: '+n+' exact ID and atomic save assertions');
