@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createRealTrialClass} from './personal-v2112-landing-board-real-worker.mjs';
+import {createRealTrialClass,TRIAL_ID,OBJECT} from './personal-v2112-landing-board-real-worker.mjs';
 import {createCronHandler,cronFor} from './personal-v2112-landing-board-real-cron-worker.mjs';
 import {COINS} from '../landing-assets/public-market-board-v2112.mjs';
 import {diagnoseSource,safeSourceStage} from './personal-v2112-landing-board-real-source-diagnostics.mjs';
 import {KEY} from './personal-v2112-landing-board-real-store.mjs';
 const at=Math.floor(Date.now()/60000)*60000,token='a'.repeat(64),digest=createHash('sha256').update(token).digest('hex');
-const env={MARKET_QA_ENABLED:'1',MARKET_QA_CRON_ENABLED:'1',MARKET_QA_REAL_ENABLED:'1',MARKET_QA_FREE_VERIFIED:'1',MARKET_QA_START_MS:String(at),MARKET_QA_UNTIL_MS:String(at+300000),MARKET_QA_INTERNAL_TOKEN:token,MARKET_QA_TOKEN_SHA256:digest,MARKET_PUBLIC_ENABLED:'0',MARKET_REFRESH_ENABLED:'0',MARKET_CRON_TEST_ENABLED:'0',MARKET_TRIGGER_PROBE_ENABLED:'0'};
+const env={MARKET_QA_TRIAL_ID:TRIAL_ID,MARKET_QA_ENABLED:'1',MARKET_QA_CRON_ENABLED:'1',MARKET_QA_REAL_ENABLED:'1',MARKET_QA_FREE_VERIFIED:'1',MARKET_QA_START_MS:String(at),MARKET_QA_UNTIL_MS:String(at+300000),MARKET_QA_INTERNAL_TOKEN:token,MARKET_QA_TOKEN_SHA256:digest,MARKET_PUBLIC_ENABLED:'0',MARKET_REFRESH_ENABLED:'0',MARKET_CRON_TEST_ENABLED:'0',MARKET_TRIGGER_PROBE_ENABLED:'0'};
 const path='https://internal.market.invalid/__mmh-landing-real-board-qa',event={scheduledTime:at,cron:cronFor(at)};
 const claim='landing-board-v2112-real-qa-claimed';
 const req=(url=path,t=token)=>new Request(url,{method:'POST',headers:{'X-MMH-QA-Token':t}});
@@ -34,7 +34,8 @@ const a=fixture();
 check((await a.handler.fetch(req())).status===404,'public route closed');
 check((await a.obj.fetch(req('https://other.invalid/__mmh-landing-real-board-qa'))).status===404,'wrong origin rejected');
 check((await a.obj.fetch(req(path,'b'.repeat(64)))).status===404,'wrong nonce rejected');
-for(const b of [{...env,MARKET_QA_REAL_ENABLED:'0'},{...env,MARKET_QA_FREE_VERIFIED:'0'},{...env,MARKET_PUBLIC_ENABLED:'1'},{...env,MARKET_QA_CRON_ENABLED:'0'}]){
+check(OBJECT==='mmh-landing-real-board-qa-20261207-b'&&OBJECT!=='mmh-landing-real-board-qa-20261206-a','fresh pinned object identity preserves old marker');
+for(const b of [{...env,MARKET_QA_TRIAL_ID:'20261206-a'},{...env,MARKET_QA_TRIAL_ID:undefined},{...env,MARKET_QA_REAL_ENABLED:'0'},{...env,MARKET_QA_FREE_VERIFIED:'0'},{...env,MARKET_PUBLIC_ENABLED:'1'},{...env,MARKET_QA_CRON_ENABLED:'0'}]){
  const f=fixture('ok',b);check((await f.handler.scheduled(event,b)).invoked===false&&f.calls.length===0,'closed gate no dispatch');check((await f.obj.fetch(req())).status===404,'DO gate independently closed');
 }
 check((await a.handler.scheduled({...event,scheduledTime:at+60000},env)).invoked===false,'adjacent minute denied');
