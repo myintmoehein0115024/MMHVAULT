@@ -13759,20 +13759,15 @@ async function mmhVaultSyncCategoryRenameSecondaryV1236(group,oldName,newName,ow
     try{for(const x of window.MMHRecurringV114?.state?.rows||[]){if(x.category===oldName&&(!flowType||x.tx_type===flowType))x.category=newName;}}catch(_){ }
     try{window.dispatchEvent(new CustomEvent('mmhvault:recurring-changed',{detail:{action:'category-rename'}}));}catch(_){ }
   }catch(e){console.warn('[MMHVAULT] recurring category rename sync failed',e);warnings.push('Recurring schedules could not be fully updated. Open Recurring and review schedules that used the old category name.');}
-  if(group==='Expense'){
+  if(group==='Expense'||group==='Personal'){
+    const current=()=>mmhVaultRequireConfigOwner(owner);
     try{
-      const rows=await db.from('budgets').select('budget_month,category_budgets').eq('user_id',owner);if(rows.error)throw rows.error;
-      for(const row of rows.data||[]){
-        const cats=row?.category_budgets&&typeof row.category_budgets==='object'&&!Array.isArray(row.category_budgets)?row.category_budgets:null;
-        if(!cats||!Object.prototype.hasOwnProperty.call(cats,oldName))continue;
-        const next={...cats},oldValue=next[oldName];
-        if(!Object.prototype.hasOwnProperty.call(next,newName))next[newName]=oldValue;
-        else if(!(Number(next[newName])>0)&&Number(oldValue)>0)next[newName]=oldValue;
-        delete next[oldName];
-        const u=await db.from('budgets').update({category_budgets:next}).eq('user_id',owner).eq('budget_month',row.budget_month);if(u.error)throw u.error;
-      }
-      try{window.dispatchEvent(new CustomEvent('mmhvault:budget-changed',{detail:{action:'category-rename'}}));}catch(_){ }
+      if(!current())throw Error('Budget context changed.');
+      const {syncBudgetCategoryRenameM003}=await import('./js/mmhvault-budget-write-m003.mjs?v=m003-rename');
+      const result=await syncBudgetCategoryRenameM003({db,owner,group,oldName,newName,current});
+      if(result.review)warnings.push('Some saved category budgets require review. Existing amounts were protected; open Budget and review the affected months.');
     }catch(e){console.warn('[MMHVAULT] budget category rename sync failed',e);warnings.push('Some saved category budgets still use the old name. Open Budget and review those months.');}
+    finally{if(current()){try{window.dispatchEvent(new CustomEvent('mmhvault:budget-changed',{detail:{action:'category-rename'}}));}catch(_){ }}}
   }
   return warnings;
 }
@@ -25941,7 +25936,7 @@ html body #invest .invest-entry .receipt-dropzone-v3300{width:100%!important;max
   }
   function setup(){
     if(!page())return;refreshCurrencies();get('budgetMonthV110').value=state.month;
-    Promise.all([import('./js/mmhvault-budget-link-m002.mjs?v=m002'),import('./js/mmhvault-cashflow-v2-adapter.mjs?v=2.0.99'),import('./js/mmhvault-budget-details-m003.mjs?v=m003'),import('./js/mmhvault-budget-write-m003.mjs?v=m003')]).then(([m,a,b,w])=>{helpers=m;m003=b;budgetWriter=w;budgetAdapter=a.buildAdapter(a.makeLegacyPorts(window,{owner:()=>user()?.id||'',configOwner:()=>typeof MMHVAULT_CONFIG_OWNER==='undefined'?'':MMHVAULT_CONFIG_OWNER,config,currencies:codes,groupOf,isLinkedInvestment:t=>typeof isLinkedInvestmentTx!=='function'||isLinkedInvestmentTx(t)}));render()}).catch(()=>{});
+    Promise.all([import('./js/mmhvault-budget-link-m002.mjs?v=m002'),import('./js/mmhvault-cashflow-v2-adapter.mjs?v=2.0.99'),import('./js/mmhvault-budget-details-m003.mjs?v=m003'),import('./js/mmhvault-budget-write-m003.mjs?v=m003-rename')]).then(([m,a,b,w])=>{helpers=m;m003=b;budgetWriter=w;budgetAdapter=a.buildAdapter(a.makeLegacyPorts(window,{owner:()=>user()?.id||'',configOwner:()=>typeof MMHVAULT_CONFIG_OWNER==='undefined'?'':MMHVAULT_CONFIG_OWNER,config,currencies:codes,groupOf,isLinkedInvestment:t=>typeof isLinkedInvestmentTx!=='function'||isLinkedInvestmentTx(t)}));render()}).catch(()=>{});
     page().addEventListener('input',e=>{if(e.target.matches('#budgetMonthlyAmountV110,[data-budget-category-input],[data-budget-personal-input]'))renderAllocation()});
     get('budgetMonthV110').addEventListener('change',e=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value))load(e.target.value)});
     get('budgetCurrencyV110').addEventListener('change',e=>changeCurrency(e.target.value));get('budgetSaveV110').addEventListener('click',save);get('budgetClearV110').addEventListener('click',clearMonth);
