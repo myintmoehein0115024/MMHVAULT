@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {createNestedPreview,mountNestedPreview} from '../js/mmhvault-nested-ui-m004.mjs';
+let n=0,seq=0;const ck=(v,m)=>{assert.ok(v,m);n++},reject=(f,m)=>{assert.throws(f,undefined,m);n++};
+const root={type:'Expense',transaction:'Expense',category:'Dining'},other={...root,category:'Transport'},owner='mock-owner';
+const m=createNestedPreview({owner,roots:[root,other],newId:()=>String(++seq)});
+let events=0;const un=m.subscribe(()=>events++);
+m.add(null,'Breakfast');m.add(null,'Dinner');m.add('1','Drinks');m.add('3','Coffee');m.add('4','Hot');m.choose(0,'1');m.choose(1,'3');m.choose(2,'4');m.choose(3,'5');
+ck(m.read().levels.length===4,'four dynamic levels');ck(m.snapshot().path.map(x=>x.name).join('/')==='Breakfast/Drinks/Coffee/Hot','snapshot path');
+m.setRoot(other);ck(!m.read().levels.length,'other root empty');m.add(null,'Taxi');m.choose(0,'6');m.setRoot(root);ck(m.read().ids.join()==='1,3,4,5','per root path memory');
+m.choose(0,'2');ck(m.read().ids.join()==='2'&&m.read().levels.length===1,'parent change truncates');
+m.choose(0,'1');m.choose(1,'3');m.choose(2,'4');m.action('archive','3');ck(m.read().ids.join()==='1','archive clears descendants');
+m.action('restore','3');m.action('rename','4','Tea');m.choose(1,'3');m.choose(2,'4');ck(m.snapshot().path[2].name==='Tea','rename reflected');
+reject(()=>m.action('rename','6','Wrong'),'foreign root edit');m.move('2',-1);ck(m.read().levels[0].options[0].id==='2','order reflected');
+reject(()=>m.add(null,'Dinner'),'duplicate');ck(events>0,'notifications');un();const before=events;m.choose(0,null);ck(events===before,'unsubscribe');
+class FakeNode{constructor(tag,doc){this.tagName=tag;this.ownerDocument=doc;this.children=[];this.style={};this.events={};this.attrs={};this.value='';this.textContent=''}append(...x){this.children.push(...x)}replaceChildren(){this.children=[]}addEventListener(k,f){this.events[k]=f}setAttribute(k,v){this.attrs[k]=v}}
+const doc={createElement(tag){return new FakeNode(tag,this)}};const a=doc.createElement('section'),b=doc.createElement('section');
+const all=(x,tag)=>[...(x.tagName===tag?[x]:[]),...x.children.flatMap(c=>all(c,tag))];
+const dispose=mountNestedPreview({manageHost:a,entryHost:b,model:m});
+ck(all(b,'select').length===2,'root and first dynamic selector');
+let sels=all(b,'select');sels[1].value='1';sels[1].events.change();ck(all(b,'select').length===3,'UI next selector');
+sels=all(b,'select');sels[2].value='3';sels[2].events.change();ck(all(b,'select').length===4,'UI third selector');
+const input=all(a,'input')[0];input.value='New sibling';all(a,'button').find(x=>x.textContent==='Add').events.click();ck(m.read().levels[0].options.some(x=>x.name==='New sibling'),'Manage updates Add Transaction');
+ck(all(b,'button').length===0,'no transaction save button');dispose();ck(!a.children.length&&!b.children.length,'cleanup');
+console.log('PASS: '+n+' M004 UI and controller assertions');
