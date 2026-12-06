@@ -1,7 +1,8 @@
 // Private, one-shot real-data QA only. Explicit owner approval required before deployment.
 // Fixed endpoints via existing loader; no public route or history. Never log raw quotes.
 import {createRealQaStore,KEY} from './personal-v2112-landing-board-real-store.mjs';
-import {createBoardService,readOnlyBoardResponse,loadBoardSource} from '../landing-assets/public-market-board-service-v2112.mjs';
+import {createBoardService,readOnlyBoardResponse} from '../landing-assets/public-market-board-service-v2112.mjs';
+import {diagnoseSource} from './personal-v2112-landing-board-real-source-diagnostics.mjs';
 import {COINS,validateBoard} from '../landing-assets/public-market-board-v2112.mjs';
 import {projectSharedMarket} from '../js/mmhvault-shared-market-display-v2112.mjs';
 const TAG='real-board-qa-20261206-a',PATH='/__mmh-landing-real-board-qa',INTERNAL='https://internal.market.invalid';
@@ -33,15 +34,16 @@ export function createRealTrialClass({fetcher}={}){
   try{claimed=s.transactionSync(()=>{if(s.kv.get(CLAIM)!==undefined||s.kv.get(KEY)!==undefined)return false;s.kv.put(CLAIM,true);return true});if(claimed)await s.sync()}catch{return reply(503,{pass:false,stage:'claim-failed'})}
   if(!claimed)return reply(409,{pass:false,stage:'already-consumed'});
   let stage='setup',result={pass:false,stage:'setup'},calls=0,reads=0,now=Date.now(),expiryClock=null;
-  const counts={crypto:0,gold:0};
+  const counts={crypto:0,gold:0},sourceStages={crypto:'not-attempted',gold:'not-attempted'};
   const ensure=x=>{if(!x)throw Error('QA assertion')};
   try{
    const make=()=>createBoardService({store:createRealQaStore({storage:s,isolatedRealTrial:true}),clock:()=>expiryClock??Date.now(),policy:{cryptoDisplayApproved:true,goldDisplayApproved:true,freeQuotaVerified:true,refreshEnabled:true,publicEnabled:true},load:async kind=>{
     if(!Object.hasOwn(counts,kind)||counts[kind]!==0||!windowOpen(this.env,Date.now()))return null;
-    return loadBoardSource(kind,async(url,options)=>{
+    const outcome=await diagnoseSource(kind,async(url,options)=>{
      if(counts[kind]!==0||!windowOpen(this.env,Date.now()))throw Error('Window closed or consumed');
      counts[kind]++;calls++;return fetcher(url,options);
     },Date.now);
+    sourceStages[kind]=outcome.stage;return outcome.quote;
    }});
    stage='empty';const empty=await make().read();ensure(empty.crypto===null&&empty.gold===null);
    stage='concurrency';const runs=await Promise.all(Array.from({length:8},()=>make().refresh()));ensure(runs.reduce((n,r)=>n+r.reserved,0)===2&&calls===2);
@@ -49,14 +51,16 @@ export function createRealTrialClass({fetcher}={}){
    stage='cooldown';ensure((await make().refresh()).reserved===0&&calls===2);
    stage='consumers';const read=async()=>{reads++;const r=await readOnlyBoardResponse(new Request(INTERNAL+'/v1/public-market-board'),make());ensure(r.status===200);return r.json()};
    const [landing,appRaw]=await Promise.all([read(),read()]),app=projectSharedMarket(appRaw,now),validated=validateBoard(landing,now);
-   stage='source-validation';ensure(validated?.crypto&&validated?.gold);
+   stage='source-validation';
+   for(const kind of ['crypto','gold'])if(sourceStages[kind]==='valid'&&(!validated?.[kind]||!appRaw?.[kind]))sourceStages[kind]='cache-validation';
+   ensure(validated?.crypto&&validated?.gold);
    stage='consumers';ensure(COINS.every(c=>validated.crypto.quotes[c].price===app.crypto[c].price&&validated.crypto.quotes[c].change24h===app.crypto[c].change&&validated.crypto.at===app.crypto[c].time&&app.crypto[c].unit==='USD')&&validated.gold.price===app.gold.price&&validated.gold.at===app.gold.time&&app.fx===null&&calls===2&&reads===2);
    stage='expiry';expiryClock=now+900000;const expired=await make().read();ensure(expired.crypto===null&&expired.gold===null&&calls===2);
    result={pass:true,stage:'complete',realProviderCalls:calls,cryptoRequests:counts.crypto,goldRequests:counts.gold,consumerReads:reads,concurrentRefreshes:8};
   }catch{result={pass:false,stage,realProviderCalls:calls,cryptoRequests:counts.crypto,goldRequests:counts.gold}}
   try{s.transactionSync(()=>s.kv.delete(KEY));await s.sync();ensure(s.kv.get(KEY)===undefined&&s.kv.get(CLAIM)===true)}
-  catch{return reply(503,{pass:false,stage:'cleanup-failed',realProviderCalls:calls})}
-  return reply(result.pass?200:503,{...result,cacheCleanup:true,oneShotMarkerRetained:true});
+  catch{return reply(503,{pass:false,stage:'cleanup-failed',realProviderCalls:calls,cryptoRequests:counts.crypto,goldRequests:counts.gold,sourceStages})}
+  return reply(result.pass?200:503,{...result,sourceStages,cacheCleanup:true,oneShotMarkerRetained:true});
  }
 }
 }
