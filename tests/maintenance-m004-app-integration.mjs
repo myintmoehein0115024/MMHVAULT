@@ -30,4 +30,16 @@ const all=(x,tag)=>[...(x.tagName===tag?[x]:[]),...x.children.flatMap(c=>all(c,t
 ok(all(entry,'select').length===1&&all(manage,'select').length===1,'host mounts active controls');ok(history.children[0].textContent.endsWith('Coffee'),'host history snapshot');
 ok(all(entry,'button').every(b=>b.type==='button'),'no native submit controls');ok(!errors,'mount no errors');stop();ok(!entry.children.length&&!manage.children.length&&!history.children.length,'unmount');
 conflict=true;await reject(()=>m.refresh(),'sync conflict fail closed');ok(m.pending()===null,'cleared invalid session');conflict=false;ready=false;await reject(()=>m.refresh(),'unready denied');ready=true;configOwner=other;await reject(()=>m.refresh(),'owner mismatch');
+
+configOwner=owner;let deferred=[];const deferredPort={...port,read:()=>new Promise(resolve=>deferred.push(resolve))};
+const race=createNestedAppBridge({scope,port:deferredPort,newId:id});
+const older=race.refresh().catch(e=>e.message),newer=race.refresh();const oldState=inspect().nested;
+fixture.manage(auth,idsB,{kind:'add',id:'bus',name:'Bus',parent:null});const fresh=inspect().nested;
+deferred[1](fresh);await newer;deferred[0](oldState);ok((await older)==='Superseded read'&&race.view().revision===fresh.revision,'out of order reads rejected');
+const stale=race.refresh().catch(e=>e.message);deferred[2](oldState);ok((await stale)==='Stale configuration read','revision downgrade rejected');
+const resetRead=race.refresh().catch(e=>e.message);race.reset();deferred[3](fresh);ok((await resetRead)==='Session changed','reset blocks old callback');
+const wrong=createNestedAppBridge({scope,port:{...port,manage:async(o,c)=>({owner:o,revision:fixture.manage(auth,c.ids,{...c.action,name:'Different'})})},newId:id});await wrong.refresh();
+await reject(()=>wrong.change(idsB,{kind:'add',id:'wrong',name:'Expected',parent:null}),'same revision wrong content rejected');
+await reject(()=>wrong.view(),'invalid readback clears view');
+const pend=createNestedAppBridge({scope,port,newId:id});await pend.refresh();lost=true;ok((await pend.saveSimulation()).status==='pending','pending save retained');await reject(()=>pend.refresh(),'refresh blocked pending');lost=false;ok((await pend.recover()).status==='verified-simulation','pending recovery remains read only');
 console.log('PASS: '+count+' M004 host integration assertions');
