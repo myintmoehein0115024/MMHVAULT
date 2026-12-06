@@ -1,6 +1,7 @@
 // Private real-data trial Cron wrapper. No HTTP trigger, no automatic activation.
 // At most one read-only request per approved source, no public delivery or history.
 import boardWorker,{PublicMarketSnapshot} from './personal-v2112-landing-board-real-worker.mjs';
+import {safeSourceStage} from './personal-v2112-landing-board-real-source-diagnostics.mjs';
 export {PublicMarketSnapshot};
 const TAG='landing-real-cron-qa-20261206-a';
 const MAX_WINDOW=300000,MIN_LEAD=1200000;
@@ -50,13 +51,14 @@ export function createCronHandler({invoke=(req,env)=>boardWorker.fetch(req,env),
    if(data?.tag!=='real-board-qa-20261206-a'||data.privateRealTrial!==true||!fixedStages.has(data.stage)){
     record({pass:false,stage:'cron-version-mismatch',invoked:true});throw Error('Isolated Cron QA failed');
    }
+   const sourceStages={crypto:safeSourceStage(data.sourceStages?.crypto),gold:safeSourceStage(data.sourceStages?.gold)};
    if(r.status===409&&data.stage==='already-consumed')return record({pass:false,stage:'already-consumed',invoked:true});
-   if(r.status===200&&data.pass===true&&data.stage==='complete'&&data.realProviderCalls===2&&data.cryptoRequests===1&&data.goldRequests===1&&data.consumerReads===2&&data.concurrentRefreshes===8&&data.cacheCleanup===true&&data.oneShotMarkerRetained===true){
-    return record({pass:true,stage:'complete',invoked:true,realProviderCalls:2,cryptoRequests:1,goldRequests:1,consumerReads:2,concurrentRefreshes:8,cacheCleanup:true,oneShotMarkerRetained:true});
+   if(r.status===200&&data.pass===true&&data.stage==='complete'&&sourceStages.crypto==='valid'&&sourceStages.gold==='valid'&&data.realProviderCalls===2&&data.cryptoRequests===1&&data.goldRequests===1&&data.consumerReads===2&&data.concurrentRefreshes===8&&data.cacheCleanup===true&&data.oneShotMarkerRetained===true){
+    return record({pass:true,stage:'complete',invoked:true,realProviderCalls:2,cryptoRequests:1,goldRequests:1,sourceStages,consumerReads:2,concurrentRefreshes:8,cacheCleanup:true,oneShotMarkerRetained:true});
    }
    const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=1?v:null;
    const total=Number.isSafeInteger(data.realProviderCalls)&&data.realProviderCalls>=0&&data.realProviderCalls<=2?data.realProviderCalls:null;
-   record({pass:false,stage:data.stage==='complete'?'cron-invalid-result':data.stage,invoked:true,realProviderCalls:total,cryptoRequests:count(data.cryptoRequests),goldRequests:count(data.goldRequests),cacheCleanup:data.cacheCleanup===true,oneShotMarkerRetained:data.oneShotMarkerRetained===true});throw Error('Isolated Cron QA failed');
+   record({pass:false,stage:data.stage==='complete'?'cron-invalid-result':data.stage,invoked:true,realProviderCalls:total,cryptoRequests:count(data.cryptoRequests),goldRequests:count(data.goldRequests),sourceStages,cacheCleanup:data.cacheCleanup===true,oneShotMarkerRetained:data.oneShotMarkerRetained===true});throw Error('Isolated Cron QA failed');
   }
  };
 }
