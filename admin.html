@@ -1421,15 +1421,25 @@ html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av37-mail-open=t
 @media(min-width:1181px){html body #dashboard .av37-inline-mailbox>header{min-height:75px!important;padding-block:4px!important}html body #dashboard .av37-inline-mailbox .av38-state .av2-email-head-actions button{min-height:25px!important}}
 body.mmh-admin-v2-ui-only.admin-premium-v1:not([data-av2-theme=light]):has(#dashboard[data-av37-mail-open=true]:not([hidden]))>header{background:radial-gradient(ellipse 38% 130% at 55% -35%,#215aa6 0%,#183866 34%,transparent 80%),linear-gradient(110deg,#111827,#131b2c 63%,#111725)!important}
 </style>
-<style id="mmh-admin-v0101-inline-notice">
-/* Native sample workspace only. No service transport, auth or legacy publication changes. */
+<style id="mmh-admin-v0104-inline-notice">
+/* Native sample workspace only. Match the registered-users specificity and shared Admin breakpoints. */
+html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av101-notice-open=true]:not([hidden])>:is(#adminUsageView,#adminFeedbackView,#adminChatView,#adminNoticeView,#adminAnalyticsView){display:none!important}
 html body #dashboard[data-av101-notice-open=true]>:is(#adminUsageView,#adminFeedbackView,#adminChatView,#adminNoticeView,#adminAnalyticsView){display:none!important}
 html body #dashboard>.av101-inline-notice:not([open]){display:none!important}
-html body #dashboard:not([hidden])>.av101-inline-notice[open]{display:flex!important;position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;height:clamp(520px,calc(100dvh - 190px),840px)!important;max-height:none!important;margin:0!important;align-self:start;grid-column:2;grid-row:2;box-shadow:none!important;padding:14px!important;border-radius:12px!important}
+html body #dashboard[data-av101-notice-open=true]:not([hidden])>.av101-inline-notice[open]{display:flex!important;position:static!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;height:clamp(520px,calc(100dvh - 190px),840px)!important;max-height:none!important;margin:0!important;align-self:start;box-shadow:none!important;padding:14px!important;border-radius:12px!important}
 html body #dashboard>.av101-inline-notice[open] .av2-notice-layout{min-width:0;min-height:0}
 html body #dashboard>.av101-inline-notice[open] [hidden]{display:none!important}
-@media(max-width:1050px){html body #dashboard:not([hidden])>.av101-inline-notice[open]{height:auto!important;min-height:520px;overflow:visible!important}.av101-inline-notice[open] .av2-notice-layout>section{overflow:visible}}
-@media(max-width:760px){html body #dashboard:not([hidden])>.av101-inline-notice[open]{grid-column:1/-1;grid-row:auto;padding:10px!important}}
+@media(min-width:901px){
+ html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av101-notice-open=true]:not([hidden]){grid-template-rows:minmax(0,auto)!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av101-notice-open=true]:not([hidden])>.admin-tabs{grid-column:1!important;grid-row:1!important}
+ html body #dashboard[data-av101-notice-open=true]:not([hidden])>.av101-inline-notice[open]{grid-column:2!important;grid-row:1!important}
+}
+@media(max-width:1050px){html body #dashboard[data-av101-notice-open=true]:not([hidden])>.av101-inline-notice[open]{height:auto!important;min-height:520px;overflow:visible!important}.av101-inline-notice[open] .av2-notice-layout>section{overflow:visible}}
+@media(max-width:900px){
+ html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av101-notice-open=true]:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av101-notice-open=true]:not([hidden])>.admin-tabs{grid-column:1!important;grid-row:1!important}
+ html body #dashboard[data-av101-notice-open=true]:not([hidden])>.av101-inline-notice[open]{grid-column:1!important;grid-row:2!important;padding:10px!important}
+}
 </style>
 </body>
 </html>
