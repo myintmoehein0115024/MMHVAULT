@@ -7,11 +7,28 @@ const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':x&&typeof x==='
 const token=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const norm=v=>String(v??'').trim().toLowerCase();
-// Provisional fixture decimal bounds, not a change to production numeric policy.
-function decimal(v,{signed=false}={}){
- if(typeof v!=='string'||!(signed?/^-?(0|[1-9]\d{0,17})(\.\d{1,8})?$/:/^(0|[1-9]\d{0,17})(\.\d{1,8})?$/).test(v))fail('Exact decimal text required');
- const negative=v.startsWith('-'),[a,b='']=v.replace(/^-/,'').split('.'),units=BigInt(a)*100000000n+BigInt(b.padEnd(8,'0'));
- const fraction=b.replace(/0+$/,'');return {units:negative?-units:units,text:(negative&&units!==0n?'-':'')+a+(fraction?'.'+fraction:'')};
+// Production column shape confirmed by catalog review: numeric(20,6).
+// Candidate deliberately rejects excess fractional precision rather than silently
+// rounding user input. Existing legacy handler is unchanged.
+export function exactLedgerAmount(v){
+ if(typeof v!=='string'||!/^(0|[1-9]\d{0,13})(\.\d{1,6})?$/.test(v))fail('Amount must fit numeric(20,6) as exact decimal text');
+ const [whole,fraction='']=v.split('.'),trimmed=fraction.replace(/0+$/,'');
+ return {units:BigInt(whole)*1000000n+BigInt(fraction.padEnd(6,'0')),text:whole+(trimmed?'.'+trimmed:'')};
+}
+// Balances are numeric sums, and custom investments have unconstrained numeric.
+// Do not cast balances to the ledger column precision or round up fractional funds.
+// Bounded parser rejects unsupported giant values rather than guessing.
+export function compareLedgerAmountToBalance(amount,balance){
+ const a=exactLedgerAmount(amount);
+ if(typeof balance!=='string'||balance.length>1024||!/^-?(0|[1-9]\d*)(\.\d+)?$/.test(balance))fail('Exact balance text unavailable');
+ const negative=balance.startsWith('-'),[whole,fraction='']=balance.replace(/^-/,'').split('.'),scale=Math.max(6,fraction.length);
+ const b=BigInt(whole+fraction.padEnd(scale,'0'))*(negative?-1n:1n),v=a.units*10n**BigInt(scale-6);
+ return v>b?1:v<b?-1:0;
+}
+function canonicalConfirmedRow(row){
+ if(!row||typeof row!=='object'||Array.isArray(row))fail('Invalid confirmed row');
+ // Require the agreed projection, not a raw REST row with unrelated fields.
+ return {...row,from_amount:exactLedgerAmount(row.from_amount).text,to_amount:exactLedgerAmount(row.to_amount).text};
 }
 export function buildOrdinarySaveContract({scope,graph,nested,selection,draft,operationId,expectedRevision,accounts,availableBalance}){
  if(scope?.syntheticOnly!==true||scope.ready!==true||scope.aal!=='aal2'||!token(scope.owner)||scope.configOwner!==scope.owner||scope.ledgerOwner!==scope.owner||scope.conflict)fail('Verified synthetic owner scope required');
@@ -30,7 +47,7 @@ export function buildOrdinarySaveContract({scope,graph,nested,selection,draft,op
  const accountName=type==='Income'?draft.toAccount:draft.fromAccount;
  const matches=accounts.filter(a=>norm(a.name)===norm(accountName)&&a.active===true);
  if(matches.length!==1||matches[0].name!==accountName)fail('Unverified account');
- const amount=decimal(type==='Income'?draft.toAmount:draft.fromAmount);
+ const amount=exactLedgerAmount(type==='Income'?draft.toAmount:draft.fromAmount);
  if(amount.units<=0n)fail('Positive amount required');
  if(type==='Expense'){
   // The trusted server must calculate this inside its actual lock/transaction
@@ -38,7 +55,7 @@ export function buildOrdinarySaveContract({scope,graph,nested,selection,draft,op
   if(typeof availableBalance!=='function')fail('Authoritative balance unavailable');
   const balance=availableBalance({owner,account:matches[0].name});
   if(!balance||balance.owner!==owner||balance.account!==matches[0].name||balance.complete!==true)fail('Authoritative balance unavailable');
-  if(amount.units>decimal(balance.amount,{signed:true}).units)fail('Insufficient account balance');
+  if(compareLedgerAmountToBalance(amount.text,balance.amount)>0)fail('Insufficient account balance');
  }
  const row={user_id:owner,tx_date:draft.date,type,category,from_account:type==='Income'?null:accountName,from_amount:type==='Income'?'0':amount.text,to_account:type==='Expense'?null:accountName,to_amount:type==='Expense'?'0':amount.text,note:draft.note||null};
  return {status:'candidate',owner,operationId,expectedRevision,ids:{...intent.ids},canonical:{...intent.canonical},path:intent.path.map(x=>({...x})),row};
@@ -47,7 +64,7 @@ export function verifyOrdinarySaveReceipt({plan,receipt,confirmed}){
  if(plan?.status!=='candidate'||!receipt||!confirmed)return false;
  try{
   const id=exactTransactionId(receipt.recordId);
-  return receipt.owner===plan.owner&&receipt.operationId===plan.operationId&&receipt.revision===plan.expectedRevision+1&&stable(receipt.ids)===stable(plan.ids)&&stable(receipt.canonical)===stable(plan.canonical)&&stable(receipt.path)===stable(plan.path)&&confirmed.owner===plan.owner&&confirmed.operationId===plan.operationId&&confirmed.recordId===id&&stable(confirmed.row)===stable({...plan.row,id})&&stable(confirmed.rootIds)===stable(plan.ids)&&stable(confirmed.path)===stable(plan.path);
+  return receipt.owner===plan.owner&&receipt.operationId===plan.operationId&&receipt.revision===plan.expectedRevision+1&&stable(receipt.ids)===stable(plan.ids)&&stable(receipt.canonical)===stable(plan.canonical)&&stable(receipt.path)===stable(plan.path)&&confirmed.owner===plan.owner&&confirmed.operationId===plan.operationId&&confirmed.recordId===id&&stable(canonicalConfirmedRow(confirmed.row))===stable({...plan.row,id})&&stable(confirmed.rootIds)===stable(plan.ids)&&stable(confirmed.path)===stable(plan.path);
  }catch{return false}
 }
 export function planAttachmentAfterSave({plan,receipt,confirmed,file,currentOwner,configOwner}){
