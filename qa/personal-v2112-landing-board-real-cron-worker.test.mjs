@@ -36,7 +36,8 @@ for(const b of [{...env,MARKET_QA_REAL_ENABLED:'0'},{...env,MARKET_QA_FREE_VERIF
 }
 check((await a.handler.scheduled({...event,scheduledTime:at+60000},env)).invoked===false,'adjacent minute denied');
 check(a.calls.length===0,'no provider dispatch before valid trigger');
-const good=await a.handler.scheduled(event,env);
+let good;
+try{good=await a.handler.scheduled(event,env)}catch(e){console.log(JSON.stringify({fixtureFailure:a.logs.at(-1),fixtureDispatchCount:a.calls.length,fixtureCachePresent:a.kv.has(KEY),fixtureClaimPresent:a.kv.has(claim)}));throw e}
 check(good.pass&&good.realProviderCalls===2&&good.cryptoRequests===1&&good.goldRequests===1&&good.consumerReads===2&&good.concurrentRefreshes===8,'single shared snapshot');
 check(a.calls.length===2&&new Set(a.calls).size===2,'exactly one request per source');
 check(!a.kv.has(KEY)&&a.kv.get(claim)===true,'cache removed and claim retained');
