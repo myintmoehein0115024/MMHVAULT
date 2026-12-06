@@ -2,7 +2,7 @@ name: Personal V2.0.112 Cron candidate QA (NO REMOTE)
 on:
   push:
     branches: ['personal/v2.0.112-landing-live-board']
-    paths: ['.github/workflows/personal-v2112-cron-qa.yml','qa/personal-v2112-landing-board-cron-worker*.mjs']
+    paths: ['.github/workflows/personal-v2112-cron-qa.yml','qa/personal-v2112-landing-board-cron-worker*.mjs','qa/personal-v2112-landing-board-real-*.mjs']
 permissions:
   contents: read
 jobs:
@@ -22,3 +22,9 @@ jobs:
         run: |
           node --check qa/personal-v2112-landing-board-cron-worker.mjs
           node qa/personal-v2112-landing-board-cron-worker.test.mjs
+      - name: Validate private real-data trial with fixture transport only
+        run: |
+          node --check qa/personal-v2112-landing-board-real-store.mjs
+          node --check qa/personal-v2112-landing-board-real-worker.mjs
+          node --check qa/personal-v2112-landing-board-real-cron-worker.mjs
+          node qa/personal-v2112-landing-board-real-cron-worker.test.mjs
