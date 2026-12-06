@@ -1,9 +1,9 @@
 // Private real-data trial Cron wrapper. No HTTP trigger, no automatic activation.
 // At most one read-only request per approved source, no public delivery or history.
-import boardWorker,{PublicMarketSnapshot} from './personal-v2112-landing-board-real-worker.mjs';
+import boardWorker,{PublicMarketSnapshot,TRIAL_ID} from './personal-v2112-landing-board-real-worker.mjs';
 import {safeSourceStage} from './personal-v2112-landing-board-real-source-diagnostics.mjs';
 export {PublicMarketSnapshot};
-const TAG='landing-real-cron-qa-20261206-a';
+const TAG='landing-real-cron-qa-'+TRIAL_ID;
 const MAX_WINDOW=300000,MIN_LEAD=1200000;
 const flags=['MARKET_PUBLIC_ENABLED','MARKET_REFRESH_ENABLED','MARKET_CRON_TEST_ENABLED','MARKET_TRIGGER_PROBE_ENABLED'];
 const fixedStages=new Set(['closed','storage-unavailable','claim-failed','already-consumed','setup','empty','concurrency','cooldown','source-validation','consumers','expiry','cleanup-failed','object-version-mismatch','binding-unavailable','complete']);
@@ -20,7 +20,7 @@ export function prepareCronWindow({now,at}={}){
 function gateFailure(event,env,now){
  try{
   const at=Number(env.MARKET_QA_START_MS),until=Number(env.MARKET_QA_UNTIL_MS);
-  if(env.MARKET_QA_CRON_ENABLED!=='1'||env.MARKET_QA_ENABLED!=='1'||env.MARKET_QA_REAL_ENABLED!=='1'||env.MARKET_QA_FREE_VERIFIED!=='1')return 'qa-disabled';
+  if(env.MARKET_QA_TRIAL_ID!==TRIAL_ID||env.MARKET_QA_CRON_ENABLED!=='1'||env.MARKET_QA_ENABLED!=='1'||env.MARKET_QA_REAL_ENABLED!=='1'||env.MARKET_QA_FREE_VERIFIED!=='1')return 'qa-disabled';
   if(!flags.every(k=>env[k]==='0'))return 'isolation-flags';
   if(!Number.isSafeInteger(now))return 'invalid-clock';
   if(until!==at+MAX_WINDOW)return 'invalid-window';
@@ -48,7 +48,7 @@ export function createCronHandler({invoke=(req,env)=>boardWorker.fetch(req,env),
     r=await invoke(new Request('https://internal.market.invalid/__mmh-landing-real-board-qa',{method:'POST',headers:{'X-MMH-QA-Token':env.MARKET_QA_INTERNAL_TOKEN}}),env);
     data=await r.json();
    }catch{record({pass:false,stage:'cron-invoke-failed',invoked:true});throw Error('Isolated Cron QA failed')}
-   if(data?.tag!=='real-board-qa-20261206-a'||data.privateRealTrial!==true||!fixedStages.has(data.stage)){
+   if(data?.tag!=='real-board-qa-'+TRIAL_ID||data.privateRealTrial!==true||!fixedStages.has(data.stage)){
     record({pass:false,stage:'cron-version-mismatch',invoked:true});throw Error('Isolated Cron QA failed');
    }
    const sourceStages={crypto:safeSourceStage(data.sourceStages?.crypto),gold:safeSourceStage(data.sourceStages?.gold)};
