@@ -15,7 +15,7 @@ function windowOpen(env,now){
 }
 async function authorized(req,env){
  const u=new URL(req.url),token=req.headers.get('X-MMH-QA-Token')||'',digest=env.MARKET_QA_TOKEN_SHA256||'';
- if(!windowOpen(env,Date.now())||req.method!=='POST'||u.pathname!==PATH||u.search||!/^([a-f0-9]{64})$/.test(token)||!/^([a-f0-9]{64})$/.test(digest)||req.headers.has('Cookie')||req.headers.has('Authorization'))return false;
+ if(u.origin!==INTERNAL||!windowOpen(env,Date.now())||req.method!=='POST'||u.pathname!==PATH||u.search||!/^([a-f0-9]{64})$/.test(token)||!/^([a-f0-9]{64})$/.test(digest)||req.headers.has('Cookie')||req.headers.has('Authorization'))return false;
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)));
  const actual=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
  let diff=0;for(let i=0;i<64;i++)diff|=actual.charCodeAt(i)^digest.charCodeAt(i);
@@ -32,15 +32,15 @@ export function createRealTrialClass({fetcher}={}){
   let claimed=false;
   try{claimed=s.transactionSync(()=>{if(s.kv.get(CLAIM)!==undefined||s.kv.get(KEY)!==undefined)return false;s.kv.put(CLAIM,true);return true});if(claimed)await s.sync()}catch{return reply(503,{pass:false,stage:'claim-failed'})}
   if(!claimed)return reply(409,{pass:false,stage:'already-consumed'});
-  let stage='setup',result={pass:false,stage:'setup'},calls=0,reads=0,now=Date.now();
+  let stage='setup',result={pass:false,stage:'setup'},calls=0,reads=0,now=Date.now(),expiryClock=null;
   const counts={crypto:0,gold:0};
   const ensure=x=>{if(!x)throw Error('QA assertion')};
   try{
-   const make=()=>createBoardService({store:createRealQaStore({storage:s,isolatedRealTrial:true}),clock:()=>now,policy:{cryptoDisplayApproved:true,goldDisplayApproved:true,freeQuotaVerified:true,refreshEnabled:true,publicEnabled:true},load:async kind=>{
+   const make=()=>createBoardService({store:createRealQaStore({storage:s,isolatedRealTrial:true}),clock:()=>expiryClock??Date.now(),policy:{cryptoDisplayApproved:true,goldDisplayApproved:true,freeQuotaVerified:true,refreshEnabled:true,publicEnabled:true},load:async kind=>{
     if(!Object.hasOwn(counts,kind)||counts[kind]!==0||!windowOpen(this.env,Date.now()))return null;
-    counts[kind]++;return loadBoardSource(kind,async(url,options)=>{
-     if(!windowOpen(this.env,Date.now()))throw Error('Window closed');
-     calls++;return fetcher(url,options);
+    return loadBoardSource(kind,async(url,options)=>{
+     if(counts[kind]!==0||!windowOpen(this.env,Date.now()))throw Error('Window closed or consumed');
+     counts[kind]++;calls++;return fetcher(url,options);
     },Date.now);
    }});
    stage='empty';const empty=await make().read();ensure(empty.crypto===null&&empty.gold===null);
@@ -51,9 +51,9 @@ export function createRealTrialClass({fetcher}={}){
    const [landing,appRaw]=await Promise.all([read(),read()]),app=projectSharedMarket(appRaw,now),validated=validateBoard(landing,now);
    stage='source-validation';ensure(validated?.crypto&&validated?.gold);
    stage='consumers';ensure(COINS.every(c=>validated.crypto.quotes[c].price===app.crypto[c].price&&validated.crypto.quotes[c].change24h===app.crypto[c].change&&validated.crypto.at===app.crypto[c].time&&app.crypto[c].unit==='USD')&&validated.gold.price===app.gold.price&&validated.gold.at===app.gold.time&&app.fx===null&&calls===2&&reads===2);
-   stage='expiry';now+=900000;const expired=await make().read();ensure(expired.crypto===null&&expired.gold===null&&calls===2);
+   stage='expiry';expiryClock=now+900000;const expired=await make().read();ensure(expired.crypto===null&&expired.gold===null&&calls===2);
    result={pass:true,stage:'complete',realProviderCalls:calls,cryptoRequests:counts.crypto,goldRequests:counts.gold,consumerReads:reads,concurrentRefreshes:8};
-  }catch{result={pass:false,stage,realProviderCalls:calls}}
+  }catch{result={pass:false,stage,realProviderCalls:calls,cryptoRequests:counts.crypto,goldRequests:counts.gold}}
   try{s.transactionSync(()=>s.kv.delete(KEY));await s.sync();ensure(s.kv.get(KEY)===undefined&&s.kv.get(CLAIM)===true)}
   catch{return reply(503,{pass:false,stage:'cleanup-failed',realProviderCalls:calls})}
   return reply(result.pass?200:503,{...result,cacheCleanup:true,oneShotMarkerRetained:true});
