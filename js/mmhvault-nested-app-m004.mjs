@@ -2,7 +2,7 @@
  * Only an explicitly injected synthetic test port may be used in this revision.
  * Never pass real ledger payloads or expose a simulated success as a saved entry. */
 import {normalizePersistedHierarchy,pathFor,storedLinkMatches} from './mmhvault-v11-manage-hierarchy-model.mjs?v=0.16.2';
-import {readNestedConfig,nestedLevels,captureNestedIntent} from './mmhvault-nested-persistence-m004.mjs';
+import {readNestedConfig,nestedLevels,captureNestedIntent,changeNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
 import {categoryTree} from './mmhvault-nested-categories-m004.mjs';
 import {exactTransactionId,recoverAtomicSave} from './mmhvault-nested-atomic-save-m004.mjs';
 const fail=m=>{throw Error(m)},copy=x=>JSON.parse(JSON.stringify(x));
@@ -24,8 +24,8 @@ export function createNestedAppBridge({scope,port=null,newId}={}){
  // Production integration is intentionally disabled and has no user data access.
  if(port===null)return Object.freeze({enabled:false,refresh:()=>null,reset:()=>{},blocksNativeSubmit:()=>false,historyLabel:()=>null});
  if(port.syntheticOnly!==true||typeof scope!=='function'||typeof newId!=='function'||!['read','manage','save','receipt','confirmed'].every(k=>typeof port[k]==='function'))fail('Synthetic-only host required');
- let owner='',graph=null,nested=null,selectedRoot=null,selected=[],memory=new Map(),pending=null,busy=false,epoch=0,status='idle';
- function reset(){epoch++;owner='';graph=null;nested=null;selectedRoot=null;selected=[];memory.clear();pending=null;status='idle'}
+ let owner='',graph=null,nested=null,selectedRoot=null,selected=[],memory=new Map(),pending=null,busy=false,epoch=0,readTicket=0,status='idle';
+ function reset(){epoch++;readTicket++;owner='';graph=null;nested=null;selectedRoot=null;selected=[];memory.clear();pending=null;status='idle'}
  function identity(){const s=scope();if(!s||s.syntheticOnly!==true||!token(s.owner)||s.configOwner!==s.owner||!s.ready||s.conflict){reset();fail('Synthetic owner not ready')}
   if(owner&&owner!==s.owner)reset();owner=s.owner;return s;}
  function current(s=identity()){
@@ -37,10 +37,11 @@ export function createNestedAppBridge({scope,port=null,newId}={}){
   const levels=nestedLevels(nested,owner,graph,root,selected);selected=levels.ids;memory.set(key(root),selected);
   return {root,levels:levels.levels,ids:[...selected],revision:nested.revision};
  }
- function guard(who,g){const s=identity();if(s.owner!==who||epoch!==g)fail('Session changed');return s}
+ function guard(who,g){if(epoch!==g)fail('Session changed');const s=identity();if(s.owner!==who||epoch!==g)fail('Session changed');return s}
  async function refresh(){
-  const s=identity(),who=owner,g=epoch;const value=await port.read(who);const latest=guard(who,g);
-  nested=readNestedConfig(value,who);return current(latest);
+  const s=identity(),who=owner,g=epoch;if(busy||pending)fail('Resolve pending operation first');const ticket=++readTicket;const value=await port.read(who);const latest=guard(who,g);
+  if(ticket!==readTicket||busy||pending)fail('Superseded read');const next=readNestedConfig(value,who);if(nested&&next.revision<nested.revision)fail('Stale configuration read');
+  nested=next;return current(latest);
  }
  function view(){const v=current();return v?{...v,owner,status,busy,hasPending:!!pending}:null}
  function roots(){const s=identity(),g=normalizePersistedHierarchy(s.graph,owner);if(!g)return [];
@@ -52,19 +53,20 @@ export function createNestedAppBridge({scope,port=null,newId}={}){
  async function change(root,action){
   if(busy||pending)fail('Operation pending');const s=identity(),who=owner,g=epoch;if(!nested)fail('Load first');
   pathFor(normalizePersistedHierarchy(s.graph,owner),owner,root.type,root.transaction,root.category);
-  busy=true;try{const result=await port.manage(who,{operationId:newId(),expectedRevision:nested.revision,ids:copy(root),action:copy(action)});guard(who,g);
+  const expected=changeNestedConfig(nested,who,normalizePersistedHierarchy(s.graph,who),root,action),revision=nested.revision;
+  readTicket++;busy=true;try{const result=await port.manage(who,{operationId:newId(),expectedRevision:revision,ids:copy(root),action:copy(action)});guard(who,g);
    const next=readNestedConfig(await port.read(who),who);guard(who,g);
-   if(!result||result.owner!==who||result.revision!==nested.revision+1||next.revision!==result.revision)fail('Manage readback unverified');
+   if(!result||result.owner!==who||result.revision!==revision+1||stable(next)!==stable(expected))fail('Manage readback unverified');
    nested=next;status='manage-verified';return view()
   }catch(e){if(epoch===g){nested=null;status='reload-required'}throw e}finally{busy=false}
  }
  async function recover(){
   if(!pending||busy)fail('No recoverable operation');const s=identity(),who=owner,g=epoch;if(!pending||pending.owner!==who)fail('Operation owner changed');
-  const expected=copy(pending);busy=true;
+  const expected=copy(pending);readTicket++;busy=true;
   try{const result=await recoverAtomicSave({currentOwner:()=>scope()?.owner,configOwner:()=>scope()?.configOwner,expectedOwner:who,operationId:expected.command.operationId,readReceipt:id=>port.receipt(who,id),readConfirmed:id=>port.confirmed(who,id)});
    guard(who,g);if(result.status==='verified'){
     if(stable(result.receipt.path)!==stable(expected.intent.path)||stable(result.receipt.ids)!==stable(expected.intent.ids)||stable(result.receipt.canonical)!==stable(expected.intent.canonical)){status='unverified';return {status}}
-    nested=readNestedConfig(await port.read(who),who);guard(who,g);pending=null;status='verified-simulation';return {status,receipt:result.receipt}
+    const next=readNestedConfig(await port.read(who),who);guard(who,g);if(next.revision<result.receipt.revision)fail('Stale recovery read');nested=next;pending=null;status='verified-simulation';return {status,receipt:result.receipt}
    }status=result.status;return result
   }finally{busy=false}
  }
@@ -72,9 +74,9 @@ export function createNestedAppBridge({scope,port=null,newId}={}){
   if(busy||pending)fail('Resolve pending operation first');const s=identity(),v=current(s);if(!v)fail('Select a valid root');
   const who=owner,g=epoch,intent=captureNestedIntent(nested,who,graph,v.root,v.ids);
   const command={operationId:newId(),expectedRevision:v.revision,ids:copy(v.root),path:[...v.ids],fixturePayload:'M004 synthetic entry'};
-  pending={owner:who,command,intent};busy=true;status='pending';
+  pending={owner:who,command,intent};readTicket++;busy=true;status='pending';
   try{await port.save(who,copy(command));guard(who,g)}
-  catch(e){if(epoch!==g||scope()?.owner!==who){reset();return {status:'session-changed'}}return {status:'pending'}}
+  catch(e){if(epoch!==g)return {status:'session-changed'};if(scope()?.owner!==who){reset();return {status:'session-changed'}}return {status:'pending'}}
   finally{busy=false}
   return recover()
  }
