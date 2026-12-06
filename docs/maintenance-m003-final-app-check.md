@@ -1,0 +1,7 @@
+# M003 final APP readiness check (not deployment)
+
+Candidate bcb5f6c6d8f781621d9fdd8da07c15af1f2ff138, main d9ae980a66cbab4b5fbf3fa3394efa914c5c51bd. Fresh Git comparison: one commit ahead, zero behind, four exact APP file paths, no Admin or other project change. Re-ran the candidate's pure JS modules with development-branch test fixtures and an adapted local JS assertion harness: 58 details/forecast/currency, 19 guarded-write, 13 category-rename assertions passed (90 total). No native Node/CI, authenticated API or real browser run.
+
+Static cache inspection: changed forecast and budget module URLs have M003 version suffixes, and sw.js is a retirement worker with no fetch interception. This does not prove deployed CDN/browser cache refresh or authenticated PostgREST schema-cache readiness. No production access or writes this round. No CI dispatch or paid resources. No main update. Explicit APP release approval remains required.
+
+M004 read-only integration map: existing app.html category configuration normalization, name conflict and history checks, rename secondary sync, UI refresh, add/edit/delete functions around the existing V1231/V449/V445 helpers are the future extension points. Preserve existing root behavior and introduce independent owner-scoped recursive IDs and validated path memory; review real data model before storage changes. No M004 implementation or schema changes in this round. User-confirmed nested scope is in maintenance-m003-release-and-m004-nested-scope.md.
