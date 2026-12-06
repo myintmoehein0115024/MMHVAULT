@@ -3,7 +3,7 @@ import {emptyHierarchy,addType,addTransaction,addCategory} from '../js/mmhvault-
 import {emptyNestedConfig,changeNestedConfig} from '../js/mmhvault-nested-persistence-m004.mjs';
 import {createAtomicSaveFixture} from '../js/mmhvault-nested-atomic-save-m004.mjs';
 import {budgetDetailsM003} from '../js/mmhvault-budget-details-m003.mjs';
-import {nestedFinancialRollup,filterNestedReport,nestedBudgetAllocation,nestedForecastReference} from '../js/mmhvault-nested-reporting-m004.mjs';
+import {nestedFinancialRollup,filterNestedReport,nestedBudgetAllocation,nestedForecastReference,nestedMonthlyBudgetView} from '../js/mmhvault-nested-reporting-m004.mjs';
 let n=0,s=0;const ck=(x,m)=>{assert.ok(x,m);n++},reject=(f,m)=>{let caught=false;try{f()}catch{caught=true}ck(caught,m)};
 const owner='report-qa',id=()=> 'root-'+(++s),g=emptyHierarchy(owner),t=addType(g,owner,'Expense','Expense',id),x=addTransaction(g,owner,'Expense',t.id,'Expense|Expense',id),p=addTransaction(g,owner,'Personal',t.id,'Expense|Personal',id),a=addCategory(g,owner,'Dining',x.id,id),b=addCategory(g,owner,'Family',p.id,id),ids={type:t.id,transaction:x.id,category:a.id},pid={type:t.id,transaction:p.id,category:b.id};
 let c=emptyNestedConfig(owner);for(const [root,i,name,parent] of [[ids,'a','Breakfast',null],[ids,'b','Drinks','a'],[ids,'c','Coffee','b'],[ids,'d','Dinner',null],[pid,'a','School',null]])c=changeNestedConfig(c,owner,g,root,{kind:'add',id:i,name,parent});
@@ -32,4 +32,18 @@ ck(nestedBudgetAllocation({rollup:result,details,sourceCurrency:'EUR',rate,limit
 reject(()=>nestedBudgetAllocation({rollup:updated,details,sourceCurrency:'THB',rate,limits:[{root:ids,ids:['a','b'],amount:1}]}),'archive limits blocked');
 reject(()=>nestedBudgetAllocation({rollup:result,details,sourceCurrency:'THB',rate,limits:[{root:ids,ids:['a'],amount:1},{root:ids,ids:['a'],amount:2}]}),'duplicate allocation');
 const forecast=nestedForecastReference({budget,owner,month:'2026-12',currency:'THB',income:1000,forecastSpending:450});ck(near(forecast.difference,50)&&near(forecast.planned,500),'read-only forecast comparison');ck(nestedForecastReference({budget,owner:'other',month:'2026-12',currency:'THB',income:1000,forecastSpending:450})===null,'forecast owner scope');
+
+const prev=calc({scope:{...scope,start:'2026-11-01',end:'2026-11-30'}});
+ck(nestedBudgetAllocation({rollup:prev,details,sourceCurrency:'THB',rate})===null,'cross month denied');
+ck(nestedBudgetAllocation({rollup:{...result,scope:{...scope,accounts:['thb']}},details,sourceCurrency:'THB',rate})===null,'filtered monthly totals denied');
+ck(nestedBudgetAllocation({rollup:result,details:{...details,spent:281},sourceCurrency:'THB',rate})===null,'mismatched actual totals');
+const archived=nestedBudgetAllocation({rollup:updated,details,sourceCurrency:'THB',rate,retainedArchived:[{root:ids,ids:['a','b'],amount:100}]});
+const ar=archived.groups[0].categoryRows[0].children.find(x=>x.ids[0]==='a').children[0];
+ck(ar.retained&&!ar.editable&&ar.explicit===100,'archived saved cap retained read only');
+reject(()=>nestedBudgetAllocation({rollup:updated,details,sourceCurrency:'THB',rate,retainedArchived:[{root:ids,ids:['a'],amount:1}]}),'active not archived');
+const args={owner,snapshot,configOwner:owner,graph:config().graph,nested:config().nested,configuration:{categories:{Expense:['Dining'],Personal:['Family']}},month:'2026-12',currency:'THB',budgetLoaded:true,budget:{user_id:owner,budget_month:'2026-12-01',currency:'THB',monthly_amount:400,category_budgets:{Dining:300},personal_category_budgets:{Family:100}},sourceCurrency:'THB'};
+const same=nestedMonthlyBudgetView(args);ck(same.allocation.planned===500&&near(same.rollup.totals.expense,280),'same snapshot host calculation');
+ck(nestedMonthlyBudgetView({...args,configOwner:'other'})===null,'owner mismatch');
+const decimal=nestedBudgetAllocation({rollup:result,details:{...details,groups:details.groups.map(g=>g.group==='Expense'?{...g,rows:g.rows.map(r=>({...r,planned:.3}))}:g)},sourceCurrency:'THB',rate,limits:[{root:ids,ids:['a'],amount:.1},{root:ids,ids:['d'],amount:.2}]});
+ck(!decimal.groups[0].categoryRows[0].overAllocated,'floating epsilon not false warning');
 console.log('PASS: '+n+' M004 reporting and budget assertions');
