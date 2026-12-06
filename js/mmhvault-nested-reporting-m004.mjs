@@ -2,6 +2,7 @@
  * conversion and exclusions; never changes ledger, M003 limits or forecast. */
 import {summarize} from './mmhvault-cashflow-v2-core.mjs';
 import {convertBudgetDisplay} from './mmhvault-budget-link-m002.mjs';
+import {budgetDetailsM003} from './mmhvault-budget-details-m003.mjs';
 import {normalizePersistedHierarchy,storedLinkMatches,ledgerKind} from './mmhvault-v11-manage-hierarchy-model.mjs?v=0.16.2';
 import {readNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
 import {exactTransactionId} from './mmhvault-nested-atomic-save-m004.mjs';
@@ -13,6 +14,9 @@ const rootKey=x=>JSON.stringify([x.type,x.transaction,x.category]);
 const pathKey=(root,ids)=>JSON.stringify([rootKey(root),...ids]);
 const share=(a,b)=>finite(a)&&finite(b)&&b>0&&finite(a/b)?a/b:null;
 const idOf=v=>{try{return exactTransactionId(typeof v==='number'&&Number.isSafeInteger(v)&&v>0?String(v):v)}catch{return null}};
+const close=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=Number.EPSILON*16*Math.max(1,Math.abs(a),Math.abs(b));
+const greater=(a,b)=>a>b&&!close(a,b);
+const monthScope=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&Number(m.slice(0,4))>=1000?{start:m+'-01',end:m+'-'+new Date(Date.UTC(Number(m.slice(0,4)),Number(m.slice(5)),0)).getUTCDate()}:null;
 const sum=xs=>{const n=xs.reduce((a,b)=>a+b,0);if(!finite(n))fail('Rollup overflow');return n};
 function context(owner,graph,nested){
  const g=normalizePersistedHierarchy(graph,owner),c=readNestedConfig(nested,owner);
@@ -79,22 +83,28 @@ export function filterNestedReport(rollup,{group,category,root,ids}={}){
 /* Limits are subdivisions of an explicit parent cap, not new spending.
  * Unset parents derive from children only for allocation diagnostics;
  * no amount is added to the existing M003 overall planned total. */
-export function nestedBudgetAllocation({rollup,details,limits=[],sourceCurrency,rate}){
+export function nestedBudgetAllocation({rollup,details,limits=[],retainedArchived=[],sourceCurrency,rate}){
  if(rollup?.status!=='complete'||details?.owner!==rollup.owner||details.currency!==rollup.currency||details.actualComplete!==true||details.status!=='set'||!valid(details.planned)||!Array.isArray(limits)||!sourceCurrency||typeof rate!=='function')return null;
- const nodes=new Map(rollup.nodes.filter(x=>['Expense','Personal'].includes(x.group)).map(x=>[x.key,{...x,explicit:null}]));
- for(const l of limits){
-  if(!l||!l.root||!Array.isArray(l.ids)||!l.ids.length||!valid(l.amount))fail('Invalid child allocation');
-  const n=nodes.get(pathKey(l.root,l.ids));if(!n||n.archived||n.explicit!==null)fail('Unknown, archived or duplicate allocation');
-  const amount=convertBudgetDisplay(l.amount,sourceCurrency,rollup.currency,rate);if(amount===null)return {status:'missing-rate',planned:null,groups:[]};n.explicit=amount;
+ const period=monthScope(details.month),scope=rollup.scope;
+ if(!period||!scope||scope.start!==period.start||scope.end!==period.end||['accounts','categories','originalCurrencies'].some(k=>scope[k]?.length)||!close(details.income,rollup.totals.income)||!close(details.spent,rollup.totals.expense)||!Array.isArray(details.groups)||details.groups.length!==2||new Set(details.groups.map(g=>g.group)).size!==2||!Array.isArray(retainedArchived))return null;
+ for(const g of details.groups){if(!['Expense','Personal'].includes(g.group)||!close(g.spent,rollup.totals[g.group==='Expense'?'individual':'personal'])||!Array.isArray(g.rows)||new Set(g.rows.map(r=>r.name)).size!==g.rows.length||g.rows.some(r=>!close(r.spent,rollup.categories.find(c=>c.group===g.group&&c.category===r.name)?.total??0)))return null;
+  if(rollup.categories.some(c=>c.group===g.group&&c.total>0&&!g.rows.some(r=>r.name===c.category)))return null;
  }
- function walk(n){const children=[...nodes.values()].filter(x=>x.parent===n.key).map(walk),allocated=sum(children.map(c=>c.effective)),effective=n.explicit===null?allocated:n.explicit;return {...n,children,allocated,effective,remaining:effective-n.total,overAllocated:n.explicit!==null&&allocated>effective,incomeShare:share(effective,details.income)}}
+ const nodes=new Map(rollup.nodes.filter(x=>['Expense','Personal'].includes(x.group)).map(x=>[x.key,{...x,explicit:null,retained:false}]));
+ for(const [l,retained] of [...limits.map(x=>[x,false]),...retainedArchived.map(x=>[x,true])]){
+  if(!l||!l.root||!Array.isArray(l.ids)||!l.ids.length||!valid(l.amount))fail('Invalid child allocation');
+  const n=nodes.get(pathKey(l.root,l.ids));if(!n||n.archived!==retained||n.explicit!==null)fail('Unknown, archived or duplicate allocation');
+  const amount=convertBudgetDisplay(l.amount,sourceCurrency,rollup.currency,rate);if(amount===null)return {status:'missing-rate',planned:null,groups:[]};n.explicit=amount;n.retained=retained;
+ }
+ const childrenByParent=new Map();for(const n of nodes.values()){const k=n.parent??key(n.group,n.category);if(!childrenByParent.has(k))childrenByParent.set(k,[]);childrenByParent.get(k).push(n)}
+ function walk(n){const children=(childrenByParent.get(n.key)||[]).map(walk),allocated=sum(children.map(c=>c.effective)),effective=n.explicit===null?allocated:n.explicit;return {...n,children,allocated,effective,remaining:effective-n.total,overAllocated:n.explicit!==null&&greater(allocated,effective),editable:!n.archived,incomeShare:share(effective,details.income)}}
  const groups=details.groups.map(g=>{
   const categoryRows=g.rows.map(c=>{
-   const children=[...nodes.values()].filter(n=>n.parent===null&&n.group===g.group&&n.category===c.name).map(walk),allocated=sum(children.map(n=>n.effective));
-   return {...c,children,allocated,overAllocated:allocated>0&&(!valid(c.planned)||allocated>c.planned),unallocated:valid(c.planned)?c.planned-allocated:null};
+   const children=(childrenByParent.get(key(g.group,c.name))||[]).map(walk),allocated=sum(children.map(n=>n.effective));
+   return {...c,children,allocated,overAllocated:allocated>0&&(!valid(c.planned)||greater(allocated,c.planned)),unallocated:valid(c.planned)?c.planned-allocated:null};
   });
   const allocations=sum(categoryRows.map(c=>c.planned??0));
-  return {group:g.group,planned:g.planned,spent:g.spent,categoryRows,overAllocated:valid(g.planned)&&allocations>g.planned};
+  return {group:g.group,planned:g.planned,spent:g.spent,categoryRows,overAllocated:valid(g.planned)&&greater(allocations,g.planned)};
  });
  const listed=new Set(groups.flatMap(g=>g.categoryRows.map(c=>key(g.group,c.name))));
  if([...nodes.values()].some(n=>n.explicit!==null&&!listed.has(key(n.group,n.category))))fail('Allocation lacks canonical M003 category');
@@ -103,4 +113,16 @@ export function nestedBudgetAllocation({rollup,details,limits=[],sourceCurrency,
 export function nestedForecastReference({budget,owner,month,currency,income,forecastSpending}){
  if(budget?.status!=='set'||budget.owner!==owner||budget.month!==month||budget.currency!==currency||!valid(budget.planned)||!valid(income)||!valid(forecastSpending))return null;
  return {planned:budget.planned,forecastSpending,income,plannedShare:share(budget.planned,income),forecastShare:share(forecastSpending,income),difference:budget.planned-forecastSpending};
+}
+
+/* Preferred host entry: compute both M003 and M004 views from one verified snapshot.
+ * retainedArchived is a read-only persisted allocation input, never a draft mutation. */
+export function nestedMonthlyBudgetView({owner,snapshot,configOwner,graph,nested,configuration,month,currency,budgetLoaded,budget,limits=[],retainedArchived=[],sourceCurrency}){
+ const period=monthScope(month),current=()=>owner&&configOwner===owner&&snapshot?.owner===owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
+ if(!period||!current()||!snapshot.currencies?.includes(sourceCurrency))return null;
+ const rollup=nestedFinancialRollup({owner,snapshot,graph,nested,scope:{...period,currency}});
+ const details=budgetDetailsM003({owner,snapshot,configOwner,configuration,month,currency,budgetLoaded,budget});
+ if(!current())return null;
+ const allocation=nestedBudgetAllocation({rollup,details,limits,retainedArchived,sourceCurrency,rate:snapshot.displayRate});
+ return current()?{rollup,details,allocation}:null;
 }
