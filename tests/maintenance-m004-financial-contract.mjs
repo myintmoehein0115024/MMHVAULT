@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {emptyHierarchy,addType,addTransaction,addCategory} from '../js/mmhvault-v11-manage-hierarchy-model.mjs';
 import {emptyNestedConfig,changeNestedConfig} from '../js/mmhvault-nested-persistence-m004.mjs';
-import {buildOrdinarySaveContract,verifyOrdinarySaveReceipt,planAttachmentAfterSave} from '../js/mmhvault-nested-financial-contract-m004.mjs';
+import {buildOrdinarySaveContract,verifyOrdinarySaveReceipt,planAttachmentAfterSave,exactLedgerAmount,compareLedgerAmountToBalance} from '../js/mmhvault-nested-financial-contract-m004.mjs';
 let n=0,k=0;const ok=(v,m)=>{assert.ok(v,m);n++},reject=(fn,m)=>{let yes=false;try{fn()}catch{yes=true}ok(yes,m)};
 const owner='fixture-owner',g=emptyHierarchy(owner),id=()=> 'id-'+(++k);
 function root(type,group,category){let t=g.types.find(x=>x.ledgerType===type);if(!t)t=addType(g,owner,type,type,id);const x=addTransaction(g,owner,group,t.id,type+'|'+group,id),c=addCategory(g,owner,category,x.id,id);return {type:t.id,transaction:x.id,category:c.id}}
@@ -25,4 +25,22 @@ const verify=(extra={})=>verifyOrdinarySaveReceipt({plan:p,receipt,confirmed,...
 ok(verify(),'exact receipt and row');ok(!verify({receipt:{...receipt,recordId:Number(rid)}}),'rounded ID rejected');ok(!verify({confirmed:{...confirmed,recordId:'9007199254740994'}}),'same-category substitution');ok(!verify({confirmed:{...confirmed,row:{...confirmed.row,from_amount:'11'}}}),'changed financial row');ok(!verify({receipt:{...receipt,operationId:'other'}}),'wrong operation');ok(!verify({receipt:{...receipt,path:[]}}),'missing path');
 const attach=(extra={})=>planAttachmentAfterSave({plan:p,receipt,confirmed,file:{size:10*1024*1024},currentOwner:owner,configOwner:owner,...extra});
 ok(attach().path===owner+'/tx-'+rid&&attach().ledgerRetry===false,'exact attachment path');ok(attach({file:{size:10*1024*1024+1}}).status==='saved-attachment-rejected','large attachment does not undo save');ok(attach({file:null}).status==='saved-no-attachment','optional attachment');ok(attach({currentOwner:'other'}).status==='unverified','owner switch');ok(attach({receipt:null}).status==='unverified','no unconfirmed upload');
+
+// Exact PostgreSQL numeric(20,6) bounds. Balance is not restricted to this typmod.
+ok(exactLedgerAmount('99999999999999.999999').units===99999999999999999999n,'maximum numeric(20,6) exact');
+ok(exactLedgerAmount('0.000001').units===1n,'minimum positive ledger amount');
+ok(exactLedgerAmount('1.230000').text==='1.23','fixed scale readback normalization');
+for(const v of ['100000000000000','99999999999999.9999999','0.0000001','1.0000000','NaN','Infinity'])reject(()=>exactLedgerAmount(v),'ledger precision/format rejection');
+ok(compareLedgerAmountToBalance('10.25','10.250000000000000000')===0,'higher scale equal balance');
+ok(compareLedgerAmountToBalance('10.25','10.249999999999999999')===1,'never round up available balance');
+ok(compareLedgerAmountToBalance('10.25','10.250000000000000001')===-1,'higher precision surplus');
+ok(compareLedgerAmountToBalance('99999999999999.999999','1000000000000000')===-1,'sum can exceed ledger typmod');
+ok(compareLedgerAmountToBalance('0.000001','-0.000000001')===1,'negative balance');
+reject(()=>compareLedgerAmountToBalance('1',1),'numeric balance not trusted');
+reject(()=>compareLedgerAmountToBalance('1','NaN'),'nonfinite balance rejected');
+const maxPlan=build({draft:{...draft,fromAmount:'99999999999999.999999'},availableBalance:()=>({owner,account:'Wallet',complete:true,amount:'1000000000000000'})});ok(maxPlan.row.from_amount==='99999999999999.999999','full column width supported');
+reject(()=>build({draft:{...draft,fromAmount:'10.2500001'}}),'excess scale no silent rounding');
+ok(verify({confirmed:{...confirmed,row:{...confirmed.row,from_amount:'10.250000',to_amount:'0.000000'}}}),'SQL fixed-scale exact readback accepted');
+ok(!verify({confirmed:{...confirmed,row:{...confirmed.row,from_amount:10.25}}}),'JSON number amount readback denied');
+ok(!verify({confirmed:{...confirmed,row:{...confirmed.row,from_amount:'10.250001'}}}),'one micro-unit mismatch rejected');
 console.log('PASS: '+n+' M004 financial contract assertions');
