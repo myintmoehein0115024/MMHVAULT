@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {emptyHierarchy,addType,addTransaction,addCategory} from '../js/mmhvault-v11-manage-hierarchy-model.mjs';
+import {emptyNestedConfig,changeNestedConfig} from '../js/mmhvault-nested-persistence-m004.mjs';
+import {buildOrdinarySaveContract,verifyOrdinarySaveReceipt,planAttachmentAfterSave} from '../js/mmhvault-nested-financial-contract-m004.mjs';
+let n=0,k=0;const ok=(v,m)=>{assert.ok(v,m);n++},reject=(fn,m)=>{let yes=false;try{fn()}catch{yes=true}ok(yes,m)};
+const owner='fixture-owner',g=emptyHierarchy(owner),id=()=> 'id-'+(++k);
+function root(type,group,category){let t=g.types.find(x=>x.ledgerType===type);if(!t)t=addType(g,owner,type,type,id);const x=addTransaction(g,owner,group,t.id,type+'|'+group,id),c=addCategory(g,owner,category,x.id,id);return {type:t.id,transaction:x.id,category:c.id}}
+const expense=root('Expense','Expense','Dining'),personal=root('Expense','Personal','Family'),income=root('Income','Income','Salary'),transfer=root('Transfer','Transfer','Transfer'),loan=root('Expense','Loans','Loan Out'),adjust=root('Income','Data Adjustment','Data Adjustment');
+let nested=emptyNestedConfig(owner);nested=changeNestedConfig(nested,owner,g,expense,{kind:'add',id:'a',name:'Breakfast',parent:null});
+const scope={syntheticOnly:true,ready:true,aal:'aal2',owner,configOwner:owner,ledgerOwner:owner},accounts=[{owner,name:'Wallet',active:true},{owner,name:'Bank',active:true}],draft={date:'2026-12-07',type:'Expense',group:'Expense',category:'Dining',fromAccount:'Wallet',toAccount:'Bank',fromAmount:'10.2500',toAmount:'100',note:'fixture'},args={scope,graph:g,nested,selection:{ids:expense,path:['a']},draft,operationId:'op-1',expectedRevision:1,accounts,availableBalance:()=>({owner,account:'Wallet',complete:true,amount:'10.25'})};
+const build=(extra={})=>buildOrdinarySaveContract({...args,...extra}),p=build();
+ok(p.row.from_amount==='10.25'&&p.row.to_amount==='0'&&p.row.to_account===null,'expense direction exact');
+ok(p.path[0].name==='Breakfast'&&p.row.category==='Dining'&&p.row.note==='fixture','canonical and snapshot separate');
+ok(build({selection:{ids:personal,path:[]},draft:{...draft,group:'Personal',category:'Family'}}).canonical.group==='Personal','personal');
+const inc=build({selection:{ids:income,path:[]},draft:{...draft,type:'Income',group:'Income',category:'Salary',toAmount:'100.01'},availableBalance:null});ok(inc.row.from_account===null&&inc.row.from_amount==='0'&&inc.row.to_account==='Bank'&&inc.row.to_amount==='100.01','income direction');
+for(const [ids,type,group,category] of [[transfer,'Transfer','Transfer','Transfer'],[loan,'Expense','Loans','Loan Out'],[adjust,'Income','Data Adjustment','Data Adjustment']])ok(build({selection:{ids,path:[]},draft:{...draft,type,group,category}}).status==='unsupported','special route unchanged');
+reject(()=>build({scope:{...scope,aal:'aal1'}}),'MFA');reject(()=>build({scope:{...scope,syntheticOnly:false}}),'live disabled');reject(()=>build({scope:{...scope,ledgerOwner:'other'}}),'ledger owner');reject(()=>build({scope:{...scope,conflict:true}}),'sync conflict');reject(()=>build({expectedRevision:0}),'stale revision');
+reject(()=>build({draft:{...draft,category:'Other'}}),'root mismatch');reject(()=>build({selection:{ids:expense,path:['unknown']}}),'invalid path');
+reject(()=>build({draft:{...draft,date:'2026-02-30'}}),'invalid date');reject(()=>build({draft:{...draft,user_id:'other'}}),'no caller owner field');reject(()=>build({draft:{...draft,fromAccount:'Unknown'}}),'unknown account');reject(()=>build({accounts:[...accounts,{owner:'other',name:'Other',active:true}]}),'foreign account');reject(()=>build({accounts:[...accounts,{owner,name:'wallet',active:true}]}),'ambiguous account');
+for(const v of [0,10.25,'0','-1','1e3','NaN','1.000000001','01'])reject(()=>build({draft:{...draft,fromAmount:v}}),'invalid decimal');
+reject(()=>build({availableBalance:()=>({owner,account:'Wallet',complete:true,amount:'10.24999999'})}),'exact insufficient balance');
+reject(()=>build({availableBalance:()=>({owner,account:'Wallet',complete:false,amount:'100'})}),'incomplete balance');reject(()=>build({availableBalance:null}),'missing balance');
+const rid='9007199254740993',receipt={owner,operationId:p.operationId,recordId:rid,revision:2,ids:p.ids,canonical:p.canonical,path:p.path},confirmed={owner,operationId:p.operationId,recordId:rid,row:{...p.row,id:rid},rootIds:p.ids,path:p.path};
+const verify=(extra={})=>verifyOrdinarySaveReceipt({plan:p,receipt,confirmed,...extra});
+ok(verify(),'exact receipt and row');ok(!verify({receipt:{...receipt,recordId:Number(rid)}}),'rounded ID rejected');ok(!verify({confirmed:{...confirmed,recordId:'9007199254740994'}}),'same-category substitution');ok(!verify({confirmed:{...confirmed,row:{...confirmed.row,from_amount:'11'}}}),'changed financial row');ok(!verify({receipt:{...receipt,operationId:'other'}}),'wrong operation');ok(!verify({receipt:{...receipt,path:[]}}),'missing path');
+const attach=(extra={})=>planAttachmentAfterSave({plan:p,receipt,confirmed,file:{size:10*1024*1024},currentOwner:owner,configOwner:owner,...extra});
+ok(attach().path===owner+'/tx-'+rid&&attach().ledgerRetry===false,'exact attachment path');ok(attach({file:{size:10*1024*1024+1}}).status==='saved-attachment-rejected','large attachment does not undo save');ok(attach({file:null}).status==='saved-no-attachment','optional attachment');ok(attach({currentOwner:'other'}).status==='unverified','owner switch');ok(attach({receipt:null}).status==='unverified','no unconfirmed upload');
+console.log('PASS: '+n+' M004 financial contract assertions');
