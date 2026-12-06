@@ -1440,6 +1440,21 @@ html body #dashboard>.av101-inline-notice[open] [hidden]{display:none!important}
  html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av101-notice-open=true]:not([hidden])>.admin-tabs{grid-column:1!important;grid-row:1!important}
  html body #dashboard[data-av101-notice-open=true]:not([hidden])>.av101-inline-notice[open]{grid-column:1!important;grid-row:2!important;padding:10px!important}
 }
+/* V0105: content-sized notice page; document owns vertical scrolling. */
+html body #dashboard[data-av101-notice-open=true]:not([hidden])>.av101-inline-notice[open]{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;gap:10px!important}
+html body #dashboard>.av101-inline-notice[open]>header{width:100%!important;max-width:none!important;min-height:0!important;padding:0 0 10px!important;margin:0!important;gap:8px!important}
+html body #dashboard>.av101-inline-notice[open]>header>button{min-height:36px!important;padding:6px 12px!important}
+html body #dashboard>.av101-inline-notice[open]>.av2-email-banner{padding:8px 10px!important}
+html body #dashboard>.av101-inline-notice[open]>.av2-notice-tabs{padding:0!important;margin:0!important;gap:6px!important}
+html body #dashboard>.av101-inline-notice[open]>.av2-notice-tabs>button{min-height:36px!important;padding:7px 12px!important}
+html body #dashboard>.av101-inline-notice[open]>.av2-notice-layout:not([hidden]){flex:0 0 auto!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important;align-items:start!important}
+html body #dashboard>.av101-inline-notice[open] .av2-notice-layout>section:not([hidden]),html body #dashboard>.av101-inline-notice[open]>.av2-notice-records:not([hidden]){flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;min-width:0!important}
+html body #dashboard>.av101-inline-notice[open] .av2-notice-layout>section{width:100%;box-sizing:border-box}
+html body #dashboard>.av101-inline-notice[open] .av2-notice-preview-body{flex:0 0 auto!important;min-height:60px}
+html body #dashboard>.av101-inline-notice[open] .av2-notice-editor>.av2-email-tools,html body #dashboard>.av101-inline-notice[open] .av2-notice-summary>.av2-email-tools{margin-top:0!important}
+html body #dashboard>.av101-inline-notice[open] .av2-notice-records{padding:4px 0 0!important}
+@media(min-width:1051px){html body #dashboard>.av101-inline-notice[open] .av2-notice-layout{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+@media(max-width:1050px){html body #dashboard>.av101-inline-notice[open] .av2-notice-layout>section{width:100%!important}}
 </style>
 </body>
 </html>
