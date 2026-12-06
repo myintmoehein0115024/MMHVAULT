@@ -11,7 +11,7 @@ const reply=(status,body)=>Response.json({tag:TAG,privateRealTrial:true,...body}
 const reject=()=>reply(404,{pass:false,stage:'closed'});
 function windowOpen(env,now){
  const start=Number(env.MARKET_QA_START_MS),end=Number(env.MARKET_QA_UNTIL_MS);
- return env.MARKET_QA_ENABLED==='1'&&env.MARKET_QA_REAL_ENABLED==='1'&&env.MARKET_QA_FREE_VERIFIED==='1'&&['MARKET_PUBLIC_ENABLED','MARKET_REFRESH_ENABLED','MARKET_CRON_TEST_ENABLED','MARKET_TRIGGER_PROBE_ENABLED'].every(k=>env[k]==='0')&&Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&end>start&&end-start<=300000&&now>=start&&now<end;
+ return env.MARKET_QA_ENABLED==='1'&&env.MARKET_QA_CRON_ENABLED==='1'&&env.MARKET_QA_REAL_ENABLED==='1'&&env.MARKET_QA_FREE_VERIFIED==='1'&&['MARKET_PUBLIC_ENABLED','MARKET_REFRESH_ENABLED','MARKET_CRON_TEST_ENABLED','MARKET_TRIGGER_PROBE_ENABLED'].every(k=>env[k]==='0')&&Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>0&&start%60000===0&&end-start===300000&&now>=start&&now<end;
 }
 async function authorized(req,env){
  const u=new URL(req.url),token=req.headers.get('X-MMH-QA-Token')||'',digest=env.MARKET_QA_TOKEN_SHA256||'';
