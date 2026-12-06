@@ -574,7 +574,7 @@
    ['personal',t('Forecast personal spending','预测个人消费','ခန့်မှန်း ကိုယ်ပိုင်အသုံးစရိတ်')],
    ['budget',t('Saved monthly budget','已保存月度预算','သိမ်းထားသော လစဉ်ဘတ်ဂျက်')],
    ['difference',t('Budget minus forecast spending','预算与预测支出差额','ဘတ်ဂျက်နှင့် ခန့်မှန်းအသုံးစရိတ် ကွာခြားချက်')]
-  ].map(([key,label])=>'<div><small>'+esc(label)+'</small><strong id="fc-budget-'+key+'-m002">—</strong><em id="fc-budget-'+key+'-share-m002"></em></div>').join('')+'</div></section>';
+  ].map(([key,label])=>'<div><small id="fc-budget-'+key+'-label-m002">'+esc(label)+'</small><strong id="fc-budget-'+key+'-m002">—</strong><em id="fc-budget-'+key+'-share-m002"></em></div>').join('')+'</div></section>';
  }
  function renderBudgetReferenceM002(out){
   if(!el('fc-budget-reference-m002'))return;
@@ -584,24 +584,37 @@
   const month=selectedMonth,row=out.rows.find(r=>r.date===month),note=value=>set('note',monthLabel(month)+' · '+value);
   if(!budgetOwnerM002()||!validMonth(month)||!row||row.invalidCcy||!validDisplayRate(out.fx)){budgetRefM002=null;note(t('Data or exchange rate unavailable','数据或汇率暂不可用','အချက်အလက် သို့ ငွေလဲနှုန်း မရရှိသေးပါ'));return}
   set('income',displayMoney(row.incomeU,out.fx));set('personal',displayMoney(row.personalU,out.fx));
+  set('personal-label',t('Forecast personal spending','预测个人消费','ခန့်မှန်း ကိုယ်ပိုင်အသုံးစရိတ်'));set('budget-label',t('Saved monthly budget','已保存月度预算','သိမ်းထားသော လစဉ်ဘတ်ဂျက်'));
   set('personal-share',pct(row.incomeU>0?row.personalU/row.incomeU:null));
   if(!budgetCurrentM002(budgetRefM002)){
    const ref={owner:activeOwner,month,state,status:'loading',row:null,helpers:null};budgetRefM002=ref;
    Promise.resolve().then(async()=>{
     if(!budgetCurrentM002(ref)||typeof db==='undefined')throw Error('Unavailable');
-    const [helpers,result]=await Promise.all([import('./mmhvault-budget-link-m002.mjs?v=m002'),db.from('budgets').select('user_id,budget_month,currency,monthly_amount').eq('user_id',ref.owner).eq('budget_month',ref.month+'-01').maybeSingle()]);
+    const fields='user_id,budget_month,currency,monthly_amount',read=columns=>db.from('budgets').select(columns).eq('user_id',ref.owner).eq('budget_month',ref.month+'-01').maybeSingle();
+    const [helpers,initial]=await Promise.all([import('./mmhvault-budget-link-m002.mjs?v=m002'),read(fields+',personal_category_budgets')]);
+    let result=initial,extended=!initial.error;
+    if(initial.error?.code==='42703'&&String(initial.error.message||'').includes('personal_category_budgets')){extended=false;if(!budgetCurrentM002(ref))return;result=await read(fields)}
     if(!budgetCurrentM002(ref))return;
     if(result.error)throw result.error;
     const data=result.data;
     if(data&&(data.user_id!==ref.owner||data.budget_month!==ref.month+'-01'))throw Error('Unavailable');
-    ref.helpers=helpers;ref.row=data||null;ref.status='ready';
+    ref.helpers=helpers;ref.row=data||null;
+    if(extended&&data&&Object.hasOwn(data,'personal_category_budgets')){ref.m003=await import('./mmhvault-budget-details-m003.mjs?v=m003');if(!budgetCurrentM002(ref))return;}
+    ref.status='ready';
    }).catch(()=>{if(budgetCurrentM002(ref))ref.status='unavailable'}).finally(()=>{if(budgetCurrentM002(ref))renderBudgetReferenceM002(calculate())});
   }
   const ref=budgetRefM002;
   if(ref.status!=='ready'){note(ref.status==='loading'?t('Reading saved budget…','正在读取已保存预算…','သိမ်းထားသော ဘတ်ဂျက်ကို ဖတ်နေသည်…'):t('Saved budget unavailable','已保存预算暂不可用','သိမ်းထားသော ဘတ်ဂျက် မရရှိသေးပါ'));return}
   const codes=typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140);
   const rate=c=>{if(c==='USD')return 1;const n=out.fx[c];if(Number.isFinite(n)&&n>0)return n;try{const saved=window.MMHExchangeEffectiveFXV2?.getUsdRate?.(c);return typeof saved==='number'&&Number.isFinite(saved)&&saved>0?saved:null}catch{return null}};
-  const result=ref.helpers.futureBudgetComparison({snapshot:{owner:ref.owner,ready:true,currencies:codes,displayRate:rate,isCurrent:()=>budgetCurrentM002(ref)},owner:ref.owner,month,currency:'USD',budgetLoaded:true,budget:ref.row,forecast:{owner:ref.owner,month,incomeUsd:row.incomeU,personalUsd:row.personalU}});
+  const params={snapshot:{owner:ref.owner,ready:true,currencies:codes,displayRate:rate,isCurrent:()=>budgetCurrentM002(ref)},owner:ref.owner,month,currency:'USD',budgetLoaded:true,budget:ref.row};
+  let result;
+  if(ref.m003){
+   const d=ref.m003.savedForecastBudgetM003({...params,forecast:{owner:ref.owner,month,incomeUsd:row.incomeU,expenseUsd:row.expenseU}});
+   set('personal-label',t('Forecast total spending','预测总支出','ခန့်မှန်း စုစုပေါင်းအသုံးစရိတ်'));set('budget-label',t('Expense + Personal budget','Expense + Personal 总预算','စုစုပေါင်း ဘတ်ဂျက်'));
+   set('personal',displayMoney(d?.forecastSpending,out.fx));set('personal-share',pct(d?.forecastShare));
+   result=d?{budgetState:d.status,budget:d.planned,budgetShare:d.plannedShare,difference:d.difference}:null;
+  }else result=ref.helpers.futureBudgetComparison({...params,forecast:{owner:ref.owner,month,incomeUsd:row.incomeU,personalUsd:row.personalU}});
   if(!result||result.budgetState!=='set'){note(result?.budgetState==='not-set'?t('No budget saved for this month','本月未设置预算','ယခုလအတွက် ဘတ်ဂျက် မသတ်မှတ်ရသေးပါ'):t('Budget or exchange rate unavailable','预算或汇率暂不可用','ဘတ်ဂျက် သို့ ငွေလဲနှုန်း မရရှိသေးပါ'));return}
   set('budget',displayMoney(result.budget,out.fx));set('budget-share',pct(result.budgetShare));
   set('difference',displaySigned(result.difference,out.fx));
