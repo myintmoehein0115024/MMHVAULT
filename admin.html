@@ -1544,5 +1544,27 @@ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashb
  html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header>.adm-header-title span{display:none!important}
 }
 </style>
+<style id="mmh-admin-v0122-detail-polish">
+/* Shared rail heading: same left alignment and compact spacing in every view. */
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.admin-tabs.av120-unified-nav>.adm-sidebar-brand{flex:0 0 auto!important;height:auto!important;min-height:0!important;padding:6px 10px!important;margin:0 0 5px!important;text-align:start!important;align-items:flex-start!important;justify-content:flex-start!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.admin-tabs.av120-unified-nav>.adm-sidebar-brand small{width:100%!important;margin:0!important;padding:0!important;text-align:start!important;align-self:start!important;line-height:1.5!important}
+/* Keep the composer footer in normal flow below the message; no sticky overlap. */
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av35-mail-editor:not([hidden]){grid-template-columns:minmax(0,1fr)!important;align-content:start!important;gap:10px!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av35-mail-editor textarea{min-height:144px;resize:vertical;max-width:100%;box-sizing:border-box}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av35-mail-editor-actions{position:static!important;inset:auto!important;z-index:auto!important;display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;margin:2px 0 0!important;padding:12px 0 0!important;border-top:1px solid var(--av2-border)!important;background:transparent!important;min-width:0!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av35-mail-editor-actions>button{min-height:40px!important;max-width:100%;white-space:normal!important;overflow-wrap:anywhere;flex:0 1 auto}
+/* One dedicated label row: title at left, all existing filter controls beside it. */
+@media(min-width:1181px){
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av2-email-grid>.av2-email-accounts{display:grid!important;grid-template-columns:max-content minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;align-items:center!important;gap:9px 12px!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av2-email-accounts>button:first-child{grid-column:1;grid-row:1;margin:0!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av2-email-accounts>.av2-email-folders{grid-column:2;grid-row:1;min-width:0!important;margin:0!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av2-email-accounts>h3{grid-column:1;grid-row:2;align-self:center!important;text-align:start!important;margin:0!important;padding:4px 0!important;border:0!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av2-email-accounts>.av38-labels{grid-column:2;grid-row:2;min-width:0!important;margin:0!important;align-items:center!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av2-email-accounts>.av2-email-quota{grid-column:1/-1;grid-row:3}
+}
+@media(max-width:600px){
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.av37-inline-mailbox:not([hidden]) .av35-mail-editor-actions>button{flex:1 1 120px!important}
+}
+</style>
 </body>
 </html>
