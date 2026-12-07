@@ -125,5 +125,5 @@ export function mountM004HostFields({bridge,host,managerHost,historyHost,readRow
    for(const row of readRows()){const result=bridge.historyLabel(row);if(result?.label)historyHost.append(el('div',result.label,'m004-history-path'))}
   }catch(e){onError(e);host.append(el('p','Nested preview unavailable','m004-muted'))}
  };
- render();return ()=>{active=false;host.replaceChildren();managerHost.replaceChildren();historyHost.replaceChildren()};
+ render();const dispose=()=>{active=false;host.replaceChildren();managerHost.replaceChildren();historyHost.replaceChildren()};dispose.refresh=render;return dispose;
 }
