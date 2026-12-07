@@ -20,15 +20,15 @@ CREATE TABLE m004_staging_candidate.workspaces (
  revision bigint NOT NULL DEFAULT 0 CHECK(revision BETWEEN 0 AND 9007199254740991),
  config jsonb NOT NULL,
  graph jsonb NOT NULL,
- CHECK(jsonb_typeof(config)='object' AND config ? 'owner' AND config ? 'revision' AND config->>'owner'=workspace AND config->>'revision'=revision::text),
- CHECK(jsonb_typeof(graph)='object' AND graph ? 'ownerId' AND graph->>'ownerId'=workspace),
+ CHECK((jsonb_typeof(config)='object' AND jsonb_typeof(config->'owner')='string' AND jsonb_typeof(config->'revision')='number' AND config->>'owner'=workspace AND config->>'revision'=revision::text) IS TRUE),
+ CHECK((jsonb_typeof(graph)='object' AND jsonb_typeof(graph->'ownerId')='string' AND graph->>'ownerId'=workspace) IS TRUE),
  CHECK(octet_length(config::text)<=5000000 AND octet_length(graph::text)<=5000000)
 );
 CREATE TABLE m004_staging_candidate.receipts (
  workspace text NOT NULL REFERENCES m004_staging_candidate.workspaces(workspace) ON DELETE CASCADE,
  operation_id uuid NOT NULL,
  request text NOT NULL CHECK(octet_length(request)<=100000),
- result jsonb NOT NULL CHECK(jsonb_typeof(result)='object' AND result ? 'operationId' AND result->>'operationId'=operation_id::text AND result ? 'status' AND result->>'status'='committed' AND result ? 'revision'),
+ result jsonb NOT NULL CHECK((jsonb_typeof(result)='object' AND jsonb_typeof(result->'operationId')='string' AND result->>'operationId'=operation_id::text AND jsonb_typeof(result->'status')='string' AND result->>'status'='committed' AND jsonb_typeof(result->'revision')='string' AND result->>'revision' ~ '^(0|[1-9][0-9]{0,15})$' AND (length(result->>'revision')<16 OR (result->>'revision') COLLATE "C" <= '9007199254740991')) IS TRUE),
  PRIMARY KEY(workspace,operation_id)
 );
 ALTER TABLE m004_staging_candidate.gate ENABLE ROW LEVEL SECURITY;
