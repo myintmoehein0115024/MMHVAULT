@@ -857,12 +857,12 @@ function createTemplateQuotaWorkspace(doc,win,dashboard,openButton,language){
  function visible(){return dashboard.isConnected&&!dashboard.hidden&&win.getComputedStyle(dashboard).display!=='none'&&win.getComputedStyle(dashboard).visibility!=='hidden'}
  for(const field of [kind,title,body])field.addEventListener('input',()=>{state='draft';snapshot=null;previewPage=false;render()});for(const {fields} of simFields.values())for(const {field} of fields)field.addEventListener('input',render);
  preview.addEventListener('click',()=>{try{snapshot=renderEmailFixture({mode:'fixture',kind:['reset','verify'].includes(kind.value)?'security':kind.value,lang:lang(),title:title.value,body:body.value});state='preview';previewPage=true}catch{state='invalid';snapshot=null;previewPage=false}render();if(previewPage&&isNarrow())previewTitle.focus()});back.addEventListener('click',()=>{previewPage=false;render();preview.focus()});load.addEventListener('click',()=>{if(title.value||body.value){state='replace';previewPage=false;snapshot=null;render();return}const sample=samples[lang()][kind.value];if(!sample)return;[title.value,body.value]=sample;state='draft';snapshot=null;previewPage=false;render()});
- reset.addEventListener('click',clearTemplate);clearQuota.addEventListener('click',clearSimulation);example.addEventListener('click',()=>{if(Array.from(simFields.values()).some(g=>g.fields.some(f=>f.field.value!=='')))return;for(const [w,{fields}] of simFields){for(const {key,field} of fields)field.value=key==='reserve'?(w==='daily'?'20':'600'):'0'}render()});tabTemplate.addEventListener('click',()=>{selected='templates';render()});tabQuota.addEventListener('click',()=>{selected='quota';render()});light.addEventListener('click',()=>{theme='light';render()});dark.addEventListener('click',()=>{theme='dark';render()});close.addEventListener('click',shut);dialog.addEventListener('cancel',e=>{e.preventDefault();if(selected==='templates'&&isNarrow()&&previewPage)back.click();else shut()});openButton.addEventListener('click',()=>{if(!visible()||dialog.open)return;selected='templates';theme=doc.body.dataset.av2Theme==='dark'?'dark':'light';clearTemplate();clearSimulation();dashboard.dataset.av120QuotaOpen='true';openButton.setAttribute('aria-current','page');openButton.setAttribute('aria-expanded','true');dialog.show();heading.tabIndex=-1;heading.focus({preventScroll:true})});const quotaTabs=openButton.closest('.admin-tabs');if(quotaTabs)quotaTabs.addEventListener('click',e=>{const target=e.target.closest('button');if(target&&target!==openButton&&dialog.open)shut()},true);dialog.addEventListener('keydown',e=>{if(e.key!=='Escape'||!dialog.open)return;e.preventDefault();e.stopPropagation();if(selected==='templates'&&isNarrow()&&previewPage)back.click();else{shut();if(visible())openButton.focus({preventScroll:true})}});win.addEventListener('pagehide',shut);
+ reset.addEventListener('click',clearTemplate);clearQuota.addEventListener('click',clearSimulation);example.addEventListener('click',()=>{if(Array.from(simFields.values()).some(g=>g.fields.some(f=>f.field.value!=='')))return;for(const [w,{fields}] of simFields){for(const {key,field} of fields)field.value=key==='reserve'?(w==='daily'?'20':'600'):'0'}render()});tabTemplate.addEventListener('click',()=>{selected='templates';render()});tabQuota.addEventListener('click',()=>{selected='quota';render()});light.addEventListener('click',()=>{theme='light';render()});dark.addEventListener('click',()=>{theme='dark';render()});close.addEventListener('click',shut);dialog.addEventListener('cancel',e=>{e.preventDefault();if(selected==='templates'&&isNarrow()&&previewPage)back.click();else shut()});openButton.addEventListener('click',()=>{if(!visible()||dialog.open)return;selected='templates';theme=doc.body.dataset.av2Theme==='dark'?'dark':'light';clearTemplate();clearSimulation();dashboard.dataset.av120QuotaOpen='true';openButton.setAttribute('aria-current','page');openButton.setAttribute('aria-expanded','true');dialog.show();heading.tabIndex=-1;heading.focus({preventScroll:true})});dialog.addEventListener('close',()=>{if(!dialog.open&&dashboard.dataset.av120QuotaOpen==='true')shut()});const quotaTabs=openButton.closest('.admin-tabs');if(quotaTabs)quotaTabs.addEventListener('click',e=>{const target=e.target.closest('button');if(target&&target!==openButton&&dialog.open)shut()},true);dialog.addEventListener('keydown',e=>{if(e.key!=='Escape'||!dialog.open)return;e.preventDefault();e.stopPropagation();if(selected==='templates'&&isNarrow()&&previewPage)back.click();else{shut();if(visible())openButton.focus({preventScroll:true})}});win.addEventListener('pagehide',shut);
  const observer=new win.MutationObserver(()=>{if(dialog.open&&!visible())shut()});observer.observe(dashboard,{attributes:true,attributeFilter:['hidden','style','class']});observer.observe(doc.body,{attributes:true,attributeFilter:['class','style']});clearTemplate();clearSimulation();return Object.freeze({render})
 }
 const templateQuotaWorkspace=createTemplateQuotaWorkspace(doc,win,dashboard,templateQuotaOpen,()=>lang);
  // V0120: retain original buttons and handlers; only flatten the navigation presentation.
- nav.append(workspaceOpen,noticeOpen,templateQuotaOpen);details.hidden=true;nav.classList.add('av120-unified-nav');
+ const legacyNotice=doc.getElementById('adminNoticeTab');for(const button of [workspaceOpen,noticeOpen,templateQuotaOpen])nav.insertBefore(button,legacyNotice&&legacyNotice.parentNode===nav?legacyNotice:details);details.hidden=true;nav.classList.add('av120-unified-nav');
  function translate(next){
   if(!['zh','en','my'].includes(next))return false;
   lang=next;const index=['zh','en','my'].indexOf(lang);
@@ -1280,7 +1280,7 @@ html body #dashboard[data-av37-mail-open=true] .admin-tabs>button.av38-mail-nav{
 
 /* Match the approved navy/violet reference without changing other Admin pages. */
 body.mmh-admin-v2-ui-only:not([data-av2-theme=light]):has(#dashboard:not([hidden])[data-av37-mail-open=true]){background:radial-gradient(ellipse at 8% 100%,#251d48 0%,transparent 28%),#0e1421!important}
-body.mmh-admin-v2-ui-only:not([data-av2-theme=light]):has(#dashboard:not([hidden])[data-av37-mail-open=true])>header{background:radial-gradient(ellipse at 58% -80%,#206dc1 0%,#172b51 26%,#111a2b 60%,#101724 85%)!important;border-color:#29354b!important}
+
 html body.mmh-admin-v2-ui-only.admin-premium-v1:not([data-av2-theme=light]) #dashboard[data-av37-mail-open=true]>.admin-tabs{background:linear-gradient(155deg,#111726 65%,#241d43 100%)!important;border-color:#222c40!important}
 html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av37-mail-open=true]>.admin-tabs>button:not(.av38-mail-nav)[aria-pressed=true]{background:transparent!important;color:var(--av2-muted)!important;border-color:transparent!important}
 html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av37-mail-open=true]>.admin-tabs>button.av38-mail-nav{background:linear-gradient(110deg,#482784,#33335c)!important;border:1px solid #8054d8!important;color:#fff!important}
@@ -1391,12 +1391,12 @@ html body #dashboard .av37-inline-mailbox .av2-email-quota{font-size:13px;paddin
 html body #dashboard .av37-inline-mailbox .av2-email-quota small{font-size:11px}
 html body #dashboard .av37-inline-mailbox .av38-attachment>button{opacity:.65;min-width:min(350px,100%)}
 @media(min-width:1181px){
- body.mmh-admin-v2-ui-only.admin-premium-v1:has(#dashboard[data-av37-mail-open=true]:not([hidden]))>header{max-width:none!important;min-height:65px!important;padding:8px 25px!important;gap:12px!important}
- body.mmh-admin-v2-ui-only.admin-premium-v1:has(#dashboard[data-av37-mail-open=true]:not([hidden]))>header>.brand{width:clamp(180px,14.65vw,241px);min-width:0!important;flex:none;gap:12px}
- body.mmh-admin-v2-ui-only.admin-premium-v1:has(#dashboard[data-av37-mail-open=true]:not([hidden]))>header>.adm-header-title{display:none!important}
- body.mmh-admin-v2-ui-only.admin-premium-v1:has(#dashboard[data-av37-mail-open=true]:not([hidden]))>header .brand b{font-size:19px!important;letter-spacing:.2px!important}
- body.mmh-admin-v2-ui-only.admin-premium-v1:has(#dashboard[data-av37-mail-open=true]:not([hidden]))>header .brand small{font-size:12px!important}
- body.mmh-admin-v2-ui-only.admin-premium-v1:has(#dashboard[data-av37-mail-open=true]:not([hidden]))>header .adm-header-actions{margin-left:auto}
+
+
+
+
+
+
  html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av37-mail-open=true]>.admin-tabs{padding-top:17px!important;gap:5px!important}
  html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av37-mail-open=true]>.admin-tabs>.adm-sidebar-brand{display:none!important}
  html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av37-mail-open=true]>.admin-tabs>button{font-size:15px!important;min-height:46px!important;padding:10px 13px!important;font-weight:550!important;gap:12px!important}
@@ -1415,13 +1415,13 @@ html body #dashboard .av37-inline-mailbox .av38-attachment>button{opacity:.65;mi
  html body #dashboard .av37-inline-mailbox .av2-email-detail>.av2-email-message{line-height:1.7!important}
 }
 @media(min-width:1500px){html body #dashboard .av37-inline-mailbox .av38-title-line h2{font-size:27px!important}html body #dashboard .av37-inline-mailbox .av38-account-text strong{font-size:14px!important}html body #dashboard .av37-inline-mailbox .av38-account-text small{font-size:12px!important}html body #dashboard .av37-inline-mailbox .av38-row-info strong{font-size:15px!important}html body #dashboard .av37-inline-mailbox .av38-row-info small{font-size:12px!important}html body #dashboard .av37-inline-mailbox .av38-date{font-size:12px!important}html body #dashboard .av37-inline-mailbox .av38-sender p{font-size:14px!important}html body #dashboard .av37-inline-mailbox .av2-email-detail h3{font-size:24px!important}}
-body.mmh-admin-v2-ui-only.admin-premium-v1:not([data-av2-theme=light]):has(#dashboard[data-av37-mail-open=true]:not([hidden]))>header{background:radial-gradient(ellipse 58% 150% at 57% -90%,#246bb4 0%,#183866 38%,transparent 67%),linear-gradient(110deg,#111827,#131b2c 63%,#111725)!important}
+
 body.mmh-admin-v2-ui-only.admin-premium-v1:not([data-av2-theme=light]) #dashboard[data-av37-mail-open=true]>.admin-tabs{background:radial-gradient(ellipse at 0% 100%,#382253 0%,transparent 43%),linear-gradient(155deg,#101521 52%,#161c30)!important}
 body.mmh-admin-v2-ui-only.admin-premium-v1:not([data-av2-theme=light]) #dashboard[data-av37-mail-open=true]>.admin-tabs::after{background-color:#23283f;border-color:#35405e}
 /* Registered-users rules have important display declarations; suppress only while Email is open. */
 html body.mmh-admin-v2-ui-only.admin-premium-v1 #dashboard[data-av37-mail-open=true]:not([hidden])>:is(#adminUsageView,#adminFeedbackView,#adminChatView,#adminNoticeView,#adminAnalyticsView){display:none!important}
 @media(min-width:1181px){html body #dashboard .av37-inline-mailbox>header{min-height:75px!important;padding-block:4px!important}html body #dashboard .av37-inline-mailbox .av38-state .av2-email-head-actions button{min-height:25px!important}}
-body.mmh-admin-v2-ui-only.admin-premium-v1:not([data-av2-theme=light]):has(#dashboard[data-av37-mail-open=true]:not([hidden]))>header{background:radial-gradient(ellipse 38% 130% at 55% -35%,#215aa6 0%,#183866 34%,transparent 80%),linear-gradient(110deg,#111827,#131b2c 63%,#111725)!important}
+
 </style>
 <style id="mmh-admin-v0104-inline-notice">
 /* Native sample workspace only. Match the registered-users specificity and shared Admin breakpoints. */
@@ -1523,6 +1523,25 @@ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashb
  html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.admin-tabs.av120-unified-nav>.adm-sidebar-brand{display:none!important}
  html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.admin-tabs.av120-unified-nav>button{width:auto!important;flex:0 0 auto!important;min-height:40px!important;white-space:nowrap!important}
  html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>:is(#adminUsageView,#adminFeedbackView,#adminChatView,#adminNoticeView,#adminAnalyticsView,.av37-inline-mailbox,.av101-inline-notice,.av120-inline-quota){grid-row:2!important;grid-column:1!important;padding:12px!important}
+}
+</style>
+<style id="mmh-admin-v0121-shell-consistency">
+/* Shared header geometry independent of selected view, retain existing controls. */
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header{min-height:68px!important;padding:8px 20px!important;gap:12px!important;box-sizing:border-box!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header>.brand{width:auto!important;min-width:0!important;flex:0 0 auto!important;gap:10px!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header>.brand b{font-size:19px!important;letter-spacing:.2px!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header>.brand small{font-size:11px!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header>.adm-header-title{display:flex!important;min-width:0!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header>.adm-header-actions{margin-left:auto!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden])>.admin-tabs.av120-unified-nav>button:focus-visible{outline:2px solid var(--av2-accent)!important;outline-offset:-2px!important}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden]) :is(#users,.admin-analytics-frame-shell-v24,.av2-email-folders,.av2-email-rows,.av2-notice-records,.admin-feedback-members-v1520,.admin-chat-members-v1517){scrollbar-width:thin;scrollbar-color:var(--av120-scroll,var(--av2-border)) transparent}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden]) :is(#users,.av2-email-folders,.av2-email-rows,.av2-notice-records,.admin-feedback-members-v1520,.admin-chat-members-v1517)::-webkit-scrollbar{width:6px;height:6px}
+html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true] #dashboard#dashboard:not([hidden]) :is(#users,.av2-email-folders,.av2-email-rows,.av2-notice-records,.admin-feedback-members-v1520,.admin-chat-members-v1517)::-webkit-scrollbar-thumb{background:var(--av120-scroll,var(--av2-border));border-radius:8px}
+@media(max-width:900px){
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header{min-height:0!important;padding:8px 12px!important;gap:8px!important;flex-wrap:wrap!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header>.adm-header-actions{width:100%;justify-content:flex-start!important;gap:6px!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header>.adm-header-title{margin-left:auto!important;padding-left:8px!important}
+ html body.mmh-admin-v2-ui-only.admin-premium-v1[data-admin-unlocked=true]:has(#dashboard:not([hidden]))>header>.adm-header-title span{display:none!important}
 }
 </style>
 </body>
