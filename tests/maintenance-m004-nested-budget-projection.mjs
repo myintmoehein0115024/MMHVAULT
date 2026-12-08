@@ -51,6 +51,12 @@ async function test(make,model,assert){
  active=false;ok(make(base)===null,"stale session");active=true;
  const bad=JSON.parse(JSON.stringify(cfg));bad.links[0].canonical.group="Personal";ok(make({...base,nested:bad})===null,"mismatched canonical history");
  const noLink=JSON.parse(JSON.stringify(cfg));noLink.links=[];const p2=make({...base,nested:noLink});ok(Math.abs(p2.groups[0].rows[0].unassigned-300)<1e-8,"no speculative child allocation");
+ const extra=model.addCategory(g,owner,"Transport",tr.id,()=>"transport");
+ const p3=make(base);ok(p3.groups[0].rows.some(r=>r.name==="Transport"&&r.configured&&r.spent===0&&r.planned===null),"new Manage category without transactions or budget");
+ let reordered=model.changeNestedConfig(cfg,owner,g,ids,{kind:"add",id:"lunch",parent:null,name:"Lunch"});
+ reordered=model.changeNestedConfig(reordered,owner,g,ids,{kind:"reorder",parent:null,ids:["lunch","breakfast"]});
+ const p4=make({...base,nested:reordered});
+ ok(p4.groups[0].rows.find(r=>r.name==="Dining").roots[0].children.map(x=>x.id).join(",")==="lunch,breakfast","Manage sibling order respected");
  return n;
 }
 console.log('PASS: '+await test(nestedBudgetProjection,{...hierarchy,...persistence},(v,m)=>assert.ok(v,m))+' nested budget projection assertions');
