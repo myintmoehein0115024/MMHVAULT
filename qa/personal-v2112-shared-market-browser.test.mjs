@@ -44,6 +44,7 @@ try{
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin);await page.locator('#exchange[data-market-v2-mounted]').waitFor();
   check(hits===0,'disabled gate no requests');
+  check(await page.locator('[data-mv2112-attribution]').isHidden(),'disabled gate hides new attribution');
   check(await page.locator('[data-mv2-value=gold]').textContent()!=='—','legacy gold retained');
   enabled=true;await page.reload();await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent.includes('BTC/USD'));
   for(const lang of ['en','zh','my']){
@@ -53,8 +54,10 @@ try{
     await page.locator('[data-mv2-section=all]').click();
     check((await page.locator('[data-mv2-value=crypto]').textContent()).includes('BTC/USD'),'USD explicit');
     check((await page.locator('[data-mv2-value=gold]').textContent()).includes('XAU/USD'),'gold explicit');
+    const attribution=page.locator('[data-mv2112-attribution]');check(await attribution.isVisible(),'overview attribution visible');check(await attribution.getByRole('link',{name:'Data: CoinXview',exact:true}).getAttribute('href')==='https://coinxview.com/'&&await attribution.getByRole('link',{name:'Gold API',exact:true}).getAttribute('href')==='https://gold-api.com/','overview source links');
     await page.locator('[data-mv2-section=crypto]').click();
     check((await page.locator('[data-crypto-code=BTC]').innerText()).includes('USD'),'BTC row USD');
+    check(await attribution.isVisible()&&await attribution.getByRole('link',{name:'Data: CoinXview',exact:true}).count()===1&&await attribution.getByRole('link',{name:'Gold API',exact:true}).count()===0,'crypto attribution scoped');
     const btcChange=page.locator('[data-crypto-code=BTC] .mv289-change');const actual=await btcChange.textContent();const classes=await btcChange.getAttribute('class');
     assert.ok(classes.split(/\s+/).includes('mv2-down'),JSON.stringify({lang,theme,width,actual,classes}));
     assert.equal(Number(actual.replace(/[^0-9.]/g,'')),Math.abs(board.crypto.quotes.BTC.change24h),JSON.stringify({lang,theme,width,actual,classes}));
@@ -71,6 +74,7 @@ try{
     const value=await page.evaluate(({lang,price})=>new Intl.NumberFormat(lang==='zh'?'zh-CN':lang,{maximumSignificantDigits:10}).format(price),{lang,price:board.gold.price});
     check(label===value+' '+unit,JSON.stringify({check:'gold value and localized unit',lang,theme,width,label,expected:value+' '+unit}));
     check(await goldCard.getAttribute('data-gold-availability')==='available','gold available');
+    check(await attribution.isVisible()&&await attribution.getByRole('link',{name:'Gold API',exact:true}).count()===1&&await attribution.getByRole('link',{name:'Data: CoinXview',exact:true}).count()===0,'gold attribution scoped');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'viewport overflow');
    }
   }
@@ -78,6 +82,7 @@ try{
   check(await page.evaluate(()=>livePrices.BTC.price===999&&goldMarketState.spotUSD===888&&MMH_CRYPTO_SHARED_SOURCE_V296===null),'legacy state untouched');
   mode='offline';const unavailable=page.waitForResponse(r=>r.url()===origin+'/v1/public-market-board'&&r.status()===503);await page.reload();await unavailable;await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');
   check(await page.locator('[data-mv2-value=gold]').textContent()==='—','no legacy fallback in shared display');
+  check(await page.locator('[data-mv2112-attribution]').isHidden(),'no attribution for unavailable data');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await context.close();
  }
