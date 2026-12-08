@@ -3,6 +3,46 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {COINS} from '../landing-assets/public-market-board-v2112.mjs';
+import {createBoardService,readOnlyBoardResponse} from '../landing-assets/public-market-board-service-v2112.mjs';
+// Execute the actual service with a serialized in-memory store; no upstream transport.
+let endpointChecks=0;
+const verify=(condition,label)=>{assert.ok(condition,label);endpointChecks++};
+const endpoint='https://market-qa.invalid/v1/public-market-board';
+let now=Date.now(),storage,readsService=0,loads=0,flushes=0,tail=Promise.resolve();
+const quoteAt=now-1000;
+const synthetic={crypto:{source:'CoinXview',at:quoteAt,quotes:Object.fromEntries(COINS.map(k=>[k,{price:123,change24h:null}]))},gold:{source:'Gold API',at:quoteAt,price:2000}};
+const store={async read(){readsService++;return structuredClone(storage)},mutate(fn){const task=tail.then(()=>{const result=fn(structuredClone(storage));if(result.write)storage=structuredClone(result.state);return result.value});tail=task.then(()=>{},()=>{});return task},async flush(){flushes++}};
+const approved={cryptoDisplayApproved:true,goldDisplayApproved:true,freeQuotaVerified:true,refreshEnabled:true,publicEnabled:true};
+const load=async k=>{loads++;verify(flushes>0,'reservation flushed before synthetic load');return synthetic[k]};
+const create=policy=>createBoardService({store,load,clock:()=>now,policy});
+const service=create(approved),request=(url=endpoint,init={})=>new Request(url,init);
+for(const [url,init,status] of [[endpoint+'?x=1',{},404],[endpoint+'/extra',{},404],[endpoint,{method:'POST'},404],[endpoint,{method:'HEAD'},404],[endpoint,{headers:{Cookie:'fixture=1'}},400],[endpoint,{headers:{Authorization:'Bearer synthetic'}},400]]){
+ const before=readsService,r=await readOnlyBoardResponse(request(url,init),service);
+ verify(r.status===status&&r.headers.get('cache-control')==='no-store'&&readsService===before,'reject request without storage read');
+}
+for(const policy of [{...approved,publicEnabled:false},{...approved,freeQuotaVerified:false}]){
+ const r=await readOnlyBoardResponse(request(),create(policy));verify(r.status===503&&r.headers.get('cache-control')==='no-store','disabled delivery fails closed');
+}
+const empty=await readOnlyBoardResponse(request(),service);
+verify(empty.status===200&&JSON.stringify(await empty.json())===JSON.stringify({version:1,fx:null,crypto:null,gold:null}),'initial empty snapshot');
+verify(loads===0,'reads cannot refresh upstream');
+const reservations=await Promise.all(Array.from({length:12},()=>service.refresh()));
+verify(reservations.reduce((n,r)=>n+r.reserved,0)===2&&loads===2,'12 concurrent refreshes reserve each source once');
+const snapshot=await readOnlyBoardResponse(request(),service);
+verify(snapshot.status===200&&snapshot.headers.get('cache-control')==='public, max-age=30, s-maxage=30'&&snapshot.headers.get('x-content-type-options')==='nosniff','valid response caching and headers');
+const payload=await snapshot.json();
+verify(payload.fx===null&&payload.crypto.at===quoteAt&&payload.gold.at===quoteAt&&payload.gold.price===2000,'exact synthetic snapshot and no FX');
+const hidden=await (await readOnlyBoardResponse(request(),create({...approved,cryptoDisplayApproved:false}))).json();
+verify(hidden.crypto===null&&hidden.gold.price===2000,'per-source entitlement enforced');
+verify((await service.refresh()).reserved===0&&loads===2,'same period no repeated upstream calls');
+verify((await create({...approved,refreshEnabled:false}).refresh()).reserved===0&&loads===2,'refresh disabled');
+now+=900000;
+const stale=await (await readOnlyBoardResponse(request(),service)).json();
+verify(stale.crypto===null&&stale.gold===null&&loads===2,'expired data fails closed without upstream calls');
+const badStore={...store,async read(){throw Error('synthetic failure')}};
+const bad=await readOnlyBoardResponse(request(),createBoardService({store:badStore,load,clock:()=>now,policy:approved}));
+verify(bad.status===503&&bad.headers.get('cache-control')==='no-store','storage failure not cached');
+console.log(JSON.stringify({endpointChecks,syntheticSourceLoads:loads,realProviderRequests:0,scope:'actual service handler, simulated atomic store and source adapter'}));
 const origin='https://market-qa.invalid',workspace=readFileSync('js/mmhvault-market-workspace-v2.js','utf8');
 const gate='const BOARD_DISPLAY_V2112_ENABLED=false;';
 assert.equal(workspace.split(gate).length,2);
