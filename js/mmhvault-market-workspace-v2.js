@@ -273,7 +273,22 @@ const marketSharedReader=createMarketSharedReader({source:CRYPTO_SHARED_SOURCE,a
 // Only the public reference explorer may use this adapter, not the USD valuation object.
 if(typeof mmhSharedMarketReaderV296!=='undefined')mmhSharedMarketReaderV296=marketSharedReader;
 // End shared reference candidate.
-
+// Release gate: enable only after separate approval of the USD display route.
+// Never wire this display adapter into the legacy USDT ticker or valuation state.
+const BOARD_DISPLAY_V2112_ENABLED=false;
+let boardDisplayReaderV2112=null,boardDisplayPendingV2112=null,boardDisplayFingerprintV2112='';
+async function refreshBoardDisplayV2112(){
+ if(!BOARD_DISPLAY_V2112_ENABLED||boardDisplayPendingV2112)return false;
+ boardDisplayPendingV2112=(async()=>{
+  if(!boardDisplayReaderV2112){
+   const {createSharedMarketDisplay}=await import('/js/mmhvault-shared-market-display-v2112.mjs');
+   boardDisplayReaderV2112=createSharedMarketDisplay({fetcher:(...args)=>fetch(...args),enabled:true});
+  }
+  const next=await boardDisplayReaderV2112.refresh(),key=JSON.stringify(next);
+  const changed=key!==boardDisplayFingerprintV2112;boardDisplayFingerprintV2112=key;return changed;
+ })().catch(()=>false).finally(()=>{boardDisplayPendingV2112=null});
+ return boardDisplayPendingV2112;
+}
 function marketSnapshot(){
  let fx={},gold=null,coins={},publicCache=null;
  try{publicCache=JSON.parse(localStorage.getItem('mmhvault-public-asia-fx-v10')||'null')}catch(_){}
@@ -288,6 +303,10 @@ function marketSnapshot(){
  for(const symbol of SYMBOLS){const p=livePrices[symbol],v=quote(p?.price,q.updatedAt,120000,q.source,q.available);if(v){const meta=marketCryptoMetadata(q,p.change);if(meta.unit)coins[symbol]={...v,...meta}}}
  }
  }catch(_){}
+ if(BOARD_DISPLAY_V2112_ENABLED){
+  const display=boardDisplayReaderV2112?.snapshot();coins=display?.crypto??{};gold=display?.gold??null;
+  // Exchange and personal rate behaviour remains unchanged; board FX is not authorized.
+ }
  return {fx,gold,coins,publicCache,personal:readPersonalFx()};
 }
 function locale(){let l=document.documentElement.lang||'en';try{l=localStorage.getItem('mmhvault_language_v3363')||l}catch(_){}l=l.toLowerCase();return l.startsWith('zh')?'zh':l.startsWith('my')||l==='mm'?'my':'en'}
@@ -345,6 +364,18 @@ for(const key of ['currency','gold','crypto']){
  card.append(icon,label,value,status);grid.append(card);
 }
 surface.append(grid);
+const sharedAttribution=document.createElement('p');sharedAttribution.className='mv2-note';sharedAttribution.dataset.mv2112Attribution='';sharedAttribution.hidden=true;surface.append(sharedAttribution);
+function renderSharedAttribution(snap){
+ sharedAttribution.replaceChildren();
+ const sources=[];
+ if(BOARD_DISPLAY_V2112_ENABLED){
+  if((category==='all'||category==='crypto')&&Object.values(snap.coins).some(q=>q?.source==='CoinXview'))sources.push(['Data: CoinXview','https://coinxview.com/']);
+  if((category==='all'||category==='gold')&&snap.gold?.source==='Gold API')sources.push(['Gold API','https://gold-api.com/']);
+ }
+ for(const [label,href] of sources){if(sharedAttribution.childNodes.length)sharedAttribution.append(document.createTextNode(' · '));const link=document.createElement('a');link.textContent=label;link.href=href;link.target='_blank';link.rel='noopener noreferrer';sharedAttribution.append(link)}
+ sharedAttribution.hidden=sources.length===0;
+}
+
 const snapshot=document.createElement('section');snapshot.className='mv274-snapshot mv2-pairs';const snapshotTitle=document.createElement('h2');snapshot.append(snapshotTitle);
 const snapshotRows=document.createElement('div');snapshotRows.className='mv274-snapshot-rows';snapshot.append(snapshotRows);surface.append(snapshot);
 const converter=document.createElement('button');converter.type='button';converter.className='mv2-watch-btn mv274-convert';converter.addEventListener('click',()=>select(active==='convert'&&page.dataset.exchangeSubview!=='saved'?'market':'convert'));const savedRates=document.createElement('button');savedRates.type='button';savedRates.className='mv2-watch-btn mv281-saved';savedRates.addEventListener('click',()=>select(active==='convert'&&page.dataset.exchangeSubview==='saved'?'market':'saved'));const fxHome=document.createElement('button');fxHome.type='button';fxHome.className='mv281-fx-home';fxHome.addEventListener('click',()=>select('market'));const savedLabels={en:'Saved Rates',zh:'已保存汇率',my:'သိမ်းထားသော ငွေလဲနှုန်းများ'};
@@ -612,10 +643,11 @@ function renderDetails(){
  if(!detailRows.children.length){const p=document.createElement('p');p.textContent=c.noResults;detailRows.append(p)}
 }
 function paint(){
+ if(BOARD_DISPLAY_V2112_ENABLED&&page.classList.contains('active')&&!document.hidden&&active==='market'&&['all','crypto','gold'].includes(category))void refreshBoardDisplayV2112().then(changed=>{if(changed&&page.classList.contains('active')&&!document.hidden)paint()});
  if(marketSharedReader.enabled&&page.classList.contains('active')&&!document.hidden&&(category==='all'||category==='crypto'))void marketSharedReader.refresh().then(changed=>{if(changed&&page.classList.contains('active')&&!document.hidden)paint()});
  const converting=active==='convert';page.dataset.exchangeWorkspace=category==='currency'?'yes':'no';const goldWorkspace=category==='gold',goldConverting=goldWorkspace&&converting;page.dataset.goldWorkspace=goldWorkspace?'yes':'no';const cryptoWorkspace=category==='crypto';delete page.dataset.energyWorkspace;page.dataset.cryptoWorkspace=cryptoWorkspace?'yes':'no';cryptoToolbar.hidden=!cryptoWorkspace;if(!cryptoWorkspace&&detailTitle.parentNode===cryptoToolbar){cryptoToolbar.after(back,detailTitle);back.removeAttribute('aria-label');back.removeAttribute('title')}page.dataset.goldConverting=goldConverting?'yes':'no';goldToolbar.hidden=!goldWorkspace;if(goldToolbar.parentNode!==detail&&!goldConverting)detail.prepend(goldToolbar);if(goldWorkspace){if(detailTitle.parentNode!==goldTitleWrap)goldTitleWrap.prepend(detailTitle);if(goldTitleWrap.parentNode!==goldToolbar||goldActions.parentNode!==goldToolbar||back.parentNode!==goldToolbar)goldToolbar.append(goldTitleWrap,goldActions,back,goldReturn)}else if(detailTitle.parentNode===goldTitleWrap){goldToolbar.after(back,detailTitle);back.removeAttribute('aria-label');back.removeAttribute('title')}if(cryptoWorkspace&&detailTitle.parentNode!==cryptoToolbar)cryptoToolbar.prepend(detailTitle,back);if(!converting&&fxToolbar.parentNode!==detail){detail.insertBefore(fxTicker,categoryCards);detail.insertBefore(fxToolbar,detailStatus)}
  const focused=document.activeElement?.dataset?.mv2Focus,priorOwner=uid,detailScroll=detailRows.scrollTop;syncWatch();if(priorOwner!==uid){boardPages.currency=0;boardPages.crypto=0;cryptoSavedOnly=false;fxSavedOnly=false;closeFx();closeGoldPicker();closeBasePicker();fxSearchOpen=false;search.value=''}if(!page.classList.contains('active')){closeGoldPicker();closeFx();closeBasePicker();closeWatch();watchEditing=false}const lang=locale(),c={...COPY[lang],...EXTRA[lang]};for(const n of page.querySelectorAll('[data-mv2-text]'))n.textContent=c[n.dataset.mv2Text];
- const snap=marketSnapshot(),rates=snap.fx;delete page.dataset.mv273;const vc=V274_COPY[lang];nav.setAttribute('aria-label',vc.sections);for(const b of nav.children){const k=b.dataset.mv2Section,on=k===category;b.textContent=vc[k];b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}const savedView=converting&&page.dataset.exchangeSubview==='saved',fxActive=(category==='currency'||goldConverting)&&!selectedInstrument;converter.textContent=converting&&!savedView?'←':'⇄';converter.setAttribute('aria-label',goldConverting?vc.gold:converting&&!savedView?vc.currency:vc.converter);converter.title=converter.getAttribute('aria-label');savedRates.textContent=savedView?'←':'▤';savedRates.setAttribute('aria-label',savedView?vc.currency:savedLabels[lang]);savedRates.title=savedRates.getAttribute('aria-label');converter.hidden=!fxActive||goldConverting;savedRates.hidden=!fxActive||goldConverting;if(fxActive){const ordered=savedView?[savedRates,converter]:[converter,savedRates];for(const b of [...ordered,fxWatch])if(b.parentNode!==fxActions||b!==fxActions.lastElementChild)fxActions.append(b);}else{if(converter.parentNode!==page)nav.after(converter);if(savedRates.parentNode!==page)converter.after(savedRates);}surface.setAttribute('aria-labelledby','mv2-tab-'+(category==='all'?'market':category));renderSnapshot(snap,lang);
+ const snap=marketSnapshot(),rates=snap.fx;renderSharedAttribution(snap);delete page.dataset.mv273;const vc=V274_COPY[lang];nav.setAttribute('aria-label',vc.sections);for(const b of nav.children){const k=b.dataset.mv2Section,on=k===category;b.textContent=vc[k];b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}const savedView=converting&&page.dataset.exchangeSubview==='saved',fxActive=(category==='currency'||goldConverting)&&!selectedInstrument;converter.textContent=converting&&!savedView?'←':'⇄';converter.setAttribute('aria-label',goldConverting?vc.gold:converting&&!savedView?vc.currency:vc.converter);converter.title=converter.getAttribute('aria-label');savedRates.textContent=savedView?'←':'▤';savedRates.setAttribute('aria-label',savedView?vc.currency:savedLabels[lang]);savedRates.title=savedRates.getAttribute('aria-label');converter.hidden=!fxActive||goldConverting;savedRates.hidden=!fxActive||goldConverting;if(fxActive){const ordered=savedView?[savedRates,converter]:[converter,savedRates];for(const b of [...ordered,fxWatch])if(b.parentNode!==fxActions||b!==fxActions.lastElementChild)fxActions.append(b);}else{if(converter.parentNode!==page)nav.after(converter);if(savedRates.parentNode!==page)converter.after(savedRates);}surface.setAttribute('aria-labelledby','mv2-tab-'+(category==='all'?'market':category));renderSnapshot(snap,lang);
  const fmt=new Intl.NumberFormat(lang==='my'?'my':lang==='zh'?'zh-CN':'en',{maximumFractionDigits:6});
  for(const n of surface.querySelectorAll('[data-mv2-rate]')){const code=n.dataset.mv2Rate,q=publicFxQuote(snap.publicCache,code,Number(snap.publicCache?.rates?.[code]));n.textContent=q?watchFmt(q.price,lang):'—';n.title=q?c.reference+' · '+overviewQuoteMeta(q,lang):c.unavailable}
  for(const n of surface.querySelectorAll('[data-mv2-value]')){
@@ -1400,6 +1432,10 @@ window.addEventListener('mmhvault:personal-fx-changed',()=>{if(historyKind==='pe
 window.addEventListener('mmhvault-language-change',paint);window.addEventListener('mmhvault:config-owner-changed',()=>{closeFx();closeBasePicker()});
 window.addEventListener('storage',e=>{if(e.key===null||e.key==='mmhvault-public-asia-fx-v10'||e.key===watchKey(watchOwner())||e.key===fxBaseKey(watchOwner())||e.key==='mmhvault_settings_display_v2_'+watchOwner())paint()});
 new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+if(BOARD_DISPLAY_V2112_ENABLED){
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&page.classList.contains('active'))paint()});
+ setInterval(()=>{if(!document.hidden&&page.classList.contains('active')&&active==='market'&&['all','crypto','gold'].includes(category))paint()},30000);
+}
 select(active);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
