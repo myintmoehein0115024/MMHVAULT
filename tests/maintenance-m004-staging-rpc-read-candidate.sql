@@ -13,7 +13,7 @@ ALTER TABLE m004_staging_candidate.rpc_mock_sessions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON m004_staging_candidate.rpc_mock_sessions FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION m004_staging_candidate.rpc_preview_read(p_kind text,p_operation uuid,p_after uuid,p_limit integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
-DECLARE who uuid; sid uuid; j jsonb; exp bigint; w text; g m004_staging_candidate.gate%ROWTYPE; cfg jsonb; out_value jsonb; result jsonb;
+DECLARE who uuid; sid uuid; j jsonb; exp bigint; w text; g m004_staging_candidate.gate%ROWTYPE; cfg jsonb; out_value jsonb; response_envelope jsonb;
 BEGIN
  -- Only trusted gateway-authenticated claims in a future real deployment.
  -- In this fixture claims and session rows are synthetic.
@@ -34,19 +34,19 @@ BEGIN
  IF g.admissions>=40 THEN RETURN '{"status":"limited"}';END IF;
  UPDATE m004_staging_candidate.gate SET admissions=admissions+1 WHERE singleton AND enabled AND expires_at>clock_timestamp() AND admissions<40;
  IF NOT FOUND THEN RETURN '{"status":"closed"}';END IF;
- result:=jsonb_build_object('status','ok','subject',who,'session',sid);
+ response_envelope:=jsonb_build_object('status','ok','subject',who,'session',sid);
  IF p_kind='snapshot' THEN
   SELECT config INTO cfg FROM m004_staging_candidate.workspaces WHERE user_id=who AND workspace=w AND allowed;
   IF NOT FOUND OR (jsonb_typeof(cfg->'roots')='array' AND cfg->'links'='[]'::jsonb AND cfg->'version'='1'::jsonb) IS NOT TRUE THEN RETURN '{"status":"forbidden"}';END IF;
-  RETURN result||jsonb_build_object('config',jsonb_build_object('version',1,'owner',w,'revision',cfg->>'revision','roots',cfg->'roots','links','[]'::jsonb));
+  RETURN response_envelope||jsonb_build_object('config',jsonb_build_object('version',1,'owner',w,'revision',cfg->>'revision','roots',cfg->'roots','links','[]'::jsonb));
  ELSIF p_kind='receipt' THEN
   SELECT jsonb_build_object('operationId',operation_id,'revision',result_row.result->>'revision','status','committed') INTO out_value FROM m004_staging_candidate.receipts result_row WHERE workspace=w AND operation_id=p_operation;
   IF NOT FOUND THEN RETURN '{"status":"not-found"}';END IF;
-  RETURN result||jsonb_build_object('receipt',out_value);
+  RETURN response_envelope||jsonb_build_object('receipt',out_value);
  ELSE
   SELECT coalesce(jsonb_agg(jsonb_build_object('operationId',q.operation_id,'revision',q.result->>'revision','status','committed') ORDER BY q.operation_id),'[]'::jsonb) INTO out_value
-  FROM (SELECT operation_id,result FROM m004_staging_candidate.receipts WHERE workspace=w AND (p_after IS NULL OR operation_id>p_after) ORDER BY operation_id LIMIT p_limit) q;
-  RETURN result||jsonb_build_object('receipts',out_value);
+  FROM (SELECT r.operation_id,r.result FROM m004_staging_candidate.receipts r WHERE r.workspace=w AND (p_after IS NULL OR r.operation_id>p_after) ORDER BY r.operation_id LIMIT p_limit) q;
+  RETURN response_envelope||jsonb_build_object('receipts',out_value);
  END IF;
 END $fn$;
 REVOKE ALL ON FUNCTION m004_staging_candidate.rpc_preview_read(text,uuid,uuid,integer) FROM PUBLIC,anon,authenticated,service_role;
