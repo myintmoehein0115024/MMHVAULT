@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {createM004RpcPreviewController} from '../js/mmhvault-nested-rpc-preview-controller-m004.mjs';
+async function test(make,assert){
+ const p="abcdefghijklmnopqrst",u="00000000-0000-4000-8000-000000000101",v="00000000-0000-4000-8000-000000000102",sid="00000000-0000-4000-8000-000000000201",op="00000000-0000-4000-8000-000000000301";
+ let s={project:p,userId:u,sessionId:sid,aal:"aal2",isolatedPreview:true},n=0,calls=0,reads=0,snapRev="0",bad=false,reply={status:"unknown"},receipt={status:"not-found"},wait=null;
+ const ok=(x,m)=>{assert(x,m);n++};
+ const read={enabled:true,reset(){},snapshot:async()=>{reads++;return wait?await wait:{status:"ok",config:{version:1,owner:"synthetic-"+s.userId,revision:snapRev,roots:[],links:bad?[{}]:[]}}},receipt:async()=>receipt};
+ const write={enabled:true,reset(){},save:async()=>{calls++;return reply}};
+ const validateConfig=(c,owner)=>{if(!Number.isSafeInteger(c.revision)||c.owner!==owner||!Array.isArray(c.roots))throw Error("model");return c};
+ const ctl=make({enabled:true,read,write,scope:()=>s,validateConfig});
+ const cmd={operationId:op,ids:{type:"e",transaction:"s",category:"d"},action:{kind:"add",id:"a",parent:null,name:"早餐"}};
+ ok((await make().refresh()).status==="closed","closed");
+ ok((await ctl.save(cmd)).status==="refresh-required"&&calls===0,"require current snapshot");
+ ok((await ctl.refresh()).revision===0&&ctl.view().config.revision===0,"numeric model revision");
+ const c=ctl.view();c.config.revision=9;ok(ctl.view().config.revision===0,"immutable view");
+ ok((await ctl.save(cmd)).status==="receipt-required"&&calls===1,"uncertain write pending");
+ ok((await ctl.save(cmd)).status==="receipt-required"&&calls===1,"no repeat write");
+ ok((await ctl.recover()).status==="receipt-unconfirmed","missing receipt not treated as failed write");
+ receipt={status:"ok",receipt:{operationId:op,revision:"2",status:"committed"}};ok((await ctl.recover()).status==="receipt-unconfirmed","wrong receipt revision denied");
+ receipt={status:"ok",receipt:{operationId:op,revision:"1",status:"committed"}};ok((await ctl.recover()).revision===1,"confirmed recovery");
+ ok((await ctl.refresh()).status==="stale-snapshot","stale after commit");
+ snapRev="1";ok((await ctl.refresh()).revision===1,"latest snapshot");
+ reply={status:"revision-conflict",revision:"2"};ok((await ctl.save(cmd)).status==="revision-conflict"&&ctl.view().config===null,"conflict invalidates config");
+ snapRev="2";ok((await ctl.refresh()).revision===2,"refresh conflict");
+ bad=true;ok((await ctl.refresh()).status==="unverified","reject ledger links");bad=false;
+ s={...s,userId:v};ok(ctl.view().config===null&&ctl.view().pending===null,"account switch clears local data");
+ ok((await ctl.refresh()).revision===2,"other member");
+ let resolve;wait=new Promise(r=>resolve=r);const task=ctl.refresh();ok((await ctl.refresh()).status==="busy","serialize refresh");s={...s,userId:u};resolve({status:"ok",config:{owner:"synthetic-"+v,revision:"2",roots:[],links:[]}});ok((await task).status==="session-changed"&&ctl.view().config===null,"stale callback blocked");
+ wait=null;s={...s,aal:"aal1"};ok((await ctl.refresh()).status==="forbidden"&&ctl.view()===null,"MFA scope removed");
+ return n;
+}
+console.log('PASS: '+await test(createM004RpcPreviewController,(v,m)=>assert.ok(v,m))+' preview controller fixture assertions');
