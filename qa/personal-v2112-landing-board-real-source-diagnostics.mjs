@@ -2,7 +2,7 @@
 import {COINS,MAX_AGE,normalizeCrypto,normalizeGold} from '../landing-assets/public-market-board-v2112.mjs';
 const URLS=Object.freeze({crypto:'https://coinxview.com/api/v1/coins?symbols=BTC,ETH,BNB,SOL,XRP,DOGE',gold:'https://api.gold-api.com/price/XAU'});
 const MAX_BYTES=131072;
-const allowed=new Set(['not-attempted','transport','timeout','http-429','http-4xx','http-5xx','http-other','content-type','body-missing','body-too-large','body-read','utf8','json','clock','timestamp-format','timestamp-future','timestamp-stale','schema','symbol-count','price-invalid','asset-flags','valid','cache-validation']);
+const allowed=new Set(['not-attempted','transport','timeout','http-429','http-4xx','http-5xx','http-other','redirect-blocked','content-type','body-missing','body-too-large','body-read','utf8','json','clock','timestamp-format','timestamp-future','timestamp-stale','schema','symbol-count','price-invalid','asset-flags','valid','cache-validation']);
 export const safeSourceStage=v=>allowed.has(v)?v:'not-attempted';
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0&&v<1e12;
 function timestampStage(at,now,age){
@@ -31,7 +31,10 @@ export async function diagnoseSource(kind,fetcher,clock=Date.now){
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
  let phase='transport';
  try{
-  const r=await fetcher(URLS[kind],{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',headers:{accept:'application/json'},signal:ctl.signal});
+  const r=await fetcher(URLS[kind],{method:'GET',credentials:'omit',redirect:'manual',cache:'no-store',headers:{accept:'application/json'},signal:ctl.signal});
+  // Older Workers compatibility dates reject redirect:error before network I/O.
+  // Manual mode never follows Location; reject every redirect without a second GET.
+  if([301,302,303,307,308].includes(r.status))return fail('redirect-blocked');
   if(!r.ok)return fail(r.status===429?'http-429':r.status>=400&&r.status<500?'http-4xx':r.status>=500&&r.status<600?'http-5xx':'http-other');
   if(!/^application\/json\b/i.test(r.headers.get('content-type')||''))return fail('content-type');
   if(!r.body?.getReader)return fail('body-missing');
