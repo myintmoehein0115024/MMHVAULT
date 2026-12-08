@@ -14,7 +14,7 @@ function runTests(project){
  ['over limit',()=>bad(resp([row,cancel]),1)],
  ['invalid limit',()=>[0,21,1.5,'2'].every(l=>bad(resp([]),l))],
  ['duplicate',()=>bad(resp([row,row]))],
- ['tie ordering',()=>bad(resp([cancel,row]))],
+ ['same-millisecond order preserved',()=>project(resp([cancel,row]),20).records[0].publicationId===cancel.publicationId],
  ['time ordering',()=>bad(resp([{...row,eventAt:'2026-12-07T00:00:00.000Z'},cancel]))],
  ['nonterminal',()=>bad(resp([{...row,status:'pending'}]))],
  ['published step',()=>bad(resp([{...row,confirmedStep:1}]))],
