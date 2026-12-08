@@ -5,7 +5,7 @@ import {createBoardService,readOnlyBoardResponse} from '../landing-assets/public
 import {diagnoseSource} from './personal-v2112-landing-board-real-source-diagnostics.mjs';
 import {COINS,validateBoard} from '../landing-assets/public-market-board-v2112.mjs';
 import {projectSharedMarket} from '../js/mmhvault-shared-market-display-v2112.mjs';
-export const TRIAL_ID='20261207-b';
+export const TRIAL_ID='20261208-c';
 const TAG='real-board-qa-'+TRIAL_ID,PATH='/__mmh-landing-real-board-qa',INTERNAL='https://internal.market.invalid';
 export const OBJECT='mmh-landing-real-board-qa-'+TRIAL_ID;
 const CLAIM='landing-board-v2112-real-qa-claimed';
