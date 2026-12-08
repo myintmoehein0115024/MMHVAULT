@@ -133,6 +133,9 @@ try{
     check(await calc.isVisible(),'gold calculator visible');
     check(await calc.locator('[data-gold-calc=time]').getAttribute('datetime')===new Date(at).toISOString(),'calculator same quote timestamp');
     check(await calc.locator('[data-gold-calc=time] a[href="https://gold-api.com/"]').count()===1,'calculator source link');
+    await calc.locator('[data-gold-picker=unit]').click();
+    await calc.locator('[data-gold-option=gram]').click();
+    check(await calc.locator('select[data-gold-calc=unit]').inputValue()==='gram','explicit gram selection');
     await calc.locator('input[data-gold-calc=weight]').fill('2');
     const estimate=await calc.locator('[data-gold-calc=result]').textContent();
     const expected=await page.evaluate(({lang,price})=>new Intl.NumberFormat(lang==='zh'?'zh-CN':lang,{maximumSignificantDigits:10}).format(2/31.1034768*price)+' USD',{lang,price:board.gold.price});
