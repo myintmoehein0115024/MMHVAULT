@@ -4,6 +4,7 @@ import {createRealTrialClass,TRIAL_ID,OBJECT} from './personal-v2112-landing-boa
 import {createCronHandler,cronFor} from './personal-v2112-landing-board-real-cron-worker.mjs';
 import {COINS} from '../landing-assets/public-market-board-v2112.mjs';
 import {diagnoseSource,safeSourceStage} from './personal-v2112-landing-board-real-source-diagnostics.mjs';
+import {loadBoardSource,PERIOD} from '../landing-assets/public-market-board-service-v2112.mjs';
 import {KEY} from './personal-v2112-landing-board-real-store.mjs';
 const at=Math.floor(Date.now()/60000)*60000,token='a'.repeat(64),digest=createHash('sha256').update(token).digest('hex');
 const env={MARKET_QA_TRIAL_ID:TRIAL_ID,MARKET_QA_ENABLED:'1',MARKET_QA_CRON_ENABLED:'1',MARKET_QA_REAL_ENABLED:'1',MARKET_QA_FREE_VERIFIED:'1',MARKET_QA_START_MS:String(at),MARKET_QA_UNTIL_MS:String(at+300000),MARKET_QA_INTERNAL_TOKEN:token,MARKET_QA_TOKEN_SHA256:digest,MARKET_PUBLIC_ENABLED:'0',MARKET_REFRESH_ENABLED:'0',MARKET_CRON_TEST_ENABLED:'0',MARKET_TRIGGER_PROBE_ENABLED:'0'};
@@ -89,6 +90,14 @@ for(const [kind,fetcher,stage] of [
  let requests=0;
  const result=await diagnoseSource(kind,async(url,options)=>{requests++;assert.equal(options.redirect,'manual');assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');return fetcher()},()=>fixed);
  check(result.stage===stage&&requests===1&&(stage==='valid'?!!result.quote:result.quote===null),'source stage '+stage);
+ let serviceRequests=0,observed;
+ const productionQuote=await loadBoardSource(kind,async(url,options)=>{serviceRequests++;observed={url,...options};return fetcher()},()=>fixed);
+ check(serviceRequests===1&&observed.method==='GET'&&observed.redirect==='manual'&&observed.credentials==='omit'&&observed.cache==='no-store'&&observed.headers.accept==='application/json'&&Object.keys(observed.headers).length===1&&observed.signal instanceof AbortSignal&&observed.url===(kind==='gold'?'https://api.gold-api.com/price/XAU':'https://coinxview.com/api/v1/coins?symbols=BTC,ETH,BNB,SOL,XRP,DOGE'),'shared service bounded transport '+stage);
+ assert.deepEqual(productionQuote,result.quote);passed++;
+
 }
+let forbiddenCalls=0;
+await assert.rejects(loadBoardSource('fx',()=>{forbiddenCalls++}),/Source disabled/);check(forbiddenCalls===0,'unapproved FX never dispatched');
+check(PERIOD.crypto===300000&&PERIOD.gold===600000,'existing refresh cadence retained');
 check(safeSourceStage('private raw error')==='not-attempted','unknown diagnostic not emitted');
 console.log(JSON.stringify({passed,remoteCalls:0,activeSchedule:false,scope:'Node real-data trial code with injected fixture transport and mock SQLite'}));
