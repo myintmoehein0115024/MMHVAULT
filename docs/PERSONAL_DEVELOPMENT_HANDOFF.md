@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-09 / dashboard bundle fixture clock correction
+
+- Initial exact run 48174221671 failed one-shot assertion after protected-path and syntax checks passed; browser regressions not reached. Fixture statically imported default handler before replacing Date.now; handler captured original clock on import, so synthetic time not used. Corrected fixture only at 4fa60cb4fbdc6d20ba32f4dc58b73aae52975b61: import after installing mutable fake clock, advance same captured function for expiry, add sanitized stage/dispatch diagnostics. Bundled runtime remains 0246fe21. Exact corrected run [{"id":48174374769,"status":"in_progress","conclusion":null}], logs []. Do not infer any unobserved pass. No Cloudflare operation, real requests, fees or deployment; original safe version remains last screenshot evidence. Continue verifying exact CI and manual recovery feasibility before requesting user approval.
+
 ## Latest checkpoint — 2026-12-09 / dashboard single-file synthetic candidate
 
 - Main observed 6f582ff5aaf605fc0f6dd9b0482a01445cebbad3; compare old pinned baseline fa73dec1629e3b3a392501319cfa39500073b34b to main shows only admin.html changed. Current independent integration branch 26 ahead/1 behind before this note; do not merge or overwrite Admin. Prior 696-check result remains exact prior candidate evidence; current branch CI still pins previous reviewed main baseline, not latest-main complete release compatibility.
