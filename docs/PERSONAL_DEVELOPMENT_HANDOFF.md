@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-09 / scoped integration browser correction
+
+- Initial candidate 799da6203f6c7a041de7411a7623e1f2a06d939d run 48130012295 failed: protected-path gate and syntax checks passed, Landing test timed out 30s at initial enabled fixture wait (line 38), App test not reached. Both gates remain false in code. Suspected same-URL/hash navigation did not reload the document to re-serve enabled test fixture; changed only browser fixture to explicit page.reload and scroll after enabled switch at 94d11566c3294afc99f118b5b76671d326f6792c. New CI [{"id":48130283714,"status":"in_progress","conclusion":null}]; log evidence []. Do not claim pass until actual success. Old branch pointer recorded at 54abba1092a62d9c5f1e248c56aea4dda8235cec. No provider calls, Cloudflare deployment, production/Business changes or formal release. Continue on this branch, inspect exact CI outcome, preserve all source validation and gate checks. No user action needed.
+
 ## Latest checkpoint — 2026-12-09 / fresh latest-main scoped integration candidate
 
 - New active development branch personal/v2.0.112-landing-integration-candidate from exact main fa73dec1629e3b3a392501319cfa39500073b34b. Old research/QA branch personal/v2.0.112-landing-live-board at 85ae312432f5efe1356fcbc8838d81b7cbf560eb and conflicted PR #226 retained without merge/reset. Full historical results and real-provider PASS/restoration recorded there (a874bd5, 173 offline at a79bb62, 182 isolated App browser checks at 9d260bb). Latest official Landing UI-only publication remains earlier approved release, no new formal release. No repeat of hosted real-provider test.
