@@ -3,6 +3,14 @@
 -- Uses synthetic sessions via rpc_preview_read; never use this helper live.
 -- No grants included. Existing configuration must be a validated synthetic fixture.
 BEGIN;
+CREATE FUNCTION m004_staging_candidate.js_text_valid(s text, max_units integer)
+RETURNS boolean LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path=pg_catalog AS $text$
+ SELECT length(s)>0 AND
+ (length(s)+(SELECT count(*) FROM regexp_split_to_table(s,'') c WHERE octet_length(c)=4))<=max_units
+ AND btrim(s,chr(9)||chr(10)||chr(11)||chr(12)||chr(13)||chr(32)||chr(160)||chr(5760)||chr(8192)||chr(8193)||chr(8194)||chr(8195)||chr(8196)||chr(8197)||chr(8198)||chr(8199)||chr(8200)||chr(8201)||chr(8202)||chr(8232)||chr(8233)||chr(8239)||chr(8287)||chr(12288)||chr(65279))=s
+ AND s COLLATE "C" !~ '[[:cntrl:]]'
+$text$;
+REVOKE ALL ON FUNCTION m004_staging_candidate.js_text_valid(text,integer) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION m004_staging_candidate.apply_category_action(cfg jsonb, graph jsonb, ids jsonb, act jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $fn$
 DECLARE w text:=cfg->>'owner'; kind text:=act->>'kind'; nid text:=act->>'id'; par text:=act->>'parent'; nm text; idx int; ni int; nodes jsonb; node jsonb; parent_node jsonb; cur text; depth int; pos bigint; sibling_ids text[]; requested text[]; k text; required text[]; cnt int; roots jsonb:=cfg->'roots';
@@ -10,7 +18,7 @@ BEGIN
  IF jsonb_typeof(ids) IS DISTINCT FROM 'object' OR jsonb_typeof(act) IS DISTINCT FROM 'object' OR jsonb_typeof(roots) IS DISTINCT FROM 'array' OR cfg->'links' IS DISTINCT FROM '[]'::jsonb OR cfg->'version' IS DISTINCT FROM '1'::jsonb OR graph->>'ownerId' IS DISTINCT FROM w OR graph->'version' IS DISTINCT FROM '1'::jsonb THEN RETURN NULL;END IF;
  IF (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(ids) key) IS DISTINCT FROM ARRAY['category','transaction','type'] THEN RETURN NULL;END IF;
  FOREACH k IN ARRAY ARRAY['type','transaction','category'] LOOP
- IF jsonb_typeof(ids->k) IS DISTINCT FROM 'string' OR length(ids->>k) NOT BETWEEN 1 AND 180 OR btrim(ids->>k)<>ids->>k OR ids->>k ~ '[[:cntrl:]]' THEN RETURN NULL;END IF;
+ IF jsonb_typeof(ids->k) IS DISTINCT FROM 'string' OR m004_staging_candidate.js_text_valid(ids->>k,180) IS NOT TRUE THEN RETURN NULL;END IF;
  END LOOP;
  -- Graph is server-owned; verify active parent chain and canonical ledger mapping.
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(graph->'types') a
@@ -26,7 +34,7 @@ BEGIN
  IF kind IN ('add','rename') THEN
   IF jsonb_typeof(act->'name') IS DISTINCT FROM 'string' THEN RETURN NULL;END IF;
   nm:=normalize(act->>'name',NFC);
-  IF length(nm) NOT BETWEEN 1 AND 100 OR btrim(nm)<>nm OR nm ~ '[[:cntrl:]]' THEN RETURN NULL;END IF;
+  IF m004_staging_candidate.js_text_valid(act->>'name',100) IS NOT TRUE OR m004_staging_candidate.js_text_valid(nm,100) IS NOT TRUE THEN RETURN NULL;END IF;
  END IF;
  SELECT ordinality::int-1 INTO idx FROM jsonb_array_elements(roots) WITH ORDINALITY AS r(value,ordinality) WHERE r.value->'ids'=ids;
  IF NOT FOUND THEN
