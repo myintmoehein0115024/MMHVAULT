@@ -1,0 +1,96 @@
+-- REVIEW ONLY. Run inside an outer rollback subtransaction after separately approved
+-- fixture DDL. No real auth or budget rows, no actual production migration.
+DO $qa$
+DECLARE a uuid:='00000000-0000-4000-8000-000000000101'; b uuid:='00000000-0000-4000-8000-000000000102';
+ sa uuid:='00000000-0000-4000-8000-000000000201'; sb uuid:='00000000-0000-4000-8000-000000000202';
+ t1 uuid:='00000000-0000-4000-8000-000000000401'; t2 uuid:='00000000-0000-4000-8000-000000000402';
+ mo date:='2026-12-01'; ca jsonb; cb jsonb; cmd jsonb; first_cmd jsonb; j jsonb; catalog_fixture jsonb;
+ caps_fixture jsonb:='{"dining":1500000,"personal":300000}';
+ expires timestamptz:=clock_timestamp()+interval '5 min'; n int; checks int:=0; denied boolean;
+BEGIN
+ IF current_user<>'postgres' OR to_regclass('m004_staging_candidate.child_budget_workspace') IS NULL THEN RAISE EXCEPTION 'fixture missing';END IF;
+ catalog_fixture:='{"breakfast":{"root":"dining","parent":null,"archived":false},"coffee":{"root":"dining","parent":"breakfast","archived":false},"dinner":{"root":"dining","parent":null,"archived":false},"snacks":{"root":"dining","parent":null,"archived":false},"clothes":{"root":"personal","parent":null,"archived":false},"old":{"root":"personal","parent":null,"archived":true}}';
+ INSERT INTO m004_staging_candidate.child_budget_workspace(user_id,month,session_id,allowed,expires_at,currency,parent_token,category_revision,catalog,caps,bound_token,bound_category_revision,bound_currency,bound_catalog)
+ SELECT u,mo,s,true,expires,'THB',t1,5,catalog_fixture,caps_fixture,t1,5,'THB',catalog_fixture FROM (VALUES(a,sa),(b,sb)) x(u,s);
+ ca:=jsonb_build_object('sub',a,'session_id',sa,'exp',extract(epoch from expires)::bigint,'role','authenticated','aud','authenticated','iss','https://fixture.invalid/auth/v1','aal','aal2','is_anonymous',false);
+ cb:=ca||jsonb_build_object('sub',b,'session_id',sb);
+ first_cmd:=jsonb_build_object('operationId','00000000-0000-4000-8000-000000000301','expectedRevision','0','parentToken',t1,'categoryRevision','5','kind','edit','nodeKey','breakfast','amountMinor',500000);
+ PERFORM set_config('request.jwt.claim.sub','',true);PERFORM set_config('request.jwt.claims',ca::text,true);
+ EXECUTE 'SET LOCAL ROLE anon';
+ denied:=false;BEGIN PERFORM user_id FROM m004_staging_candidate.child_budget_workspace;EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'anon access';END IF;checks:=checks+1;
+ EXECUTE 'RESET ROLE';EXECUTE 'SET LOCAL ROLE authenticated';
+ SELECT count(user_id) INTO n FROM m004_staging_candidate.child_budget_workspace;IF n<>1 THEN RAISE EXCEPTION 'owner read';END IF;checks:=checks+1;
+ denied:=false;BEGIN UPDATE m004_staging_candidate.child_budget_workspace SET allocations='{}'::jsonb WHERE user_id=a;EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'direct allocation';END IF;checks:=checks+1;
+ denied:=false;BEGIN UPDATE m004_staging_candidate.child_budget_workspace SET parent_token=t2 WHERE user_id=a;EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'direct parent';END IF;checks:=checks+1;
+ denied:=false;BEGIN UPDATE m004_staging_candidate.child_budget_workspace SET receipts='{}'::jsonb WHERE user_id=a;EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'direct receipts';END IF;checks:=checks+1;
+ denied:=false;BEGIN DELETE FROM m004_staging_candidate.child_budget_workspace WHERE user_id=a;EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'direct delete';END IF;checks:=checks+1;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=first_cmd WHERE user_id=b;GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>0 THEN RAISE EXCEPTION 'foreign write';END IF;checks:=checks+1;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=first_cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j#>>'{receipt,revision}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'first edit %',j;END IF;checks:=checks+1;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=first_cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j#>>'{receipt,revision}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'replay';END IF;checks:=checks+1;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=jsonb_set(first_cmd,'{amountMinor}','1') WHERE user_id=a RETURNING last_response INTO j;
+ IF j->>'status' IS DISTINCT FROM 'operation-conflict' THEN RAISE EXCEPTION 'op conflict';END IF;checks:=checks+1;
+ cmd:=first_cmd||'{"operationId":"00000000-0000-4000-8000-000000000302","nodeKey":"coffee","amountMinor":150000}'::jsonb;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j->>'status' IS DISTINCT FROM 'revision-conflict' THEN RAISE EXCEPTION 'revision conflict';END IF;checks:=checks+1;
+ cmd:=cmd||'{"expectedRevision":"1"}'::jsonb;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j#>>'{receipt,revision}' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'nested edit';END IF;checks:=checks+1;
+ cmd:=cmd||'{"operationId":"00000000-0000-4000-8000-000000000303","expectedRevision":"2","nodeKey":"dinner","amountMinor":800000}'::jsonb;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j#>>'{receipt,revision}' IS DISTINCT FROM '3' THEN RAISE EXCEPTION 'parent inclusive cap';END IF;checks:=checks+1;
+ cmd:=cmd||'{"operationId":"00000000-0000-4000-8000-000000000304","expectedRevision":"3","nodeKey":"snacks","amountMinor":200001}'::jsonb;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j->>'status' IS DISTINCT FROM 'review-required' THEN RAISE EXCEPTION 'root cap';END IF;checks:=checks+1;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd||'{"nodeKey":"coffee","amountMinor":500001}'::jsonb WHERE user_id=a RETURNING last_response INTO j;
+ IF j->>'status' IS DISTINCT FROM 'review-required' THEN RAISE EXCEPTION 'ancestor cap';END IF;checks:=checks+1;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd||'{"nodeKey":"old","amountMinor":1}'::jsonb WHERE user_id=a RETURNING last_response INTO j;
+ IF j->>'status' IS DISTINCT FROM 'invalid' THEN RAISE EXCEPTION 'archived';END IF;checks:=checks+1;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd||'{"nodeKey":"clothes","amountMinor":250000}'::jsonb WHERE user_id=a RETURNING last_response INTO j;
+ IF j#>>'{receipt,revision}' IS DISTINCT FROM '4' THEN RAISE EXCEPTION 'Personal';END IF;checks:=checks+1;
+ EXECUTE 'RESET ROLE';
+ -- Synthetic administrative update mimics a newer parent budget token; never
+ -- touches actual budgets or invokes the real legacy application.
+ UPDATE m004_staging_candidate.child_budget_workspace SET parent_token=t2,category_revision=6,caps='{"dining":1200000,"personal":300000}' WHERE user_id=a;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ cmd:=cmd||'{"operationId":"00000000-0000-4000-8000-000000000305","expectedRevision":"4","nodeKey":"snacks","amountMinor":1}'::jsonb;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j->>'status' IS DISTINCT FROM 'context-conflict' THEN RAISE EXCEPTION 'old token';END IF;checks:=checks+1;
+ cmd:=cmd||jsonb_build_object('parentToken',t2,'categoryRevision','6');
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j->>'status' IS DISTINCT FROM 'rebase-required' THEN RAISE EXCEPTION 'explicit rebase';END IF;checks:=checks+1;
+ cmd:=(cmd-'nodeKey'-'amountMinor')||'{"kind":"rebase"}'::jsonb;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j->>'status' IS DISTINCT FROM 'review-required' THEN RAISE EXCEPTION 'reduced cap';END IF;checks:=checks+1;
+ EXECUTE 'RESET ROLE';
+ UPDATE m004_staging_candidate.child_budget_workspace SET caps=caps_fixture,catalog=jsonb_set(catalog_fixture,'{coffee,parent}','"dinner"') WHERE user_id=a;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j->>'status' IS DISTINCT FROM 'review-required' THEN RAISE EXCEPTION 'changed ancestry';END IF;checks:=checks+1;
+ EXECUTE 'RESET ROLE';
+ UPDATE m004_staging_candidate.child_budget_workspace SET catalog=catalog_fixture WHERE user_id=a;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ BEGIN
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j#>>'{receipt,revision}' IS DISTINCT FROM '5' THEN RAISE EXCEPTION 'rebase before rollback';END IF;
+ RAISE EXCEPTION USING ERRCODE='M0042';EXCEPTION WHEN SQLSTATE 'M0042' THEN NULL;END;
+ IF NOT EXISTS(SELECT 1 FROM m004_staging_candidate.child_budget_workspace WHERE user_id=a AND revision=4 AND bound_token=t1 AND (SELECT count(*) FROM jsonb_object_keys(allocations))=4) THEN RAISE EXCEPTION 'atomic rollback';END IF;checks:=checks+1;
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=cmd WHERE user_id=a RETURNING last_response INTO j;
+ IF j#>>'{receipt,revision}' IS DISTINCT FROM '5' THEN RAISE EXCEPTION 'valid rebase';END IF;checks:=checks+1;
+ IF NOT EXISTS(SELECT 1 FROM m004_staging_candidate.child_budget_workspace WHERE user_id=a AND bound_token=t2 AND bound_category_revision=6 AND allocations='{"breakfast":500000,"coffee":150000,"dinner":800000,"clothes":250000}'::jsonb) THEN RAISE EXCEPTION 'rebase preserves amounts';END IF;checks:=checks+1;
+ PERFORM set_config('request.jwt.claims',cb::text,true);
+ UPDATE m004_staging_candidate.child_budget_workspace SET command=first_cmd WHERE user_id=b RETURNING last_response INTO j;
+ IF j#>>'{receipt,revision}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'independent member receipt';END IF;checks:=checks+1;
+ PERFORM set_config('request.jwt.claims',(ca||'{"aal":"aal1"}'::jsonb)::text,true);
+ SELECT count(user_id) INTO n FROM m004_staging_candidate.child_budget_workspace;IF n<>0 THEN RAISE EXCEPTION 'aal1';END IF;checks:=checks+1;
+ EXECUTE 'RESET ROLE';
+ IF EXISTS(SELECT 1 FROM m004_staging_candidate.child_budget_workspace WHERE command IS NOT NULL) THEN RAISE EXCEPTION 'command persisted';END IF;checks:=checks+1;
+ PERFORM set_config('m004.child_qa_result',jsonb_build_object('passed',checks,'synthetic_only',true,'real_parent_sync_proven',false)::text,true);
+END $qa$;
