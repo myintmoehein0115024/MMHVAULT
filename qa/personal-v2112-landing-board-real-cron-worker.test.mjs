@@ -18,7 +18,7 @@ function fixture(mode='ok',bindings=env){
  kv.put=(key,value)=>kv.set(key,value);
  const storage={kv,transactionSync(fn){const old=new Map(kv);try{return fn()}catch(e){kv.clear();for(const [k,v] of old)kv.set(k,v);throw e}},async sync(){if(mode==='flush-failure')throw Error('fixture failed')}};
  const Fake=createRealTrialClass({fetcher:async(url,options)=>{
-  calls.push(url);check(options.method==='GET'&&options.credentials==='omit'&&options.redirect==='error','bounded read-only transport');
+  calls.push(url);check(options.method==='GET'&&options.credentials==='omit'&&options.redirect==='manual','bounded read-only transport');
   if(url==='https://coinxview.com/api/v1/coins?symbols=BTC,ETH,BNB,SOL,XRP,DOGE'){
    if(mode==='source-failure')return new Response('private-provider-error',{status:429});
    return Response.json({updated:Date.now(),data:COINS.map((symbol,i)=>({symbol,price_usd:12345+i,wrapped:false,stablecoin:false,change_24h:i===0?2:null}))});
@@ -66,7 +66,8 @@ for(const [kind,fetcher,stage] of [
  ['gold',()=>{throw Error('sensitive raw error')},'transport'],
  ['gold',()=>new Response('',{status:403}),'http-4xx'],
  ['gold',()=>new Response('',{status:503}),'http-5xx'],
- ['gold',()=>new Response(null,{status:302}),'http-other'],
+ ...([301,302,303,307,308].map(status=>['gold',()=>new Response(null,{status,headers:{location:'https://redirect.invalid/private'}}),'redirect-blocked'])),
+ ['gold',()=>new Response(null,{status:304}),'http-other'],
  ['gold',()=>new Response('private raw HTML'),'content-type'],
  ['gold',()=>new Response(null,{headers:{'content-type':'application/json'}}),'body-missing'],
  ['gold',()=>new Response('x'.repeat(131073),{headers:{'content-type':'application/json'}}),'body-too-large'],
@@ -86,7 +87,7 @@ for(const [kind,fetcher,stage] of [
  ['gold',json(gold),'valid']
 ]){
  let requests=0;
- const result=await diagnoseSource(kind,async(url,options)=>{requests++;assert.equal(options.redirect,'error');return fetcher()},()=>fixed);
+ const result=await diagnoseSource(kind,async(url,options)=>{requests++;assert.equal(options.redirect,'manual');assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');return fetcher()},()=>fixed);
  check(result.stage===stage&&requests===1&&(stage==='valid'?!!result.quote:result.quote===null),'source stage '+stage);
 }
 check(safeSourceStage('private raw error')==='not-attempted','unknown diagnostic not emitted');
