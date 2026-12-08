@@ -41,6 +41,7 @@ try{
    if(mainApp&&req.resourceType()==='image')return route.abort();
    unexpected.push(u.origin+u.pathname);return route.abort();
   });
+  await context.addInitScript(()=>localStorage.setItem('mmhvault-market-watchlist-v204:fixture-user',JSON.stringify({version:1,owner:'fixture-user',rows:['crypto:BTC','gold:XAU']})));
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin);await page.locator('#exchange[data-market-v2-mounted]').waitFor();
   check(hits===0,'disabled gate no requests');
@@ -55,6 +56,12 @@ try{
     check((await page.locator('[data-mv2-value=crypto]').textContent()).includes('BTC/USD'),'USD explicit');
     check((await page.locator('[data-mv2-value=gold]').textContent()).includes('XAU/USD'),'gold explicit');
     const attribution=page.locator('[data-mv2112-attribution]');check(await attribution.isVisible(),'overview attribution visible');check(await attribution.getByRole('link',{name:'Data: CoinXview',exact:true}).getAttribute('href')==='https://coinxview.com/'&&await attribution.getByRole('link',{name:'Gold API',exact:true}).getAttribute('href')==='https://gold-api.com/','overview source links');
+    const btcWatch=page.locator('[data-watch-id="crypto:BTC"]'),goldWatch=page.locator('[data-watch-id="gold:XAU"]');
+    check((await btcWatch.innerText()).includes('CoinXview')&&(await btcWatch.locator('.mv2-watch-price').textContent()).includes('USD'),'watch BTC source and USD');
+    check((await goldWatch.innerText()).includes('Gold API'),'watch gold source');
+    await btcWatch.locator('.mv2-watch-open').click();
+    check(await page.locator('.mv2-quote-hero .mv2-quote-price').innerText().then(x=>x.includes('USD')&&x.includes('100')),'watch detail same BTC quote');
+    check(await page.locator('.mv2-detail-row a[href="https://coinxview.com/"]').count()===1,'watch detail source link');
     await page.locator('[data-mv2-section=crypto]').click();
     check((await page.locator('[data-crypto-code=BTC]').innerText()).includes('USD'),'BTC row USD');
     check(await attribution.isVisible()&&await attribution.getByRole('link',{name:'Data: CoinXview',exact:true}).count()===1&&await attribution.getByRole('link',{name:'Gold API',exact:true}).count()===0,'crypto attribution scoped');
@@ -67,6 +74,12 @@ try{
     const bnb=await page.locator('[data-crypto-code=BNB]').evaluate(row=>({cells:Array.from(row.cells,c=>c.textContent.trim()),changeMarkers:row.querySelectorAll('.mv289-change').length}));
     check(bnb.changeMarkers===0&&bnb.cells.length===4&&bnb.cells[2]==='—',JSON.stringify({check:'missing change stays empty',lang,theme,width,bnb}));
     check(await page.locator('.mv289-crypto-updated').getAttribute('datetime')===new Date(at).toISOString(),'source timestamp preserved');
+    await page.locator('[data-crypto-trend=BTC]').click();
+    const history=page.locator('dialog.mv275-history-dialog');
+    check(await history.isVisible(),'quote history dialog visible');
+    check(await history.locator('a[href="https://coinxview.com/"]').count()===1,'history source linked');
+    check((await history.locator('.mv295-crypto-quote strong').textContent()).includes('100 USD'),'history same USD quote');
+    await history.locator('header button').click();
     await page.locator('[data-mv2-section=gold]').click();
     const goldCard=page.locator('[data-gold-quote=international]');
     const label=await goldCard.locator('.mv2-value').textContent();
@@ -75,6 +88,16 @@ try{
     check(label===value+' '+unit,JSON.stringify({check:'gold value and localized unit',lang,theme,width,label,expected:value+' '+unit}));
     check(await goldCard.getAttribute('data-gold-availability')==='available','gold available');
     check(await attribution.isVisible()&&await attribution.getByRole('link',{name:'Gold API',exact:true}).count()===1&&await attribution.getByRole('link',{name:'Data: CoinXview',exact:true}).count()===0,'gold attribution scoped');
+    await page.locator('.mv284-gold-convert').click();
+    const calc=page.locator('.mv286-gold-calc');
+    check(await calc.isVisible(),'gold calculator visible');
+    check(await calc.locator('[data-gold-calc=time]').getAttribute('datetime')===new Date(at).toISOString(),'calculator same quote timestamp');
+    check(await calc.locator('[data-gold-calc=time] a[href="https://gold-api.com/"]').count()===1,'calculator source link');
+    await calc.locator('input[data-gold-calc=weight]').fill('2');
+    const estimate=await calc.locator('[data-gold-calc=result]').textContent();
+    const expected=await page.evaluate(({lang,price})=>new Intl.NumberFormat(lang==='zh'?'zh-CN':lang,{maximumSignificantDigits:10}).format(2/31.1034768*price)+' USD',{lang,price:board.gold.price});
+    check(estimate===expected,JSON.stringify({check:'calculator same quote times two grams',estimate,expected,lang,width}));
+    await page.locator('[data-mv2-section=gold]').click();
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'viewport overflow');
    }
   }
@@ -83,6 +106,11 @@ try{
   mode='offline';const unavailable=page.waitForResponse(r=>r.url()===origin+'/v1/public-market-board'&&r.status()===503);await page.reload();await unavailable;await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');
   check(await page.locator('[data-mv2-value=gold]').textContent()==='—','no legacy fallback in shared display');
   check(await page.locator('[data-mv2112-attribution]').isHidden(),'no attribution for unavailable data');
+  check(!(await page.locator('[data-watch-id="crypto:BTC"]').innerText()).includes('CoinXview'),'unavailable watch no source');
+  await page.locator('[data-mv2-section=gold]').click();
+  await page.locator('.mv284-gold-convert').click();
+  check(await page.locator('[data-gold-calc=result]').textContent()==='—','unavailable calculator no estimate');
+  check(await page.locator('[data-gold-calc=time] a').count()===0,'unavailable calculator no source link');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await context.close();
  }
