@@ -37,10 +37,11 @@ export function nestedBudgetProjection({snapshot,owner,configOwner,configuration
    const ids={type:ty.id,transaction:t.id,category:c.id},k=key(ids),partition=partitions.get(k);
    const root={ids,group:kind.group,name:c.label,archived:!!(c.archived||t.archived||ty.archived),children:[],direct:0,spent:0};
    const nodes=new Map();
-   for(const n of partition?.tree.nodes||[])nodes.set(n.id,{id:n.id,name:n.name,archived:n.archived,children:[],direct:0,spent:0,historicalNames:[]});
+   const ordered=[...(partition?.tree.nodes||[])].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
+   for(const n of ordered)nodes.set(n.id,{id:n.id,name:n.name,archived:n.archived,children:[],direct:0,spent:0,historicalNames:[]});
    const activeMemo=new Map();
    function inactive(n){if(activeMemo.has(n.id))return activeMemo.get(n.id);const original=partition.tree.nodes.find(x=>x.id===n.id);const off=root.archived||n.archived||original.parent!==null&&inactive(nodes.get(original.parent));activeMemo.set(n.id,off);return off}
-   for(const n of partition?.tree.nodes||[]){const v=nodes.get(n.id);v.archived=inactive(v);(n.parent===null?root.children:nodes.get(n.parent).children).push(v)}
+   for(const n of ordered){const v=nodes.get(n.id);v.archived=inactive(v);(n.parent===null?root.children:nodes.get(n.parent).children).push(v)}
    roots.set(k,{root,nodes});
    const group=groupKey(root.group,root.name);if(!groups.has(group))groups.set(group,[]);groups.get(group).push(root);
   }
@@ -69,7 +70,11 @@ export function nestedBudgetProjection({snapshot,owner,configOwner,configuration
   function roll(n){const total=n.direct+n.children.reduce((s,c)=>s+roll(c),0);if(!finite(total))throw Error("overflow");n.spent=total;return total}
   for(const {root} of roots.values()){const total=root.children.reduce((s,n)=>s+roll(n),0);if(!eq(total,root.spent))return null}
   const result=details.groups.map(group=>{
-   const rows=group.rows.map(base=>{
+   const baseRows=[...group.rows];
+   for(const {root} of roots.values())if(root.group===group.group&&!root.archived&&!baseRows.some(x=>x.name===root.name)){
+    baseRows.push({name:root.name,group:group.group,configured:true,planned:null,sourceLimit:0,spent:0,remaining:null,incomeShare:null,usage:null});
+   }
+   const rows=baseRows.map(base=>{
     const k=groupKey(group.group,base.name),bucket=records.get(k)||{spent:0,unassigned:0,linked:0};
     // Old alias collisions are displayed as multiple stable roots, never
     // allocated by matching a label to a child. One parent budget only.
