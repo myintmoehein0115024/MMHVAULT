@@ -15,7 +15,9 @@ export async function loadBoardSource(kind,fetcher,clock=Date.now){
  if(!Object.hasOwn(URLS,kind)||typeof fetcher!=='function')throw Error('Source disabled');
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
  try{
-  const r=await fetcher(URLS[kind],{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',headers:{accept:'application/json'},signal:ctl.signal});
+  const r=await fetcher(URLS[kind],{method:'GET',credentials:'omit',redirect:'manual',cache:'no-store',headers:{accept:'application/json'},signal:ctl.signal});
+  // Workers-compatible: never follow redirects or make a second provider request.
+  if([301,302,303,307,308].includes(r.status))return null;
   if(!r.ok||!/^application\/json\b/i.test(r.headers.get('content-type')||'')||!r.body?.getReader)return null;
   const reader=r.body.getReader(),parts=[];let length=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>MAX_BYTES)return null;parts.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
