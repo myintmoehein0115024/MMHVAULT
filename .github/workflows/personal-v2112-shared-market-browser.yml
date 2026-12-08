@@ -21,10 +21,11 @@ jobs:
       - name: Read exact latest main App compatibility baseline
         run: |
           set -euo pipefail
-          main_sha=72f1ce47a073fb8929f2d94b416e1c8d89087b27
+          main_sha=fa73dec1629e3b3a392501319cfa39500073b34b
           git fetch --depth=1 https://github.com/myintmoehein0115024/MMHVAULT.git "$main_sha"
           test "$(git rev-parse FETCH_HEAD)" = "$main_sha"
           test "$(git rev-parse "$main_sha:js/mmhvault-market-workspace-v2.js")" = "94d971cef9205db1023f787df140be70a7a899d3"
+          test "$(git rev-parse "$main_sha:app.html")" = "df2a943875070f0d93b5e549736c66dbc7f09563"
           git show "$main_sha:app.html" > "$RUNNER_TEMP/mmh-main-app.html"
           echo "QA_MAIN_APP=$RUNNER_TEMP/mmh-main-app.html" >> "$GITHUB_ENV"
           echo "Main App compatibility source: $main_sha"
