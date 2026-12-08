@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import {createChildBudgetModel} from '../js/mmhvault-nested-child-budget-m004.mjs';
+function test(make,assert){
+ const owner="synthetic-a",month="2026-12",sourceCurrency="THB",parentToken="00000000-0000-4000-8000-000000000001",ids={type:"e",transaction:"spend",category:"dining"},pids={type:"e",transaction:"personal",category:"shopping"};
+ const n=(id,spent,children=[],archived=false)=>({id,name:id,spent,direct:spent-children.reduce((s,x)=>s+x.spent,0),children,archived});
+ const root=(ids,children)=>({ids,name:ids.category,archived:false,children,spent:children.reduce((s,c)=>s+c.spent,0)});
+ const projection={owner,month,currency:"THB",revision:9,status:"set",income:30000,planned:18000,spent:4200,remaining:13800,future:{planned:18000,forecastSpending:17000},groups:[
+ {group:"Expense",planned:15000,rows:[{name:"Dining",sourceLimit:15000,planned:15000,spent:3500,roots:[root(ids,[n("breakfast",2000,[n("coffee",500)]),n("dinner",1000),n("snacks",100)])]}]},
+ {group:"Personal",planned:3000,rows:[{name:"Shopping",sourceLimit:3000,planned:3000,spent:700,roots:[root(pids,[n("clothes",700),n("old",0,[],true)])]}]}]};
+ const ctx={projection,owner,month,sourceCurrency,codes:["THB","USD","MMK"],rate:x=>({THB:35,MMK:4500}[x]),parentToken};
+ const model=make(ctx);let count=0;
+ const ok=(v,m)=>{assert(v,m);count++};const reject=(f,m)=>{let bad=false;try{f()}catch{bad=true}ok(bad,m)};
+ const edit=(p,ids,nodeId,amount)=>model.edit(p,{expectedRevision:p.revision,ids,nodeId,amount});
+ let p=model.empty();ok(p.entries.length===0&&p.revision===0,"empty");
+ p=edit(p,ids,"breakfast",5000);p=edit(p,ids,"coffee",1500);p=edit(p,ids,"dinner",8000);p=edit(p,pids,"clothes",2500);
+ const before=JSON.stringify(p),view=model.view(p),d=view.groups[0].rows[0],breakfast=d.roots[0].children[0];
+ ok(d.childAllocated===13000&&d.childUnallocated===2000,"root cap excludes descendant double count");
+ ok(breakfast.planned===5000&&breakfast.allocated===1500&&breakfast.unallocated===3500,"parent and child allocation");
+ ok(breakfast.remaining===3000&&breakfast.children[0].remaining===1000,"actual balance");
+ ok(view.planned===18000&&view.future.planned===18000&&view.spent===4200,"old totals retained");
+ ok(view.groups[1].rows[0].childAllocated===2500,"personal allocation");
+ ok(JSON.stringify(p)===before,"immutable input");
+ reject(()=>edit(p,ids,"snacks",2001),"root cap");
+ reject(()=>edit(p,ids,"coffee",5001),"ancestor cap");
+ reject(()=>edit(p,ids,"breakfast",1000),"cannot shrink below child");
+ reject(()=>edit(p,pids,"clothes",3001),"personal cap");
+ reject(()=>edit(p,pids,"old",1),"archived cannot add");
+ reject(()=>edit(p,ids,"unknown",1),"unknown node");
+ reject(()=>edit(p,ids,"snacks",0.001),"precision");
+ reject(()=>edit(p,ids,"snacks",-1),"negative");
+ reject(()=>edit(p,ids,"snacks",NaN),"nonfinite");
+ reject(()=>model.edit(p,{expectedRevision:0,ids,nodeId:"snacks",amount:100}),"stale revision");
+ reject(()=>model.read({...p,owner:"other"}),"foreign plan");
+ reject(()=>model.read({...p,month:"2026-11"}),"other month");
+ reject(()=>model.read({...p,currency:"USD"}),"source currency mismatch");
+ reject(()=>model.read({...p,entries:[...p.entries,p.entries[0]]}),"duplicate entries");
+ reject(()=>model.read({...p,entries:[...p.entries,{ids,nodeId:"snacks",amountMinor:100,owner:"other"}]}),"extra entry field");
+ reject(()=>make({...ctx,parentToken:"00000000-0000-4000-8000-000000000002"}).read(p),"changed parent token");
+ reject(()=>make({...ctx,projection:{...projection,revision:10}}).read(p),"changed categories");
+ const p2=edit(p,ids,"breakfast",0);ok(model.view(p2).groups[0].rows[0].childAllocated===9500,"unconfigured parent aggregates descendant");
+ const q=JSON.parse(JSON.stringify(projection));q.groups[0].rows[0].roots[0].children[0].name="早餐";
+ ok(make({...ctx,projection:q}).view(p).groups[0].rows[0].roots[0].children[0].planned===5000,"stable ID rename");
+ q.groups[0].rows[0].roots[0].children[0].archived=true;
+ const archived=make({...ctx,projection:q});ok(archived.view(p).groups[0].rows[0].roots[0].children[0].budgetEditable===false,"archived existing shown");
+ reject(()=>archived.edit(p,{expectedRevision:p.revision,ids,nodeId:"coffee",amount:1600}),"archived ancestor increase");
+ ok(archived.edit(p,{expectedRevision:p.revision,ids,nodeId:"coffee",amount:0}).entries.length===p.entries.length-1,"archived explicit release");
+ const fx=make({...ctx,projection:{...projection,currency:"USD"}}).view(p);ok(Math.abs(fx.groups[0].rows[0].childAllocated-13000/35)<1e-8,"existing FX conversion");
+ const missing=make({...ctx,projection:{...projection,currency:"USD"},rate:()=>null}).view(p);ok(missing.childBudgetStatus==="missing-rate"&&missing.groups[0].rows[0].childAllocated===null,"FX failure no fake zero");
+ const ambiguous=JSON.parse(JSON.stringify(projection));ambiguous.groups[0].rows[0].roots.push(root({type:"e",transaction:"spend",category:"another"},[n("breakfast",0)]));reject(()=>make({...ctx,projection:ambiguous}).read(p),"ambiguous legacy root cap");
+ return count;
+}
+console.log('PASS: '+test(createChildBudgetModel,(v,m)=>assert.ok(v,m))+' child budget fixture assertions');
