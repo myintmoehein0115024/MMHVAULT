@@ -13,7 +13,8 @@ export function projectPublicationHistory(response,limit){
   else if(r.status==='cancelled'){if(r.category!==null||r.confirmedStep>=r.requiredSteps)return unavailable()}
   else return unavailable();
   const previous=records.at(-1);
-  if(previous&&(previous.eventAt<r.eventAt||(previous.eventAt===r.eventAt&&previous.publicationId<=r.publicationId)))return unavailable();
+  // SQL sorts full-precision timestamps before projecting milliseconds; ties preserve server order.
+  if(previous&&previous.eventAt<r.eventAt)return unavailable();
   seen.add(r.publicationId);
   records.push({publicationId:r.publicationId,status:r.status,recipientCount:r.recipientCount,category:r.category,confirmedStep:r.confirmedStep,requiredSteps:r.requiredSteps,eventAt:r.eventAt});
  }
