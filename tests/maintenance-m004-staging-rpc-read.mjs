@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {createM004RpcReadPort} from '../js/mmhvault-nested-staging-rpc-read-m004.mjs';
+async function tests(make,assert){
+ const p="abcdefghijklmnopqrst",u="00000000-0000-4000-8000-000000000001",s="00000000-0000-4000-8000-000000000002",op="00000000-0000-4000-8000-000000000003";
+ let n=0,calls=[],state={project:p,aal:"aal2",isolatedPreview:true,userId:u,sessionId:s},response={status:"ok",subject:u,session:s,config:{version:1,owner:"synthetic-"+u,revision:"0",roots:[],links:[]}},pending=null;
+ const ok=(v,m)=>{assert(v,m);n++};
+ const rpc=async(name,args)=>{calls.push({name,args});return pending?await pending:{data:response}};
+ const port=make({enabled:true,expectedProject:p,runtimeProject:p,rpc,scope:()=>state});
+ ok((await make().snapshot()).status==="closed"&&calls.length===0,"default closed");
+ let rejected=false;try{make({enabled:true,expectedProject:p,runtimeProject:"zyxwvutsrqponmlkjihg",rpc,scope:()=>state})}catch{rejected=true}ok(rejected,"wrong project rejected");
+ state.aal="aal1";ok((await port.snapshot()).status==="forbidden"&&calls.length===0,"MFA gate");state.aal="aal2";
+ state.isolatedPreview=false;ok((await port.snapshot()).status==="forbidden","normal APP blocked");state.isolatedPreview=true;
+ ok((await port.snapshot()).config.revision==="0","verified snapshot");
+ ok(calls[0].name==="mmh_m004_preview_read_v1"&&Object.keys(calls[0].args).sort().join(",")==="p_after,p_kind,p_limit,p_operation","no caller owner or credentials");
+ const good=response;response={...good,subject:s};ok((await port.snapshot()).status==="unverified","wrong subject");
+ response={...good,session:u};ok((await port.snapshot()).status==="unverified","wrong session");
+ response={...good,config:{...good.config,owner:"synthetic-other"}};ok((await port.snapshot()).status==="unverified","wrong workspace");
+ response={...good,config:{...good.config,links:[{}]}};ok((await port.snapshot()).status==="unverified","ledger link denied");
+ response={...good,config:{...good.config,revision:"9007199254740992"}};ok((await port.snapshot()).status==="unverified","unsafe revision");
+ let count=calls.length;ok((await port.receipt("bad")).status==="invalid"&&calls.length===count,"invalid receipt before network");
+ ok((await port.receipts(null,9)).status==="invalid"&&calls.length===count,"bounded list");
+ response={status:"ok",subject:u,session:s,receipt:{operationId:op,revision:"1",status:"committed"}};
+ ok((await port.receipt(op)).status==="ok","receipt");
+ response={...response,receipt:{...response.receipt,operationId:s}};ok((await port.receipt(op)).status==="unverified","wrong receipt");
+ const rr={operationId:op,revision:"1",status:"committed"};response={status:"ok",subject:u,session:s,receipts:[rr]};
+ ok((await port.receipts()).receipts.length===1,"list");
+ response={...response,receipts:[rr,rr]};ok((await port.receipts()).status==="unverified","duplicate receipts");
+ response={status:"limited"};ok((await port.snapshot()).status==="limited","admission cap result");
+ response=good;let resolve;pending=new Promise(r=>resolve=r);const task=port.snapshot();port.reset();resolve({data:good});ok((await task).status==="session-changed","logout epoch");pending=null;
+ pending=new Promise(r=>resolve=r);const second=port.snapshot();state={...state,sessionId:op};resolve({data:good});ok((await second).status==="session-changed","session switch");pending=null;
+ ok(!("save" in port)&&!("manage" in port),"read-only surface");
+ return n;
+}
+console.log('PASS: '+await tests(createM004RpcReadPort,(v,m)=>assert.ok(v,m))+' staging RPC read fixture assertions');
