@@ -35,7 +35,7 @@ try{
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   const open=async()=>{await page.goto(origin+'/#landing-market',{waitUntil:'load'});await page.locator('#landing-market').scrollIntoViewIfNeeded()};
   const quote=(id,k)=>page.locator('#landing-market-'+id+' [data-lm-quote="'+k+'"]');
-  await open();check(hits===0,'default disabled no shared requests');check(await quote('crypto','BTC').textContent()==='—','default disabled no fabricated prices');enabled=true;await open();await page.waitForFunction(()=>document.querySelector('[data-lm-quote="XAU"]').textContent!=='—');
+  await open();check(hits===0,'default disabled no shared requests');check(await quote('crypto','BTC').textContent()==='—','default disabled no fabricated prices');enabled=true;await page.reload({waitUntil:'load'});await page.locator('#landing-market').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('[data-lm-quote="XAU"]').textContent!=='—');
   for(const lang of ['en','zh','my']){
    await page.locator('#langToggle').click();await page.locator('[data-lang-choice="'+lang+'"]').click();
    for(const theme of ['light','dark']){
