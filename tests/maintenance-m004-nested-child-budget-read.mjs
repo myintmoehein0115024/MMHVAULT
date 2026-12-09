@@ -29,6 +29,7 @@ async function test(make,assert){
  reply=env();reply.workspace.revision=1;ok((await p.refresh()).status==="stale","revision floor");
  reply=env();reply.workspace.allocations.a=2;ok((await p.refresh()).status==="integrity-conflict","same revision divergent");
  reply=env();ok((await p.refresh()).status==="ready","valid recovery");
+ c={...c,caps:{r:100}};ok(p.view()===null&&(await p.refresh()).status==="closed","same-version local source changed");c={...c,caps:{r:1500000}};ok((await p.refresh()).status==="ready","trusted context restored");
  s={...s,aal:"aal1"};ok(p.view()===null&&(await p.refresh()).status==="closed","MFA downgrade");
  s={...s,aal:"aal2"};reply=env();let resolve;reader=()=>new Promise(r=>{resolve=r});
  const pending=p.refresh();ok((await p.refresh()).status==="busy","single flight");
