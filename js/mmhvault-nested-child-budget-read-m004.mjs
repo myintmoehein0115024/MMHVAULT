@@ -7,8 +7,8 @@ export function createChildBudgetReadPort({enabled=false,project,runtimeProject,
  const exact=(x,k)=>obj(x)&&Object.keys(x).length===k.length&&k.every(a=>Object.hasOwn(x,a));
  const canonical=x=>Array.isArray(x)?x.map(canonical):obj(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
  const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
- let epoch=0,key=null,view=null,busy=false,floor=0,highest=null;
- const clear=()=>{epoch++;key=null;view=null;busy=false;floor=0;highest=null};
+ let epoch=0,key=null,view=null,busy=false,floor=0,highest=null,sourceBinding=null;
+ const clear=()=>{epoch++;key=null;view=null;busy=false;floor=0;highest=null;sourceBinding=null};
  function current(){
   if(enabled!==true||typeof project!=="string"||!/^[a-z]{20}$/.test(project)||project!==runtimeProject||typeof scope!=="function"||typeof readSnapshot!=="function"||!wire)return null;
   try{
@@ -20,7 +20,8 @@ export function createChildBudgetReadPort({enabled=false,project,runtimeProject,
  function sync(){
   const now=current();
   if(!now){if(key!==null)clear();return null}
-  if(now.key!==key){clear();key=now.key}
+  if(now.key!==key){clear();key=now.key;sourceBinding=canonical({catalog:now.c.catalog,caps:now.c.caps})}
+  if(!same(sourceBinding,{catalog:now.c.catalog,caps:now.c.caps})){epoch++;view=null;busy=false;return null}
   return now;
  }
  async function refresh(){
