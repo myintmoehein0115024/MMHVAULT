@@ -221,3 +221,6 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-guide-body h3{font-size:15px;margin:0;overflow-wrap:anywhere}
 @media(max-width:420px){#business-v21 .bd-form .bd-field,#business-v21 .bd-filters .bd-field{flex-basis:100%;max-width:none}#business-v21 .bd-form>.bm-button,#business-v21 .bd-filters>.bm-button{flex:1 1 auto}#business-v21 .bd-guide .bm-button{min-height:42px}}
 @media print{#business-v21 .bd-guide{display:none!important}}
+
+/* Keep quick-start focus visible at the first/last step. */
+#business-v21 .bd-guide-body h3:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
