@@ -12,13 +12,47 @@ const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 const integer=x=>Number.isSafeInteger(x)&&x>=0;
 const wireRevision=x=>{if(typeof x!=='string'||!/^(0|[1-9][0-9]{0,15})$/.test(x)||!integer(Number(x)))fail('Invalid revision');return Number(x)};
 const off=()=>Object.freeze({enabled:false,syntheticOnly:true,read:()=>fail('Closed'),manage:()=>fail('Closed'),recover:async()=>({status:'closed'}),reset(){}});
-export function createManageStorageContract({enabled=false,scope,fixture}={}){
+export function createManageStorageContract({enabled=false,scope,fixture,journal=null}={}){
  if(!enabled)return off();
  if(typeof scope!=='function'||fixture?.syntheticOnly!==true||typeof fixture.snapshot!=='function'||typeof fixture.command!=='function')fail('Synthetic storage fixture required');
+ if(journal!==null&&(journal?.syntheticOnly!==true||typeof journal.read!=='function'||typeof journal.reserve!=='function'||typeof journal.release!=='function'))fail('Invalid synthetic recovery journal');
  let epoch=0,busy=false,loaded=null,watermark=null;
- // Memory-only uncertainty latch. Neither refresh nor reset removes it.
- // A real implementation needs a durable server-side recovery boundary.
+ // Optional synchronous, injected fixture journal. No real browser storage,
+ // credentials, production authorization or cross-device durability implied.
+ // reserve/release must be atomic compare-and-set operations in the fixture.
  const pending=new Map();
+ function validateItem(item,owner){
+  if(!item||typeof item!=='object'||typeof item.identity!=='string'||typeof item.graphKey!=='string'||typeof item.fullGraphKey!=='string'||!integer(item.sourceRevision))fail('Invalid pending journal');
+  const req=item.request,expected=readNestedConfig(item.expected,owner);
+  if(!req||!uuid(req.operationId)||wireRevision(req.expectedSourceRevision)!==item.sourceRevision||wireRevision(req.expectedRevision)+1!==expected.revision||expected.links.length||stable(expected)!==stable(item.expected))fail('Invalid pending request');
+  if(!req.ids||!req.action||!['add','rename','archive','restore'].includes(req.action.kind))fail('Invalid pending command');
+  return item;
+ }
+ function pendingFor(owner){
+  const local=pending.get(owner);
+  if(!journal)return local;
+  const raw=journal.read(owner);
+  if(raw===null){if(local)fail('Pending journal disappeared');return undefined}
+  if(typeof raw!=='string'||raw.length>20000000)fail('Invalid pending journal record');
+  const item=validateItem(JSON.parse(raw),owner);
+  if(local&&stable(local)!==stable(item))fail('Pending journal changed');
+  pending.set(owner,item);return item;
+ }
+ function reserve(owner,item){
+  if(journal){
+   const raw=JSON.stringify(item);
+   if(raw.length>20000000||journal.reserve(owner,raw)!==true)fail('Pending journal reservation failed');
+   if(journal.read(owner)!==raw)fail('Pending journal readback failed');
+  }
+  pending.set(owner,item);
+ }
+ function release(owner,item){
+  if(journal){
+   const raw=journal.read(owner);
+   if(typeof raw!=='string'||stable(JSON.parse(raw))!==stable(item)||journal.release(owner,raw)!==true||journal.read(owner)!==null)fail('Pending journal release unconfirmed');
+  }
+  pending.delete(owner);
+ }
  function reset(){epoch++;loaded=null;watermark=null}
  function context(owner){
   const s=scope();
@@ -44,13 +78,13 @@ export function createManageStorageContract({enabled=false,scope,fixture}={}){
   return next;
  }
  async function read(owner){
-  if(busy)fail('Operation pending');const c=context(owner);if(pending.has(owner))fail('Unconfirmed operation; explicit recovery required');busy=true;loaded=null;
+  if(busy)fail('Operation pending');const c=context(owner);if(pendingFor(owner))fail('Unconfirmed operation; explicit recovery required');busy=true;loaded=null;
   try{const raw=await fixture.snapshot(owner);guard(c);const next=parse(raw,c);loaded=next;watermark=next;return copy(next.config)}
   finally{busy=false}
  }
  async function manage(owner,cmd){
   if(busy)fail('Operation pending');const c=context(owner),before=loaded;
-  if(pending.has(owner)||pending.size>=32)fail('Unconfirmed operation; explicit recovery required');
+  if(pendingFor(owner)||pending.size>=32)fail('Unconfirmed operation; explicit recovery required');
   if(!before||before.identity!==c.identity||before.graphKey!==c.graphKey||before.fullGraphKey!==c.fullGraphKey)fail('Refresh required');
   if(!cmd||!uuid(cmd.operationId)||cmd.expectedRevision!==before.revision||!['add','rename','archive','restore'].includes(cmd.action?.kind)||before.revision>=Number.MAX_SAFE_INTEGER)fail('Invalid Manage command');
   const ids=copy(cmd.ids),action=copy(cmd.action);pathFor(c.graph,owner,ids.type,ids.transaction,ids.category);
@@ -63,15 +97,16 @@ export function createManageStorageContract({enabled=false,scope,fixture}={}){
   if(expected.links.length)fail('Unexpected ledger link');
   const request={operationId:cmd.operationId,expectedRevision:String(before.revision),expectedSourceRevision:String(before.sourceRevision),ids,action};
   const item={identity:c.identity,graphKey:c.graphKey,fullGraphKey:c.fullGraphKey,request:copy(request),expected:copy(expected),sourceRevision:before.sourceRevision};
-  loaded=null;busy=true;pending.set(owner,item);
+  loaded=null;busy=true;
   try{
+   reserve(owner,item);guard(c);
    const out=await fixture.command(owner,copy(request));
    guard(c);
    if(!out||out.syntheticOnly!==true||out.owner!==owner||wireRevision(out.sourceRevision)!==before.sourceRevision||out.result?.status!=='committed'||out.result.operationId!==cmd.operationId||wireRevision(out.result.revision)!==expected.revision||typeof out.result.replayed!=='boolean')fail('Unverified receipt');
    // Force independent readback; even a successful receipt does not unlock another command.
    const raw=await fixture.snapshot(owner);guard(c);const next=parse(raw,c);
    if(next.sourceRevision!==before.sourceRevision||stable(next.config)!==stable(expected))fail('Unverified readback');
-   watermark=next;pending.delete(owner);
+   watermark=next;release(owner,item);
    return {owner,operationId:cmd.operationId,revision:expected.revision};
   }finally{busy=false}
  }
@@ -82,7 +117,8 @@ export function createManageStorageContract({enabled=false,scope,fixture}={}){
   if(busy)return {status:'busy'};
   let c;
   try{c=context(owner)}catch{return {status:'unavailable'}}
-  const item=pending.get(owner);
+  let item;
+  try{item=pendingFor(owner)}catch{return {status:'review-required'}}
   if(!item)return {status:'none'};
   if(item.identity!==c.identity||item.graphKey!==c.graphKey||item.fullGraphKey!==c.fullGraphKey||typeof fixture.receipt!=='function')return {status:'review-required'};
   busy=true;loaded=null;
@@ -95,7 +131,7 @@ export function createManageStorageContract({enabled=false,scope,fixture}={}){
     ||typeof hit.result.replayed!=='boolean')return {status:'review-required'};
    const next=parse(await fixture.snapshot(owner),guard(c));guard(c);
    if(next.sourceRevision!==item.sourceRevision||stable(next.config)!==stable(item.expected))return {status:'review-required'};
-   watermark=next;pending.delete(owner);
+   watermark=next;release(owner,item);
    return {status:'verified',owner,operationId:item.request.operationId,revision:next.revision};
   }catch{return {status:'review-required'}}finally{busy=false}
  }
