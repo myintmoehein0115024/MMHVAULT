@@ -1,6 +1,6 @@
 // Landing-only shared board consumer. No external provider fallback or account access.
-import {FX,COINS,validateBoard,mergeBoard,goldWeights} from './public-market-board-v2112.mjs';
-const PATH='/v1/public-market-board',INTERVAL=300000,MAX_BYTES=16384;
+import {FX,COINS,validateBoard,mergeBoard,goldWeights,BOARD_DISPLAY_ENDPOINT_V2112} from './public-market-board-v2112.mjs';
+const PATH=BOARD_DISPLAY_ENDPOINT_V2112,INTERVAL=300000,MAX_BYTES=16384;
 const COPY={
  en:{intro:'Latest available reference prices and source timestamps.',empty:'Verified public data unavailable',loading:'Loading verified public data',partial:'Some market data is available',ready:'Latest reference data available',fx:'Hourly reference rates · daily change unavailable',crypto:'USD reference price · 24h change',gold:'USD per troy oz · calculated weights',updated:'Updated',none:'No verified quote available'},
  zh:{intro:'最新可用参考行情与数据源更新时间。',empty:'暂无已验证的公开行情',loading:'正在读取已验证行情',partial:'部分行情已获取',ready:'最新参考行情已获取',fx:'小时参考汇率 · 暂无日涨跌幅',crypto:'美元参考报价 · 24 小时涨跌',gold:'美元/金衡盎司 · 重量换算',updated:'更新于',none:'暂无有效参考报价'},
@@ -41,7 +41,7 @@ export function startBoard({doc,fetcher,clock=Date.now,online=()=>true}={}){
  async function load(){
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
   try{
-   const r=await fetcher(PATH,{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal:ctl.signal});
+   const r=await fetcher(PATH,{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',mode:'cors',referrerPolicy:'no-referrer',signal:ctl.signal});
    if(!r.ok||!/^application\/json\b/i.test(r.headers.get('content-type')||'')||!r.body?.getReader)return;
    const reader=r.body.getReader(),parts=[];let bytes=0;
    try{for(;;){const v=await reader.read();if(v.done)break;bytes+=v.value.byteLength;if(bytes>MAX_BYTES)return;parts.push(v.value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
@@ -51,7 +51,7 @@ export function startBoard({doc,fetcher,clock=Date.now,online=()=>true}={}){
   }catch{}finally{clearTimeout(timer)}
  }
  function refresh(){
-  paint();if(stopped||!visible||doc.hidden||!online())return Promise.resolve();
+  paint();if(!PATH||stopped||!visible||doc.hidden||!online())return Promise.resolve();
   if(flight)return flight;
   if(clock()-last<INTERVAL)return Promise.resolve();
   last=clock();flight=load().finally(()=>{flight=null;if(!stopped)paint()});paint();return flight;
