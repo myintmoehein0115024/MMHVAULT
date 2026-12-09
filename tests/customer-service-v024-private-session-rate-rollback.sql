@@ -62,13 +62,13 @@ BEGIN
  UPDATE mmh_cs_v024_fixture.rate_window SET count=w.count+1 WHERE singleton;
  RETURN true;
 END $$;
-CREATE FUNCTION mmh_cs_v024_fixture.admit(p_staff uuid,p_verified_revision bigint,p_digest bytea,p_verified boolean,p_mfa boolean)
+CREATE FUNCTION mmh_cs_v024_fixture.admit(p_staff uuid,p_verified_revision bigint,p_verified_epoch bigint,p_digest bytea,p_verified boolean,p_mfa boolean)
 RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE g mmh_cs_v024_fixture.staff%ROWTYPE; c bigint;
 BEGIN
  IF p_verified IS DISTINCT FROM true OR p_mfa IS DISTINCT FROM true OR p_digest IS NULL OR octet_length(p_digest)<>32 THEN RETURN false; END IF;
  SELECT * INTO g FROM mmh_cs_v024_fixture.staff WHERE id=p_staff FOR UPDATE;
- IF NOT FOUND OR NOT g.enabled OR g.reset_pending OR g.credential_revision IS DISTINCT FROM p_verified_revision THEN RETURN false; END IF;
+ IF NOT FOUND OR NOT g.enabled OR g.reset_pending OR g.credential_revision IS DISTINCT FROM p_verified_revision OR g.epoch IS DISTINCT FROM p_verified_epoch THEN RETURN false; END IF;
  SELECT revision INTO c FROM mmh_cs_v024_fixture.credential WHERE staff_id=g.id;
  IF NOT FOUND OR c IS DISTINCT FROM g.credential_revision THEN RETURN false; END IF;
  IF (SELECT count(*) FROM mmh_cs_v024_fixture.session WHERE staff_id=g.id AND NOT revoked AND expires>clock_timestamp() AND epoch=g.epoch)>=3 THEN RETURN false; END IF;
@@ -85,14 +85,14 @@ BEGIN
  IF NOT FOUND OR NOT g.enabled OR g.reset_pending THEN RETURN false; END IF;
  RETURN EXISTS(SELECT 1 FROM mmh_cs_v024_fixture.session s WHERE s.digest=p_digest AND s.staff_id=g.id AND NOT s.revoked AND s.expires>clock_timestamp() AND s.epoch=g.epoch AND s.credential_revision=g.credential_revision);
 END $$;
-CREATE FUNCTION mmh_cs_v024_fixture.change_credential(p_admin uuid,p_staff uuid,p_revision bigint,p_action text)
+CREATE FUNCTION mmh_cs_v024_fixture.change_credential(p_admin uuid,p_staff uuid,p_revision bigint,p_expected_epoch bigint,p_action text)
 RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE g mmh_cs_v024_fixture.staff%ROWTYPE;
 BEGIN
  PERFORM 1 FROM mmh_cs_v024_fixture.admin_fixture WHERE id=p_admin AND active AND aal=2 FOR SHARE;
  IF NOT FOUND THEN RETURN false; END IF;
  SELECT * INTO g FROM mmh_cs_v024_fixture.staff WHERE id=p_staff FOR UPDATE;
- IF NOT FOUND OR g.credential_revision IS DISTINCT FROM p_revision THEN RETURN false; END IF;
+ IF NOT FOUND OR g.credential_revision IS DISTINCT FROM p_revision OR g.epoch IS DISTINCT FROM p_expected_epoch THEN RETURN false; END IF;
  IF p_action='begin_reset' AND NOT g.reset_pending THEN
   UPDATE mmh_cs_v024_fixture.staff SET reset_pending=true,epoch=epoch+1 WHERE id=g.id;
  ELSIF p_action='complete_fixture_reset' AND g.reset_pending THEN
@@ -133,30 +133,34 @@ BEGIN
  IF mmh_cs_v024_fixture.reserve(x,y,3) THEN RAISE EXCEPTION 'T07'; END IF;
  IF (SELECT count(*) FROM mmh_cs_v024_fixture.rate_key)<>200 THEN RAISE EXCEPTION 'T08'; END IF;
  IF mmh_cs_v024_fixture.reserve(x,y,2) THEN RAISE EXCEPTION 'T09'; END IF;
- IF NOT mmh_cs_v024_fixture.reserve(x,y,4) OR (SELECT count(*) FROM mmh_cs_v024_fixture.rate_key)<>2 THEN RAISE EXCEPTION 'T10'; END IF;
- IF mmh_cs_v024_fixture.admit(a,1,x,false,true) THEN RAISE EXCEPTION 'T11'; END IF;
- IF mmh_cs_v024_fixture.admit(a,1,x,true,false) THEN RAISE EXCEPTION 'T12'; END IF;
- IF mmh_cs_v024_fixture.admit(a,0,x,true,true) THEN RAISE EXCEPTION 'T13'; END IF;
- IF NOT mmh_cs_v024_fixture.admit(a,1,x,true,true) THEN RAISE EXCEPTION 'T14'; END IF;
+ IF NOT mmh_cs_v024_fixture.reserve(x,y,4) THEN RAISE EXCEPTION 'T10'; END IF;
+ IF (SELECT count(*) FROM mmh_cs_v024_fixture.rate_key)<>2 THEN RAISE EXCEPTION 'T37'; END IF;
+ IF mmh_cs_v024_fixture.admit(a,1,1,x,false,true) THEN RAISE EXCEPTION 'T11'; END IF;
+ IF mmh_cs_v024_fixture.admit(a,1,1,x,true,false) THEN RAISE EXCEPTION 'T12'; END IF;
+ IF mmh_cs_v024_fixture.admit(a,0,1,x,true,true) THEN RAISE EXCEPTION 'T13'; END IF;
+ IF NOT mmh_cs_v024_fixture.admit(a,1,1,x,true,true) THEN RAISE EXCEPTION 'T14'; END IF;
  IF NOT mmh_cs_v024_fixture.authorize(a,x) THEN RAISE EXCEPTION 'T15'; END IF;
  IF mmh_cs_v024_fixture.authorize(b,x) THEN RAISE EXCEPTION 'T16'; END IF;
- IF mmh_cs_v024_fixture.admit(b,1,x,true,true) THEN RAISE EXCEPTION 'T17'; END IF;
- IF NOT mmh_cs_v024_fixture.admit(a,1,y,true,true) OR NOT mmh_cs_v024_fixture.admit(a,1,z,true,true) THEN RAISE EXCEPTION 'T18'; END IF;
- IF mmh_cs_v024_fixture.admit(a,1,w,true,true) THEN RAISE EXCEPTION 'T19'; END IF;
+ IF mmh_cs_v024_fixture.admit(b,1,1,x,true,true) THEN RAISE EXCEPTION 'T17'; END IF;
+ IF NOT mmh_cs_v024_fixture.admit(a,1,1,y,true,true) OR NOT mmh_cs_v024_fixture.admit(a,1,1,z,true,true) THEN RAISE EXCEPTION 'T18'; END IF;
+ IF mmh_cs_v024_fixture.admit(a,1,1,w,true,true) THEN RAISE EXCEPTION 'T19'; END IF;
  IF mmh_cs_v024_fixture.logout(b,x) THEN RAISE EXCEPTION 'T20'; END IF;
  IF NOT mmh_cs_v024_fixture.logout(a,x) OR mmh_cs_v024_fixture.authorize(a,x) THEN RAISE EXCEPTION 'T21'; END IF;
- IF NOT mmh_cs_v024_fixture.admit(b,1,w,true,true) THEN RAISE EXCEPTION 'T22'; END IF;
- IF mmh_cs_v024_fixture.change_credential(a,a,1,'begin_reset') OR mmh_cs_v024_fixture.change_credential(low,a,1,'begin_reset') THEN RAISE EXCEPTION 'T23'; END IF;
- IF NOT mmh_cs_v024_fixture.change_credential(adm,a,1,'begin_reset') OR mmh_cs_v024_fixture.authorize(a,y) THEN RAISE EXCEPTION 'T24'; END IF;
- IF mmh_cs_v024_fixture.admit(a,1,sha256(convert_to('new','UTF8')),true,true) THEN RAISE EXCEPTION 'T25'; END IF;
- IF mmh_cs_v024_fixture.change_credential(adm,a,1,'enable') THEN RAISE EXCEPTION 'T26'; END IF;
- IF NOT mmh_cs_v024_fixture.change_credential(adm,a,1,'complete_fixture_reset') THEN RAISE EXCEPTION 'T27'; END IF;
- IF mmh_cs_v024_fixture.admit(a,1,sha256(convert_to('new','UTF8')),true,true) THEN RAISE EXCEPTION 'T28'; END IF;
- IF NOT mmh_cs_v024_fixture.admit(a,2,sha256(convert_to('new','UTF8')),true,true) THEN RAISE EXCEPTION 'T29'; END IF;
- IF mmh_cs_v024_fixture.change_credential(adm,a,1,'disable') THEN RAISE EXCEPTION 'T30'; END IF;
- IF NOT mmh_cs_v024_fixture.change_credential(adm,a,2,'disable') OR mmh_cs_v024_fixture.authorize(a,sha256(convert_to('new','UTF8'))) THEN RAISE EXCEPTION 'T31'; END IF;
- IF NOT mmh_cs_v024_fixture.change_credential(adm,a,2,'enable') OR mmh_cs_v024_fixture.authorize(a,sha256(convert_to('new','UTF8'))) THEN RAISE EXCEPTION 'T32'; END IF;
+ IF NOT mmh_cs_v024_fixture.admit(b,1,1,w,true,true) THEN RAISE EXCEPTION 'T22'; END IF;
+ IF mmh_cs_v024_fixture.change_credential(a,a,1,1,'begin_reset') OR mmh_cs_v024_fixture.change_credential(low,a,1,1,'begin_reset') THEN RAISE EXCEPTION 'T23'; END IF;
+ IF NOT mmh_cs_v024_fixture.change_credential(adm,a,1,1,'begin_reset') OR mmh_cs_v024_fixture.authorize(a,y) THEN RAISE EXCEPTION 'T24'; END IF;
+ IF mmh_cs_v024_fixture.admit(a,1,1,sha256(convert_to('new','UTF8')),true,true) THEN RAISE EXCEPTION 'T25'; END IF;
+ IF mmh_cs_v024_fixture.change_credential(adm,a,1,2,'enable') THEN RAISE EXCEPTION 'T26'; END IF;
+ IF NOT mmh_cs_v024_fixture.change_credential(adm,a,1,2,'complete_fixture_reset') THEN RAISE EXCEPTION 'T27'; END IF;
+ IF mmh_cs_v024_fixture.admit(a,1,1,sha256(convert_to('new','UTF8')),true,true) THEN RAISE EXCEPTION 'T28'; END IF;
+ IF NOT mmh_cs_v024_fixture.admit(a,2,3,sha256(convert_to('new','UTF8')),true,true) THEN RAISE EXCEPTION 'T29'; END IF;
+ IF mmh_cs_v024_fixture.change_credential(adm,a,1,3,'disable') THEN RAISE EXCEPTION 'T30'; END IF;
+ IF NOT mmh_cs_v024_fixture.change_credential(adm,a,2,3,'disable') OR mmh_cs_v024_fixture.authorize(a,sha256(convert_to('new','UTF8'))) THEN RAISE EXCEPTION 'T31'; END IF;
+ IF NOT mmh_cs_v024_fixture.change_credential(adm,a,2,4,'enable') OR mmh_cs_v024_fixture.authorize(a,sha256(convert_to('new','UTF8'))) THEN RAISE EXCEPTION 'T32'; END IF;
  IF NOT mmh_cs_v024_fixture.authorize(b,w) THEN RAISE EXCEPTION 'T33'; END IF;
+ IF mmh_cs_v024_fixture.admit(a,2,3,sha256(convert_to('stale-proof','UTF8')),true,true) THEN RAISE EXCEPTION 'T38'; END IF;
+ IF NOT mmh_cs_v024_fixture.admit(a,2,5,sha256(convert_to('fresh-proof','UTF8')),true,true) THEN RAISE EXCEPTION 'T39'; END IF;
+ IF mmh_cs_v024_fixture.change_credential(adm,a,2,3,'disable') THEN RAISE EXCEPTION 'T40'; END IF;
  UPDATE mmh_cs_v024_fixture.session SET expires=clock_timestamp()-interval '1 second' WHERE digest=w;
  IF mmh_cs_v024_fixture.authorize(b,w) THEN RAISE EXCEPTION 'T34'; END IF;
  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='mmh_cs_v024_fixture' AND c.relkind='r' AND c.relrowsecurity)<>6 THEN RAISE EXCEPTION 'T35'; END IF;
