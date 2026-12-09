@@ -1,0 +1,7 @@
+# M010 — Preserve unsubmitted custom date drafts across UI repaint
+
+Baseline: fba389f82bb015033aefb3028fafc62511ecb0a5 (M009 main; actual APP acceptance not explicitly confirmed). In release read-only UI only, capture old form values and default (committed) values before repaint; restore only to the same custom form with matching defaults, owner, and source owner after repaint. No date draft is stored persistently or applied to report/financial scope. Explicit period reset, changed committed defaults, account mismatch, unavailable snapshot, legacy path, and missing form do not restore the draft. Unavailable state destroys the form, so drafts are not retained across it.
+
+Executed exact inserted helper bodies in JavaScript using mock form inputs: 11/11 passed (same-owner repaint, blank end, owner change, live owner mismatch, source owner mismatch, reset to month, changed committed date, legacy path, missing form, no snapshot, noncustom prior). Checked UI source parse using Function after removing module import/export declarations (not a module loading test), exact source reversal, capture before snapshot, restore after render and three cache file comparisons. No native DOM, full APP, Report end-to-end, physical iPhone/PWA or live cache acceptance. No paid CI dispatched.
+
+Cache chain app.html → release → app-entry → UI: 2.0.99-m010.1. Only four UI files plus this record change. Production release requires explicit approval; no database, authentication, financial logic or production settings changed.
