@@ -60,7 +60,7 @@ try{
   }
   check(hits===1,'no fetch on theme/language');
   for(const next of ['no-fx','partial','stale','invalid','offline','wrong-origin']){
-   mode=next;const prev=hits;const response=page.waitForResponse(r=>r.url()===delivery);await page.reload({waitUntil:'load'});await page.locator('#landing-market').scrollIntoViewIfNeeded();await response;
+   mode=next;const prev=hits;const response=next==='wrong-origin'?page.waitForEvent('requestfailed',{predicate:r=>r.url()===delivery}):page.waitForResponse(r=>r.url()===delivery);await page.reload({waitUntil:'load'});await page.locator('#landing-market').scrollIntoViewIfNeeded();await response;
    await page.waitForFunction(partial=>{const status=document.querySelector('[data-lm-board-status]').textContent;return /Some market data|部分行情已获取|အချက်အလက်အချို့ ရရှိသည်/.test(status)===partial&&/Some market data|部分行情已获取|အချက်အလက်အချို့ ရရှိသည်|Verified public data unavailable|暂无已验证的公开行情|အတည်ပြုထားသော အချက်အလက် မရရှိသေးပါ/.test(status)},next==='partial'||next==='no-fx');
    check(hits===prev+1,'one attempt '+next);
    if(next==='no-fx'){check(await quote('fx','THB').textContent()==='—','unauthorized FX not shown');check(await quote('crypto','BTC').textContent()!=='—'&&await quote('gold','XAU').textContent()!=='—','crypto and gold remain available');continue}
