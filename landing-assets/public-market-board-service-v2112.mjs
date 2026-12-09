@@ -75,3 +75,25 @@ export async function readOnlyBoardResponse(request,service){
   return Response.json(data,{headers:{...headers,'Cache-Control':'public, max-age=30, s-maxage=30'}});
  }catch{return deny(503)}
 }
+
+
+// Optional workers.dev delivery wrapper. Not mounted; explicit separate approval
+// required for public JSON distribution and cross-origin delivery. CORS controls
+// browser access only; it is not authentication or protection against direct abuse.
+export function createCrossOriginBoardHandler({service,enabled=false,distributionApproved=false}={}){
+ const origin='https://mmhvault.com',path='/v1/public-market-board';
+ if(typeof service?.read!=='function')throw TypeError('Explicit read-only service required');
+ const reject=(status)=>new Response(null,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'}});
+ return async request=>{
+  const u=new URL(request.url);
+  if(!enabled||!distributionApproved)return reject(404);
+  if(u.protocol!=='https:'||u.pathname!==path||u.search||request.method!=='GET')return reject(404);
+  if(request.headers.get('Origin')!==origin||request.headers.has('Cookie')||request.headers.has('Authorization'))return reject(403);
+  const response=await readOnlyBoardResponse(request,service);
+  // Errors must remain readable by the approved browser origin and must not cache.
+  const headers=new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin',origin);
+  headers.set('Vary','Origin');
+  return new Response(response.body,{status:response.status,headers});
+ };
+}
