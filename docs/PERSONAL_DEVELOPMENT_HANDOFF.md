@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / owner confirms Durable Objects usage and existing class association
+
+- Owner Durable Objects screenshot labeled December 9 shows total SQL storage 143.36 kB, duration 0 GB-sec, requests 0, KV storage 0 B, SQL rows read/written 0, KV operations 0. PublicMarketSnapshot associated with mmhvault-landing-v2112-isolated, zero requests/errors in displayed period, SQL storage type. This confirms class association, not exact current binding variables, active deployment or future usage. Prior owner screenshots confirm Workers Free $0, 20/100000 requests and 2/200000 observability events at earlier screenshot. No need for repeated quota screenshots in this session.
+- Main observed 2ff43fc8594a86f3574e1fa9b3885b1b812f94cd, exact candidate bundle blob 201666bb8767815761da8d16fc1b26c476938272; previous exact 828-check CI evidence retained. Next owner click existing bound Worker link on PublicMarketSnapshot row, open Deployments, verify original active version and rollback availability; inspect binding retention/entry point before any separately approved closed staging. No new namespace, migration, URLs, schedules, provider calls or changes to existing configuration. Do not deploy stale editor Latest. Public JSON distribution permission remains unresolved; no public activation. No runtime code changes, fees, deployment or release this turn.
+
 ## Latest checkpoint — 2026-12-10 / owner confirms low Workers usage
 
 - Owner Workers & Pages screenshot shows Today: 20/100000 requests and 2/200000 observability events; remaining at screenshot time 99980 and 199998. Prior owner screenshot confirms Free $0. DO-specific usage not shown. No account-wide Access changes, no upgrade, no new application. Main observed 8d94ed7f38ec0fbc394de7cd2ace789183307e10; single-file candidate blob 201666bb8767815761da8d16fc1b26c476938272. Prior exact 828-check evidence retained.
