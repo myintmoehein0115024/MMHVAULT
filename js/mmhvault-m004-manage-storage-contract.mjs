@@ -4,6 +4,7 @@
  * Do not activate for real sessions or infer a source revision from client timestamps. */
 import {normalizePersistedHierarchy,pathFor} from './mmhvault-v11-manage-hierarchy-model.mjs?v=0.16.2';
 import {readNestedConfig,changeNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
+import {projectManageSource} from './mmhvault-m004-manage-source-guard.mjs';
 const fail=m=>{throw Error(m)};
 const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -19,17 +20,23 @@ export function createManageStorageContract({enabled=false,scope,fixture}={}){
  function context(owner){
   const s=scope();
   if(!s||s.syntheticOnly!==true||s.isolatedWorkspace!==true||s.realSession||!s.ready||s.conflict||typeof owner!=='string'||!/^synthetic-[A-Za-z0-9_-]{1,100}$/.test(owner)||s.owner!==owner||s.configOwner!==owner||typeof s.generation!=='string'||!s.generation){reset();fail('Invalid workspace')}
-  const graph=normalizePersistedHierarchy(s.graph,owner);if(!graph){reset();fail('Invalid graph')}
+  const fullGraph=normalizePersistedHierarchy(s.graph,owner);if(!fullGraph){reset();fail('Invalid graph')}
+  // Keep the local complete source as an in-flight guard, but exchange only
+  // the projected category structure with the independent Manage fixture.
+  const graph=projectManageSource(s.graph,owner);if(!graph){reset();fail('Invalid projected graph')}
   const identity=stable([owner,s.generation]);if(watermark&&watermark.identity!==identity)reset();
-  return {owner,identity,epoch,graph,graphKey:stable(graph)};
+  return {owner,identity,epoch,graph,graphKey:stable(graph),fullGraphKey:stable(fullGraph)};
  }
- function guard(c){const n=context(c.owner);if(c.epoch!==epoch||n.identity!==c.identity||n.graphKey!==c.graphKey)fail('Workspace changed');return n}
+ function guard(c){const n=context(c.owner);if(c.epoch!==epoch||n.identity!==c.identity||n.graphKey!==c.graphKey||n.fullGraphKey!==c.fullGraphKey)fail('Workspace changed');return n}
  function parse(raw,c){
   if(!raw||raw.owner!==c.owner||raw.syntheticOnly!==true)fail('Foreign snapshot');
   const revision=wireRevision(raw.revision),sourceRevision=wireRevision(raw.sourceRevision);
-  const graph=normalizePersistedHierarchy(raw.graph,c.owner),config=readNestedConfig(raw.config,c.owner);
+  const graph=projectManageSource(raw.graph,c.owner),config=readNestedConfig(raw.config,c.owner);
+  // Do not silently strip forbidden fields from a returned snapshot. The
+  // authoritative candidate must already contain only the projected graph.
+  if(stable(raw.graph)!==stable(graph))fail('Snapshot contains non-projected source fields');
   if(!graph||stable(graph)!==c.graphKey||config.revision!==revision||config.links.length)fail('Unverified Manage snapshot');
-  const next={identity:c.identity,graphKey:c.graphKey,revision,sourceRevision,config};
+  const next={identity:c.identity,graphKey:c.graphKey,fullGraphKey:c.fullGraphKey,revision,sourceRevision,config};
   if(watermark&&(revision<watermark.revision||sourceRevision<watermark.sourceRevision||revision===watermark.revision&&stable(config)!==stable(watermark.config)||sourceRevision===watermark.sourceRevision&&c.graphKey!==watermark.graphKey))fail('Stale or inconsistent snapshot');
   return next;
  }
@@ -40,7 +47,7 @@ export function createManageStorageContract({enabled=false,scope,fixture}={}){
  }
  async function manage(owner,cmd){
   if(busy)fail('Operation pending');const c=context(owner),before=loaded;
-  if(!before||before.identity!==c.identity||before.graphKey!==c.graphKey)fail('Refresh required');
+  if(!before||before.identity!==c.identity||before.graphKey!==c.graphKey||before.fullGraphKey!==c.fullGraphKey)fail('Refresh required');
   if(!cmd||!uuid(cmd.operationId)||cmd.expectedRevision!==before.revision||!['add','rename','archive','restore'].includes(cmd.action?.kind)||before.revision>=Number.MAX_SAFE_INTEGER)fail('Invalid Manage command');
   const ids=copy(cmd.ids),action=copy(cmd.action);pathFor(c.graph,owner,ids.type,ids.transaction,ids.category);
   // Match the reviewed SQL action shape, including explicit null root parent.
