@@ -1,0 +1,1484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>MMHVAULT · M004 Budget Preview</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6fa;--surface:#fff;--ink:#162438;--muted:#64748b;--border:#dce3ec;--accent:#316bb0;--ok:#167954;--bad:#b34d50}
+@media(prefers-color-scheme:dark){:root{--bg:#101722;--surface:#192332;--ink:#e8edf6;--muted:#9daec3;--border:#304155;--accent:#83b8f8;--ok:#6bd0a2;--bad:#f29b9b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom));min-width:0}header{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 12px}p{margin:6px 0;line-height:1.5}.muted,small{color:var(--muted)}.brand{font-size:11px;letter-spacing:.14em;color:var(--muted)}.spacer{flex:1}button,select,input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px;min-width:0}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button[disabled]{opacity:.5;cursor:not-allowed}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button[aria-selected=true]{border-color:var(--accent);color:var(--accent);font-weight:600}.card{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:14px;margin:12px 0;min-width:0}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.summary .card{margin:0;border-bottom:2px solid var(--accent)}.value{font-size:clamp(17px,3vw,24px);font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere}.line{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.node{padding:10px 0;border-top:1px solid var(--border);margin-inline-start:calc(min(var(--depth),4)*12px)}.node-label{min-width:0;flex:1;overflow-wrap:anywhere}.node input{width:112px;max-width:100%;font-variant-numeric:tabular-nums}.track{height:5px;background:var(--border);border-radius:10px;overflow:hidden;margin:8px 0}.track span{display:block;height:100%;background:var(--accent)}.negative{color:var(--bad)}.positive{color:var(--ok)}.notice{border-left:3px solid var(--accent);padding:8px 12px;margin:10px 0;background:var(--surface)}.notice[data-error=true]{border-color:var(--bad);color:var(--bad)}[hidden]{display:none!important}@media(max-width:500px){main{padding:10px 10px calc(20px + env(safe-area-inset-bottom))}.summary{gap:5px}.summary .card{padding:9px}.node input{width:90px}.node{margin-inline-start:calc(min(var(--depth),3)*8px)}h1{font-size:20px}}
+
+/* Mobile review: touch controls, small-screen summary and safe-area insets. */
+@media(max-width:500px){
+ main{padding-inline-start:max(12px,env(safe-area-inset-left,0px));padding-inline-end:max(12px,env(safe-area-inset-right,0px))}
+ header{top:env(safe-area-inset-top,0px);min-width:0}
+ header>div,header>label,.card,.line,.tabs,.node,.node-label{min-width:0;max-width:100%}
+ button,select,input{min-height:44px;max-width:100%;font-size:16px}
+ button{white-space:normal;overflow-wrap:anywhere}
+ .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tabs button:last-child{grid-column:1/-1}
+ .node-label{flex:1 1 100%}
+ .node input{width:min(100%,160px)}
+ .summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .summary .card small,.value,.line>*,#browser-qa-log li{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:360px){.summary{grid-template-columns:minmax(0,1fr)}.summary .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px}.summary .value{text-align:end}}
+
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="brand">MMHVAULT · OFFLINE BROWSER ACCEPTANCE</div><h1>Budget</h1></div><div class="spacer"></div><label>Currency <select id="currency"><option>THB</option><option>USD</option></select></label></header>
+<p class="muted">Synthetic data only · No connection to your account · Edits remain in this page.</p>
+<section class="card" aria-label="Browser acceptance"><div class="line"><h2>One-click browser acceptance</h2><button id="run-browser-qa" type="button">Run 14 checks</button></div><p class="muted">Budget, Analyze and Future Assets · synthetic data only · no account login. The test resets the demo.</p><p id="browser-qa-result" role="status" aria-live="polite">Ready to run.</p><ol id="browser-qa-log"></ol></section>
+<div class="tabs" aria-label="Preview sections"><button data-tab="budget" aria-selected="true">Budget</button><button data-tab="analyze" aria-selected="false">Analyze</button><button data-tab="future" aria-selected="false">Future Assets</button></div>
+<div id="status" class="notice" role="status" aria-live="polite">Loading isolated model…</div>
+<section id="summary" class="summary"></section><section id="content"></section>
+<div class="line"><button id="refresh" type="button">Refresh</button><button id="stale" type="button">Simulate parent change</button><button id="reset" type="button">Reset demo</button><small>No cloud save available in this preview.</small></div>
+</main>
+<script type="module">
+// Offline isolated review; exact input blob IDs recorded below.
+// mmhvault-v11-manage-hierarchy-model: 612aaf01083f327f86863c8cc687bf8dba32833d
+const module0=(()=>{
+/* APP V11 Manage hierarchy: pure, no network, database or ledger mutations.
+ * Stage 1 data contract. Never import from Production until the full guarded
+ * config/entry adapter, migration and browser tests are reviewed.
+ */
+const TREE_VERSION = 1;
+const LEDGER_TYPES = ['Income','Expense','Transfer'];
+const KINDS = Object.freeze([
+  ['Income|Income','Income','Income','Income'],
+  ['Expense|Expense','Expense','Expense','Expense'],
+  ['Expense|Personal','Expense','Personal','Personal'],
+  ['Income|Loans','Income','Loans','LoanIncome'],
+  ['Expense|Loans','Expense','Loans','LoanExpense'],
+  ['Transfer|Transfer','Transfer','Transfer','Transfer'],
+  ['Income|Data Adjustment','Income','Data Adjustment','Data Adjustment'],
+  ['Expense|Data Adjustment','Expense','Data Adjustment','Data Adjustment']
+]);
+const kindMap=new Map(KINDS.map(([id,type,group,categoryGroup])=>[id,{id,type,group,categoryGroup}]));
+const nonempty=s=>typeof s==='string'&&!!s.trim();
+const label=s=>{if(!nonempty(s))throw new Error('A name is required');const out=s.trim().replace(/\s+/g,' ');if(out.length>40)throw new Error('Name is too long');return out;};
+const validId=s=>nonempty(s)&&s.length<=180;
+const find=(graph,collection,id)=>graph[collection].find(x=>x.id===id);
+const assertOwner=(graph,ownerId)=>{
+  if(!validId(ownerId)||!graph||graph.version!==TREE_VERSION||
+    graph.ownerId!==ownerId||!Array.isArray(graph.types)||
+    !Array.isArray(graph.transactions)||!Array.isArray(graph.categories))
+    throw new Error('Owner-scoped hierarchy is not available');
+};
+const unique=(rows,parentId,name,exceptId='')=>!rows.some(x=>x.id!==exceptId&&
+  (parentId===undefined||x.parentId===parentId)&&x.label.toLocaleLowerCase()===name.toLocaleLowerCase());
+const requireNode=(graph,collection,id)=>{
+  const node=find(graph,collection,id);
+  if(!node)throw new Error('Related Manage item not found');
+  return node;
+};
+const idOnce=(graph,idFactory)=>{
+  if(typeof idFactory!=='function')throw new Error('Stable ID factory is required');
+  const id=String(idFactory());
+  if(!validId(id)||['types','transactions','categories'].some(c=>find(graph,c,id)))
+    throw new Error('Invalid or duplicate ID');
+  return id;
+};
+function emptyHierarchy(ownerId){
+  if(!validId(ownerId))throw new Error('Signed-in account required');
+  return {version:TREE_VERSION,ownerId,types:[],transactions:[],categories:[],links:{}};
+}
+function ledgerKind(id){return kindMap.get(id)||null;}
+// The parent Type alone determines whether ordinary money is added,
+// removed or moved between accounts. A Transaction may opt into a
+// matching special group (loan/adjustment), never reverse that direction.
+const REGULAR_KIND_BY_TYPE=Object.freeze({
+  Income:'Income|Income',Expense:'Expense|Expense',Transfer:'Transfer|Transfer'
+});
+function regularLedgerKind(ledgerType){
+  return Object.prototype.hasOwnProperty.call(REGULAR_KIND_BY_TYPE,ledgerType)
+    ?REGULAR_KIND_BY_TYPE[ledgerType]:null;
+}
+
+function addType(graph,ownerId,name,ledgerType,idFactory){
+  assertOwner(graph,ownerId);
+  const text=label(name);
+  if(!LEDGER_TYPES.includes(ledgerType))throw new Error('Unsupported ledger Type');
+  if(!unique(graph.types,undefined,text))throw new Error('Type already exists');
+  const node={id:idOnce(graph,idFactory),label:text,ledgerType,archived:false};
+  graph.types.push(node);return node;
+}
+function addTransaction(graph,ownerId,name,parentTypeId,kindId,idFactory){
+  assertOwner(graph,ownerId);
+  const text=label(name),parent=requireNode(graph,'types',parentTypeId);
+  const kind=ledgerKind(kindId);
+  if(parent.archived)throw new Error('Restore the Type before adding a Transaction');
+  if(!kind||kind.type!==parent.ledgerType)throw new Error('Transaction financial meaning does not match Type');
+  if(!unique(graph.transactions,parentTypeId,text))throw new Error('Transaction already exists under this Type');
+  const node={id:idOnce(graph,idFactory),label:text,parentId:parentTypeId,kindId,archived:false};
+  graph.transactions.push(node);return node;
+}
+function addCategory(graph,ownerId,name,parentTransactionId,idFactory){
+  assertOwner(graph,ownerId);
+  const text=label(name),parent=requireNode(graph,'transactions',parentTransactionId);
+  const grandparent=requireNode(graph,'types',parent.parentId),kind=ledgerKind(parent.kindId);
+  if(parent.archived||grandparent.archived)throw new Error('Restore the parent before adding a Category');
+  if(!kind)throw new Error('Transaction ledger mapping unavailable');
+  if(!unique(graph.categories,parentTransactionId,text))throw new Error('Category already exists under this Transaction');
+  // Production ledger stores a Category *name*, not the Manage path.
+  // Duplicate labels inside the same canonical group would make older
+  // transaction history ambiguous (including after an account switch).
+  if(graph.categories.some(x=>x.ledgerGroup===kind.categoryGroup&&
+    x.label.toLocaleLowerCase()===text.toLocaleLowerCase()))
+    throw new Error('Category label already exists in this ledger group');
+  const node={id:idOnce(graph,idFactory),label:text,parentId:parentTransactionId,
+    ledgerGroup:kind.categoryGroup,archived:false};
+  graph.categories.push(node);return node;
+}
+// Display choices are path-scoped; archiving a parent hides every descendant
+// without deleting, rewriting, or reparenting anything.
+function choices(graph,ownerId,field,parentId){
+  assertOwner(graph,ownerId);
+  if(field==='type')return graph.types.filter(x=>!x.archived).map(x=>({...x}));
+  if(field==='transaction'){
+    const type=requireNode(graph,'types',parentId);
+    if(type.archived)return [];
+    return graph.transactions.filter(x=>x.parentId===parentId&&!x.archived).map(x=>({...x}));
+  }
+  if(field==='category'){
+    const transaction=requireNode(graph,'transactions',parentId);
+    const type=requireNode(graph,'types',transaction.parentId);
+    if(transaction.archived||type.archived)return [];
+    return graph.categories.filter(x=>x.parentId===parentId&&!x.archived).map(x=>({...x}));
+  }
+  throw new Error('Unknown Manage field');
+}
+function canAddItem(graph,ownerId,field){
+  assertOwner(graph,ownerId);
+  if(field==='type')return true;
+  const activeTypes=new Set(graph.types.filter(x=>!x.archived).map(x=>x.id));
+  if(field==='transaction')return activeTypes.size>0;
+  if(field==='category')return graph.transactions.some(x=>!x.archived&&activeTypes.has(x.parentId));
+  throw new Error('Unknown Manage field');
+}
+function pathFor(graph,ownerId,typeId,transactionId,categoryId){
+  assertOwner(graph,ownerId);
+  const type=requireNode(graph,'types',typeId);
+  const transaction=requireNode(graph,'transactions',transactionId);
+  const category=requireNode(graph,'categories',categoryId);
+  if(type.archived||transaction.archived||category.archived||
+    transaction.parentId!==type.id||category.parentId!==transaction.id)
+    throw new Error('Select a valid Type → Transaction → Category path');
+  const kind=ledgerKind(transaction.kindId);
+  if(!kind||kind.type!==type.ledgerType||kind.categoryGroup!==category.ledgerGroup)
+    throw new Error('Ledger and Manage links do not match');
+  return {type:type.ledgerType,group:kind.group,category:category.label,
+    choiceIds:{type:type.id,transaction:transaction.id,category:category.id}};
+}
+function entryUsage(graph,ownerId,field,id,history){
+  assertOwner(graph,ownerId);
+  const coll={type:'types',transaction:'transactions',category:'categories'}[field];
+  if(!coll)throw new Error('Invalid Manage field');
+  const node=requireNode(graph,coll,id);
+  // A confirmed ledger insert can precede the next history refresh. Its
+  // owner-scoped, saved record-ID sidecar is already evidence of usage.
+  // Without this guard a newly used item could be renamed/deleted until
+  // the history query finished, breaking the immutable-Manage contract.
+  if(Object.values(graph.links||{}).some(link=>link?.choiceIds?.[field]===id))
+    return 'used';
+  if(!Array.isArray(history))return 'unknown'; // never allow destructive edits during cloud load
+  for(const row of history){
+    // An incomplete historical row cannot prove that an option is unused.
+    // Fail closed for Edit/Delete; Archive keeps ledger rows untouched.
+    if(!row||typeof row!=='object'||!nonempty(row.type)||!nonempty(row.category))
+      return 'unknown';
+    const tagged=row.choiceIds||row.manageChoiceIds||row.txManageIds||
+      (row.id!=null&&graph.links?.[String(row.id)]?.choiceIds);
+    if(tagged&&tagged[field]){if(tagged[field]===id)return 'used';continue;}
+    // Old entries do not have stable Manage IDs: match canonical ledger
+    // meaning conservatively instead of pretending that aliases are distinct.
+    const type=field==='type'?node:
+      field==='transaction'?requireNode(graph,'types',node.parentId):
+        requireNode(graph,'types',requireNode(graph,'transactions',node.parentId).parentId);
+    if(row.type!==type.ledgerType)continue;
+    if(field==='type')return 'used';
+    const transaction=field==='transaction'?node:requireNode(graph,'transactions',node.parentId);
+    const kind=ledgerKind(transaction.kindId);
+    if(!kind)continue;
+    // Live transaction rows have no transaction_group column. Without an
+    // explicit choice ID, a matching ledger Type but missing group cannot
+    // safely prove which sibling Transaction was used. Fail closed.
+    const historicGroup=row.transaction_group||row.group;
+    if(field==='transaction'){
+      // A non-legacy childless custom Transaction cannot form a valid saved path.
+      // Explicit historical IDs/sidecar links were checked above; legacy items
+      // and any item with active or archived children retain conservative locks.
+      if(node.legacy!==true&&!node.id.startsWith('legacy:')&&
+         !graph.categories.some(c=>c.parentId===id))continue;
+      if(!historicGroup||historicGroup===kind.group)return 'used';
+      continue;
+    }
+    // Older ledger labels may differ only in casing or surrounding spaces.
+    // They still refer to a USED canonical Category; never allow a rename.
+    if(row.category.trim().toLocaleLowerCase()===node.label.trim().toLocaleLowerCase()&&
+       (!historicGroup||historicGroup===kind.group))return 'used';
+  }
+  return 'unused';
+}
+function renameItem(graph,ownerId,field,id,newName,history){
+  assertOwner(graph,ownerId);
+  const coll={type:'types',transaction:'transactions',category:'categories'}[field];
+  if(!coll)throw new Error('Invalid Manage field');
+  const node=requireNode(graph,coll,id),value=label(newName);
+  if(entryUsage(graph,ownerId,field,id,history)!=='unused')
+    throw new Error('Already used or history not loaded: Archive instead');
+  if(!unique(graph[coll],node.parentId,value,id))throw new Error('Name already exists');
+  if(field==='category'&&graph.categories.some(x=>x.id!==id&&x.ledgerGroup===node.ledgerGroup&&
+    x.label.toLocaleLowerCase()===value.toLocaleLowerCase()))
+    throw new Error('Category label already exists in this ledger group');
+  node.label=value;return node;
+}
+function deleteItem(graph,ownerId,field,id,history){
+  assertOwner(graph,ownerId);
+  const coll={type:'types',transaction:'transactions',category:'categories'}[field];
+  if(!coll)throw new Error('Invalid Manage field');
+  if(entryUsage(graph,ownerId,field,id,history)!=='unused')
+    throw new Error('Already used or history not loaded: Archive instead');
+  if(field==='type'&&graph.transactions.some(x=>x.parentId===id)||
+    field==='transaction'&&graph.categories.some(x=>x.parentId===id))
+    throw new Error('Remove child items first, or Archive the parent');
+  graph[coll].splice(graph[coll].findIndex(x=>x.id===id),1);
+  return true;
+}
+function archiveItem(graph,ownerId,field,id,archived=true){
+  assertOwner(graph,ownerId);
+  const coll={type:'types',transaction:'transactions',category:'categories'}[field];
+  if(!coll)throw new Error('Invalid Manage field');
+  const node=requireNode(graph,coll,id);
+  node.archived=!!archived;return node;
+}
+function recordLink(graph,ownerId,recordId,typeId,transactionId,categoryId){
+  assertOwner(graph,ownerId);
+  if(!validId(String(recordId||'')))throw new Error('Saved transaction ID required');
+  // The transaction MUST have been committed by the ledger first; do not
+  // call this from the form before confirmed DB insertion.
+  const path=pathFor(graph,ownerId,typeId,transactionId,categoryId);
+  const key=String(recordId);
+  if(!graph.links||typeof graph.links!=='object')graph.links={};
+  const next={choiceIds:path.choiceIds,canonical:{
+    type:path.type,group:path.group,category:path.category}};
+  if(Object.hasOwn(graph.links,key)){
+    // An identical post-insert callback is a harmless retry, but an existing
+    // record ID must NEVER be rebound to another Manage path.
+    if(!storedLinkMatches(graph,ownerId,key,next.choiceIds,next.canonical))
+      throw new Error('Transaction ID belongs to another Manage path');
+    return graph.links[key];
+  }
+  graph.links[key]=next;
+  return graph.links[key];
+}
+// Read-only confirmation helper for cloud readback; never infer verification
+// from the local queue or from a successful ledger insert alone.
+function storedLinkMatches(raw,ownerId,recordId,choiceIds,canonical){
+  if(!validId(ownerId)||!raw||raw.version!==TREE_VERSION||raw.ownerId!==ownerId||
+    !validId(String(recordId||'')))return false;
+  const link=raw.links?.[String(recordId)],ids=link?.choiceIds,fields=link?.canonical;
+  const type=Array.isArray(raw.types)&&raw.types.find(x=>x.id===ids?.type);
+  const transaction=Array.isArray(raw.transactions)&&raw.transactions.find(x=>x.id===ids?.transaction);
+  const category=Array.isArray(raw.categories)&&raw.categories.find(x=>x.id===ids?.category);
+  const kind=kindMap.get(transaction?.kindId);
+  return !!type&&!!transaction&&!!category&&!!kind&&
+    transaction.parentId===type.id&&category.parentId===transaction.id&&
+    kind.type===type.ledgerType&&kind.categoryGroup===category.ledgerGroup&&
+    !!ids&&!!fields&&ids.type===choiceIds?.type&&
+    ids.transaction===choiceIds?.transaction&&ids.category===choiceIds?.category&&
+    fields.type===kind.type&&fields.group===kind.group&&
+    fields.type===canonical?.type&&fields.group===canonical?.group&&
+    fields.category===canonical?.category;
+}
+function normalizePersistedHierarchy(raw,ownerId){
+  if(raw==null)return null;
+  const bad=()=>{throw new Error('Unsafe or invalid hierarchy configuration');};
+  if(!validId(ownerId)||!raw||raw.version!==TREE_VERSION||
+     raw.ownerId!==ownerId||typeof raw!=='object')bad();
+  const g=emptyHierarchy(ownerId),ids=new Set();
+  const parse=(field,max)=>{
+    const arr=raw[field];
+    if(!Array.isArray(arr)||arr.length>max)bad();
+    return arr.map(node=>{
+      if(!node||!validId(node.id)||ids.has(node.id)||
+        !nonempty(node.label)||node.label.length>40)bad();
+      ids.add(node.id);
+      return {...node,archived:node.archived===true};
+    });
+  };
+  g.types=parse('types',128);
+  if(g.types.some(x=>!LEDGER_TYPES.includes(x.ledgerType)))bad();
+  g.transactions=parse('transactions',512);
+  if(g.transactions.some(x=>!find(g,'types',x.parentId)||
+    !kindMap.has(x.kindId)||kindMap.get(x.kindId).type!==find(g,'types',x.parentId).ledgerType))bad();
+  g.categories=parse('categories',1024);
+  if(g.categories.some(x=>{
+    const parent=find(g,'transactions',x.parentId);
+    return !parent||kindMap.get(parent.kindId)?.categoryGroup!==x.ledgerGroup;
+  }))bad();
+  const folded=(field,scope)=>{const seen=new Map();for(const x of g[field]){
+    const key=scope(x)+'|'+x.label.toLocaleLowerCase(),prev=seen.get(key);
+    // Existing legacy aliases may share one canonical ledger category. Their
+    // duplicates are protected by conservative history locks, not deleted.
+    if(prev&&!(field==='categories'&&prev.legacy===true&&x.legacy===true))bad();
+    seen.set(key,x);
+  }};
+  folded('types',()=> 'type');
+  folded('transactions',x=>x.parentId);
+  folded('categories',x=>x.ledgerGroup);
+  const links=raw.links==null?{}:raw.links;
+  if(!links||typeof links!=='object'||Array.isArray(links)||
+    Object.keys(links).length>10000)bad();
+  for(const [key,item] of Object.entries(links)){
+    if(!validId(key)||!item||typeof item!=='object')bad();
+    const ids=item.choiceIds;
+    if(!ids||!find(g,'types',ids.type)||
+      !find(g,'transactions',ids.transaction)||
+      !find(g,'categories',ids.category))bad();
+    const t=find(g,'transactions',ids.transaction),c=find(g,'categories',ids.category);
+    if(t.parentId!==ids.type||c.parentId!==t.id)bad();
+    const k=kindMap.get(t.kindId);
+    if(!k||item.canonical?.type!==k.type||item.canonical?.group!==k.group||
+      !nonempty(item.canonical?.category))bad();
+    // Preserve the name at original entry time; do not rewrite history.
+    g.links[key]={choiceIds:{type:ids.type,transaction:ids.transaction,category:ids.category},
+      canonical:{type:k.type,group:k.group,category:String(item.canonical.category)}};
+  }
+  return g;
+}
+// Derived view for older owners: no config/ledger writes on open. This
+// preserves active/archived categories and existing Type/Transaction aliases.
+function legacyKey(input){
+  // Two independent stable 32-bit fingerprints yield a compact reproducible
+  // key; no raw nested ID or category names are exposed in synthetic IDs.
+  const hash=seed=>{
+    let h=seed>>>0;
+    for(const c of String(input)){h^=c.codePointAt(0);h=Math.imul(h,16777619);}
+    return (h>>>0).toString(36);
+  };
+  return hash(2166136261)+'_'+hash(2654435761);
+}
+function legacyHierarchy(ownerId,config){
+  const graph=emptyHierarchy(ownerId);
+  const groups=config?.categories||{},archived=config?.archivedCategories||{};
+  const settings=config?.txFieldsV12?.version===1?config.txFieldsV12:null;
+  const display=settings?.displayV13||{};
+  const enabledTypes=settings?settings.type||[]:LEDGER_TYPES;
+  const enabledKinds=settings?settings.transaction||[]:KINDS.map(x=>x[0]);
+  const activeCategories=settings?new Set(settings.category||[]):null;
+  for(const name of LEDGER_TYPES){
+    if(!enabledTypes.includes(name))continue;
+    const id='legacy:type:'+name;
+    graph.types.push({id,label:String(display.typeLabels?.[name]||name),
+      ledgerType:name,archived:false,legacy:true});
+    for(const alias of display.extraTypes||[]){
+      if(alias.canonical!==name||!validId(alias.id)||!nonempty(alias.label))continue;
+      graph.types.push({id:'legacy:type:alias:'+alias.id,label:alias.label,
+        ledgerType:name,archived:false,legacy:true});
+    }
+  }
+  for(const [kindId,ledgerType,,group] of KINDS){
+    if(!enabledKinds.includes(kindId)||!enabledTypes.includes(ledgerType))continue;
+    const originalTypeId='legacy:type:'+ledgerType;
+    const originalTxnId='legacy:transaction:'+encodeURIComponent(kindId);
+    const baseLabel=kindId.split('|')[1];
+    // Legacy display aliases all represented the same canonical accounting
+    // code. In the new hierarchy they must remain selectable as complete
+    // linked paths, not become orphaned Type/Transaction leaf nodes.
+    const typeParents=graph.types.filter(x=>x.ledgerType===ledgerType);
+    for(const typeParent of typeParents){
+      const variants=[
+        {name:String(display.transactionLabels?.[kindId]||baseLabel),aliasId:null},
+        ...(display.extraTransactions||[]).filter(alias=>
+          alias.canonical===kindId&&validId(alias.id)&&nonempty(alias.label))
+          .map(alias=>({name:alias.label,aliasId:alias.id}))
+      ];
+      for(const variant of variants){
+        const base=typeParent.id===originalTypeId&&variant.aliasId==null;
+        const id=base?originalTxnId:
+          'legacy:transaction:link:'+legacyKey(typeParent.id+'|'+kindId+'|'+(variant.aliasId||'base'));
+        graph.transactions.push({id,label:variant.name,
+          parentId:typeParent.id,kindId,archived:false,legacy:true});
+        // Archived entries may have been moved out of config.categories;
+        // preserve their names and historical ledger mapping.
+        const system=group==='Data Adjustment'?'Data Adjustment':group==='Transfer'?'Transfer':null;
+        const existing=Array.isArray(groups[group])?groups[group]:system?[system]:[];
+        const inactive=Array.isArray(archived[group])?archived[group]:[];
+        for(const raw of new Set([...existing,...inactive])){
+          if(!nonempty(raw))continue;
+          const name=raw.trim();
+          const hidden=inactive.includes(raw)||!!activeCategories&&!activeCategories.has(group+'|'+raw);
+          const originalCategoryId='legacy:category:'+encodeURIComponent(kindId+'|'+name);
+          const categoryId=base&&validId(originalCategoryId)?originalCategoryId:
+            'legacy:category:link:'+legacyKey(id+'|'+name);
+          graph.categories.push({id:categoryId,label:name,
+            parentId:id,ledgerGroup:group,archived:hidden,legacy:true});
+        }
+      }
+    }
+  }
+  return graph;
+}
+
+return Object.freeze({TREE_VERSION,emptyHierarchy,ledgerKind,regularLedgerKind,addType,addTransaction,addCategory,choices,canAddItem,pathFor,entryUsage,renameItem,deleteItem,archiveItem,recordLink,storedLinkMatches,normalizePersistedHierarchy,legacyHierarchy});
+})();
+// mmhvault-nested-categories-m004: be6109d89c0a5d6ef44be85af28a5b76e6532ccc
+const module1=(()=>{
+/* M004: pure owner-scoped nested category model; no DB, DOM or storage. */
+const MAX_NODES=2000,MAX_DEPTH=64,MAX_NAME=100; // provisional performance bounds, not fixed UI depth
+const fail=m=>{throw Error(m)};
+const clean=v=>typeof v==='string'?v.trim().normalize('NFC'):'';
+const key=v=>clean(v).toLocaleLowerCase('en-US');
+const validId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
+const validName=v=>!!clean(v)&&clean(v).length<=MAX_NAME&&!/[\u0000-\u001f\u007f]/.test(v);
+const rootKey=r=>JSON.stringify([r.type,r.transaction,r.category]);
+const validRoot=r=>r&&['Income','Expense','Transfer'].includes(r.type)&&validName(r.transaction)&&validName(r.category);
+const rootCopy=r=>({type:r.type,transaction:clean(r.transaction),category:clean(r.category)});
+const sameRoot=(a,b)=>rootKey(a)===rootKey(b);
+const clone=n=>({...n,root:{...n.root}});
+function categoryTree({owner,nodes=[]},expectedOwner){
+ if(!validId(owner)||owner!==expectedOwner||!Array.isArray(nodes)||nodes.length>MAX_NODES)fail('Invalid category owner or size');
+ const index=new Map(),siblings=new Set(),groups=new Map();
+ for(const raw of nodes){
+  if(!raw||raw.owner!==owner||!validId(raw.id)||index.has(raw.id)||!(raw.parent===null||validId(raw.parent))||!validRoot(raw.root)||!validName(raw.name)||typeof raw.archived!=='boolean'||!Number.isSafeInteger(raw.order)||raw.order<0)fail('Invalid category node');
+  const n={owner,id:raw.id,parent:raw.parent,root:rootCopy(raw.root),name:clean(raw.name),archived:raw.archived,order:raw.order};
+  const g=JSON.stringify([rootKey(n.root),n.parent]),k=JSON.stringify([g,key(n.name)]);
+  if(siblings.has(k))fail('Duplicate sibling name');
+  siblings.add(k);index.set(n.id,n);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(n);
+ }
+ for(const n of index.values()){
+  let cur=n,seen=new Set(),depth=0;
+  while(cur){
+   if(seen.has(cur.id)||++depth>MAX_DEPTH)fail('Invalid category depth or cycle');
+   seen.add(cur.id);if(cur.parent===null)break;
+   const parent=index.get(cur.parent);if(!parent||!sameRoot(parent.root,n.root))fail('Invalid category parent');cur=parent;
+  }
+ }
+ for(const rows of groups.values())rows.sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
+ const live=n=>{for(let cur=n;cur;cur=cur.parent===null?null:index.get(cur.parent))if(cur.archived)return false;return true};
+ const children=(root,parent=null,{includeArchived=false}={})=>{
+  if(!validRoot(root))return [];root=rootCopy(root);
+  if(parent!==null){const n=index.get(parent);if(!n||!sameRoot(n.root,root)||(!includeArchived&&!live(n)))return []}
+  return (groups.get(JSON.stringify([rootKey(root),parent]))||[]).filter(n=>includeArchived||live(n)).map(clone);
+ };
+ const path=(root,ids=[])=>{
+  if(!validRoot(root)||!Array.isArray(ids))return [];root=rootCopy(root);let parent=null;const out=[];
+  for(const id of ids.slice(0,MAX_DEPTH)){const n=index.get(id);if(!n||!sameRoot(n.root,root)||n.parent!==parent||!live(n))break;out.push(clone(n));parent=id}
+  return out;
+ };
+ return {owner,children,path,serialize:()=>({owner,nodes:[...index.values()].map(clone)}),get:id=>index.has(id)?clone(index.get(id)):null,isActive:id=>index.has(id)&&live(index.get(id))};
+}
+function changeCategoryTree(state,owner,action){
+ const tree=categoryTree(state,owner),draft=tree.serialize(),nodes=draft.nodes;
+ const existing=id=>{const n=nodes.find(x=>x.id===id);if(!n)fail('Unknown category');return n};
+ if(!action||typeof action!=='object')fail('Invalid action');
+ if(action.kind==='add'){
+  if(!validRoot(action.root)||!validId(action.id)||tree.get(action.id)||!validName(action.name))fail('Invalid new category');
+  const root=rootCopy(action.root),parent=action.parent??null;
+  if(parent!==null){const p=existing(parent);if(!sameRoot(p.root,root)||!tree.isActive(parent))fail('Inactive or foreign parent')}
+  const order=nodes.filter(n=>sameRoot(n.root,root)&&n.parent===parent).reduce((m,n)=>Math.max(m,n.order),-1)+1;
+  nodes.push({owner,id:action.id,parent,root,name:clean(action.name),archived:false,order});
+ }else if(action.kind==='rename'){
+  const n=existing(action.id);if(!tree.isActive(n.id)||!validName(action.name))fail('Invalid rename');n.name=clean(action.name);
+ }else if(action.kind==='archive')existing(action.id).archived=true;
+ else if(action.kind==='restore'){
+  const n=existing(action.id);if(n.parent!==null&&!tree.isActive(n.parent))fail('Restore parent first');n.archived=false;
+ }else if(action.kind==='reorder'){
+  if(!validRoot(action.root)||!Array.isArray(action.ids))fail('Invalid reorder');
+  const root=rootCopy(action.root),parent=action.parent??null;
+  const expected=tree.children(root,parent,{includeArchived:true}).map(n=>n.id);
+  if(action.ids.length!==expected.length||new Set(action.ids).size!==expected.length||!action.ids.every(id=>expected.includes(id)))fail('Invalid sibling order');
+  action.ids.forEach((id,i)=>existing(id).order=i);
+ }else fail('Unsupported category action');
+ return categoryTree(draft,owner).serialize();
+}
+function selectionLevels(state,owner,root,ids=[]){
+ const tree=categoryTree(state,owner),selected=tree.path(root,ids),levels=[];let parent=null;
+ for(const n of selected){levels.push({parent,selected:n.id,options:tree.children(root,parent)});parent=n.id}
+ const options=tree.children(root,parent);if(options.length)levels.push({parent,selected:null,options});
+ return {ids:selected.map(n=>n.id),levels};
+}
+function chooseCategoryLevel(state,owner,root,ids,level,id){
+ const current=selectionLevels(state,owner,root,ids);
+ if(!Number.isSafeInteger(level)||level<0||level>=current.levels.length)fail('Invalid category level');
+ const row=current.levels[level];if(id!==null&&!row.options.some(n=>n.id===id))fail('Invalid category choice');
+ return selectionLevels(state,owner,root,[...current.ids.slice(0,level),...(id===null?[]:[id])]);
+}
+function rememberCategoryPath(state,owner,root,ids){
+ if(!validRoot(root))fail('Invalid root');
+ return {owner,root:rootCopy(root),ids:categoryTree(state,owner).path(root,ids).map(n=>n.id)};
+}
+function restoreCategoryPath(state,owner,root,saved){
+ if(!saved||saved.owner!==owner||!validRoot(root)||!validRoot(saved.root)||!sameRoot(rootCopy(root),rootCopy(saved.root)))return selectionLevels(state,owner,root,[]);
+ return selectionLevels(state,owner,root,saved.ids);
+}
+function snapshotCategoryPath(state,owner,root,ids){
+ if(!validRoot(root)||!Array.isArray(ids))fail('Invalid path');
+ const selected=categoryTree(state,owner).path(root,ids);if(selected.length!==ids.length)fail('Invalid or archived path');
+ return {root:rootCopy(root),path:selected.map(n=>({id:n.id,name:n.name}))};
+}
+
+return Object.freeze({categoryTree,changeCategoryTree,selectionLevels,chooseCategoryLevel,rememberCategoryPath,restoreCategoryPath,snapshotCategoryPath});
+})();
+// mmhvault-nested-persistence-m004: 77543dae9ea26b87ff7e620dceb4b80a433640fc
+const module2=(()=>{
+/* M004 stable-ID persistence contract. Isolated model only.
+ * Deliberately NOT inserted into legacy cloud config; no network or ledger write.
+ */
+const {categoryTree,changeCategoryTree,selectionLevels,snapshotCategoryPath}=module1;
+const {normalizePersistedHierarchy,pathFor,storedLinkMatches}=module0;
+const fail=m=>{throw Error(m)};
+const validId=x=>typeof x==='string'&&x.length>0&&x.length<=180&&!/[\u0000-\u001f\u007f]/.test(x)&&x.trim()===x;
+const copy=x=>JSON.parse(JSON.stringify(x));
+const rootIds=x=>{if(!x||!['type','transaction','category'].every(k=>validId(x[k])))fail('Invalid stable root');return {type:x.type,transaction:x.transaction,category:x.category}};
+const rootKey=x=>JSON.stringify([x.type,x.transaction,x.category]);
+const equivalent=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const innerRoot={type:'Expense',transaction:'Nested',category:'Root'}; // internal partition marker, never a ledger value
+const name=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=100&&!/[\u0000-\u001f\u007f]/.test(x);
+const assertScope=owner=>{if(typeof owner!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(owner))fail('Invalid owner')};
+function emptyNestedConfig(owner){assertScope(owner);return {version:1,owner,revision:0,roots:[],links:[]}}
+function readNestedConfig(raw,owner){
+ assertScope(owner);if(!raw||raw.version!==1||raw.owner!==owner||!Number.isSafeInteger(raw.revision)||raw.revision<0||!Array.isArray(raw.roots)||!Array.isArray(raw.links)||raw.roots.length>1024||raw.links.length>10000)fail('Invalid nested config');
+ const roots=new Map(),links=new Map();let count=0;
+ for(const entry of raw.roots){
+  const ids=rootIds(entry?.ids),key=rootKey(ids);if(roots.has(key))fail('Duplicate root');
+  const tree=categoryTree(entry.tree,owner).serialize();
+  count+=tree.nodes.length;if(count>2000||tree.nodes.some(n=>!equivalent(n.root,innerRoot)))fail('Invalid nested partition');
+  roots.set(key,{ids,tree});
+ }
+ for(const item of raw.links){
+  if(!item||!validId(item.recordId)||links.has(item.recordId))fail('Invalid transaction link');
+  const ids=rootIds(item.ids),part=roots.get(rootKey(ids)),p=item.path,c=item.canonical;
+  if(!part||!Array.isArray(p)||p.length<1||p.length>64||!c||!['Income','Expense','Transfer'].includes(c.type)||!name(c.group)||!name(c.category))fail('Invalid historical path');
+  const tree=categoryTree(part.tree,owner);let parent=null;
+  const path=p.map(x=>{const n=tree.get(x?.id);if(!n||n.parent!==parent||!name(x.name))fail('Invalid historical node');parent=n.id;return {id:n.id,name:x.name}});
+  links.set(item.recordId,{recordId:item.recordId,ids,canonical:{type:c.type,group:c.group,category:c.category},path});
+ }
+ const result={version:1,owner,revision:raw.revision,roots:[...roots.values()],links:[...links.values()]};
+ if(JSON.stringify(result).length>5000000)fail('Nested config exceeds size limit');
+ return result;
+}
+function activeRoot(graph,owner,ids){
+ const g=normalizePersistedHierarchy(graph,owner);if(!g)fail('Verified Manage graph required');
+ return pathFor(g,owner,ids.type,ids.transaction,ids.category);
+}
+function currentPartition(config,ids){return config.roots.find(x=>rootKey(x.ids)===rootKey(ids))}
+function nestedLevels(raw,owner,graph,choiceIds,path=[]){
+ const c=readNestedConfig(raw,owner),ids=rootIds(choiceIds);activeRoot(graph,owner,ids);
+ const part=currentPartition(c,ids);
+ return selectionLevels(part?.tree||{owner,nodes:[]},owner,innerRoot,path);
+}
+function changeNestedConfig(raw,owner,graph,choiceIds,action){
+ const c=readNestedConfig(raw,owner),ids=rootIds(choiceIds);activeRoot(graph,owner,ids);
+ let part=currentPartition(c,ids);
+ if(!part){part={ids,tree:{owner,nodes:[]}};c.roots.push(part)}
+ part.tree=changeCategoryTree(part.tree,owner,action.kind==='add'||action.kind==='reorder'?{...action,root:innerRoot}:action);
+ c.revision++;return readNestedConfig(c,owner);
+}
+function captureNestedIntent(raw,owner,graph,choiceIds,selected){
+ const c=readNestedConfig(raw,owner),ids=rootIds(choiceIds),path=activeRoot(graph,owner,ids),part=currentPartition(c,ids);
+ const snapshot=snapshotCategoryPath(part?.tree||{owner,nodes:[]},owner,innerRoot,selected);
+ return {owner,revision:c.revision,ids,canonical:{type:path.type,group:path.group,category:path.category},path:snapshot.path};
+}
+function linkConfirmedNestedRecord(raw,owner,graph,intent,row){
+ const c=readNestedConfig(raw,owner);
+ if(!intent||intent.owner!==owner||!row||row.user_id!==owner||!validId(row.id)||!Array.isArray(intent.path))fail('Confirmed owner row required');
+ const ids=rootIds(intent.ids),canonical=intent.canonical;
+ if(!canonical||row.type!==canonical.type||row.category!==canonical.category||!storedLinkMatches(graph,owner,row.id,ids,canonical))fail('Ledger or root link mismatch');
+ const link={recordId:row.id,ids,canonical:{type:canonical.type,group:canonical.group,category:canonical.category},path:copy(intent.path)};
+ const old=c.links.find(x=>x.recordId===row.id);
+ if(old){if(!equivalent(old,link))fail('Existing transaction path cannot be rebound');return c}
+ if(!intent.path.length)return c; // old records remain root-only
+ if(intent.revision!==c.revision)fail('Configuration changed; explicit recovery required');
+ const expected=captureNestedIntent(c,owner,graph,ids,intent.path.map(x=>x.id));
+ if(!equivalent(expected.path,intent.path)||!equivalent(expected.canonical,link.canonical))fail('Unverified transaction path');
+ c.links.push(link);c.revision++;return readNestedConfig(c,owner);
+}
+function storedNestedLinkMatches(raw,owner,expected){
+ try{const c=readNestedConfig(raw,owner);return !!expected&&c.links.some(x=>equivalent(x,expected))}catch{return false}
+}
+function canRemoveRoot(raw,owner,choiceIds){
+ const c=readNestedConfig(raw,owner),ids=rootIds(choiceIds);
+ return !(currentPartition(c,ids)?.tree.nodes.length||c.links.some(x=>rootKey(x.ids)===rootKey(ids)));
+}
+// Pure compare-and-swap fixture. Never call this a cloud write or cloud proof.
+function compareNestedRevision(current,candidate,owner,expectedRevision){
+ const a=readNestedConfig(current,owner),b=readNestedConfig(candidate,owner);
+ if(a.revision!==expectedRevision||b.revision!==expectedRevision+1)fail('Concurrent nested config conflict');
+ for(const link of a.links)if(!b.links.some(x=>equivalent(x,link)))fail('Existing transaction link changed');
+ for(const root of a.roots){const next=currentPartition(b,root.ids);if(!next||root.tree.nodes.some(n=>!next.tree.nodes.some(m=>m.id===n.id&&m.parent===n.parent)))fail('Existing category identity removed');}
+ return b;
+}
+
+return Object.freeze({emptyNestedConfig,readNestedConfig,nestedLevels,changeNestedConfig,captureNestedIntent,linkConfirmedNestedRecord,storedNestedLinkMatches,canRemoveRoot,compareNestedRevision});
+})();
+// mmhvault-cashflow-v2-core: 78920b6d542e67e59491e6de35e0b17801d1dd9d
+const module3=(()=>{
+/* MMHVAULT Cashflow V2 foundation. Pure calculation only; no storage, network, DOM or data writes. */
+function createCashflowCore(){
+  const code=v=>String(v??'').trim().toUpperCase().replace(/^RMB$/,'CNY');
+  const finite=v=>typeof v==='number'&&Number.isFinite(v);
+  const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  const nativeAmount=v=>typeof v==='number'?v:typeof v==='string'&&v.trim()!==''?Number(v):NaN;
+  function summarize({rows,scope,accountRate,displayRate,groupOf,isLinkedInvestment}){
+    if(!Array.isArray(rows)||!scope||!validDate(scope.start)||!validDate(scope.end)||scope.start>scope.end||typeof accountRate!=='function'||typeof groupOf!=='function'||typeof isLinkedInvestment!=='function')throw new TypeError('Invalid Cashflow inputs');
+    const display=code(scope.currency),factor=display==='USD'?1:displayRate?.(display);
+    const issues=[],included=[],byCurrency=new Map(),byCategory=new Map(),bySource=new Map();
+    const sums={income:0,expense:0,individual:0,personal:0};
+    for(const t of rows){
+      if(!t||t.category==='Data Adjustment'||t.category==='Investment'||isLinkedInvestment(t))continue;
+      const g=groupOf(t),income=t.type==='Income'&&g==='Income',expense=t.type==='Expense'&&(g==='Expense'||g==='Personal');
+      if(!income&&!expense)continue;
+      const date=String(t.tx_date??'').slice(0,10),account=income?t.to_account:t.from_account,amount=nativeAmount(income?t.to_amount:t.from_amount);
+      if(!validDate(date)){issues.push({id:t.id??null,reason:'invalid-date'});continue}
+      if(date<scope.start||date>scope.end)continue;
+      if(scope.accounts?.length&&!scope.accounts.includes(account))continue;
+      if(scope.categories?.length&&!scope.categories.includes(t.category))continue;
+      const rate=accountRate(account,t),currency=code(rate?.currency);
+      if(scope.originalCurrencies?.length&&currency&&!scope.originalCurrencies.map(code).includes(currency))continue;
+      if(!currency||!finite(amount)||amount<0){issues.push({id:t.id??null,reason:'invalid-native-value',account});continue}
+      const native=byCurrency.get(currency)||{income:0,expense:0};native[income?'income':'expense']+=amount;byCurrency.set(currency,native);
+      if(amount===0)continue;
+      if(!finite(rate?.perUsd)||rate.perUsd<=0){issues.push({id:t.id??null,reason:'missing-account-rate',account,currency});continue}
+      const usd=amount/rate.perUsd;
+      if(!finite(usd)){issues.push({id:t.id??null,reason:'invalid-conversion',account,currency});continue}
+      sums[income?'income':'expense']+=usd;
+      if(expense)sums[g==='Personal'?'personal':'individual']+=usd;
+      const category=String(t.category||'Other'),map=income?bySource:byCategory;
+      if(!map.has(category))map.set(category,0);map.set(category,map.get(category)+usd);
+      included.push({id:t.id??null,date,kind:income?'income':'expense',group:g,category,account,currency,nativeAmount:amount,usd});
+    }
+    if(!display||!finite(factor)||factor<=0)issues.push({reason:'missing-display-rate',currency:display});
+    if(!Object.values(sums).every(finite)||finite(factor)&&factor>0&&(!Object.values(sums).every(v=>finite(v*factor))||!finite((sums.income-sums.expense)*factor)))issues.push({reason:'numeric-overflow'});
+    if(![...byCurrency.values()].every(v=>finite(v.income)&&finite(v.expense)))issues.push({reason:'native-overflow'});
+    const complete=issues.length===0;
+    const net=sums.income-sums.expense;
+    const convert=v=>complete&&finite(v*factor)?v*factor:null;
+    const totals={income:convert(sums.income),expense:convert(sums.expense),individual:convert(sums.individual),personal:convert(sums.personal),net:convert(net),savingsRate:complete&&sums.income>0?net/sums.income:null};
+    const breakdown=map=>complete?[...map].map(([name,usd])=>({name,amount:convert(usd)})).sort((a,b)=>b.amount-a.amount):[];
+    return {complete,issues,currency:display,totals,original:[...byCurrency].map(([currency,values])=>({currency,...values})),incomeSources:breakdown(bySource),expenseCategories:breakdown(byCategory),included:complete?included.map(({usd,...row})=>({...row,amount:convert(usd)})):[]};
+  }
+  function project({opening,months,monthlyIncome,monthlyExpense}){
+    if(![opening,monthlyIncome,monthlyExpense].every(finite)||monthlyIncome<0||monthlyExpense<0||!Number.isInteger(months)||months<1||months>240)throw new TypeError('Invalid projection');
+    const net=monthlyIncome-monthlyExpense;
+    const points=Array.from({length:months+1},(_,month)=>({month,amount:opening+net*month}));
+    if(!points.every(p=>finite(p.amount)))throw new RangeError('Projection overflow');
+    return {kind:'forecast',monthlyNet:net,points};
+  }
+  function reconcile({opening,closing,net}){
+    if(![opening,closing,net].every(finite))return {opening:finite(opening)?opening:null,closing:finite(closing)?closing:null,change:null,nonCashflowChange:null};
+    const change=closing-opening,other=change-net;return {opening,closing,change:finite(change)?change:null,nonCashflowChange:finite(other)?other:null};
+  }
+  return {summarize,project,reconcile};
+}
+const {summarize,project,reconcile}=createCashflowCore();
+
+return Object.freeze({summarize,project,reconcile});
+})();
+// mmhvault-budget-link-m002: 0a22d2b6186b767a142ef2ba4df1f7ed64d8ba7a
+const module4=(()=>{
+/* M002 Budget display and income allocation. Read-only; no DOM, network or database writes. */
+const {summarize}=module3;
+const validCode=(code,codes)=>typeof code==='string'&&codes.has(code);
+const amount=v=>typeof v==='number'||typeof v==='string'&&v.trim()!==''?Number(v):NaN;
+const nonnegative=v=>Number.isFinite(v)&&v>=0;
+const positive=v=>Number.isFinite(v)&&v>0;
+const share=(n,d)=>Number.isFinite(n)&&positive(d)&&Number.isFinite(n/d)?n/d:null;
+const monthRange=month=>{
+ if(typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||Number(month.slice(0,4))<1000)return null;
+ const [y,m]=month.split('-').map(Number);
+ return {start:month+'-01',end:month+'-'+new Date(Date.UTC(y,m,0)).getUTCDate()};
+};
+function budgetDisplayCurrency({owner,verifiedOwner,codes,preference,defaultCurrency}){
+ if(!owner||owner!==verifiedOwner)return null;
+ const registry=new Set(codes||[]);
+ return validCode(preference,registry)?preference:validCode(defaultCurrency,registry)?defaultCurrency:registry.has('USD')?'USD':null;
+}
+function convertBudgetDisplay(value,from,to,rate){
+ const n=amount(value);
+ if(!nonnegative(n)||!from||!to)return null;
+ if(from===to||n===0)return n;
+ const a=from==='USD'?1:rate(from),b=to==='USD'?1:rate(to);
+ const result=positive(a)&&positive(b)?n/a*b:NaN;
+ return nonnegative(result)?result:null;
+}
+function budgetIncomeAllocation({snapshot,owner,month,currency,budgetLoaded=false,budget=null}){
+ const range=monthRange(month);
+ const current=()=>!!owner&&snapshot?.owner===owner&&snapshot.ready===true&&typeof snapshot.isCurrent==='function'&&snapshot.isCurrent()===true;
+ if(!range||!current()||!Array.isArray(snapshot.rows)||!snapshot.rows.every(r=>r?.user_id===owner)||!snapshot.currencies?.includes(currency))return null;
+ const actual=summarize({rows:snapshot.rows,scope:{...range,currency},accountRate:snapshot.accountRate,displayRate:snapshot.displayRate,groupOf:snapshot.groupOf,isLinkedInvestment:snapshot.isLinkedInvestment});
+ if(!current())return null;
+ const income=actual.complete?actual.totals.income:null,spent=actual.complete?actual.totals.individual:null,otherExpense=actual.complete?actual.totals.personal:null;
+ const result={owner,month,currency,income,spent,otherExpense,actualComplete:actual.complete,budgetState:'unavailable',sourceCurrency:null,budget:null,budgetRemaining:null,unallocatedIncome:null,budgetShare:null,spentShare:share(spent,income),unallocatedShare:null,categories:[]};
+ if(!budgetLoaded)return result;
+ if(budget===null){result.budgetState='not-set';return result;}
+ if(budget.user_id!==owner||budget.budget_month!==range.start||!snapshot.currencies.includes(budget.currency))return result;
+ const total=amount(budget.monthly_amount),categories=budget.category_budgets;
+ if(!nonnegative(total)||!categories||typeof categories!=='object'||Array.isArray(categories)||!Object.values(categories).every(v=>nonnegative(amount(v))))return result;
+ result.sourceCurrency=budget.currency;
+ const planned=convertBudgetDisplay(total,budget.currency,currency,snapshot.displayRate);
+ if(!current())return null;
+ if(planned===null){result.budgetState='missing-rate';return result;}
+ result.budgetState=total>0?'set':'not-set';
+ if(total>0){
+  result.budget=planned;
+  result.budgetRemaining=spent===null?null:planned-spent;
+  result.unallocatedIncome=income===null?null:income-planned;
+  result.budgetShare=share(planned,income);
+  result.unallocatedShare=share(result.unallocatedIncome,income);
+ }
+ const used=new Map();
+ for(const row of actual.included||[])if(row.group==='Expense'&&row.kind==='expense')used.set(row.category,(used.get(row.category)||0)+row.amount);
+ result.categories=Object.entries(categories).filter(([,v])=>amount(v)>0).map(([name,v])=>{
+  const planned=convertBudgetDisplay(v,budget.currency,currency,snapshot.displayRate);
+  return {name,sourceAmount:amount(v),planned,spent:actual.complete?used.get(name)||0:null,budgetShare:share(amount(v),total),incomeShare:share(planned,income)};
+ });
+ return current()?result:null;
+}
+
+/* Compare a saved monthly budget with the existing forecast; never apply or add it automatically. */
+function futureBudgetComparison({snapshot,owner,month,currency,budgetLoaded=false,budget=null,forecast}){
+ const range=monthRange(month);
+ const current=()=>!!owner&&snapshot?.owner===owner&&snapshot.ready===true&&typeof snapshot.isCurrent==='function'&&snapshot.isCurrent()===true;
+ if(!range||!current()||!snapshot.currencies?.includes(currency)||forecast?.owner!==owner||forecast.month!==month)return null;
+ const income=convertBudgetDisplay(forecast.incomeUsd,'USD',currency,snapshot.displayRate);
+ const personal=convertBudgetDisplay(forecast.personalUsd,'USD',currency,snapshot.displayRate);
+ const result={month,currency,income,personal,personalShare:share(personal,income),budgetState:'unavailable',budget:null,budgetShare:null,difference:null};
+ if(!current())return null;
+ if(!budgetLoaded)return result;
+ if(budget===null){result.budgetState='not-set';return result;}
+ if(budget.user_id!==owner||budget.budget_month!==range.start||!snapshot.currencies.includes(budget.currency))return result;
+ const total=amount(budget.monthly_amount);
+ if(!nonnegative(total))return result;
+ if(total===0){result.budgetState='not-set';return result;}
+ const planned=convertBudgetDisplay(total,budget.currency,currency,snapshot.displayRate);
+ if(!current())return null;
+ if(planned===null){result.budgetState='missing-rate';return result;}
+ result.budgetState='set';result.budget=planned;result.budgetShare=share(planned,income);
+ result.difference=personal===null||!Number.isFinite(planned-personal)?null:planned-personal;
+ return result;
+}
+/* Currency changes are all-or-nothing, preserving the input draft on unavailable FX. */
+function convertBudgetDraft({draft,to,codes,rate}){
+ if(!draft||!Array.isArray(codes)||!codes.includes(draft.currency)||!codes.includes(to)||typeof rate!=='function')return null;
+ const categories=draft.categories;
+ if(!categories||typeof categories!=='object'||Array.isArray(categories))return null;
+ const values=[draft.monthly,...Object.values(categories)].map(v=>convertBudgetDisplay(v,draft.currency,to,rate));
+ if(values.some(v=>v===null))return null;
+ return {currency:to,monthly:values[0],categories:Object.fromEntries(Object.keys(categories).map((name,i)=>[name,values[i+1]]))};
+}
+
+return Object.freeze({budgetDisplayCurrency,convertBudgetDisplay,budgetIncomeAllocation,futureBudgetComparison,convertBudgetDraft});
+})();
+// mmhvault-budget-details-m003: d2f3250541f63e93c849f64da46f817305fcd6be
+const module5=(()=>{
+/* M003 prototype: separate Expense and Personal budgets. No DOM, storage or database writes. */
+const {summarize}=module3;
+const {convertBudgetDisplay}=module4;
+const groups=['Expense','Personal'];
+const number=v=>typeof v==='number'||typeof v==='string'&&v.trim()!==''?Number(v):NaN;
+const valid=n=>Number.isFinite(n)&&n>=0;
+const share=(n,d)=>Number.isFinite(n)&&Number.isFinite(d)&&d>0&&Number.isFinite(n/d)?n/d:null;
+const names=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.trim()):[];
+const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.values(x).every(v=>valid(number(v)));
+const sum=vs=>{const n=vs.reduce((a,b)=>a+b,0);return Number.isFinite(n)?n:null};
+const range=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&Number(m.slice(0,4))>=1000?{start:m+'-01',end:m+'-'+new Date(Date.UTC(Number(m.slice(0,4)),Number(m.slice(5)),0)).getUTCDate()}:null;
+function budgetDetailsM003({snapshot,owner,configOwner,configuration,month,currency,budgetLoaded=false,budget=null}){
+ const period=range(month);
+ const current=()=>!!owner&&configOwner===owner&&snapshot?.owner===owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
+ if(!period||!current()||!snapshot.currencies?.includes(currency)||!Array.isArray(snapshot.rows)||!snapshot.rows.every(x=>x?.user_id===owner))return null;
+ if(!budgetLoaded)return {status:'unavailable'};
+ if(budget&&(budget.user_id!==owner||budget.budget_month!==period.start||!snapshot.currencies.includes(budget.currency)||!valid(number(budget.monthly_amount))||!obj(budget.category_budgets)||!obj(budget.personal_category_budgets===undefined?{}:budget.personal_category_budgets)))return {status:'unavailable'};
+ const actual=summarize({rows:snapshot.rows,scope:{...period,currency},accountRate:snapshot.accountRate,displayRate:snapshot.displayRate,groupOf:snapshot.groupOf,isLinkedInvestment:snapshot.isLinkedInvestment});
+ if(!current())return null;
+ const income=actual.totals.income,limits={Expense:budget?.category_budgets??{},Personal:budget?.personal_category_budgets??{}};
+ const convert=v=>convertBudgetDisplay(v,budget?.currency??currency,currency,snapshot.displayRate);
+ const sourceRows=snapshot.rows.filter(t=>t.type==='Expense'&&String(t.tx_date??'').slice(0,10)>=period.start&&String(t.tx_date??'').slice(0,10)<=period.end&&t.category!=='Investment'&&t.category!=='Data Adjustment'&&!snapshot.isLinkedInvestment(t));
+ const breakdown=groups.map(group=>{
+  const configured=names(configuration?.categories?.[group]), saved=limits[group], historical=sourceRows.filter(t=>snapshot.groupOf(t)===group).map(t=>String(t.category||'Other'));
+  const keys=[...new Set([...configured,...Object.keys(saved),...historical])];
+  const rows=keys.map(name=>{
+   const raw=Object.prototype.hasOwnProperty.call(saved,name)?number(saved[name]):0;
+   const planned=raw>0?convert(raw):null;
+   const spent=actual.complete?sum(actual.included.filter(x=>x.group===group&&x.kind==='expense'&&x.category===name).map(x=>x.amount)):null;
+   return {name,group,configured:configured.includes(name),planned,sourceLimit:raw,spent,remaining:planned!==null&&spent!==null?planned-spent:null,incomeShare:share(planned,income),usage:share(spent,planned)};
+  });
+  const limitValues=group==='Expense'?[number(budget?.monthly_amount??0)]:Object.values(saved).map(number);
+  const rawTotal=sum(limitValues);
+  const planned=rawTotal===null?null:rawTotal>0?convert(rawTotal):null;
+  const spent=group==='Expense'?actual.totals.individual:actual.totals.personal;
+  const categoryTotal=sum(Object.values(saved).map(number));
+  return {group,rows,planned,spent,categoryTotal:categoryTotal===null?null:convert(categoryTotal),missingRate:rawTotal===null||rawTotal>0&&planned===null,sourceTotal:rawTotal,remaining:planned!==null&&spent!==null?planned-spent:null,incomeShare:share(planned,income)};
+ });
+ const missingRate=breakdown.some(g=>g.missingRate);
+ const hasPlan=breakdown.some(g=>g.sourceTotal>0);
+ const total=missingRate||!hasPlan?null:sum(breakdown.map(g=>g.planned??0));
+ const spent=actual.totals.expense;
+ return current()?{status:missingRate?'missing-rate':hasPlan?'set':'not-set',owner,month,currency,income,actualComplete:actual.complete,groups:breakdown,planned:total,spent,remaining:total!==null&&spent!==null?total-spent:null,incomeShare:share(total,income),spentShare:share(spent,income),unallocatedIncome:total!==null&&income!==null?income-total:null}:null;
+}
+/* The forecast comparison is a read-only reference, never an automatic forecast adjustment.
+   The caller supplies the full forecast spending (personal + family + extra) explicitly. */
+function forecastBudgetM003({details,owner,month,currency,income,forecastSpending}){
+ if(!details||details.owner!==owner||details.month!==month||details.currency!==currency||!valid(income)||!valid(forecastSpending))return null;
+ const planned=details.status==='set'&&valid(details.planned)?details.planned:null;
+ return {planned,forecastSpending,income,plannedShare:share(planned,income),forecastShare:share(forecastSpending,income),difference:planned===null?null:planned-forecastSpending,status:planned===null?'unavailable':forecastSpending>planned?'over':forecastSpending===planned?'equal':'within'};
+}
+
+/* Convert both category groups together; no storage, no implicit save.
+   A failed rate or a positive limit rounded to zero rejects the entire draft. */
+function convertBudgetDraftM003({draft,to,codes,rate}){
+ if(!draft||!Array.isArray(codes)||!codes.includes(draft.currency)||!codes.includes(to)||typeof rate!=='function'||!valid(number(draft.monthly))||!obj(draft.categories)||!obj(draft.personalCategories))return null;
+ const convert=v=>{
+  const n=number(v),converted=convertBudgetDisplay(n,draft.currency,to,rate);
+  if(converted===null)return null;
+  const rounded=Number(converted.toFixed(2));
+  return valid(rounded)&&!(n>0&&rounded===0)?rounded:null;
+ };
+ const monthly=convert(draft.monthly);
+ const group=limits=>{
+  const pairs=Object.entries(limits).map(([name,v])=>[name,convert(v)]);
+  return pairs.some(([,v])=>v===null)?null:Object.fromEntries(pairs);
+ };
+ const categories=group(draft.categories),personalCategories=group(draft.personalCategories);
+ return monthly===null||categories===null||personalCategories===null?null:{currency:to,monthly,categories,personalCategories};
+}
+
+/* Compare persisted limits with all scenario spending, without changing the scenario. */
+function savedForecastBudgetM003({snapshot,owner,month,currency,budgetLoaded,budget,forecast}){
+ const period=range(month),current=()=>!!owner&&snapshot?.owner===owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
+ if(!period||!current()||!snapshot.currencies?.includes(currency)||forecast?.owner!==owner||forecast.month!==month||!valid(forecast.incomeUsd)||!valid(forecast.expenseUsd))return null;
+ const rate=snapshot.displayRate,income=convertBudgetDisplay(forecast.incomeUsd,'USD',currency,rate),forecastSpending=convertBudgetDisplay(forecast.expenseUsd,'USD',currency,rate);
+ if(income===null||forecastSpending===null||!current())return null;
+ let status='unavailable',planned=null;
+ if(budgetLoaded&&budget===null)status='not-set';
+ else if(budgetLoaded&&budget?.user_id===owner&&budget.budget_month===period.start&&snapshot.currencies.includes(budget.currency)&&valid(number(budget.monthly_amount))&&obj(budget.personal_category_budgets)){
+  const total=sum([number(budget.monthly_amount),...Object.values(budget.personal_category_budgets).map(number)]);
+  if(total===0)status='not-set';
+  else if(total!==null){planned=convertBudgetDisplay(total,budget.currency,currency,rate);status=planned===null?'missing-rate':'set';}
+ }
+ if(!current())return null;
+ return {status,planned,forecastSpending,income,plannedShare:share(planned,income),forecastShare:share(forecastSpending,income),difference:planned===null?null:planned-forecastSpending};
+}
+
+return Object.freeze({budgetDetailsM003,forecastBudgetM003,convertBudgetDraftM003,savedForecastBudgetM003});
+})();
+// mmhvault-nested-budget-projection-m004: 841b7a558d51908e087d17ad6ffe19920728237b
+const module6=(()=>{
+/* M004 read-only reporting projection. No production import, financial writes or budget schema change. */
+const {readNestedConfig}=module2;
+const {normalizePersistedHierarchy,ledgerKind,storedLinkMatches}=module0;
+const {summarize}=module3;
+const {budgetDetailsM003,forecastBudgetM003}=module5;
+function nestedBudgetProjection({snapshot,owner,configOwner,configuration,nested,graph,month,currency,budgetLoaded=false,budget=null,forecast=null}={}){
+ const live=()=>typeof owner==="string"&&owner.length>0&&configOwner===owner&&snapshot?.owner===owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
+ const finite=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0;
+ const eq=(a,b)=>Math.abs(a-b)<=Math.max(1e-8,Math.max(Math.abs(a),Math.abs(b))*1e-12);
+ const key=ids=>JSON.stringify([ids.type,ids.transaction,ids.category]);
+ const groupKey=(group,name)=>JSON.stringify([group,name]);
+ const share=(a,b)=>finite(a)&&finite(b)&&b>0?a/b:null;
+ const within=(x,a,b)=>x>=a&&x<=b;
+ try{
+  if(!live()||!Array.isArray(snapshot.rows)||!snapshot.rows.every(r=>r?.user_id===owner)||!snapshot.currencies?.includes(currency))return null;
+  const cfg=readNestedConfig(nested,owner),g=normalizePersistedHierarchy(graph,owner);
+  if(!g)return null;
+  const details=budgetDetailsM003({snapshot,owner,configOwner,configuration,month,currency,budgetLoaded,budget});
+  if(!details||!live())return null;
+  if(details.status==="unavailable")return {status:"unavailable",owner,month,currency};
+  if(!details.actualComplete)return {status:"incomplete-actual",owner,month,currency,details};
+  const [y,m]=month.split("-").map(Number),start=month+"-01",end=month+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate());
+  const actual=summarize({rows:snapshot.rows,scope:{start,end,currency},accountRate:snapshot.accountRate,displayRate:snapshot.displayRate,groupOf:snapshot.groupOf,isLinkedInvestment:snapshot.isLinkedInvestment});
+  if(!actual.complete||!live()||!eq(actual.totals.expense,details.spent))return null;
+  const byId=new Map(),seen=new Set();
+  for(const r of snapshot.rows){
+   if(r.id===null||r.id===undefined)continue;
+   const id=String(r.id);if(byId.has(id))return null;byId.set(id,r);
+  }
+  const partitions=new Map(cfg.roots.map(r=>[key(r.ids),r]));
+  const roots=new Map(),groups=new Map();
+  // Active Manage paths and archived paths are kept distinct. Canonical
+  // ledger group is resolved from the existing validated hierarchy.
+  for(const c of g.categories){
+   const t=g.transactions.find(x=>x.id===c.parentId),ty=g.types.find(x=>x.id===t?.parentId),kind=ledgerKind(t?.kindId);
+   if(!ty||!kind||kind.type!=="Expense"||!["Expense","Personal"].includes(kind.group))continue;
+   const ids={type:ty.id,transaction:t.id,category:c.id},k=key(ids),partition=partitions.get(k);
+   const root={ids,group:kind.group,name:c.label,archived:!!(c.archived||t.archived||ty.archived),children:[],direct:0,spent:0};
+   const nodes=new Map();
+   const ordered=[...(partition?.tree.nodes||[])].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
+   for(const n of ordered)nodes.set(n.id,{id:n.id,name:n.name,archived:n.archived,children:[],direct:0,spent:0,historicalNames:[]});
+   const activeMemo=new Map();
+   function inactive(n){if(activeMemo.has(n.id))return activeMemo.get(n.id);const original=partition.tree.nodes.find(x=>x.id===n.id);const off=root.archived||n.archived||original.parent!==null&&inactive(nodes.get(original.parent));activeMemo.set(n.id,off);return off}
+   for(const n of ordered){const v=nodes.get(n.id);v.archived=inactive(v);(n.parent===null?root.children:nodes.get(n.parent).children).push(v)}
+   roots.set(k,{root,nodes});
+   const group=groupKey(root.group,root.name);if(!groups.has(group))groups.set(group,[]);groups.get(group).push(root);
+  }
+  const links=new Map(cfg.links.map(x=>[x.recordId,x]));
+  const records=new Map();
+  for(const included of actual.included){
+   if(included.kind!=="expense")continue;
+   if(!finite(included.amount)||!within(included.date,start,end)||included.id===null||included.id===undefined)return null;
+   const id=String(included.id),row=byId.get(id);
+   if(!row||seen.has(id))return null;seen.add(id);
+   const link=links.get(id),root=link&&roots.get(key(link.ids)),gkey=groupKey(included.group,included.category);
+   let path=null;
+   if(link){
+    if(!root||link.canonical.type!=="Expense"||link.canonical.group!==included.group||link.canonical.category!==included.category||root.root.group!==included.group||
+       !storedLinkMatches(g,owner,id,link.ids,link.canonical))return null;
+    path=link.path;
+   }
+   const bucket=records.get(gkey)||{spent:0,unassigned:0,linked:0};bucket.spent+=included.amount;
+   if(path){
+    const leaf=root.nodes.get(path[path.length-1].id);if(!leaf)return null;
+    leaf.direct+=included.amount;root.root.spent+=included.amount;bucket.linked+=included.amount;
+    for(const p of path){const node=root.nodes.get(p.id);if(!node)return null;if(p.name!==node.name&&!node.historicalNames.includes(p.name))node.historicalNames.push(p.name)}
+   }else{bucket.unassigned+=included.amount}
+   records.set(gkey,bucket);
+  }
+  function roll(n){const total=n.direct+n.children.reduce((s,c)=>s+roll(c),0);if(!finite(total))throw Error("overflow");n.spent=total;return total}
+  for(const {root} of roots.values()){const total=root.children.reduce((s,n)=>s+roll(n),0);if(!eq(total,root.spent))return null}
+  const result=details.groups.map(group=>{
+   const baseRows=[...group.rows];
+   for(const {root} of roots.values())if(root.group===group.group&&!root.archived&&!baseRows.some(x=>x.name===root.name)){
+    baseRows.push({name:root.name,group:group.group,configured:true,planned:null,sourceLimit:0,spent:0,remaining:null,incomeShare:null,usage:null});
+   }
+   const rows=baseRows.map(base=>{
+    const k=groupKey(group.group,base.name),bucket=records.get(k)||{spent:0,unassigned:0,linked:0};
+    // Old alias collisions are displayed as multiple stable roots, never
+    // allocated by matching a label to a child. One parent budget only.
+    let mapped=groups.get(k)||[];
+    // Root category labels may have changed in Manage; retain historical
+    // canonical group names separately and do not duplicate child totals.
+    // If mismatch, fail closed pending an explicit historical mapping.
+    const linkedSum=mapped.reduce((s,r)=>s+r.spent,0);
+    if(!eq(linkedSum,bucket.linked)||!eq(bucket.spent,base.spent)||!eq(bucket.linked+bucket.unassigned,bucket.spent))throw Error("unreconciled category");
+    return {...base,roots:mapped,unassigned:bucket.unassigned,linked:bucket.linked,childBudgetState:"not-configured"};
+   });
+   if(!eq(rows.reduce((s,r)=>s+r.spent,0),group.spent))throw Error("unreconciled group");
+   return {...group,rows};
+  });
+  if(!eq(result.reduce((s,r)=>s+r.spent,0),details.spent)||!live())return null;
+  const future=forecast?forecastBudgetM003({details,owner,month,currency,income:forecast.income,forecastSpending:forecast.spending}):null;
+  if(forecast&&(forecast.owner!==owner||forecast.month!==month||forecast.currency!==currency))return null;
+  return live()?{status:details.status,owner,month,currency,revision:cfg.revision,groups:result,income:details.income,planned:details.planned,spent:details.spent,remaining:details.remaining,incomeShare:details.incomeShare,spentShare:details.spentShare,analysis:result.flatMap(g=>g.rows.map(r=>({group:g.group,name:r.name,spent:r.spent,share:share(r.spent,details.spent),unassigned:r.unassigned,roots:r.roots}))),future}:null;
+ }catch{return null}
+}
+
+return Object.freeze({nestedBudgetProjection});
+})();
+// mmhvault-nested-child-budget-m004: 89c67157649f037a63942f74f92fa45d950d84bc
+const module7=(()=>{
+/* Review-only child budget allocation model. Uses exact integer hundredths; no persistence, network or production imports. Parent category budget is the cap, not an extra expense. */
+const {convertBudgetDisplay}=module4;
+function createChildBudgetModel({projection,owner,month,sourceCurrency,codes,rate,parentToken}={}){
+ const fail=m=>{throw Error(m)};
+ const validRevision=n=>Number.isSafeInteger(n)&&n>=0;
+ const minor=n=>{if(!Number.isFinite(n)||n<0||n>Number.MAX_SAFE_INTEGER/100)return null;const x=Math.round(n*100);return Number.isSafeInteger(x)&&Math.abs(x/100-n)<1e-8?x:null};
+ const id=x=>typeof x==="string"&&x.length>0&&x.length<=180&&x.trim()===x&&!/[\u0000-\u001f\u007f]/.test(x);
+ const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+ const exact=(x,k)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y));
+ const rootKey=ids=>{if(!exact(ids,["type","transaction","category"])||!Object.values(ids).every(id))fail("Invalid root");return JSON.stringify([ids.type,ids.transaction,ids.category])};
+ const entryKey=(ids,node)=>JSON.stringify([rootKey(ids),node]);
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ if(!id(owner)||!projection||projection.owner!==owner||projection.month!==month||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||"")||!validRevision(projection.revision)||!Array.isArray(codes)||!codes.includes(sourceCurrency)||!codes.includes(projection.currency)||typeof rate!=="function"||!uuid(parentToken)||!["set","not-set"].includes(projection.status))fail("Unverified budget context");
+ const p=clone(projection),roots=new Map(),nodes=new Map();
+ for(const group of p.groups){
+  if(!["Expense","Personal"].includes(group.group))fail("Invalid group");
+  for(const row of group.rows){
+   const cap=minor(row.sourceLimit);
+   if(cap===null)fail("Invalid parent limit precision");
+   for(const root of row.roots){
+    const k=rootKey(root.ids);
+    if(roots.has(k))fail("Duplicate root");
+    const rootInfo={root,cap,row,ambiguous:row.roots.length!==1,children:[]};
+    roots.set(k,rootInfo);
+    function walk(n,parent,depth){
+     if(depth>64||!id(n.id)||typeof n.archived!=="boolean"||!Array.isArray(n.children))fail("Invalid category node");
+     const nk=entryKey(root.ids,n.id);if(nodes.has(nk)||nodes.size>=2000)fail("Duplicate or excessive node");
+     const info={node:n,key:nk,ids:root.ids,parent,root:rootInfo,children:[],archived:root.archived||n.archived||parent?.archived===true};
+     nodes.set(nk,info);for(const c of n.children)info.children.push(walk(c,info,depth+1));return info;
+    }
+    for(const n of root.children)rootInfo.children.push(walk(n,null,1));
+   }
+  }
+ }
+ function empty(){return {version:1,owner,month,currency:sourceCurrency,revision:0,parentToken,categoryRevision:p.revision,entries:[]}}
+ function read(raw){
+  if(!exact(raw,["version","owner","month","currency","revision","parentToken","categoryRevision","entries"])||raw.version!==1||raw.owner!==owner||raw.month!==month||raw.currency!==sourceCurrency||!validRevision(raw.revision)||!uuid(raw.parentToken)||!validRevision(raw.categoryRevision)||!Array.isArray(raw.entries)||raw.entries.length>2000)fail("Invalid child budget");
+  if(raw.parentToken!==parentToken||raw.categoryRevision!==p.revision)fail("Budget context changed");
+  const map=new Map();
+  for(const e of raw.entries){
+   if(!exact(e,["ids","nodeId","amountMinor"])||!id(e.nodeId)||!validRevision(e.amountMinor)||e.amountMinor===0)fail("Invalid allocation");
+   const k=entryKey(e.ids,e.nodeId),info=nodes.get(k);
+   if(!info||info.root.ambiguous||map.has(k))fail("Unknown or ambiguous allocation");
+   map.set(k,clone(e));
+  }
+  function sum(list){let total=0;for(const n of list){total+=n;if(!Number.isSafeInteger(total))fail("Allocation overflow")}return total}
+  function roll(n){
+   const child=sum(n.children.map(roll)),own=map.get(n.key)?.amountMinor;
+   if(own!==undefined&&child>own)fail("Child allocation exceeds parent");
+   return own??child;
+  }
+  for(const r of roots.values())if(sum(r.children.map(roll))>r.cap)fail("Allocation exceeds category budget");
+  return {plan:{...clone(raw),entries:[...map.values()].sort((a,b)=>entryKey(a.ids,a.nodeId).localeCompare(entryKey(b.ids,b.nodeId)))},map};
+ }
+ function edit(raw,{expectedRevision,ids,nodeId,amount}={}){
+  const {plan,map}=read(raw);
+  if(expectedRevision!==plan.revision||plan.revision===Number.MAX_SAFE_INTEGER)fail("Budget revision conflict");
+  const k=entryKey(ids,nodeId),n=nodes.get(k),value=minor(amount);
+  if(!n||n.root.ambiguous||value===null)fail("Invalid allocation");
+  const previous=map.get(k)?.amountMinor??0;
+  if(n.archived&&value>previous)fail("Archived category allocation cannot increase");
+  if(value===0)map.delete(k);else map.set(k,{ids:clone(ids),nodeId,amountMinor:value});
+  return read({...plan,revision:plan.revision+1,entries:[...map.values()]}).plan;
+ }
+ function view(raw){
+  const {plan,map}=read(raw),display=p.currency;
+  const convert=x=>convertBudgetDisplay(x/100,sourceCurrency,display,rate);
+  let missingRate=false;
+  function amount(x){const v=convert(x);if(v===null)missingRate=true;return v}
+  function decorate(n){
+   const children=n.children.map(decorate),own=map.get(n.key)?.amountMinor??null;
+   const allocated=children.reduce((s,c)=>s+c.effectiveMinor,0),effective=own??allocated;
+   const planned=own===null?null:amount(own),available=own===null?null:amount(own-allocated);
+   return {...clone(n.node),children,allocationMinor:own,effectiveMinor:effective,allocated:amount(allocated),planned,unallocated:available,remaining:planned===null?null:planned-n.node.spent,incomeShare:planned!==null&&p.income>0?planned/p.income:null,budgetEditable:!n.archived&&!n.root.ambiguous};
+  }
+  const groups=p.groups.map(g=>({...g,rows:g.rows.map(row=>{
+   const children=row.roots.map(r=>{const info=roots.get(rootKey(r.ids)),ns=info.children.map(decorate);return {...r,children:ns,allocatedMinor:ns.reduce((s,c)=>s+c.effectiveMinor,0)}});
+   const total=children.reduce((s,r)=>s+r.allocatedMinor,0),cap=minor(row.sourceLimit);
+   return {...row,roots:children,childAllocated:amount(total),childUnallocated:amount(cap-total),childBudgetState:children.length>1?"ambiguous":total>0?"set":"not-configured"};
+  })}));
+  return {...p,groups,childBudgetRevision:plan.revision,childBudgetStatus:missingRate?"missing-rate":"ready"};
+ }
+ return Object.freeze({empty,read:raw=>read(raw).plan,edit,view});
+}
+
+return Object.freeze({createChildBudgetModel});
+})();
+// mmhvault-nested-child-budget-wire-m004: 5d27cf24e705d47c478fd1edcbf62095726ca286
+const module8=(()=>{
+/* Review-only adapter for trusted M003/M004 snapshots. No database client or production import. */
+const {nestedBudgetProjection}=module6;
+const {createChildBudgetModel}=module7;
+function createChildBudgetWire({input}={}){
+ const fail=m=>{throw Error(m)};
+ const exact=(x,keys)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+ const object=x=>x&&typeof x==="object"&&!Array.isArray(x);
+ const rev=x=>Number.isSafeInteger(x)&&x>=0;
+ const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+ const id=x=>typeof x==="string"&&x.length>0&&x.length<=180&&x.trim()===x&&!/[\u0000-\u001f\u007f]/.test(x);
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ const minor=x=>{if(!Number.isFinite(x)||x<0||x>Number.MAX_SAFE_INTEGER/100)fail("Invalid budget amount");const n=Math.round(x*100);if(!rev(n)||Math.abs(n/100-x)>=1e-8)fail("Invalid budget precision");return n};
+ const rootKey=ids=>{if(!exact(ids,["type","transaction","category"])||!Object.values(ids).every(id))fail("Invalid root");return JSON.stringify([ids.type,ids.transaction,ids.category])};
+ const nodeKey=(ids,node)=>{if(!id(node))fail("Invalid node");const k=JSON.stringify([ids.type,ids.transaction,ids.category,node]);if(k.length>1024)fail("Stable key too long");rootKey(ids);return k};
+ // Conservative byte upper bound: each UTF-16 code unit costs at most 3 bytes.
+ const bounded=(x,n)=>{if(JSON.stringify(x).length*3>n)fail("Wire object exceeds size budget");return x};
+ const s=input?.snapshot,b=input?.budget,owner=input?.owner,month=input?.month;
+ const live=()=>s?.ready===true&&s.owner===owner&&input.configOwner===owner&&s.isCurrent?.()===true;
+ if(!live()||input.budgetLoaded!==true||!b||b.user_id!==owner||b.budget_month!==month+"-01"||!uuid(b.budget_write_token)||b.budget_expected_token!==null||!s.currencies?.includes(b.currency)||!object(b.category_budgets)||!object(b.personal_category_budgets))fail("Verified parent budget required");
+ const parentToken=b.budget_write_token,currency=b.currency;
+ const projection=nestedBudgetProjection(input);
+ if(!projection||!["set","not-set"].includes(projection.status)||!live())fail("Verified projection required");
+ const model=createChildBudgetModel({projection,owner,month,sourceCurrency:currency,codes:s.currencies,rate:s.displayRate,parentToken});
+ const catalog=Object.create(null),caps=Object.create(null),identity=new Map(),ambiguous=[];
+ for(const g of projection.groups)for(const row of g.rows){
+  const limits=g.group==="Personal"?b.personal_category_budgets:b.category_budgets;
+  const raw=Object.hasOwn(limits,row.name)?limits[row.name]:0;
+  const value=typeof raw==="number"||typeof raw==="string"&&raw.trim()!==""?Number(raw):NaN;
+  if(minor(value)!==minor(row.sourceLimit))fail("Parent cap mismatch");
+  if(row.roots.length>1){ambiguous.push({group:g.group,name:row.name});continue}
+  for(const r of row.roots){
+   const rk=rootKey(r.ids);if(Object.hasOwn(caps,rk))fail("Duplicate root");
+   caps[rk]=minor(value);
+   const walk=(n,parent,inactive,depth)=>{
+    if(depth>64||identity.size>=2000||!Array.isArray(n.children)||typeof n.archived!=="boolean")fail("Invalid node tree");
+    const k=nodeKey(r.ids,n.id);if(identity.has(k))fail("Duplicate node");
+    const archived=inactive||n.archived;
+    catalog[k]={root:rk,parent,archived};identity.set(k,{ids:clone(r.ids),nodeId:n.id});
+    for(const c of n.children)walk(c,k,archived,depth+1);
+   };
+   for(const n of r.children)walk(n,null,r.archived===true,1);
+  }
+ }
+ bounded(catalog,1000000);bounded(caps,300000);
+ const context=()=>{if(!live())fail("Context changed")};
+ function encode(raw){
+  context();const p=model.read(raw),allocations=Object.create(null);
+  for(const e of p.entries){const k=nodeKey(e.ids,e.nodeId);if(!identity.has(k)||Object.hasOwn(allocations,k))fail("Unmapped allocation");allocations[k]=e.amountMinor}
+  return bounded(allocations,500000);
+ }
+ function decode(row){
+  context();
+  if(!row||row.user_id!==owner||row.month!==month+"-01"||row.currency!==currency||row.parent_token!==parentToken||row.category_revision!==projection.revision||!rev(row.revision)||!object(row.allocations))fail("Unverified workspace");
+  if(row.bound_token!==parentToken||row.bound_category_revision!==projection.revision||row.bound_currency!==currency)return {status:"rebase-required"};
+  const entries=Object.entries(row.allocations).map(([k,amountMinor])=>{const n=identity.get(k);if(!n||!rev(amountMinor)||amountMinor===0)fail("Invalid stored allocation");return {...clone(n),amountMinor}});
+  const plan=model.read({...model.empty(),revision:row.revision,entries});
+  context();return {status:"ok",plan};
+ }
+ function edit(raw,{operationId,expectedRevision,ids,nodeId,amount}={}){
+  context();if(!uuid(operationId))fail("Invalid operation");
+  const candidate=model.edit(raw,{expectedRevision,ids,nodeId,amount}),k=nodeKey(ids,nodeId);
+  if(!identity.has(k))fail("Unmapped node");
+  const cmd={operationId,expectedRevision:String(expectedRevision),parentToken,categoryRevision:String(projection.revision),kind:"edit",nodeKey:k,amountMinor:minor(amount)};
+  bounded(cmd,9000);context();return {command:cmd,candidate,allocations:encode(candidate)};
+ }
+ function verifyReceipt(command,reply){
+  context();
+  const r=reply?.receipt;
+  if(reply?.status!=="ok"||!exact(r,["operationId","revision","parentToken","categoryRevision","status"])||r.status!=="committed"||r.operationId!==command.operationId||r.parentToken!==parentToken||r.categoryRevision!==String(projection.revision)||r.revision!==String(Number(command.expectedRevision)+1))return {status:"unconfirmed"};
+  return {status:"committed",revision:Number(r.revision)};
+ }
+ return Object.freeze({context:()=>{context();return {owner,month,currency,parentToken,categoryRevision:projection.revision,catalog:clone(catalog),caps:clone(caps),ambiguous:clone(ambiguous)}},empty:()=>{context();return model.empty()},encode,decode,edit,verifyReceipt,view:raw=>{context();return model.view(raw)}});
+}
+
+return Object.freeze({createChildBudgetWire});
+})();
+// mmhvault-nested-child-budget-read-m004: cadf58da365b442a49fc9c4511c3eb9b58b680b2
+const module9=(()=>{
+/* Default-closed preview read port. Injected trusted transport only; no endpoint or production import. */
+function createChildBudgetReadPort({enabled=false,project,runtimeProject,scope,readSnapshot,wire}={}){
+ const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+ const rev=x=>Number.isSafeInteger(x)&&x>=0;
+ const obj=x=>x&&typeof x==="object"&&!Array.isArray(x);
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ const exact=(x,k)=>obj(x)&&Object.keys(x).length===k.length&&k.every(a=>Object.hasOwn(x,a));
+ const canonical=x=>Array.isArray(x)?x.map(canonical):obj(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+ const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+ let epoch=0,key=null,view=null,busy=false,floor=0,highest=null,sourceBinding=null;
+ const clear=()=>{epoch++;key=null;view=null;busy=false;floor=0;highest=null;sourceBinding=null};
+ function current(){
+  if(enabled!==true||typeof project!=="string"||!/^[a-z]{20}$/.test(project)||project!==runtimeProject||typeof scope!=="function"||typeof readSnapshot!=="function"||!wire)return null;
+  try{
+   const s=scope(),c=wire.context();
+   if(s?.isolatedPreview!==true||s.project!==project||s.aal!=="aal2"||!uuid(s.userId)||!uuid(s.sessionId)||c.owner!==s.userId||c.month!==s.month||!uuid(c.parentToken)||!rev(c.categoryRevision)||!obj(c.catalog)||!obj(c.caps))return null;
+   return {s,c,key:JSON.stringify([s.userId,s.sessionId,c.month,c.currency,c.parentToken,c.categoryRevision])};
+  }catch{return null}
+ }
+ function sync(){
+  const now=current();
+  if(!now){if(key!==null)clear();return null}
+  if(now.key!==key){clear();key=now.key;sourceBinding=canonical({catalog:now.c.catalog,caps:now.c.caps})}
+  if(!same(sourceBinding,{catalog:now.c.catalog,caps:now.c.caps})){epoch++;view=null;busy=false;return null}
+  return now;
+ }
+ async function refresh(){
+  const now=sync();if(!now)return {status:"closed"};
+  if(busy)return {status:"busy"};
+  busy=true;view=null;const generation=epoch;
+  const valid=()=>{const next=sync();return next&&generation===epoch&&next.key===now.key&&same(next.c.catalog,now.c.catalog)&&same(next.c.caps,now.c.caps)};
+  try{
+   // readSnapshot must be a trusted single-snapshot server read; never a
+   // sequence of unauthenticated/cache reads. No endpoint is implemented here.
+   const r=await readSnapshot({month:now.c.month});
+   if(!valid())return {status:"context-changed"};
+   if(!exact(r,["version","project","subject","session","month","source","workspace"])||r.version!==1||r.project!==project||r.subject!==now.s.userId||r.session!==now.s.sessionId||r.month!==now.c.month)return {status:"unverified"};
+   const a=r.source,w=r.workspace,c=now.c;
+   if(!exact(a,["parentToken","categoryRevision","currency","catalog","caps"])||!uuid(a.parentToken)||!rev(a.categoryRevision)||!obj(a.catalog)||!obj(a.caps))return {status:"unverified"};
+   if(a.parentToken!==c.parentToken||a.categoryRevision!==c.categoryRevision||a.currency!==c.currency)return {status:"reload-required"};
+   if(!same(a.catalog,c.catalog)||!same(a.caps,c.caps))return {status:"integrity-conflict"};
+   if(!obj(w)||w.user_id!==c.owner||w.month!==c.month+"-01"||!rev(w.revision)||!obj(w.allocations))return {status:"unverified"};
+   if(w.revision<floor)return {status:"stale"};
+   if(w.parent_token!==a.parentToken||w.category_revision!==a.categoryRevision||w.currency!==a.currency)return {status:"rebase-required"};
+   const decoded=wire.decode(w);
+   if(decoded.status!=="ok")return {status:decoded.status==="rebase-required"?"rebase-required":"unverified"};
+   const fingerprint=canonical(decoded.plan);
+   if(highest&&w.revision===floor&&!same(highest,fingerprint))return {status:"integrity-conflict"};
+   const nextView=wire.view(decoded.plan);
+   if(!valid())return {status:"context-changed"};
+   floor=w.revision;highest=fingerprint;view=clone(nextView);
+   return {status:"ready",revision:floor,view:clone(view)};
+  }catch{return valid()?{status:"unavailable"}:{status:"context-changed"}}
+  finally{if(epoch===generation)busy=false}
+ }
+ return Object.freeze({refresh,view:()=>sync()&&view?clone(view):null,reset:clear});
+}
+
+return Object.freeze({createChildBudgetReadPort});
+})();
+// mmhvault-nested-budget-compat-m004: b25368bff1ce016c96d5be78352c893938c783fe
+const module10=(()=>{
+/* Isolated read-only compatibility and daily projection candidate. No persistence or production import. */
+function reconcileChildBudget({previousModel,nextModel,raw,expectedRevision,confirm=false,previousContext,nextContext}={}){
+ // Caller must supply trusted model contexts, not client-authored projection.
+ try{
+  if(!previousModel?.read||!nextModel?.read||!nextModel?.empty||!previousContext||!nextContext)return {status:"unavailable"};
+  const old=previousModel.read(raw),next=nextModel.empty();
+  if(old.revision!==expectedRevision||old.revision===Number.MAX_SAFE_INTEGER)return {status:"revision-conflict"};
+  if(old.owner!==next.owner||old.month!==next.month)return {status:"scope-conflict"};
+  if(old.currency!==next.currency)return {status:"currency-review"};
+  if(next.categoryRevision<old.categoryRevision)return {status:"stale-category"};
+  const pathMap=(ctx)=>{
+   const map=new Map();
+   for(const group of ctx.groups)for(const row of group.rows)for(const root of row.roots){
+    const rk=JSON.stringify([root.ids.type,root.ids.transaction,root.ids.category]);
+    function walk(n,parents){const key=JSON.stringify([rk,n.id]);if(map.has(key))throw Error("duplicate");map.set(key,{group:group.group,parents,archived:n.archived||root.archived});for(const c of n.children)walk(c,[...parents,n.id])}
+    for(const c of root.children)walk(c,[]);
+   }return map;
+  };
+  if(previousContext.owner!==old.owner||nextContext.owner!==next.owner||previousContext.month!==old.month||nextContext.month!==next.month||previousContext.revision!==old.categoryRevision||nextContext.revision!==next.categoryRevision)return {status:"scope-conflict"};
+  const before=pathMap(previousContext),after=pathMap(nextContext);
+  const conflicts=[];
+  for(const e of old.entries){
+   const rk=JSON.stringify([e.ids.type,e.ids.transaction,e.ids.category]),k=JSON.stringify([rk,e.nodeId]),a=before.get(k),b=after.get(k);
+   if(!a||!b||a.group!==b.group||JSON.stringify(a.parents)!==JSON.stringify(b.parents))conflicts.push({ids:e.ids,nodeId:e.nodeId,reason:"path-changed"});
+  }
+  if(conflicts.length)return {status:"review-required",conflicts};
+  const candidate={...next,revision:old.revision+1,entries:old.entries};
+  let plan;try{plan=nextModel.read(candidate)}catch{return {status:"review-required",reason:"allocation-or-parent-limit-conflict"}}
+  if(old.parentToken===next.parentToken&&old.categoryRevision===next.categoryRevision)return {status:"unchanged",plan:old};
+  if(!confirm)return {status:"confirmation-required",fromRevision:old.revision,toCategoryRevision:next.categoryRevision,parentChanged:old.parentToken!==next.parentToken};
+  return {status:"ready",plan};
+ }catch{return {status:"unavailable"}}
+}
+function nestedDailyBudget({view,today,todayProjection}={}){
+ const date=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T00:00:00Z"))&&new Date(d+"T00:00:00Z").toISOString().slice(0,10)===d;
+ const finite=n=>typeof n==="number"&&Number.isFinite(n)&&n>=0;
+ const key=ids=>JSON.stringify([ids.type,ids.transaction,ids.category]);
+ try{
+  if(!date(today)||view?.month!==today.slice(0,7)||view.childBudgetStatus!=="ready"||!todayProjection||todayProjection.owner!==view.owner||todayProjection.month!==view.month||todayProjection.currency!==view.currency||todayProjection.revision!==view.revision||todayProjection.day!==today||todayProjection.complete!==true)return null;
+  const days=new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7),0)).getUTCDate();
+  const roots=new Map();
+  for(const g of todayProjection.groups)for(const row of g.rows)for(const r of row.roots){
+   const k=key(r.ids);if(roots.has(k))return null;
+   const nodes=new Map();
+   const walk=(n,parent)=>{if(nodes.has(n.id)||!finite(n.spent))throw Error("bad today");nodes.set(n.id,{spent:n.spent,parent});for(const c of n.children)walk(c,n.id)};
+   for(const n of r.children)walk(n,null);roots.set(k,{nodes,group:g.group});
+  }
+  const rows=[],seen=new Set();
+  for(const g of view.groups)for(const row of g.rows)for(const r of row.roots){
+   const k=key(r.ids),source=roots.get(k);if(seen.has(k)||!source||source.group!==g.group)return null;seen.add(k);
+   const walk=(n,parent,labels)=>{
+    const record=source.nodes.get(n.id);
+    if(!record||record.parent!==parent||!finite(n.spent)||record.spent>n.spent+Math.max(1e-8,n.spent*1e-12))throw Error("unreconciled daily");
+    const path=[...labels,n.name];
+    if(n.planned!==null){
+     if(!finite(n.planned))throw Error("bad plan");
+     const limit=n.planned/days,spent=record.spent,remaining=limit-spent;
+     rows.push({ids:r.ids,nodeId:n.id,group:g.group,path,monthly:n.planned,limit,spent,remaining,over:spent-limit>Math.max(1e-8,Math.max(limit,spent)*1e-12),archived:n.archived});
+    }
+    for(const c of n.children)walk(c,n.id,path);
+   };
+   for(const n of r.children)walk(n,null,[row.name]);
+  }
+  return {owner:view.owner,date:today,currency:view.currency,days,complete:true,rows,nonAdditive:true};
+ }catch{return null}
+}
+
+return Object.freeze({reconcileChildBudget,nestedDailyBudget});
+})();
+// mmhvault-nested-daily-source-m004: 1d47304356e6d02d60708860afabe96bf6e8ceb4
+const module11=(()=>{
+/* Candidate source adapter; same owner-scoped accounting projection for month and day. No network or writes. */
+const {nestedBudgetProjection}=module6;
+function projectNestedDailySource({input,today}={}){
+ const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T00:00:00Z"))&&new Date(d+"T00:00:00Z").toISOString().slice(0,10)===d;
+ try{
+  const s=input?.snapshot;
+  const live=()=>s?.ready===true&&s.owner===input.owner&&s.isCurrent?.()===true;
+  if(!validDate(today)||input?.month!==today.slice(0,7)||!live()||!Array.isArray(s.rows)||!s.rows.every(r=>r?.user_id===input.owner))return null;
+  // Validate complete month before filtering, retaining the existing Cashflow
+  // rules for investment exclusions, grouping, date validity and FX.
+  const month=nestedBudgetProjection(input);
+  if(!month||!["set","not-set"].includes(month.status)||!live())return null;
+  const todayRows=s.rows.filter(r=>String(r.tx_date??"").slice(0,10)===today);
+  const p=nestedBudgetProjection({...input,forecast:null,snapshot:{...s,rows:todayRows,isCurrent:live}});
+  if(!p||p.revision!==month.revision||!["set","not-set"].includes(p.status)||!live())return null;
+  // Both projections must have the same stable roots even if a category has
+  // no transactions today. Archived roots omitted from the day view may be
+  // restored as zero-spend copies only if absent, never by label matching.
+  const key=r=>JSON.stringify([r.ids.type,r.ids.transaction,r.ids.category]);
+  const found=new Map();
+  for(const g of p.groups)for(const row of g.rows)for(const r of row.roots){const k=key(r);if(found.has(k))return null;found.set(k,{root:r,group:g.group})}
+  const zero=n=>({...n,spent:0,direct:0,children:n.children.map(zero)});
+  const groups=month.groups.map(g=>({...g,rows:g.rows.map(row=>({...row,roots:row.roots.map(r=>{const x=found.get(key(r));if(x&&x.group!==g.group)throw Error("group changed");return x?x.root:zero(r)})}))}));
+  return live()?{owner:month.owner,month:month.month,currency:month.currency,revision:month.revision,day:today,complete:true,groups}:null;
+ }catch{return null}
+}
+
+return Object.freeze({projectNestedDailySource});
+})();
+// mmhvault-budget-v2-preview-m004: 1d520cbd0aa31a4cbac9fa6dcea804376534e296
+const module12=(()=>{
+/* Synthetic local-only preview controller. No actual auth, network, or persistence. */
+const {emptyHierarchy,addType,addTransaction,addCategory,recordLink}=module0;
+const {emptyNestedConfig,changeNestedConfig,captureNestedIntent,linkConfirmedNestedRecord}=module2;
+const {createChildBudgetWire}=module8;
+const {createChildBudgetReadPort}=module9;
+const {nestedDailyBudget}=module10;
+const {projectNestedDailySource}=module11;
+function createBudgetV2Preview(){
+ const owner="00000000-0000-4000-8000-000000000101",sessionId="00000000-0000-4000-8000-000000000201",project="abcdefghijklmnopqrst",month="2026-12",today="2026-12-09",token="00000000-0000-4000-8000-000000000401";
+ const g=emptyHierarchy(owner),ty=addType(g,owner,"Expense","Expense",()=>"expense"),tr=addTransaction(g,owner,"Spending",ty.id,"Expense|Expense",()=>"spend"),cat=addCategory(g,owner,"Dining",tr.id,()=>"dining"),pt=addTransaction(g,owner,"Personal",ty.id,"Expense|Personal",()=>"personal"),pc=addCategory(g,owner,"Shopping",pt.id,()=>"shopping");
+ const dining={type:ty.id,transaction:tr.id,category:cat.id},shopping={type:ty.id,transaction:pt.id,category:pc.id};
+ let nested=emptyNestedConfig(owner);
+ for(const [ids,id,parent,name] of [[dining,"breakfast",null,"Breakfast"],[dining,"coffee","breakfast","Coffee"],[dining,"dinner",null,"Dinner"],[dining,"snacks",null,"Snacks"],[shopping,"clothes",null,"Clothes"],[shopping,"archived",null,"Archived item"]])nested=changeNestedConfig(nested,owner,g,ids,{kind:"add",id,parent,name});
+ const rows=[];
+ function expense(id,group,category,amount,date,ids,path){
+  const r={id,user_id:owner,type:"Expense",category,from_amount:amount,from_account:"cash",tx_date:date,group};rows.push(r);
+  if(path){recordLink(g,owner,id,ids.type,ids.transaction,ids.category);nested=linkConfirmedNestedRecord(nested,owner,g,captureNestedIntent(nested,owner,g,ids,path),r)}
+ }
+ expense("a","Expense","Dining",500,today,dining,["breakfast","coffee"]);
+ expense("b","Expense","Dining",1500,"2026-12-08",dining,["breakfast"]);
+ expense("c","Expense","Dining",1000,today,dining,["dinner"]);
+ expense("d","Expense","Dining",100,today,dining,["snacks"]);
+ expense("e","Expense","Dining",400,today,dining,null);
+ expense("f","Personal","Shopping",700,today,shopping,["clothes"]);
+ rows.push({id:"income",user_id:owner,type:"Income",category:"Salary",to_amount:30000,to_account:"cash",tx_date:"2026-12-01",group:"Income"});
+ nested=changeNestedConfig(nested,owner,g,shopping,{kind:"archive",id:"archived"});
+ const rate=c=>c==="THB"?35:c==="USD"?1:null,copy=x=>JSON.parse(JSON.stringify(x));
+ let generation=0,currency="THB",wire,port,input,plan,row,source,view=null,daily=null,busy=false,mode="ready",sequence=0,disposed=false;
+ const op=()=>`00000000-0000-4000-8000-${String(++sequence).padStart(12,"0")}`;
+ function build(display){
+  const gen=generation,snapshot={owner,ready:true,isCurrent:()=>!disposed&&generation===gen,rows,currencies:["THB","USD"],accountRate:()=>({currency:"THB",perUsd:35}),displayRate:rate,groupOf:r=>r.group,isLinkedInvestment:()=>false};
+  const budget={user_id:owner,budget_month:month+"-01",currency:"THB",monthly_amount:15000,category_budgets:{Dining:15000},personal_category_budgets:{Shopping:3000},budget_write_token:token,budget_expected_token:null};
+  const f=display==="USD"?1/35:1;
+  input={snapshot,owner,configOwner:owner,configuration:{categories:{Expense:["Dining"],Personal:["Shopping"]}},nested,graph:g,month,currency:display,budgetLoaded:true,budget,forecast:{owner,month,currency:display,income:30000*f,spending:17000*f}};
+  wire=createChildBudgetWire({input});
+  port=createChildBudgetReadPort({enabled:true,project,runtimeProject:project,scope:()=>({isolatedPreview:true,project,aal:"aal2",userId:owner,sessionId,month}),wire,readSnapshot:async()=>({version:1,project,subject:owner,session:sessionId,month,source:copy(source),workspace:copy(row)})});
+ }
+ function rowFrom(p){
+  const c=wire.context();
+  return {user_id:owner,month:month+"-01",currency:c.currency,parent_token:c.parentToken,category_revision:c.categoryRevision,bound_token:c.parentToken,bound_category_revision:c.categoryRevision,bound_currency:c.currency,revision:p.revision,allocations:wire.encode(p)};
+ }
+ function readSource(){const c=wire.context();return {parentToken:c.parentToken,categoryRevision:c.categoryRevision,currency:c.currency,catalog:c.catalog,caps:c.caps}}
+ function clearView(){view=null;daily=null}
+ async function load(){
+  clearView();const r=await port.refresh();mode=r.status;
+  if(r.status!=="ready")return {status:mode};
+  const d=wire.decode(row);if(d.status!=="ok"){mode=d.status;return {status:mode}}
+  const dailySource=projectNestedDailySource({input,today}),dr=nestedDailyBudget({view:r.view,today,todayProjection:dailySource});
+  if(!dr){mode="unavailable";return {status:mode}}
+  plan=d.plan;view=r.view;daily=dr;return state();
+ }
+ async function run(fn){if(disposed)return {status:"closed"};if(busy)return {status:"busy"};busy=true;try{return await fn()}catch{clearView();mode="unavailable";return {status:mode}}finally{busy=false}}
+ function state(){return copy({status:mode,currency,view,daily})}
+ const reset=()=>run(async()=>{
+  port?.reset();generation++;currency="THB";build(currency);source=readSource();plan=wire.empty();
+  for(const [ids,nodeId,amount] of [[dining,"breakfast",5000],[dining,"coffee",1500],[dining,"dinner",8000],[shopping,"clothes",2500]])plan=wire.edit(plan,{operationId:op(),expectedRevision:plan.revision,ids,nodeId,amount}).candidate;
+  row=rowFrom(plan);return load()
+ });
+ const edit=({ids,nodeId,amount}={})=>run(async()=>{
+  if(mode!=="ready"||!view)return {status:"reload-required"};
+  let candidate;try{candidate=wire.edit(plan,{operationId:op(),expectedRevision:plan.revision,ids,nodeId,amount}).candidate}catch{return {status:"invalid",state:state()}}
+  // Local synthetic fixture only. No save transport or real persistence.
+  row=rowFrom(candidate);return load()
+ });
+ const setCurrency=display=>run(async()=>{
+  if(!["THB","USD"].includes(display))return {status:"invalid"};
+  port?.reset();generation++;currency=display;build(display);return load()
+ });
+ const stale=()=>run(async()=>{source={...source,parentToken:"00000000-0000-4000-8000-000000000402"};return load()});
+ return Object.freeze({reset,refresh:()=>run(load),edit,setCurrency,simulateStaleParent:stale,state,dispose:()=>{disposed=true;generation++;port?.reset();clearView();mode="closed"}});
+}
+
+return Object.freeze({createBudgetV2Preview});
+})();
+
+
+const {createBudgetV2Preview}=module12;
+const controller=createBudgetV2Preview();
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
+const status=document.querySelector('#status'),content=document.querySelector('#content'),summary=document.querySelector('#summary'),currency=document.querySelector('#currency');
+let tab='budget',busy=false,renderEpoch=0;
+const money=v=>v===null||!Number.isFinite(v)?'—':new Intl.NumberFormat('en',{style:'currency',currency:currency.value,maximumFractionDigits:2}).format(v);
+function message(t,error=false){status.textContent=t;status.dataset.error=String(error)}
+function metric(title,value){const a=el('div',undefined,'card');const amount=Number.isFinite(value)?new Intl.NumberFormat('en',{maximumFractionDigits:2}).format(value):'—';a.append(el('small',title+' · '+currency.value),el('div',amount,'value'));return a}
+const notices={'reload-required':'Parent budget has changed. Editing is locked until the demo is reset.','rebase-required':'Allocation versions differ. Review required.','integrity-conflict':'Budget integrity check failed.','stale':'Older revision rejected.','unavailable':'Budget unavailable. No figures displayed.','unverified':'Budget could not be verified.'};
+async function action(fn){
+ if(busy)return;
+ busy=true;document.querySelectorAll('button:not([data-tab]):not(#run-browser-qa),input,select').forEach(x=>x.disabled=true);
+ message('Checking budget versions…');
+ try{const r=await fn();if(r.status==='ready')message('Verified simulated snapshot. Changes are local only.');else if(r.status==='invalid')message('Allocation exceeds a parent limit or is invalid. Previous draft retained.',true);else message(notices[r.status]||'Budget is not ready.',true)}
+ catch{message('Preview error. No cloud operation attempted.',true);controller.dispose()}
+ finally{busy=false;document.querySelectorAll('button:not([data-tab]):not(#run-browser-qa),input,select').forEach(x=>x.disabled=false);render()}
+}
+function render(){
+ const ticket=++renderEpoch;
+ const state=controller.state();currency.value=state.currency;
+ summary.replaceChildren();content.replaceChildren();
+ const v=state.view;
+ if(state.status!=='ready'||!v){content.append(el('article',notices[state.status]||'No verified budget available.','card'));return}
+ summary.append(metric('Planned',v.planned),metric('Spent',v.spent),metric('Remaining',v.remaining));
+ if(tab==='future'){const card=el('article',undefined,'card');card.append(el('h2','Forecast reference'),el('p','Budget: '+money(v.future.planned)),el('p','Forecast spending: '+money(v.future.forecastSpending)),el('p','Difference: '+money(v.future.planned-v.future.forecastSpending),'positive'),el('small','Child allocations are included in parent limits, never added to the forecast.'));content.append(card);return}
+ if(tab==='analyze'){
+  const card=el('article',undefined,'card');card.append(el('h2','Daily budget · '+state.daily.date));
+  for(const d of state.daily.rows){const line=el('div',undefined,'line');line.append(el('strong',d.path.join(' / ')),el('span',money(d.remaining),d.over?'negative':'positive'));card.append(line,el('p','Spent '+money(d.spent)+' · Daily limit '+money(d.limit),'muted'))}
+  card.append(el('small','Parent and child amounts are not additive.'));content.append(card);
+ }
+ for(const g of v.groups){const card=el('article',undefined,'card');card.append(el('h2',g.group));for(const row of g.rows){const title=el('div',undefined,'line');title.append(el('strong',row.name),el('strong',money(row.planned)));card.append(title,el('p','Spent '+money(row.spent)+' · Unallocated '+money(row.childUnallocated),'muted'));const track=el('div',undefined,'track'),bar=el('span');bar.style.width=Math.min(100,100*row.spent/Math.max(1,row.planned))+'%';track.append(bar);card.append(track);
+ function walk(r,node,depth){const wrap=el('div',undefined,'node');wrap.style.setProperty('--depth',String(depth));const line=el('div',undefined,'line');const label=el('div',undefined,'node-label');label.append(el('strong',node.name+(node.archived?' · Archived':'')),el('p','Spent '+money(node.spent)+(node.planned===null?'':' · Remaining '+money(node.remaining)),'muted'));line.append(label);
+ if(tab==='budget'){const field=el('input');field.type='number';field.min='0';field.step='0.01';field.inputMode='decimal';field.value=String((node.allocationMinor??0)/100);field.setAttribute('aria-label',node.name+' allocation in THB');field.disabled=!node.budgetEditable;field.addEventListener('change',()=>{if(busy||ticket!==renderEpoch||!field.isConnected||field.disabled)return;if(field.value.trim()===''){field.value=String((node.allocationMinor??0)/100);message('Enter an amount.',true);return}action(()=>controller.edit({ids:r.ids,nodeId:node.id,amount:Number(field.value)}))});line.append(field,el('small','THB'))}
+ else line.append(el('strong',money(node.spent)));
+ wrap.append(line);card.append(wrap);for(const c of node.children)walk(r,c,depth+1)}
+ for(const r of row.roots)for(const node of r.children)walk(r,node,1);
+ }content.append(card)}
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));if(!busy)render()}));
+currency.addEventListener('change',()=>action(()=>controller.setCurrency(currency.value)));
+document.querySelector('#reset').addEventListener('click',()=>action(controller.reset));
+document.querySelector('#refresh').addEventListener('click',()=>action(controller.refresh));
+document.querySelector('#stale').addEventListener('click',()=>action(controller.simulateStaleParent));
+action(controller.reset);
+
+
+/* One-click real DOM acceptance. No network or persistence. */
+const qaButton=document.querySelector('#run-browser-qa'),qaResult=document.querySelector('#browser-qa-result'),qaLog=document.querySelector('#browser-qa-log');
+const qaIdle=async()=>{for(let i=0;i<100;i++){if(!busy)return;await new Promise(r=>setTimeout(r,20))}throw Error('Preview action did not settle')};
+qaButton.addEventListener('click',async()=>{
+ if(qaButton.disabled)return;
+ qaButton.disabled=true;qaLog.replaceChildren();qaResult.textContent='Running…';
+ let passed=0,failed=false;
+ const check=(name,condition)=>{qaLog.append(el('li',(condition?'PASS · ':'FAIL · ')+name));if(!condition)throw Error(name);passed++};
+ const near=(a,b)=>typeof a==='number'&&Math.abs(a-b)<1e-7;
+ const page=name=>document.querySelector('[data-tab="'+name+'"]').click();
+ const click=async id=>{document.querySelector('#'+id).click();await qaIdle()};
+ const input=name=>content.querySelector('input[aria-label="'+name+' allocation in THB"]');
+ const edit=async(name,amount)=>{const x=input(name);if(!x||x.disabled)throw Error('Editable allocation not found: '+name);x.value=String(amount);x.dispatchEvent(new Event('change',{bubbles:true}));await qaIdle()};
+ const display=async code=>{currency.value=code;currency.dispatchEvent(new Event('change',{bubbles:true}));await qaIdle()};
+ const state=()=>controller.state(),dining=()=>state().view?.groups.find(g=>g.group==='Expense')?.rows.find(r=>r.name==='Dining');
+ const snacks=()=>dining()?.roots.flatMap(r=>r.children).find(n=>n.id==='snacks');
+ const metricText=()=>Array.from(summary.querySelectorAll('.value')).map(x=>x.textContent);
+ const viewport=()=>document.documentElement.scrollWidth<=window.innerWidth+1;
+ try{
+  await qaIdle();page('budget');await click('reset');
+  let v=state().view;
+  check('Canonical planned, spent and remaining totals',state().status==='ready'&&near(v.planned,18000)&&near(v.spent,4200)&&near(v.remaining,13800)&&metricText().join('|')==='18,000|4,200|13,800');
+  check('Parent/child budget and Personal isolation',near(dining().childAllocated,13000)&&near(dining().childUnallocated,2000)&&v.groups.some(g=>g.group==='Personal'&&g.rows.some(r=>r.name==='Shopping'))&&content.textContent.includes('Breakfast')&&content.textContent.includes('Coffee')&&content.textContent.includes('Clothes'));
+  check('Archived allocation read-only',input('Archived item')?.disabled===true);
+  const old=input('Snacks');await edit('Snacks',1000);
+  check('Child budget edit without increasing overall plan',near(dining().childAllocated,14000)&&near(state().view.planned,18000)&&input('Snacks').value==='1000');
+  const rev=state().view.childBudgetRevision;
+  old.value='0';old.dispatchEvent(new Event('change',{bubbles:true}));await qaIdle();
+  check('Detached editor event rejected',state().view.childBudgetRevision===rev&&snacks().allocationMinor===100000);
+  await edit('Snacks',3000);
+  check('Parent cap rejects excessive allocation',state().view.childBudgetRevision===rev&&snacks().allocationMinor===100000&&status.dataset.error==='true'&&input('Snacks').value==='1000');
+  await click('refresh');
+  check('Refresh preserves local draft',state().view.childBudgetRevision===rev&&snacks().allocationMinor===100000&&input('Snacks').value==='1000');
+  page('analyze');
+  const daily=state().daily;
+  check('Analyze daily parent and leaf totals',daily.rows.some(r=>r.nodeId==='coffee'&&near(r.spent,500))&&daily.rows.some(r=>r.nodeId==='breakfast'&&near(r.spent,500))&&content.textContent.includes('Daily budget')&&content.textContent.includes('Parent and child amounts are not additive.')&&content.querySelectorAll('input').length===0);
+  const analyzeFits=viewport();
+  page('future');v=state().view;
+  check('Future Assets read-only reference',near(v.future.planned,18000)&&near(v.future.forecastSpending,17000)&&content.textContent.includes('Forecast reference')&&content.textContent.includes(money(1000))&&content.querySelectorAll('input').length===0);
+  const futureFits=viewport();
+  page('budget');await display('USD');v=state().view;
+  check('Display currency preserves THB allocation',near(v.planned,18000/35)&&snacks().allocationMinor===100000&&input('Snacks').value==='1000'&&currency.value==='USD'&&metricText()[0]==='514.29');
+  await click('stale');
+  check('Stale parent hides amounts and editors',state().status==='reload-required'&&state().view===null&&summary.childElementCount===0&&content.querySelectorAll('input').length===0);
+  await display('THB');
+  check('Currency cannot bypass stale parent',state().status==='reload-required'&&summary.childElementCount===0);
+  await click('reset');
+  check('Reset restores verified initial snapshot',state().status==='ready'&&near(dining().childAllocated,13000)&&input('Snacks').value==='0'&&currency.value==='THB');
+  check('All three pages fit current viewport',analyzeFits&&futureFits&&viewport());
+ }catch(e){failed=true;qaLog.append(el('li','Stopped: '+String(e?.message||e)))}
+ qaResult.textContent=passed+'/14 '+(failed?'checks passed; review required':'checks passed')+' · '+window.innerWidth+' × '+window.innerHeight+' · offline demo only. Reload to repeat.';
+});
+
+</script>
+</body>
+</html>
