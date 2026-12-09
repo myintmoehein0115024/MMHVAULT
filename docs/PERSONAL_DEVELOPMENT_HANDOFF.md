@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / Builds connection wizard inspected
+
+- Owner screenshot shows Connect to a repository wizard: default repository MMHVAULT-V2 (wrong repo), production branch main, Disable builds off, optional build command blank, deploy command npx wrangler deploy, preview command partly visible. No connection confirmed. Do not connect with defaults. Existing approval cf6b022 is preparation only.
+- Next inspect correct MMHVAULT repository selection and existing personal/v2.0.112-landing-integration-candidate branch availability, toggle Disable builds on in unsubmitted wizard, inspect lower fields/preview settings without submitting. Do not grant OAuth or create tokens. Before final connection require separate owner approval, verify no automatic builds/previews and safe permission scope, exact pinned upload-only configuration and existing PUBLIC_MARKET binding/class retention, no migration, public routes or Cron. No assumption that upload-only command alone preserves bindings. No live configuration change, new resource, provider requests, fees or deployment. Main observed 9a98465e75c8d0f1d40b31b1ecc3a35c1eac9259; prior exact 828 checks retained.
+
 ## Latest checkpoint — 2026-12-10 / existing Worker Builds connection option confirmed
 
 - Owner Settings > Builds screenshot shows Git repository Connect, not connected, and a separate Create token control for external CI/CD scoped to this Worker. No Cron triggers configured. Do not create a token or connect/save yet. Main observed 9a98465e75c8d0f1d40b31b1ecc3a35c1eac9259; approved bundle cf6b022 and previous 828 checks retained.
