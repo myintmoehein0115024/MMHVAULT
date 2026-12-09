@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createHandler } from './handler.mjs';
+const projectUrl='https://ldivswlhtgmznzwhzsoi.supabase.co';
+const serverKey='synthetic-server-key-fixture-only';
+const proof='b'.repeat(64);
+const expected=createHash('sha256').update(proof).digest('hex');
+const config={enabled:true,projectUrl,serverKey,now:()=>1000};
+const body='{"operation":"scrypt_fixture"}';
+const req=(p=proof,b=body)=>new Request('https://fixture.invalid',{method:'POST',headers:{'content-type':'application/json','x-mmh-diagnostic-proof':p},body:b});
+let consumed=false,calls=0,probes=0;
+const h=createHandler({...config,fetcher:async(url,init)=>{calls++;assert.equal(url,projectUrl+'/rest/v1/rpc/mmh_cs_v032_diag_consume');assert.equal(JSON.parse(init.body).p_digest,expected);assert.equal(init.headers.apikey,serverKey);assert.equal(init.redirect,'error');if(consumed)return Response.json({allowed:false});consumed=true;return Response.json({allowed:true,validUntilMs:4000});},probe:()=>{probes++;return {matched:true,elapsedMs:10}}});
+const tests=[];async function check(name,fn){await fn();tests.push(name)}
+await check('default closed',async()=>assert.equal((await createHandler()(req())).status,503));
+await check('wrong project closed',async()=>assert.equal((await createHandler({...config,projectUrl:'https://other.invalid'})(req())).status,503));
+await check('malformed proof denied',async()=>assert.equal((await h(req('bad'))).status,403));
+await check('custom input rejected',async()=>assert.equal((await h(req(proof,'{}'))).status,400));
+await check('invalid requests no RPC',async()=>assert.equal(calls,0));
+const pair=await Promise.all([h(req()),h(req())]);
+await check('concurrent pair one probe',async()=>{assert.deepEqual(pair.map(x=>x.status).sort(),[200,403]);assert.equal(probes,1)});
+await check('replay denied',async()=>{assert.equal((await h(req())).status,403);assert.equal(probes,1)});
+await check('expired proof denied',async()=>assert.equal((await createHandler({...config,fetcher:async()=>Response.json({allowed:true,validUntilMs:1000})})(req())).status,403));
+await check('excess lifetime denied',async()=>assert.equal((await createHandler({...config,fetcher:async()=>Response.json({allowed:true,validUntilMs:301001})})(req())).status,403));
+await check('no secret in success output',async()=>{const s=await pair.find(x=>x.status===200).text();assert(!s.includes(serverKey));assert(!s.includes(proof));});
+await check('RPC error fails closed',async()=>assert.equal((await createHandler({...config,fetcher:async()=>{throw Error('fixture')}})(req())).status,503));
+console.log(JSON.stringify({passed:tests.length,tests,networkRequests:0}));
