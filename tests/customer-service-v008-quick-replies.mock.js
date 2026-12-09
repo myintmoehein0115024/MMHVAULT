@@ -6,7 +6,7 @@ function runV008(){
  const err=code=>{throw Error(code)};
  let clock=1000;const grants=new Map([['a',{active:true,expires:9999}],['b',{active:true,expires:9999}]]);
  const sessions=new Map([['a1',{owner:'a',active:true,aal:2}],['a2',{owner:'a',active:true,aal:2}],['b1',{owner:'b',active:true,aal:2}],['low',{owner:'a',active:true,aal:1}],['member',{owner:'member',active:true,aal:2}]]);
- const records=new Map(),operations=new Map();
+ const records=new Map(),operations=new Map(),retired=new Set();
  const languages=new Set(['zh','en','my']);
  function actor(token){const s=sessions.get(token),g=grants.get(s?.owner);if(!s?.active||s.aal!==2||!g?.active||g.expires<=clock)err('denied');return s.owner}
  function idKey(owner,id){return JSON.stringify([owner,id])}
@@ -18,12 +18,12 @@ function runV008(){
   const opKey=idKey(owner,op),key=idKey(owner,id),payload=JSON.stringify([id,lang,action,expected,text]),prior=operations.get(opKey);
   if(prior){if(prior.payload!==payload)err('operation_conflict');return {...prior.response,replayed:true}}
   const old=records.get(key);
-  if(action==='add'){if(expected!==0||old)err('conflict');if(list(token,lang).length>=12)err('limit')}
+  if(action==='add'){if(expected!==0||old||retired.has(key))err('conflict');if(list(token,lang).length>=12)err('limit')}
   else if(!old||old.lang!==lang||old.revision!==expected)err('conflict');
   if(action!=='delete'&&[...records.values()].some(r=>r.owner===owner&&r.lang===lang&&r.id!==id&&r.text===text))err('duplicate');
   if(expected>=Number.MAX_SAFE_INTEGER)err('conflict');
   const response={id,lang,revision:expected+1,deleted:action==='delete'};
-  if(action==='delete')records.delete(key);else records.set(key,{owner,id,lang,text,revision:expected+1});
+  if(action==='delete'){records.delete(key);retired.add(key)}else records.set(key,{owner,id,lang,text,revision:expected+1});
   operations.set(opKey,{payload,response});return {...response,replayed:false};
  }
  const add=(id='t1',op='op1',text='Mock text',lang='zh')=>({id,op,text,lang,action:'add',expected:0});
@@ -50,6 +50,9 @@ function runV008(){
  const del={id:'t1',op:'delete1',lang:'zh',action:'delete',expected:2};
  check('delete confirmed version',mutate('a1',del).deleted&&list('a2','zh').length===0);
  check('delete retry idempotent',mutate('a2',del).replayed);
+ check('retired ID cannot be recreated',throws(()=>mutate('a1',add('t1','recreate','Recreated')),'conflict'));
+ check('late edit cannot resurrect deleted record',throws(()=>mutate('a2',{...edit,op:'late-edit',expected:2}),'conflict'));
+ check('other owner unaffected by retired ID',list('b1','zh').some(r=>r.id==='t1'));
  check('other staff preserved',list('b1','zh').length===1);
  check('other language preserved',list('a1','en').length===1);
  for(let i=0;i<12;i++)mutate('a1',add('n'+i,'n'+i,'Template '+i));
