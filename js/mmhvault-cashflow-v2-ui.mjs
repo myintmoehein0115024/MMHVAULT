@@ -432,7 +432,7 @@ export function mountCashflowV2(root,adapter){
  function closeToolbarFilters(){
   filtersOpen=false;
   const panel=root.querySelector('#cfv2-advanced-filters'),button=root.querySelector('[data-action="filters"]');
-  if(panel)panel.hidden=true;
+  if(panel){for(const picker of panel.querySelectorAll('details[open]'))picker.open=false;panel.hidden=true;}
   if(button)button.setAttribute('aria-expanded','false');
  }
  function reconcileToolbar(ev){
@@ -453,9 +453,9 @@ export function mountCashflowV2(root,adapter){
    const dimensionPicker=ev.target.closest?.('.cfv2-card-controls [data-filter-field="analysisDimension"][open]');
    if(dimensionPicker&&root.contains(dimensionPicker)){ev.preventDefault();dimensionPicker.open=false;dimensionPicker.querySelector('summary')?.focus({preventScroll:true});return}
   }
-  if(ev.type==='keydown'&&ev.key==='Escape'&&filtersOpen&&!ev.defaultPrevented){
-   const picker=ev.target.closest('.cfv2-inline-picker[open]');if(picker){ev.preventDefault();picker.open=false;picker.querySelector('summary')?.focus({preventScroll:true});return}
-   ev.preventDefault();filtersOpen=false;paint();root.querySelector('[data-action="filters"]')?.focus({preventScroll:true});
+  if(ev.type==='keydown'&&ev.key==='Escape'&&filtersOpen&&!ev.defaultPrevented&&!dialog){
+   const picker=ev.target.closest('#cfv2-advanced-filters .cfv2-inline-picker[open]');if(picker&&root.contains(picker)){ev.preventDefault();picker.open=false;picker.querySelector('summary')?.focus({preventScroll:true});return}
+   ev.preventDefault();closeToolbarFilters();root.querySelector('[data-action="filters"]')?.focus({preventScroll:true});
   }
  }
  root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('keydown',dismissToolbar);doc.addEventListener('click',reconcileToolbar,true);events.forEach(k=>win.addEventListener(k,paint));const resume=()=>{if(!doc.hidden&&dialog==='report')paint()};doc.addEventListener('visibilitychange',resume);paint();
