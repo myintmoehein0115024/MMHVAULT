@@ -1,0 +1,13 @@
+# Customer Service V0.0.8 — authentication metadata and durable template gate
+Date: 2026-12-10. Reference model commit 88ea259ad8b52d8f33ae14cb221815a4ffdae617.
+Read-only catalog inspection of Auth-Staging, no auth or member row access.
+
+Observed metadata: auth.sessions has id UUID, user_id UUID, aal auth.aal_level, not_after and updated_at timestamps; auth.users has id UUID and raw_user_meta_data JSONB. Both tables report RLS enabled. auth.uid() and auth.jwt() exist, SECURITY INVOKER, executable by authenticated and anon. Existing mmh_is_admin is SECURITY DEFINER, authenticated executable and anon denied. No function in mmh_support_staff_qa_v003 returned in the exact schema metadata query. Existing QA member directory has user_id, slot, status, premium, revision, updated_at, not a verified production UID/nickname mapping. Do not treat any of these observations as evidence of live MFA or privilege authorization. No existing functions called.
+
+Candidate authentication: derive actor only from validated server session; check session identity, expiry and assurance, active staff grant and thread assignment. Never authorize based on editable user metadata, client-supplied owner or slot. Need separate review of existing authorization contract and explicit approval before any privilege or API change. Nickname must be projected minimally from authorized profile; UID mapping remains unverified. Do not expose auth table data or use service role in browser.
+
+Quick replies: independent synthetic reference model with per-staff, per-language storage design, add/edit/delete, 12 templates/language, 300-character limit, revision conflict, idempotent operation scope, retired ID protection, revoked/expired session/grant rejection. 33/33 checks passed from committed source. Per-staff rather than shared templates is a provisional least-privilege design decision. No runtime import, database persistence, real concurrent execution or actual user access. Permanent implementation needs retention limits for operation and retired-ID records, server-side transactional locks, privacy controls (no member secrets in templates), explicit permission review and isolated tests.
+
+Admin candidate blob 3a11dce9a662b820df0ec2713f930f0bb8a3fc71; main d351ead195a35609edd855dafce359e55554d1a0; main admin blob d795642e843e912df43493796ddd868ea3afe0c5. No modification to admin.html or main by this stage. No release or new paid service.
+
+Next: prepare one rollback-only SQL candidate for template persistence and an independent actual-auth adapter design; do not deploy or grant access without specific approval. UI-only candidate can be released separately only after explicit approval and browser acceptance or explicit acknowledgement of limitations.
