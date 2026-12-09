@@ -94,7 +94,7 @@ const check=(x,label)=>{assert.ok(x,label);passed++};
 try{
  for(const width of [390,1440]){
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
-  let enabled=false,hits=0,mode='valid';
+  let enabled=false,configured=false,hits=0,mode='valid';
   const unexpected=[],errors=[];
   const at=Date.now()-1000;
   const board={version:1,fx:null,crypto:{source:'CoinXview',at,quotes:Object.fromEntries(COINS.map((k,i)=>[k,{price:100+i,change24h:i===0?-2:i===1?3:null}]))},gold:{source:'Gold API',at,price:2000}};
@@ -111,7 +111,7 @@ try{
    const req=route.request(),u=new URL(req.url());
    if(u.origin===origin&&u.pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:shell});
    if(u.origin===origin&&u.pathname==='/js/mmhvault-market-workspace-v2.js')return route.fulfill({contentType:'application/javascript; charset=utf-8',body:enabled?workspace.replace(gate,gate.replace('false','true')):workspace});
-   if(u.origin===origin&&u.pathname==='/landing-assets/public-market-board-v2112.mjs'){const source=readFileSync(u.pathname.slice(1),'utf8'),gate='export const BOARD_DISPLAY_ENDPOINT_V2112=null;';assert.equal(source.split(gate).length,2);return route.fulfill({contentType:'application/javascript; charset=utf-8',body:source.replace(gate,'export const BOARD_DISPLAY_ENDPOINT_V2112='+JSON.stringify(delivery)+';')})}
+   if(u.origin===origin&&u.pathname==='/landing-assets/public-market-board-v2112.mjs'){const source=readFileSync(u.pathname.slice(1),'utf8'),gate='export const BOARD_DISPLAY_ENDPOINT_V2112=null;';assert.equal(source.split(gate).length,2);return route.fulfill({contentType:'application/javascript; charset=utf-8',body:configured?source.replace(gate,'export const BOARD_DISPLAY_ENDPOINT_V2112='+JSON.stringify(delivery)+';'):source})}
    if(u.origin===origin&&['/js/mmhvault-shared-market-display-v2112.mjs','/landing-assets/public-market-board-v2112.mjs'].includes(u.pathname))return route.fulfill({contentType:'application/javascript; charset=utf-8',body:readFileSync(u.pathname.slice(1))});
    if(u.href===delivery){hits++;reads++;assert.equal(req.method(),'GET');assert.ok(!req.headers().cookie&&!req.headers().authorization&&!req.headers().referer);assert.equal(req.headers().origin,origin);return route.fulfill(mode==='offline'?{status:503,headers:{'access-control-allow-origin':origin},body:''}:{contentType:'application/json',headers:{'access-control-allow-origin':mode==='wrong-origin'?'https://other.invalid':origin},body:JSON.stringify(board)})}
    // Main's inert markup may contain image assets. Abort without external traffic.
@@ -124,7 +124,7 @@ try{
   check(hits===0,'disabled gate no requests');
   check(await page.locator('[data-mv2112-attribution]').isHidden(),'disabled gate hides new attribution');
   check(await page.locator('[data-mv2-value=gold]').textContent()!=='—','legacy gold retained');
-  enabled=true;await page.reload();await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent.includes('BTC/USD'));
+  check(await page.evaluate(async()=>{const {createSharedMarketDisplay}=await import('/js/mmhvault-shared-market-display-v2112.mjs');let calls=0;const adapter=createSharedMarketDisplay({enabled:true,fetcher:async()=>{calls++;throw Error('unexpected fetch')}});await adapter.refresh();adapter.stop();return calls===0}),'unset endpoint blocks enabled adapter');configured=true;enabled=true;await page.reload();await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent.includes('BTC/USD'));
   for(const lang of ['en','zh','my']){
    await page.evaluate(lang=>{document.documentElement.lang=lang;localStorage.setItem('mmhvault_language_v3363',lang);window.dispatchEvent(new Event('mmhvault-language-change'))},lang);
    for(const theme of ['light','dark']){
