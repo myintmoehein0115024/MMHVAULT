@@ -5,7 +5,12 @@ BEGIN;
 CREATE SCHEMA m004_owner_a_qa;
 REVOKE ALL ON SCHEMA m004_owner_a_qa FROM PUBLIC,anon,authenticated,service_role;
 -- Synthetic registry only; never an authentication or deletion authorization mechanism.
-CREATE TABLE m004_owner_a_qa.owner_fixture(owner text PRIMARY KEY CHECK(owner ~ '^synthetic-[A-Za-z0-9_-]{1,100}
+CREATE TABLE m004_owner_a_qa.owner_fixture(
+ owner text PRIMARY KEY CHECK(owner ~ '^synthetic-[A-Za-z0-9_-]{1,100}$')
+);
+ALTER TABLE m004_owner_a_qa.owner_fixture ENABLE ROW LEVEL SECURITY;
+ALTER TABLE m004_owner_a_qa.owner_fixture FORCE ROW LEVEL SECURITY;
+CREATE TABLE m004_owner_a_qa.state (
  owner text PRIMARY KEY REFERENCES m004_owner_a_qa.owner_fixture(owner) ON DELETE CASCADE,
  revision bigint NOT NULL CHECK(revision BETWEEN 0 AND 9007199254740991),
  source_revision bigint NOT NULL CHECK(source_revision BETWEEN 0 AND 9007199254740991),
