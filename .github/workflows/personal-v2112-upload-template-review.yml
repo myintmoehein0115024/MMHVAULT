@@ -1,0 +1,68 @@
+name: Personal V2.0.112 isolated upload template review (DRY RUN ONLY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-integration-candidate']
+    paths: ['.github/workflows/personal-v2112-upload-template-review.yml']
+permissions: {}
+jobs:
+  review:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.ref == 'refs/heads/personal/v2.0.112-landing-integration-candidate' && github.event_name == 'push' && github.event.before == '192c8972c89e248f53af86456ac531983cc55598' && github.event.forced == false && github.event.created == false && github.event.deleted == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Read exact inert template and parse shell without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=2 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = '192c8972c89e248f53af86456ac531983cc55598'
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' '.github/workflows/personal-v2112-upload-template-review.yml')"
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/one-shot-workflow.yml.review)" = '17b580162cd8a5f667ca73bc7fd09a826a81b5a5'
+          test "$(git rev-parse HEAD:qa/personal-v2112-delivery-worker-bundle.mjs)" = '201666bb8767815761da8d16fc1b26c476938272'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/wrangler.json)" = 'd246b6476d5b890026a2e9bf268286e58f93dc8b'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/verify.mjs)" = 'baff338270114b2b3b3ed3c3e7024111443a0074'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/deps/package.json)" = '8d3d5548d4f523280e2aafd53d4d2c972a8ab0b6'
+          printf '%s  %s\n' 'c69bf49647aba38df2d6ef9cb3e9adb41dc3293dac057d9edc55ce20763239dc' 'qa/landing-v2112-upload-only/deps/package-lock.json' | sha256sum -c -
+          ruby -ryaml <<'RUBY'
+          path = 'qa/landing-v2112-upload-only/one-shot-workflow.yml.review'
+          y = YAML.safe_load(File.read(path))
+          def check(ok, message)
+            abort(message) unless ok
+          end
+          check(y['permissions'] == {}, 'permissions')
+          jobs=y.fetch('jobs')
+          check(jobs.keys == ['preflight','upload'], 'jobs')
+          jobs.each_value do |job|
+            check(job['if'].start_with?('false && '), 'disabled job')
+            check(job['if'].include?('github.run_attempt == 1') && job['if'].include?('github.event.deleted == false') && job['if'].include?('github.event.forced == false'), 'one-shot guards')
+          end
+          u=jobs.fetch('upload')
+          check(u['environment']=='personal-landing-v2112-upload-only' && u['needs']=='preflight', 'protected environment')
+          all=jobs.values.flat_map{|j| j.fetch('steps')}
+          check(all.size==3, 'three steps')
+          all.each do |s|
+            IO.popen(['bash','-n'],'w'){|io| io.write(s.fetch('run'))}
+            check($?.success?, 'shell syntax')
+          end
+          last=all.last
+          check(last['if']==false && last.fetch('env').keys.sort==['CLOUDFLARE_ACCOUNT_ID','CLOUDFLARE_API_TOKEN','WRANGLER_SEND_METRICS'], 'disabled credential step')
+          check(all[0..1].none?{|s| s.key?('env') || s['run'].include?('CLOUDFLARE_API_TOKEN')}, 'no early credential reference')
+          prep=all[1].fetch('run').split("\n")
+          at=prep.index('scratch="$RUNNER_TEMP/mmh-upload"')
+          check(!at.nil?, 'scratch boundary')
+          body=prep[at..].join("\n")+"\n"
+          check(body.lines.grep(/versions upload/).length==1 && body.lines.grep(/versions upload/).all?{|l|l.include?('--dry-run --strict')}, 'dry run only')
+          check(!body.include?('CLOUDFLARE_API_TOKEN')&&!body.include?('CLOUDFLARE_ACCOUNT_ID')&&!body.include?('wrangler deploy'), 'no live calls')
+          File.write(File.join(ENV.fetch('RUNNER_TEMP'),'mmh-review-prep.sh'),"set -euo pipefail\n"+body)
+          puts 'TEMPLATE_PARSE_AND_SHELL_PASS; exact dry-run preparation extracted'
+          RUBY
+      - name: Execute only isolated preparation and dry run
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${CLOUDFLARE_API_TOKEN:-}" && test -z "${CLOUDFLARE_ACCOUNT_ID:-}"
+          bash "$RUNNER_TEMP/mmh-review-prep.sh"
+          echo 'ISOLATED_TEMPLATE_DRY_RUN_PASS; no upload or deploy'
