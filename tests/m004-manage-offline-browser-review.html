@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"><title>MMHVAULT · Manage and entry preview</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7fa;--panel:#fff;--ink:#192236;--muted:#68758a;--line:#dce2eb;--accent:#175bc1;--wash:#eef4ff}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1320;--panel:#151e2e;--ink:#e7edf7;--muted:#a1afc4;--line:#334057;--accent:#91baff;--wash:#1a2c48}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:22px 16px calc(24px + env(safe-area-inset-bottom))}h1,h2,p{margin:0}h1{font-size:24px}h2{font-size:17px}.sub{color:var(--muted);font-size:13px}.banner{background:var(--wash);padding:12px;border-radius:12px;margin:16px 0}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px;margin:12px 0}.head,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:5px;font-size:13px;color:var(--muted);min-width:0}input,select,button{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);padding:8px 11px;max-width:100%}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);color:var(--bg);font-weight:650;border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.node{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.node:last-child{border:0}.node-name{flex:1;min-width:100px;overflow-wrap:anywhere}.node .actions{justify-content:flex-start}.node button{font-size:12px}.muted{color:var(--muted)}#status{min-height:24px;color:var(--accent);overflow-wrap:anywhere}.tree{list-style:none;margin:10px 0 0;padding:0}.tree li{list-style:none}.tree ul{margin:0;padding-left:12px;border-left:1px solid var(--line)}.depth{font-size:11px;color:var(--muted)}@media(max-width:480px){.fields{grid-template-columns:1fr}.node .actions{width:100%}.node .actions button{flex:1}.tree ul{padding-left:6px}.panel{padding:12px}}
+</style></head>
+<body><main><header><p class="sub">MMHVAULT / Transactions</p><h1>Manage subcategories</h1><p class="sub">Phase A · offline browser acceptance</p></header>
+<p class="banner">Offline browser acceptance · No account login, cloud save or financial data. Changes are discarded when this page closes.</p>
+<section class="panel"><div class="fields"><label>Demo member<select id="member"><option value="synthetic-alpha">Demo A</option><option value="synthetic-beta">Demo B</option></select></label><label>Category<select id="root"></select></label></div><div class="head" style="margin-top:12px"><p id="version" class="sub">Not loaded</p><button id="refresh" type="button">Refresh preview</button></div></section>
+<section class="panel"><div class="head"><h2 id="form-title">Add subcategory</h2><button id="cancel" type="button" hidden>Cancel rename</button></div><form id="editor"><div class="fields" style="margin:12px 0"><label>Parent<select id="parent"></select></label><label>Name<input id="name" maxlength="100" required autocomplete="off"></label></div><button class="primary" id="save" type="submit">Add subcategory</button></form><p role="status" id="status" aria-live="polite"></p></section>
+<section class="panel"><div class="head"><h2>Category tree</h2><label style="display:flex;align-items:center;gap:5px"><input id="archived" type="checkbox" checked style="min-height:0"> Show archived</label></div><ul class="tree" id="tree"></ul></section>
+<section class="panel" aria-labelledby="entry-title"><div class="head"><h2 id="entry-title">Add Transaction · category preview</h2><button id="clear-path" type="button">Clear selection</button></div><p class="sub">Uses the current demo member and Category selected above. No amount, account or real transaction is saved.</p><div class="fields" id="entry-fields" style="margin-top:12px"></div><p class="sub" id="entry-path" aria-live="polite" style="margin-top:12px;overflow-wrap:anywhere"></p><p class="sub" id="entry-note" role="status"></p><button id="capture-demo" type="button" style="margin-top:12px">Capture demo history path</button></section>
+<section class="panel"><h2>Transaction History · simulation</h2><p class="sub">Historical labels stay unchanged when Manage names change or are archived.</p><div id="demo-history"></div></section>
+<section class="panel"><div class="head"><h2>Edit Transaction · path review</h2><button id="close-edit" type="button">Close review</button></div><p class="sub" id="edit-original"></p><div class="fields" id="edit-fields"></div><p class="sub" id="edit-draft" aria-live="polite"></p><p class="sub">Review only. No change is written to history or a ledger.</p></section></main>
+<script type="module">
+// Offline isolated review; exact input blob IDs recorded below.
+// mmhvault-v11-manage-hierarchy-model: 612aaf01083f327f86863c8cc687bf8dba32833d
+const module0=(()=>{
+/* APP V11 Manage hierarchy: pure, no network, database or ledger mutations.
+ * Stage 1 data contract. Never import from Production until the full guarded
+ * config/entry adapter, migration and browser tests are reviewed.
+ */
+const TREE_VERSION = 1;
+const LEDGER_TYPES = ['Income','Expense','Transfer'];
+const KINDS = Object.freeze([
+  ['Income|Income','Income','Income','Income'],
+  ['Expense|Expense','Expense','Expense','Expense'],
+  ['Expense|Personal','Expense','Personal','Personal'],
+  ['Income|Loans','Income','Loans','LoanIncome'],
+  ['Expense|Loans','Expense','Loans','LoanExpense'],
+  ['Transfer|Transfer','Transfer','Transfer','Transfer'],
+  ['Income|Data Adjustment','Income','Data Adjustment','Data Adjustment'],
+  ['Expense|Data Adjustment','Expense','Data Adjustment','Data Adjustment']
+]);
+const kindMap=new Map(KINDS.map(([id,type,group,categoryGroup])=>[id,{id,type,group,categoryGroup}]));
+const nonempty=s=>typeof s==='string'&&!!s.trim();
+const label=s=>{if(!nonempty(s))throw new Error('A name is required');const out=s.trim().replace(/\s+/g,' ');if(out.length>40)throw new Error('Name is too long');return out;};
+const validId=s=>nonempty(s)&&s.length<=180;
+const find=(graph,collection,id)=>graph[collection].find(x=>x.id===id);
+const assertOwner=(graph,ownerId)=>{
+  if(!validId(ownerId)||!graph||graph.version!==TREE_VERSION||
+    graph.ownerId!==ownerId||!Array.isArray(graph.types)||
+    !Array.isArray(graph.transactions)||!Array.isArray(graph.categories))
+    throw new Error('Owner-scoped hierarchy is not available');
+};
+const unique=(rows,parentId,name,exceptId='')=>!rows.some(x=>x.id!==exceptId&&
+  (parentId===undefined||x.parentId===parentId)&&x.label.toLocaleLowerCase()===name.toLocaleLowerCase());
+const requireNode=(graph,collection,id)=>{
+  const node=find(graph,collection,id);
+  if(!node)throw new Error('Related Manage item not found');
+  return node;
+};
+const idOnce=(graph,idFactory)=>{
+  if(typeof idFactory!=='function')throw new Error('Stable ID factory is required');
+  const id=String(idFactory());
+  if(!validId(id)||['types','transactions','categories'].some(c=>find(graph,c,id)))
+    throw new Error('Invalid or duplicate ID');
+  return id;
+};
+function emptyHierarchy(ownerId){
+  if(!validId(ownerId))throw new Error('Signed-in account required');
+  return {version:TREE_VERSION,ownerId,types:[],transactions:[],categories:[],links:{}};
+}
+function ledgerKind(id){return kindMap.get(id)||null;}
+// The parent Type alone determines whether ordinary money is added,
+// removed or moved between accounts. A Transaction may opt into a
+// matching special group (loan/adjustment), never reverse that direction.
+const REGULAR_KIND_BY_TYPE=Object.freeze({
+  Income:'Income|Income',Expense:'Expense|Expense',Transfer:'Transfer|Transfer'
+});
+function regularLedgerKind(ledgerType){
+  return Object.prototype.hasOwnProperty.call(REGULAR_KIND_BY_TYPE,ledgerType)
+    ?REGULAR_KIND_BY_TYPE[ledgerType]:null;
+}
+
+function addType(graph,ownerId,name,ledgerType,idFactory){
+  assertOwner(graph,ownerId);
+  const text=label(name);
+  if(!LEDGER_TYPES.includes(ledgerType))throw new Error('Unsupported ledger Type');
+  if(!unique(graph.types,undefined,text))throw new Error('Type already exists');
+  const node={id:idOnce(graph,idFactory),label:text,ledgerType,archived:false};
+  graph.types.push(node);return node;
+}
+function addTransaction(graph,ownerId,name,parentTypeId,kindId,idFactory){
+  assertOwner(graph,ownerId);
+  const text=label(name),parent=requireNode(graph,'types',parentTypeId);
+  const kind=ledgerKind(kindId);
+  if(parent.archived)throw new Error('Restore the Type before adding a Transaction');
+  if(!kind||kind.type!==parent.ledgerType)throw new Error('Transaction financial meaning does not match Type');
+  if(!unique(graph.transactions,parentTypeId,text))throw new Error('Transaction already exists under this Type');
+  const node={id:idOnce(graph,idFactory),label:text,parentId:parentTypeId,kindId,archived:false};
+  graph.transactions.push(node);return node;
+}
+function addCategory(graph,ownerId,name,parentTransactionId,idFactory){
+  assertOwner(graph,ownerId);
+  const text=label(name),parent=requireNode(graph,'transactions',parentTransactionId);
+  const grandparent=requireNode(graph,'types',parent.parentId),kind=ledgerKind(parent.kindId);
+  if(parent.archived||grandparent.archived)throw new Error('Restore the parent before adding a Category');
+  if(!kind)throw new Error('Transaction ledger mapping unavailable');
+  if(!unique(graph.categories,parentTransactionId,text))throw new Error('Category already exists under this Transaction');
+  // Production ledger stores a Category *name*, not the Manage path.
+  // Duplicate labels inside the same canonical group would make older
+  // transaction history ambiguous (including after an account switch).
+  if(graph.categories.some(x=>x.ledgerGroup===kind.categoryGroup&&
+    x.label.toLocaleLowerCase()===text.toLocaleLowerCase()))
+    throw new Error('Category label already exists in this ledger group');
+  const node={id:idOnce(graph,idFactory),label:text,parentId:parentTransactionId,
+    ledgerGroup:kind.categoryGroup,archived:false};
+  graph.categories.push(node);return node;
+}
+// Display choices are path-scoped; archiving a parent hides every descendant
+// without deleting, rewriting, or reparenting anything.
+function choices(graph,ownerId,field,parentId){
+  assertOwner(graph,ownerId);
+  if(field==='type')return graph.types.filter(x=>!x.archived).map(x=>({...x}));
+  if(field==='transaction'){
+    const type=requireNode(graph,'types',parentId);
+    if(type.archived)return [];
+    return graph.transactions.filter(x=>x.parentId===parentId&&!x.archived).map(x=>({...x}));
+  }
+  if(field==='category'){
+    const transaction=requireNode(graph,'transactions',parentId);
+    const type=requireNode(graph,'types',transaction.parentId);
+    if(transaction.archived||type.archived)return [];
+    return graph.categories.filter(x=>x.parentId===parentId&&!x.archived).map(x=>({...x}));
+  }
+  throw new Error('Unknown Manage field');
+}
+function canAddItem(graph,ownerId,field){
+  assertOwner(graph,ownerId);
+  if(field==='type')return true;
+  const activeTypes=new Set(graph.types.filter(x=>!x.archived).map(x=>x.id));
+  if(field==='transaction')return activeTypes.size>0;
+  if(field==='category')return graph.transactions.some(x=>!x.archived&&activeTypes.has(x.parentId));
+  throw new Error('Unknown Manage field');
+}
+function pathFor(graph,ownerId,typeId,transactionId,categoryId){
+  assertOwner(graph,ownerId);
+  const type=requireNode(graph,'types',typeId);
+  const transaction=requireNode(graph,'transactions',transactionId);
+  const category=requireNode(graph,'categories',categoryId);
+  if(type.archived||transaction.archived||category.archived||
+    transaction.parentId!==type.id||category.parentId!==transaction.id)
+    throw new Error('Select a valid Type → Transaction → Category path');
+  const kind=ledgerKind(transaction.kindId);
+  if(!kind||kind.type!==type.ledgerType||kind.categoryGroup!==category.ledgerGroup)
+    throw new Error('Ledger and Manage links do not match');
+  return {type:type.ledgerType,group:kind.group,category:category.label,
+    choiceIds:{type:type.id,transaction:transaction.id,category:category.id}};
+}
+function entryUsage(graph,ownerId,field,id,history){
+  assertOwner(graph,ownerId);
+  const coll={type:'types',transaction:'transactions',category:'categories'}[field];
+  if(!coll)throw new Error('Invalid Manage field');
+  const node=requireNode(graph,coll,id);
+  // A confirmed ledger insert can precede the next history refresh. Its
+  // owner-scoped, saved record-ID sidecar is already evidence of usage.
+  // Without this guard a newly used item could be renamed/deleted until
+  // the history query finished, breaking the immutable-Manage contract.
+  if(Object.values(graph.links||{}).some(link=>link?.choiceIds?.[field]===id))
+    return 'used';
+  if(!Array.isArray(history))return 'unknown'; // never allow destructive edits during cloud load
+  for(const row of history){
+    // An incomplete historical row cannot prove that an option is unused.
+    // Fail closed for Edit/Delete; Archive keeps ledger rows untouched.
+    if(!row||typeof row!=='object'||!nonempty(row.type)||!nonempty(row.category))
+      return 'unknown';
+    const tagged=row.choiceIds||row.manageChoiceIds||row.txManageIds||
+      (row.id!=null&&graph.links?.[String(row.id)]?.choiceIds);
+    if(tagged&&tagged[field]){if(tagged[field]===id)return 'used';continue;}
+    // Old entries do not have stable Manage IDs: match canonical ledger
+    // meaning conservatively instead of pretending that aliases are distinct.
+    const type=field==='type'?node:
+      field==='transaction'?requireNode(graph,'types',node.parentId):
+        requireNode(graph,'types',requireNode(graph,'transactions',node.parentId).parentId);
+    if(row.type!==type.ledgerType)continue;
+    if(field==='type')return 'used';
+    const transaction=field==='transaction'?node:requireNode(graph,'transactions',node.parentId);
+    const kind=ledgerKind(transaction.kindId);
+    if(!kind)continue;
+    // Live transaction rows have no transaction_group column. Without an
+    // explicit choice ID, a matching ledger Type but missing group cannot
+    // safely prove which sibling Transaction was used. Fail closed.
+    const historicGroup=row.transaction_group||row.group;
+    if(field==='transaction'){
+      // A non-legacy childless custom Transaction cannot form a valid saved path.
+      // Explicit historical IDs/sidecar links were checked above; legacy items
+      // and any item with active or archived children retain conservative locks.
+      if(node.legacy!==true&&!node.id.startsWith('legacy:')&&
+         !graph.categories.some(c=>c.parentId===id))continue;
+      if(!historicGroup||historicGroup===kind.group)return 'used';
+      continue;
+    }
+    // Older ledger labels may differ only in casing or surrounding spaces.
+    // They still refer to a USED canonical Category; never allow a rename.
+    if(row.category.trim().toLocaleLowerCase()===node.label.trim().toLocaleLowerCase()&&
+       (!historicGroup||historicGroup===kind.group))return 'used';
+  }
+  return 'unused';
+}
+function renameItem(graph,ownerId,field,id,newName,history){
+  assertOwner(graph,ownerId);
+  const coll={type:'types',transaction:'transactions',category:'categories'}[field];
+  if(!coll)throw new Error('Invalid Manage field');
+  const node=requireNode(graph,coll,id),value=label(newName);
+  if(entryUsage(graph,ownerId,field,id,history)!=='unused')
+    throw new Error('Already used or history not loaded: Archive instead');
+  if(!unique(graph[coll],node.parentId,value,id))throw new Error('Name already exists');
+  if(field==='category'&&graph.categories.some(x=>x.id!==id&&x.ledgerGroup===node.ledgerGroup&&
+    x.label.toLocaleLowerCase()===value.toLocaleLowerCase()))
+    throw new Error('Category label already exists in this ledger group');
+  node.label=value;return node;
+}
+function deleteItem(graph,ownerId,field,id,history){
+  assertOwner(graph,ownerId);
+  const coll={type:'types',transaction:'transactions',category:'categories'}[field];
+  if(!coll)throw new Error('Invalid Manage field');
+  if(entryUsage(graph,ownerId,field,id,history)!=='unused')
+    throw new Error('Already used or history not loaded: Archive instead');
+  if(field==='type'&&graph.transactions.some(x=>x.parentId===id)||
+    field==='transaction'&&graph.categories.some(x=>x.parentId===id))
+    throw new Error('Remove child items first, or Archive the parent');
+  graph[coll].splice(graph[coll].findIndex(x=>x.id===id),1);
+  return true;
+}
+function archiveItem(graph,ownerId,field,id,archived=true){
+  assertOwner(graph,ownerId);
+  const coll={type:'types',transaction:'transactions',category:'categories'}[field];
+  if(!coll)throw new Error('Invalid Manage field');
+  const node=requireNode(graph,coll,id);
+  node.archived=!!archived;return node;
+}
+function recordLink(graph,ownerId,recordId,typeId,transactionId,categoryId){
+  assertOwner(graph,ownerId);
+  if(!validId(String(recordId||'')))throw new Error('Saved transaction ID required');
+  // The transaction MUST have been committed by the ledger first; do not
+  // call this from the form before confirmed DB insertion.
+  const path=pathFor(graph,ownerId,typeId,transactionId,categoryId);
+  const key=String(recordId);
+  if(!graph.links||typeof graph.links!=='object')graph.links={};
+  const next={choiceIds:path.choiceIds,canonical:{
+    type:path.type,group:path.group,category:path.category}};
+  if(Object.hasOwn(graph.links,key)){
+    // An identical post-insert callback is a harmless retry, but an existing
+    // record ID must NEVER be rebound to another Manage path.
+    if(!storedLinkMatches(graph,ownerId,key,next.choiceIds,next.canonical))
+      throw new Error('Transaction ID belongs to another Manage path');
+    return graph.links[key];
+  }
+  graph.links[key]=next;
+  return graph.links[key];
+}
+// Read-only confirmation helper for cloud readback; never infer verification
+// from the local queue or from a successful ledger insert alone.
+function storedLinkMatches(raw,ownerId,recordId,choiceIds,canonical){
+  if(!validId(ownerId)||!raw||raw.version!==TREE_VERSION||raw.ownerId!==ownerId||
+    !validId(String(recordId||'')))return false;
+  const link=raw.links?.[String(recordId)],ids=link?.choiceIds,fields=link?.canonical;
+  const type=Array.isArray(raw.types)&&raw.types.find(x=>x.id===ids?.type);
+  const transaction=Array.isArray(raw.transactions)&&raw.transactions.find(x=>x.id===ids?.transaction);
+  const category=Array.isArray(raw.categories)&&raw.categories.find(x=>x.id===ids?.category);
+  const kind=kindMap.get(transaction?.kindId);
+  return !!type&&!!transaction&&!!category&&!!kind&&
+    transaction.parentId===type.id&&category.parentId===transaction.id&&
+    kind.type===type.ledgerType&&kind.categoryGroup===category.ledgerGroup&&
+    !!ids&&!!fields&&ids.type===choiceIds?.type&&
+    ids.transaction===choiceIds?.transaction&&ids.category===choiceIds?.category&&
+    fields.type===kind.type&&fields.group===kind.group&&
+    fields.type===canonical?.type&&fields.group===canonical?.group&&
+    fields.category===canonical?.category;
+}
+function normalizePersistedHierarchy(raw,ownerId){
+  if(raw==null)return null;
+  const bad=()=>{throw new Error('Unsafe or invalid hierarchy configuration');};
+  if(!validId(ownerId)||!raw||raw.version!==TREE_VERSION||
+     raw.ownerId!==ownerId||typeof raw!=='object')bad();
+  const g=emptyHierarchy(ownerId),ids=new Set();
+  const parse=(field,max)=>{
+    const arr=raw[field];
+    if(!Array.isArray(arr)||arr.length>max)bad();
+    return arr.map(node=>{
+      if(!node||!validId(node.id)||ids.has(node.id)||
+        !nonempty(node.label)||node.label.length>40)bad();
+      ids.add(node.id);
+      return {...node,archived:node.archived===true};
+    });
+  };
+  g.types=parse('types',128);
+  if(g.types.some(x=>!LEDGER_TYPES.includes(x.ledgerType)))bad();
+  g.transactions=parse('transactions',512);
+  if(g.transactions.some(x=>!find(g,'types',x.parentId)||
+    !kindMap.has(x.kindId)||kindMap.get(x.kindId).type!==find(g,'types',x.parentId).ledgerType))bad();
+  g.categories=parse('categories',1024);
+  if(g.categories.some(x=>{
+    const parent=find(g,'transactions',x.parentId);
+    return !parent||kindMap.get(parent.kindId)?.categoryGroup!==x.ledgerGroup;
+  }))bad();
+  const folded=(field,scope)=>{const seen=new Map();for(const x of g[field]){
+    const key=scope(x)+'|'+x.label.toLocaleLowerCase(),prev=seen.get(key);
+    // Existing legacy aliases may share one canonical ledger category. Their
+    // duplicates are protected by conservative history locks, not deleted.
+    if(prev&&!(field==='categories'&&prev.legacy===true&&x.legacy===true))bad();
+    seen.set(key,x);
+  }};
+  folded('types',()=> 'type');
+  folded('transactions',x=>x.parentId);
+  folded('categories',x=>x.ledgerGroup);
+  const links=raw.links==null?{}:raw.links;
+  if(!links||typeof links!=='object'||Array.isArray(links)||
+    Object.keys(links).length>10000)bad();
+  for(const [key,item] of Object.entries(links)){
+    if(!validId(key)||!item||typeof item!=='object')bad();
+    const ids=item.choiceIds;
+    if(!ids||!find(g,'types',ids.type)||
+      !find(g,'transactions',ids.transaction)||
+      !find(g,'categories',ids.category))bad();
+    const t=find(g,'transactions',ids.transaction),c=find(g,'categories',ids.category);
+    if(t.parentId!==ids.type||c.parentId!==t.id)bad();
+    const k=kindMap.get(t.kindId);
+    if(!k||item.canonical?.type!==k.type||item.canonical?.group!==k.group||
+      !nonempty(item.canonical?.category))bad();
+    // Preserve the name at original entry time; do not rewrite history.
+    g.links[key]={choiceIds:{type:ids.type,transaction:ids.transaction,category:ids.category},
+      canonical:{type:k.type,group:k.group,category:String(item.canonical.category)}};
+  }
+  return g;
+}
+// Derived view for older owners: no config/ledger writes on open. This
+// preserves active/archived categories and existing Type/Transaction aliases.
+function legacyKey(input){
+  // Two independent stable 32-bit fingerprints yield a compact reproducible
+  // key; no raw nested ID or category names are exposed in synthetic IDs.
+  const hash=seed=>{
+    let h=seed>>>0;
+    for(const c of String(input)){h^=c.codePointAt(0);h=Math.imul(h,16777619);}
+    return (h>>>0).toString(36);
+  };
+  return hash(2166136261)+'_'+hash(2654435761);
+}
+function legacyHierarchy(ownerId,config){
+  const graph=emptyHierarchy(ownerId);
+  const groups=config?.categories||{},archived=config?.archivedCategories||{};
+  const settings=config?.txFieldsV12?.version===1?config.txFieldsV12:null;
+  const display=settings?.displayV13||{};
+  const enabledTypes=settings?settings.type||[]:LEDGER_TYPES;
+  const enabledKinds=settings?settings.transaction||[]:KINDS.map(x=>x[0]);
+  const activeCategories=settings?new Set(settings.category||[]):null;
+  for(const name of LEDGER_TYPES){
+    if(!enabledTypes.includes(name))continue;
+    const id='legacy:type:'+name;
+    graph.types.push({id,label:String(display.typeLabels?.[name]||name),
+      ledgerType:name,archived:false,legacy:true});
+    for(const alias of display.extraTypes||[]){
+      if(alias.canonical!==name||!validId(alias.id)||!nonempty(alias.label))continue;
+      graph.types.push({id:'legacy:type:alias:'+alias.id,label:alias.label,
+        ledgerType:name,archived:false,legacy:true});
+    }
+  }
+  for(const [kindId,ledgerType,,group] of KINDS){
+    if(!enabledKinds.includes(kindId)||!enabledTypes.includes(ledgerType))continue;
+    const originalTypeId='legacy:type:'+ledgerType;
+    const originalTxnId='legacy:transaction:'+encodeURIComponent(kindId);
+    const baseLabel=kindId.split('|')[1];
+    // Legacy display aliases all represented the same canonical accounting
+    // code. In the new hierarchy they must remain selectable as complete
+    // linked paths, not become orphaned Type/Transaction leaf nodes.
+    const typeParents=graph.types.filter(x=>x.ledgerType===ledgerType);
+    for(const typeParent of typeParents){
+      const variants=[
+        {name:String(display.transactionLabels?.[kindId]||baseLabel),aliasId:null},
+        ...(display.extraTransactions||[]).filter(alias=>
+          alias.canonical===kindId&&validId(alias.id)&&nonempty(alias.label))
+          .map(alias=>({name:alias.label,aliasId:alias.id}))
+      ];
+      for(const variant of variants){
+        const base=typeParent.id===originalTypeId&&variant.aliasId==null;
+        const id=base?originalTxnId:
+          'legacy:transaction:link:'+legacyKey(typeParent.id+'|'+kindId+'|'+(variant.aliasId||'base'));
+        graph.transactions.push({id,label:variant.name,
+          parentId:typeParent.id,kindId,archived:false,legacy:true});
+        // Archived entries may have been moved out of config.categories;
+        // preserve their names and historical ledger mapping.
+        const system=group==='Data Adjustment'?'Data Adjustment':group==='Transfer'?'Transfer':null;
+        const existing=Array.isArray(groups[group])?groups[group]:system?[system]:[];
+        const inactive=Array.isArray(archived[group])?archived[group]:[];
+        for(const raw of new Set([...existing,...inactive])){
+          if(!nonempty(raw))continue;
+          const name=raw.trim();
+          const hidden=inactive.includes(raw)||!!activeCategories&&!activeCategories.has(group+'|'+raw);
+          const originalCategoryId='legacy:category:'+encodeURIComponent(kindId+'|'+name);
+          const categoryId=base&&validId(originalCategoryId)?originalCategoryId:
+            'legacy:category:link:'+legacyKey(id+'|'+name);
+          graph.categories.push({id:categoryId,label:name,
+            parentId:id,ledgerGroup:group,archived:hidden,legacy:true});
+        }
+      }
+    }
+  }
+  return graph;
+}
+
+return Object.freeze({TREE_VERSION,emptyHierarchy,ledgerKind,regularLedgerKind,addType,addTransaction,addCategory,choices,canAddItem,pathFor,entryUsage,renameItem,deleteItem,archiveItem,recordLink,storedLinkMatches,normalizePersistedHierarchy,legacyHierarchy});
+})();
+// mmhvault-nested-categories-m004: be6109d89c0a5d6ef44be85af28a5b76e6532ccc
+const module1=(()=>{
+/* M004: pure owner-scoped nested category model; no DB, DOM or storage. */
+const MAX_NODES=2000,MAX_DEPTH=64,MAX_NAME=100; // provisional performance bounds, not fixed UI depth
+const fail=m=>{throw Error(m)};
+const clean=v=>typeof v==='string'?v.trim().normalize('NFC'):'';
+const key=v=>clean(v).toLocaleLowerCase('en-US');
+const validId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
+const validName=v=>!!clean(v)&&clean(v).length<=MAX_NAME&&!/[\u0000-\u001f\u007f]/.test(v);
+const rootKey=r=>JSON.stringify([r.type,r.transaction,r.category]);
+const validRoot=r=>r&&['Income','Expense','Transfer'].includes(r.type)&&validName(r.transaction)&&validName(r.category);
+const rootCopy=r=>({type:r.type,transaction:clean(r.transaction),category:clean(r.category)});
+const sameRoot=(a,b)=>rootKey(a)===rootKey(b);
+const clone=n=>({...n,root:{...n.root}});
+function categoryTree({owner,nodes=[]},expectedOwner){
+ if(!validId(owner)||owner!==expectedOwner||!Array.isArray(nodes)||nodes.length>MAX_NODES)fail('Invalid category owner or size');
+ const index=new Map(),siblings=new Set(),groups=new Map();
+ for(const raw of nodes){
+  if(!raw||raw.owner!==owner||!validId(raw.id)||index.has(raw.id)||!(raw.parent===null||validId(raw.parent))||!validRoot(raw.root)||!validName(raw.name)||typeof raw.archived!=='boolean'||!Number.isSafeInteger(raw.order)||raw.order<0)fail('Invalid category node');
+  const n={owner,id:raw.id,parent:raw.parent,root:rootCopy(raw.root),name:clean(raw.name),archived:raw.archived,order:raw.order};
+  const g=JSON.stringify([rootKey(n.root),n.parent]),k=JSON.stringify([g,key(n.name)]);
+  if(siblings.has(k))fail('Duplicate sibling name');
+  siblings.add(k);index.set(n.id,n);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(n);
+ }
+ for(const n of index.values()){
+  let cur=n,seen=new Set(),depth=0;
+  while(cur){
+   if(seen.has(cur.id)||++depth>MAX_DEPTH)fail('Invalid category depth or cycle');
+   seen.add(cur.id);if(cur.parent===null)break;
+   const parent=index.get(cur.parent);if(!parent||!sameRoot(parent.root,n.root))fail('Invalid category parent');cur=parent;
+  }
+ }
+ for(const rows of groups.values())rows.sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
+ const live=n=>{for(let cur=n;cur;cur=cur.parent===null?null:index.get(cur.parent))if(cur.archived)return false;return true};
+ const children=(root,parent=null,{includeArchived=false}={})=>{
+  if(!validRoot(root))return [];root=rootCopy(root);
+  if(parent!==null){const n=index.get(parent);if(!n||!sameRoot(n.root,root)||(!includeArchived&&!live(n)))return []}
+  return (groups.get(JSON.stringify([rootKey(root),parent]))||[]).filter(n=>includeArchived||live(n)).map(clone);
+ };
+ const path=(root,ids=[])=>{
+  if(!validRoot(root)||!Array.isArray(ids))return [];root=rootCopy(root);let parent=null;const out=[];
+  for(const id of ids.slice(0,MAX_DEPTH)){const n=index.get(id);if(!n||!sameRoot(n.root,root)||n.parent!==parent||!live(n))break;out.push(clone(n));parent=id}
+  return out;
+ };
+ return {owner,children,path,serialize:()=>({owner,nodes:[...index.values()].map(clone)}),get:id=>index.has(id)?clone(index.get(id)):null,isActive:id=>index.has(id)&&live(index.get(id))};
+}
+function changeCategoryTree(state,owner,action){
+ const tree=categoryTree(state,owner),draft=tree.serialize(),nodes=draft.nodes;
+ const existing=id=>{const n=nodes.find(x=>x.id===id);if(!n)fail('Unknown category');return n};
+ if(!action||typeof action!=='object')fail('Invalid action');
+ if(action.kind==='add'){
+  if(!validRoot(action.root)||!validId(action.id)||tree.get(action.id)||!validName(action.name))fail('Invalid new category');
+  const root=rootCopy(action.root),parent=action.parent??null;
+  if(parent!==null){const p=existing(parent);if(!sameRoot(p.root,root)||!tree.isActive(parent))fail('Inactive or foreign parent')}
+  const order=nodes.filter(n=>sameRoot(n.root,root)&&n.parent===parent).reduce((m,n)=>Math.max(m,n.order),-1)+1;
+  nodes.push({owner,id:action.id,parent,root,name:clean(action.name),archived:false,order});
+ }else if(action.kind==='rename'){
+  const n=existing(action.id);if(!tree.isActive(n.id)||!validName(action.name))fail('Invalid rename');n.name=clean(action.name);
+ }else if(action.kind==='archive')existing(action.id).archived=true;
+ else if(action.kind==='restore'){
+  const n=existing(action.id);if(n.parent!==null&&!tree.isActive(n.parent))fail('Restore parent first');n.archived=false;
+ }else if(action.kind==='reorder'){
+  if(!validRoot(action.root)||!Array.isArray(action.ids))fail('Invalid reorder');
+  const root=rootCopy(action.root),parent=action.parent??null;
+  const expected=tree.children(root,parent,{includeArchived:true}).map(n=>n.id);
+  if(action.ids.length!==expected.length||new Set(action.ids).size!==expected.length||!action.ids.every(id=>expected.includes(id)))fail('Invalid sibling order');
+  action.ids.forEach((id,i)=>existing(id).order=i);
+ }else fail('Unsupported category action');
+ return categoryTree(draft,owner).serialize();
+}
+function selectionLevels(state,owner,root,ids=[]){
+ const tree=categoryTree(state,owner),selected=tree.path(root,ids),levels=[];let parent=null;
+ for(const n of selected){levels.push({parent,selected:n.id,options:tree.children(root,parent)});parent=n.id}
+ const options=tree.children(root,parent);if(options.length)levels.push({parent,selected:null,options});
+ return {ids:selected.map(n=>n.id),levels};
+}
+function chooseCategoryLevel(state,owner,root,ids,level,id){
+ const current=selectionLevels(state,owner,root,ids);
+ if(!Number.isSafeInteger(level)||level<0||level>=current.levels.length)fail('Invalid category level');
+ const row=current.levels[level];if(id!==null&&!row.options.some(n=>n.id===id))fail('Invalid category choice');
+ return selectionLevels(state,owner,root,[...current.ids.slice(0,level),...(id===null?[]:[id])]);
+}
+function rememberCategoryPath(state,owner,root,ids){
+ if(!validRoot(root))fail('Invalid root');
+ return {owner,root:rootCopy(root),ids:categoryTree(state,owner).path(root,ids).map(n=>n.id)};
+}
+function restoreCategoryPath(state,owner,root,saved){
+ if(!saved||saved.owner!==owner||!validRoot(root)||!validRoot(saved.root)||!sameRoot(rootCopy(root),rootCopy(saved.root)))return selectionLevels(state,owner,root,[]);
+ return selectionLevels(state,owner,root,saved.ids);
+}
+function snapshotCategoryPath(state,owner,root,ids){
+ if(!validRoot(root)||!Array.isArray(ids))fail('Invalid path');
+ const selected=categoryTree(state,owner).path(root,ids);if(selected.length!==ids.length)fail('Invalid or archived path');
+ return {root:rootCopy(root),path:selected.map(n=>({id:n.id,name:n.name}))};
+}
+
+return Object.freeze({categoryTree,changeCategoryTree,selectionLevels,chooseCategoryLevel,rememberCategoryPath,restoreCategoryPath,snapshotCategoryPath});
+})();
+// mmhvault-nested-persistence-m004: 77543dae9ea26b87ff7e620dceb4b80a433640fc
+const module2=(()=>{
+/* M004 stable-ID persistence contract. Isolated model only.
+ * Deliberately NOT inserted into legacy cloud config; no network or ledger write.
+ */
+const {categoryTree,changeCategoryTree,selectionLevels,snapshotCategoryPath}=module1;
+const {normalizePersistedHierarchy,pathFor,storedLinkMatches}=module0;
+const fail=m=>{throw Error(m)};
+const validId=x=>typeof x==='string'&&x.length>0&&x.length<=180&&!/[\u0000-\u001f\u007f]/.test(x)&&x.trim()===x;
+const copy=x=>JSON.parse(JSON.stringify(x));
+const rootIds=x=>{if(!x||!['type','transaction','category'].every(k=>validId(x[k])))fail('Invalid stable root');return {type:x.type,transaction:x.transaction,category:x.category}};
+const rootKey=x=>JSON.stringify([x.type,x.transaction,x.category]);
+const equivalent=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const innerRoot={type:'Expense',transaction:'Nested',category:'Root'}; // internal partition marker, never a ledger value
+const name=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=100&&!/[\u0000-\u001f\u007f]/.test(x);
+const assertScope=owner=>{if(typeof owner!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(owner))fail('Invalid owner')};
+function emptyNestedConfig(owner){assertScope(owner);return {version:1,owner,revision:0,roots:[],links:[]}}
+function readNestedConfig(raw,owner){
+ assertScope(owner);if(!raw||raw.version!==1||raw.owner!==owner||!Number.isSafeInteger(raw.revision)||raw.revision<0||!Array.isArray(raw.roots)||!Array.isArray(raw.links)||raw.roots.length>1024||raw.links.length>10000)fail('Invalid nested config');
+ const roots=new Map(),links=new Map();let count=0;
+ for(const entry of raw.roots){
+  const ids=rootIds(entry?.ids),key=rootKey(ids);if(roots.has(key))fail('Duplicate root');
+  const tree=categoryTree(entry.tree,owner).serialize();
+  count+=tree.nodes.length;if(count>2000||tree.nodes.some(n=>!equivalent(n.root,innerRoot)))fail('Invalid nested partition');
+  roots.set(key,{ids,tree});
+ }
+ for(const item of raw.links){
+  if(!item||!validId(item.recordId)||links.has(item.recordId))fail('Invalid transaction link');
+  const ids=rootIds(item.ids),part=roots.get(rootKey(ids)),p=item.path,c=item.canonical;
+  if(!part||!Array.isArray(p)||p.length<1||p.length>64||!c||!['Income','Expense','Transfer'].includes(c.type)||!name(c.group)||!name(c.category))fail('Invalid historical path');
+  const tree=categoryTree(part.tree,owner);let parent=null;
+  const path=p.map(x=>{const n=tree.get(x?.id);if(!n||n.parent!==parent||!name(x.name))fail('Invalid historical node');parent=n.id;return {id:n.id,name:x.name}});
+  links.set(item.recordId,{recordId:item.recordId,ids,canonical:{type:c.type,group:c.group,category:c.category},path});
+ }
+ const result={version:1,owner,revision:raw.revision,roots:[...roots.values()],links:[...links.values()]};
+ if(JSON.stringify(result).length>5000000)fail('Nested config exceeds size limit');
+ return result;
+}
+function activeRoot(graph,owner,ids){
+ const g=normalizePersistedHierarchy(graph,owner);if(!g)fail('Verified Manage graph required');
+ return pathFor(g,owner,ids.type,ids.transaction,ids.category);
+}
+function currentPartition(config,ids){return config.roots.find(x=>rootKey(x.ids)===rootKey(ids))}
+function nestedLevels(raw,owner,graph,choiceIds,path=[]){
+ const c=readNestedConfig(raw,owner),ids=rootIds(choiceIds);activeRoot(graph,owner,ids);
+ const part=currentPartition(c,ids);
+ return selectionLevels(part?.tree||{owner,nodes:[]},owner,innerRoot,path);
+}
+function changeNestedConfig(raw,owner,graph,choiceIds,action){
+ const c=readNestedConfig(raw,owner),ids=rootIds(choiceIds);activeRoot(graph,owner,ids);
+ let part=currentPartition(c,ids);
+ if(!part){part={ids,tree:{owner,nodes:[]}};c.roots.push(part)}
+ part.tree=changeCategoryTree(part.tree,owner,action.kind==='add'||action.kind==='reorder'?{...action,root:innerRoot}:action);
+ c.revision++;return readNestedConfig(c,owner);
+}
+function captureNestedIntent(raw,owner,graph,choiceIds,selected){
+ const c=readNestedConfig(raw,owner),ids=rootIds(choiceIds),path=activeRoot(graph,owner,ids),part=currentPartition(c,ids);
+ const snapshot=snapshotCategoryPath(part?.tree||{owner,nodes:[]},owner,innerRoot,selected);
+ return {owner,revision:c.revision,ids,canonical:{type:path.type,group:path.group,category:path.category},path:snapshot.path};
+}
+function linkConfirmedNestedRecord(raw,owner,graph,intent,row){
+ const c=readNestedConfig(raw,owner);
+ if(!intent||intent.owner!==owner||!row||row.user_id!==owner||!validId(row.id)||!Array.isArray(intent.path))fail('Confirmed owner row required');
+ const ids=rootIds(intent.ids),canonical=intent.canonical;
+ if(!canonical||row.type!==canonical.type||row.category!==canonical.category||!storedLinkMatches(graph,owner,row.id,ids,canonical))fail('Ledger or root link mismatch');
+ const link={recordId:row.id,ids,canonical:{type:canonical.type,group:canonical.group,category:canonical.category},path:copy(intent.path)};
+ const old=c.links.find(x=>x.recordId===row.id);
+ if(old){if(!equivalent(old,link))fail('Existing transaction path cannot be rebound');return c}
+ if(!intent.path.length)return c; // old records remain root-only
+ if(intent.revision!==c.revision)fail('Configuration changed; explicit recovery required');
+ const expected=captureNestedIntent(c,owner,graph,ids,intent.path.map(x=>x.id));
+ if(!equivalent(expected.path,intent.path)||!equivalent(expected.canonical,link.canonical))fail('Unverified transaction path');
+ c.links.push(link);c.revision++;return readNestedConfig(c,owner);
+}
+function storedNestedLinkMatches(raw,owner,expected){
+ try{const c=readNestedConfig(raw,owner);return !!expected&&c.links.some(x=>equivalent(x,expected))}catch{return false}
+}
+function canRemoveRoot(raw,owner,choiceIds){
+ const c=readNestedConfig(raw,owner),ids=rootIds(choiceIds);
+ return !(currentPartition(c,ids)?.tree.nodes.length||c.links.some(x=>rootKey(x.ids)===rootKey(ids)));
+}
+// Pure compare-and-swap fixture. Never call this a cloud write or cloud proof.
+function compareNestedRevision(current,candidate,owner,expectedRevision){
+ const a=readNestedConfig(current,owner),b=readNestedConfig(candidate,owner);
+ if(a.revision!==expectedRevision||b.revision!==expectedRevision+1)fail('Concurrent nested config conflict');
+ for(const link of a.links)if(!b.links.some(x=>equivalent(x,link)))fail('Existing transaction link changed');
+ for(const root of a.roots){const next=currentPartition(b,root.ids);if(!next||root.tree.nodes.some(n=>!next.tree.nodes.some(m=>m.id===n.id&&m.parent===n.parent)))fail('Existing category identity removed');}
+ return b;
+}
+
+return Object.freeze({emptyNestedConfig,readNestedConfig,nestedLevels,changeNestedConfig,captureNestedIntent,linkConfirmedNestedRecord,storedNestedLinkMatches,canRemoveRoot,compareNestedRevision});
+})();
+// mmhvault-m004-manage-only: a2c6566acdb8318ff152f4f1a3e8265bd109b9ab
+const module3=(()=>{
+/* M004 Phase A: independent Manage-only review controller.
+ * Synthetic workspace only. No ledger, Budget, auth, storage or network API.
+ * The real storage adapter and its security gate are deliberately absent. */
+const {normalizePersistedHierarchy,pathFor}=module0;
+const {readNestedConfig,changeNestedConfig}=module2;
+const {categoryTree}=module1;
+const copy=x=>JSON.parse(JSON.stringify(x));
+const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
+const key=x=>JSON.stringify([x.type,x.transaction,x.category]);
+const fail=x=>{throw Error(x)};
+const off=()=>Object.freeze({enabled:false,view:()=>({status:'closed',syntheticOnly:true}),reset(){}});
+function createManageOnlyReview({enabled=false,scope,port,newId}={}){
+ if(!enabled)return off();
+ if(typeof scope!=='function'||port?.syntheticOnly!==true||typeof port.read!=='function'||typeof port.manage!=='function'||typeof newId!=='function')fail('Isolated Manage port required');
+ let epoch=0,busy=false,nested=null,bound=null,status='idle',usedIds=new Set();
+ const reset=()=>{epoch++;nested=null;bound=null;status='idle';usedIds.clear()};
+ function context(){
+  const s=scope();
+  if(!s||s.syntheticOnly!==true||s.realSession||!s.isolatedWorkspace||!s.ready||s.conflict||typeof s.owner!=='string'||!s.owner.startsWith('synthetic-')||s.configOwner!==s.owner||typeof s.generation!=='string'||!s.generation){reset();fail('Synthetic workspace unavailable')}
+  const g=normalizePersistedHierarchy(s.graph,s.owner);if(!g){reset();fail('Invalid graph')}
+  const identity=JSON.stringify([s.owner,s.generation]);
+  if(bound!==identity){reset();bound=identity}
+  return {owner:s.owner,identity,graph:g,graphKey:stable(g),epoch};
+ }
+ function guard(c){const n=context();if(c.epoch!==epoch||c.identity!==n.identity||c.graphKey!==n.graphKey)fail('Workspace changed');return n}
+ function active(c,ids){pathFor(c.graph,c.owner,ids.type,ids.transaction,ids.category)}
+ function roots(){const c=context(),g=c.graph;return g.categories.flatMap(a=>{const t=g.transactions.find(x=>x.id===a.parentId),p=g.types.find(x=>x.id===t?.parentId);if(!t||!p||a.archived||t.archived||p.archived)return [];const ids={type:p.id,transaction:t.id,category:a.id};try{active(c,ids);return [{ids,label:[p.label,t.label,a.label].join(' / ')}]}catch{return []}})}
+ function view(){context();return {status,busy,syntheticOnly:true,revision:nested?.revision??null,roots:roots()}}
+ function tree(ids){const c=context();active(c,ids);if(!nested||status!=='ready')fail('Read current categories first');const part=nested.roots.find(x=>key(x.ids)===key(ids));return categoryTree(part?.tree||{owner:c.owner,nodes:[]},c.owner)}
+ async function refresh(){if(busy)fail('Operation pending');const c=context(),prior=nested;busy=true;status='loading';try{const raw=await port.read(c.owner);guard(c);const next=readNestedConfig(raw,c.owner);if(prior&&(next.revision<prior.revision||next.revision===prior.revision&&stable(next)!==stable(prior)))fail('Stale or inconsistent read');nested=next;status='ready';return next.revision}catch(e){if(epoch===c.epoch){nested=null;status='refresh-required'}throw e}finally{busy=false}}
+ async function change(ids,action){
+  if(busy)fail('Operation pending');const c=context();if(!nested||status!=='ready')fail('Read current categories first');
+  const root=copy(ids),cmd=copy(action);
+  if(!['add','rename','archive','restore'].includes(cmd?.kind))fail('Unsupported Manage action');
+  active(c,root);
+  const before=nested,expected=changeNestedConfig(before,c.owner,c.graph,root,cmd);
+  if(stable(expected.links)!==stable(before.links))fail('Historical links changed');
+  const op=newId();if(typeof op!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(op)||usedIds.has(op))fail('Invalid operation ID');
+  usedIds.add(op);busy=true;status='saving';
+  try{
+   const receipt=await port.manage(c.owner,{operationId:op,expectedRevision:before.revision,ids:root,action:cmd});guard(c);
+   if(!receipt||receipt.owner!==c.owner||receipt.operationId!==op||receipt.revision!==expected.revision)fail('Unconfirmed operation');
+   const next=readNestedConfig(await port.read(c.owner),c.owner);guard(c);
+   if(stable(next)!==stable(expected))fail('Readback mismatch');
+   nested=next;status='ready';return {status:'verified-simulation',revision:next.revision};
+  }catch(e){if(epoch===c.epoch){nested=null;status='refresh-required'}throw e}finally{busy=false}
+ }
+ return Object.freeze({enabled:true,view,roots,tree,refresh,change,reset});
+}
+
+return Object.freeze({createManageOnlyReview});
+})();
+// mmhvault-nested-atomic-save-m004: 34e43b02f4352d96c62dcf19b620887877fe605d
+const module4=(()=>{
+/* M004 atomic save design fixture, NOT a live ledger API.
+ * The mock server assigns IDs and commits the ledger, legacy root link,
+ * immutable nested path and receipt together. Never accept a client-chosen
+ * existing transaction ID. Real SQL must enforce this boundary independently. */
+const {normalizePersistedHierarchy,pathFor,recordLink,storedLinkMatches}=module0;
+const {readNestedConfig,captureNestedIntent,linkConfirmedNestedRecord,changeNestedConfig}=module2;
+const fail=m=>{throw Error(m)};
+const clone=x=>JSON.parse(JSON.stringify(x));
+const token=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
+const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
+function exactTransactionId(value){
+ if(typeof value!=='string'||!(/^[1-9][0-9]{0,18}$/).test(value)||BigInt(value)>9223372036854775807n)fail('Exact positive bigint text required');
+ return value;
+}
+const idsOf=x=>{if(!x||!['type','transaction','category'].every(k=>typeof x[k]==='string'&&x[k].length>0&&x[k].length<=180))fail('Invalid root IDs');return {type:x.type,transaction:x.transaction,category:x.category}};
+function request(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||!token(raw.operationId)||!Number.isSafeInteger(raw.expectedRevision)||raw.expectedRevision<0||!Array.isArray(raw.path)||raw.path.length>64||!raw.path.every(token))fail('Invalid save request');
+ if(Object.keys(raw).some(k=>!['operationId','expectedRevision','ids','path','fixturePayload'].includes(k)))fail('Unsupported save field');
+ // Deliberately synthetic payload. No amount/account/receipt validation or actual financial calculation is implemented here.
+ if(typeof raw.fixturePayload!=='string'||raw.fixturePayload.length>200)fail('Invalid fixture payload');
+ return {operationId:raw.operationId,expectedRevision:raw.expectedRevision,ids:idsOf(raw.ids),path:[...raw.path],fixturePayload:raw.fixturePayload};
+}
+function createAtomicSaveFixture({owners,firstId='9007199254740993',fault=()=>{}}){
+ let next=BigInt(exactTransactionId(firstId));const states=new Map(),allIds=new Set();
+ for(const [owner,entry] of Object.entries(owners)){
+  if(!token(owner))fail('Invalid fixture owner');
+  const graph=normalizePersistedHierarchy(entry.graph,owner),nested=readNestedConfig(entry.nested,owner);
+  if(!graph)fail('Missing root graph');
+  states.set(owner,{graph,nested,ledger:[],receipts:[]});
+ }
+ function scope(auth){if(!auth||auth.aal!=='aal2'||!states.has(auth.owner))fail('Owner MFA required');return auth.owner}
+ function inspect(auth){return clone(states.get(scope(auth)))}
+ function receipt(auth,operationId){const owner=scope(auth);if(!token(operationId))fail('Invalid operation ID');const hit=states.get(owner).receipts.find(x=>x.operationId===operationId);return hit?clone(hit.result):null}
+ function save(auth,raw){
+  const owner=scope(auth),cmd=request(raw),old=states.get(owner),fingerprint=stable(cmd),hit=old.receipts.find(x=>x.operationId===cmd.operationId);
+  if(hit){if(hit.fingerprint!==fingerprint)fail('Operation ID collision');return clone(hit.result)}
+  if(old.nested.revision!==cmd.expectedRevision)fail('Revision conflict');
+  const draft=clone(old),intent=captureNestedIntent(draft.nested,owner,draft.graph,cmd.ids,cmd.path);
+  const id=exactTransactionId(next.toString());if(allIds.has(id))fail('Duplicate generated ID');
+  const row={id,user_id:owner,type:intent.canonical.type,category:intent.canonical.category,fixturePayload:cmd.fixturePayload};
+  draft.ledger.push(row);fault('after-ledger');
+  recordLink(draft.graph,owner,id,cmd.ids.type,cmd.ids.transaction,cmd.ids.category);fault('after-root-link');
+  draft.nested=linkConfirmedNestedRecord(draft.nested,owner,draft.graph,intent,row);fault('after-nested-link');
+  const result={owner,operationId:cmd.operationId,recordId:id,revision:draft.nested.revision,canonical:clone(intent.canonical),ids:clone(intent.ids),path:clone(intent.path)};
+  draft.receipts.push({operationId:cmd.operationId,fingerprint,result});fault('after-receipt');
+  // Only one synchronous simulated commit point. A real sequence can consume IDs on rollback.
+  states.set(owner,draft);allIds.add(id);next++;return clone(result);
+ }
+ return {save,receipt,inspect,manage(auth,ids,action){const owner=scope(auth),draft=clone(states.get(owner));draft.nested=changeNestedConfig(draft.nested,owner,draft.graph,ids,action);states.set(owner,draft);return draft.nested.revision}};
+}
+function verifyAtomicReceipt(result,{owner,operationId,recordId}={}){
+ try{return !!result&&result.owner===owner&&result.operationId===operationId&&exactTransactionId(result.recordId)===result.recordId&&(!recordId||exactTransactionId(recordId)===result.recordId)&&Array.isArray(result.path)&&Number.isSafeInteger(result.revision)&&result.revision>=0}catch{return false}
+}
+// Read-only recovery, using server receipt keyed by owner + operation ID.
+// No client-supplied transaction ID is accepted for binding or recovery.
+async function recoverAtomicSave({currentOwner,configOwner,expectedOwner,operationId,readReceipt,readConfirmed}){
+ if(!token(expectedOwner)||!token(operationId)||typeof currentOwner!=='function'||typeof configOwner!=='function'||typeof readReceipt!=='function'||typeof readConfirmed!=='function')return {status:'unverified'};
+ const same=()=>currentOwner()===expectedOwner&&configOwner()===expectedOwner;
+ if(!same())return {status:'session-changed'};
+ try{
+  const receipt=await readReceipt(operationId);if(!same())return {status:'session-changed'};
+  if(!receipt)return {status:'pending'};
+  if(!verifyAtomicReceipt(receipt,{owner:expectedOwner,operationId}))return {status:'unverified'};
+  const actual=await readConfirmed(receipt.recordId);if(!same())return {status:'session-changed'};
+  if(!actual||actual.row?.user_id!==expectedOwner||actual.row.id!==receipt.recordId||actual.row.type!==receipt.canonical?.type||actual.row.category!==receipt.canonical?.category||!storedLinkMatches(actual.graph,expectedOwner,receipt.recordId,receipt.ids,receipt.canonical))return {status:'unverified'};
+  const nested=readNestedConfig(actual.nested,expectedOwner);
+  const link=nested.links.find(x=>x.recordId===receipt.recordId);
+  if(receipt.path.length?(!link||stable(link.path)!==stable(receipt.path)||stable(link.ids)!==stable(receipt.ids)||stable(link.canonical)!==stable(receipt.canonical)):!!link)return {status:'unverified'};
+  return {status:'verified',receipt:clone(receipt)};
+ }catch{return same()?{status:'pending'}:{status:'session-changed'}}
+}
+
+return Object.freeze({exactTransactionId,createAtomicSaveFixture,verifyAtomicReceipt,recoverAtomicSave});
+})();
+// mmhvault-nested-app-m004: d22fd3052514c4fa122ca2a8fb01134c690cdfae
+const module5=(()=>{
+/* M004 V11 host integration candidate. No live transport is installed.
+ * Only an explicitly injected synthetic test port may be used in this revision.
+ * Never pass real ledger payloads or expose a simulated success as a saved entry. */
+const {normalizePersistedHierarchy,pathFor,storedLinkMatches}=module0;
+const {readNestedConfig,nestedLevels,captureNestedIntent,changeNestedConfig}=module2;
+const {categoryTree}=module1;
+const {exactTransactionId,recoverAtomicSave}=module4;
+const fail=m=>{throw Error(m)},copy=x=>JSON.parse(JSON.stringify(x));
+const key=x=>JSON.stringify([x.type,x.transaction,x.category]);
+const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
+const token=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
+function historyNestedLabel({owner,graph,nested,row}){
+ const fallback=String(row?.category||row?.type||'');
+ if(!owner||row?.user_id!==owner)return {status:'unavailable',label:''};
+ try{
+  const id=exactTransactionId(typeof row.id==='number'&&Number.isSafeInteger(row.id)&&row.id>0?String(row.id):row.id);
+  const c=readNestedConfig(nested,owner),link=c.links.find(x=>x.recordId===id);
+  if(!link)return {status:'legacy',label:fallback};
+  if(row.type!==link.canonical.type||row.category!==link.canonical.category||!storedLinkMatches(graph,owner,id,link.ids,link.canonical))return {status:'unverified',label:fallback};
+  return {status:'verified',label:[link.canonical.category,...link.path.map(x=>x.name)].join(' → ')};
+ }catch{return {status:'unverified',label:fallback}}
+}
+function createNestedAppBridge({scope,port=null,newId}={}){
+ // Production integration is intentionally disabled and has no user data access.
+ if(port===null)return Object.freeze({enabled:false,refresh:()=>null,reset:()=>{},blocksNativeSubmit:()=>false,historyLabel:()=>null});
+ if(port.syntheticOnly!==true||typeof scope!=='function'||typeof newId!=='function'||!['read','manage','save','receipt','confirmed'].every(k=>typeof port[k]==='function'))fail('Synthetic-only host required');
+ let owner='',graph=null,nested=null,selectedRoot=null,selected=[],memory=new Map(),pending=null,busy=false,epoch=0,readTicket=0,status='idle';
+ function reset(){epoch++;readTicket++;owner='';graph=null;nested=null;selectedRoot=null;selected=[];memory.clear();pending=null;status='idle'}
+ function identity(){const s=scope();if(!s||s.syntheticOnly!==true||!token(s.owner)||s.configOwner!==s.owner||!s.ready||s.conflict){reset();fail('Synthetic owner not ready')}
+  if(owner&&owner!==s.owner)reset();owner=s.owner;return s;}
+ function current(s=identity()){
+  graph=normalizePersistedHierarchy(s.graph,owner);if(!graph||!nested)fail('Load verified nested configuration first');
+  const ids=s.ids;if(!ids||!['type','transaction','category'].every(k=>typeof ids[k]==='string'&&ids[k])){selectedRoot=null;selected=[];return null}
+  const root={type:ids.type,transaction:ids.transaction,category:ids.category};
+  pathFor(graph,owner,root.type,root.transaction,root.category);
+  if(!selectedRoot||key(root)!==key(selectedRoot)){if(selectedRoot)memory.set(key(selectedRoot),selected);selectedRoot=root;selected=memory.get(key(root))||[]}
+  const levels=nestedLevels(nested,owner,graph,root,selected);selected=levels.ids;memory.set(key(root),selected);
+  return {root,levels:levels.levels,ids:[...selected],revision:nested.revision};
+ }
+ function guard(who,g){if(epoch!==g)fail('Session changed');const s=identity();if(s.owner!==who||epoch!==g)fail('Session changed');return s}
+ async function refresh(){
+  const s=identity(),who=owner,g=epoch;if(busy||pending)fail('Resolve pending operation first');const ticket=++readTicket;const value=await port.read(who);const latest=guard(who,g);
+  if(ticket!==readTicket||busy||pending)fail('Superseded read');const next=readNestedConfig(value,who);if(nested&&next.revision<nested.revision)fail('Stale configuration read');
+  nested=next;return current(latest);
+ }
+ function view(){const v=current();return v?{...v,owner,status,busy,hasPending:!!pending}:null}
+ function roots(){const s=identity(),g=normalizePersistedHierarchy(s.graph,owner);if(!g)return [];
+  return g.categories.flatMap(c=>{const t=g.transactions.find(x=>x.id===c.parentId),p=g.types.find(x=>x.id===t?.parentId);if(!p||!t||c.archived||t.archived||p.archived)return [];
+   const ids={type:p.id,transaction:t.id,category:c.id};try{pathFor(g,owner,p.id,t.id,c.id);return [{ids,label:[p.label,t.label,c.label].join(' / ')}]}catch{return []}})}
+ function tree(root){const s=identity(),g=normalizePersistedHierarchy(s.graph,owner);pathFor(g,owner,root.type,root.transaction,root.category);
+  if(!nested)fail('Load first');const part=nested.roots.find(x=>key(x.ids)===key(root));return part?categoryTree(part.tree,owner):categoryTree({owner,nodes:[]},owner)}
+ function choose(level,id){if(busy||pending)fail('Operation pending');const v=current(),row=v?.levels[level];if(!row||!Number.isSafeInteger(level)||level<0||id!==null&&!row.options.some(x=>x.id===id))fail('Invalid choice');selected=[...selected.slice(0,level),...(id===null?[]:[id])];return view()}
+ async function change(root,action){
+  if(busy||pending)fail('Operation pending');const s=identity(),who=owner,g=epoch;if(!nested)fail('Load first');
+  pathFor(normalizePersistedHierarchy(s.graph,owner),owner,root.type,root.transaction,root.category);
+  const expected=changeNestedConfig(nested,who,normalizePersistedHierarchy(s.graph,who),root,action),revision=nested.revision;
+  readTicket++;busy=true;try{const result=await port.manage(who,{operationId:newId(),expectedRevision:revision,ids:copy(root),action:copy(action)});guard(who,g);
+   const next=readNestedConfig(await port.read(who),who);guard(who,g);
+   if(!result||result.owner!==who||result.revision!==revision+1||stable(next)!==stable(expected))fail('Manage readback unverified');
+   nested=next;status='manage-verified';return view()
+  }catch(e){if(epoch===g){nested=null;status='reload-required'}throw e}finally{busy=false}
+ }
+ async function recover(){
+  if(!pending||busy)fail('No recoverable operation');const s=identity(),who=owner,g=epoch;if(!pending||pending.owner!==who)fail('Operation owner changed');
+  const expected=copy(pending);readTicket++;busy=true;
+  try{const result=await recoverAtomicSave({currentOwner:()=>scope()?.owner,configOwner:()=>scope()?.configOwner,expectedOwner:who,operationId:expected.command.operationId,readReceipt:id=>port.receipt(who,id),readConfirmed:id=>port.confirmed(who,id)});
+   guard(who,g);if(result.status==='verified'){
+    if(stable(result.receipt.path)!==stable(expected.intent.path)||stable(result.receipt.ids)!==stable(expected.intent.ids)||stable(result.receipt.canonical)!==stable(expected.intent.canonical)){status='unverified';return {status}}
+    const next=readNestedConfig(await port.read(who),who);guard(who,g);if(next.revision<result.receipt.revision)fail('Stale recovery read');nested=next;pending=null;status='verified-simulation';return {status,receipt:result.receipt}
+   }status=result.status;return result
+  }finally{busy=false}
+ }
+ async function saveSimulation(){
+  if(busy||pending)fail('Resolve pending operation first');const s=identity(),v=current(s);if(!v)fail('Select a valid root');
+  const who=owner,g=epoch,intent=captureNestedIntent(nested,who,graph,v.root,v.ids);
+  const command={operationId:newId(),expectedRevision:v.revision,ids:copy(v.root),path:[...v.ids],fixturePayload:'M004 synthetic entry'};
+  pending={owner:who,command,intent};readTicket++;busy=true;status='pending';
+  try{await port.save(who,copy(command));guard(who,g)}
+  catch(e){if(epoch!==g)return {status:'session-changed'};if(scope()?.owner!==who){reset();return {status:'session-changed'}}return {status:'pending'}}
+  finally{busy=false}
+  return recover()
+ }
+ return {enabled:true,newNodeId:()=>newId(),refresh,reset,view,roots,tree,choose,change,saveSimulation,recover,pending:()=>{try{identity();return pending?copy(pending):null}catch{return null}},
+  // Synthetic mode may NEVER submit native financial form, including empty paths.
+  blocksNativeSubmit:()=>true,
+  historyLabel:row=>{try{identity();return historyNestedLabel({owner,graph:normalizePersistedHierarchy(scope().graph,owner),nested,row})}catch{return null}}};
+}
+function mountM004HostFields({bridge,host,managerHost,historyHost,readRows=()=>[],onError=()=>{}}){
+ if(!bridge?.enabled)return ()=>{};if(!host||!managerHost||!historyHost)fail('Missing integration host');
+ const d=host.ownerDocument;if(managerHost.ownerDocument!==d||historyHost.ownerDocument!==d)fail('Host document mismatch');
+ const el=(tag,text,cls)=>{const n=d.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+ let active=true,managerRoot=null,expanded=new Set(),parent=null,rename=null;let render;
+ const btn=(label,fn)=>{const n=el('button',label,'mmh-hier-btn');n.type='button';n.addEventListener('click',()=>{if(!active)return;Promise.resolve().then(fn).then(()=>{if(active)render()}).catch(e=>{onError(e);if(active)render()})});return n};
+ const field=(label,input)=>{const n=el('label',null,'m004-field');n.append(el('span',label),input);return n};
+ const select=options=>{const n=el('select');for(const [v,label] of options){const o=el('option',label);o.value=v;n.append(o)}return n};
+ render=()=>{
+  if(!active)return;host.replaceChildren();managerHost.replaceChildren();historyHost.replaceChildren();
+  try{
+   const v=bridge.view();if(!v)return;
+   const roots=bridge.roots();
+   if(!managerRoot||!roots.some(r=>key(r.ids)===key(managerRoot))){managerRoot=v.root;parent=null;rename=null;expanded.clear()}
+   managerHost.append(el('h4','Subcategory · test only'));
+   const rs=select(roots.map((r,i)=>[String(i),r.label]));rs.value=String(roots.findIndex(r=>key(r.ids)===key(managerRoot)));
+   rs.addEventListener('change',()=>{if(!active)return;managerRoot=roots[Number(rs.value)]?.ids||v.root;parent=null;rename=null;expanded.clear();render()});
+   managerHost.append(field('Category',rs));
+   const t=bridge.tree(managerRoot),partition=t.serialize().nodes,treeRoot={type:'Expense',transaction:'Nested',category:'Root'};
+   if(parent&&!t.isActive(parent))parent=null;if(rename&&!t.isActive(rename))rename=null;
+   const draw=(p,depth)=>{for(const n of t.children(treeRoot,p,{includeArchived:true})){
+    const row=el('div',null,'m004-row');row.style.paddingInlineStart=Math.min(depth,6)*12+'px';
+    const children=t.children(treeRoot,n.id,{includeArchived:true}),toggle=btn(expanded.has(n.id)?'−':'+',()=>{expanded.has(n.id)?expanded.delete(n.id):expanded.add(n.id)});toggle.disabled=!children.length;toggle.setAttribute('aria-label','Expand '+n.name);
+    const child=btn('+ Child',()=>{parent=n.id;rename=null;expanded.add(n.id)});child.disabled=!t.isActive(n.id);
+    const edit=btn('Rename',()=>{rename=n.id;parent=null});edit.disabled=!t.isActive(n.id);
+    const archive=btn(n.archived?'Restore':'Archive',()=>bridge.change(managerRoot,{kind:n.archived?'restore':'archive',id:n.id}));archive.disabled=n.archived?n.parent!==null&&!t.isActive(n.parent):!t.isActive(n.id);
+    const order=partition.filter(x=>x.parent===n.parent).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)).map(x=>x.id),idx=order.indexOf(n.id);
+    const move=delta=>{const next=[...order],j=idx+delta;if(j<0||j>=next.length)return;[next[idx],next[j]]=[next[j],next[idx]];return bridge.change(managerRoot,{kind:'reorder',parent:n.parent,ids:next})};
+    const up=btn('↑',()=>move(-1)),down=btn('↓',()=>move(1));up.disabled=idx<=0;down.disabled=idx>=order.length-1;
+    row.append(toggle,el('span',n.name+(n.archived?' · Archived':''),'m004-name'),child,edit,archive,up,down);managerHost.append(row);if(expanded.has(n.id))draw(n.id,depth+1)
+   }};draw(null,0);
+   managerHost.append(btn('Add under Category',()=>{parent=null;rename=null}));
+   const name=el('input');name.maxLength=100;name.value=rename?t.get(rename).name:'';managerHost.append(field(rename?'Rename subcategory':'Add under '+(t.get(parent)?.name||'Category'),name),btn(rename?'Save name':'Add',async()=>{if(rename)await bridge.change(managerRoot,{kind:'rename',id:rename,name:name.value});else await bridge.change(managerRoot,{kind:'add',id:'node-'+bridge.newNodeId(),parent,name:name.value});rename=null}));
+   v.levels.forEach((l,i)=>{const s=select([['','None'],...l.options.map(n=>[n.id,n.name])]);s.value=l.selected||'';s.disabled=v.busy||v.hasPending;s.addEventListener('change',()=>{try{bridge.choose(i,s.value||null);render()}catch(e){onError(e)}});host.append(field('Subcategory '+(i+1),s))});
+   host.append(el('p','Synthetic preview only. Real transaction saving is disabled.','m004-muted'));
+   const save=btn('Simulate save',()=>bridge.saveSimulation()),recover=btn('Recover operation',()=>bridge.recover());save.disabled=v.busy||v.hasPending;recover.disabled=v.busy||!v.hasPending;
+   host.append(save,recover,el('p',v.status,'m004-muted'));
+   for(const row of readRows()){const result=bridge.historyLabel(row);if(result?.label)historyHost.append(el('div',result.label,'m004-history-path'))}
+  }catch(e){onError(e);host.append(el('p','Nested preview unavailable','m004-muted'))}
+ };
+ render();const dispose=()=>{active=false;host.replaceChildren();managerHost.replaceChildren();historyHost.replaceChildren()};dispose.refresh=render;return dispose;
+}
+
+return Object.freeze({historyNestedLabel,createNestedAppBridge,mountM004HostFields});
+})();
+
+
+const {emptyHierarchy,addType,addTransaction,addCategory,regularLedgerKind,recordLink}=module0;
+const {emptyNestedConfig,changeNestedConfig,compareNestedRevision,captureNestedIntent,linkConfirmedNestedRecord,nestedLevels}=module2;
+const {createManageOnlyReview}=module3;
+const {selectionLevels,snapshotCategoryPath}=module1;
+const {historyNestedLabel}=module5;
+const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x)),inner={type:'Expense',transaction:'Nested',category:'Root'};
+const state=new Map();let sequence=0,owner='synthetic-alpha',generation=0,busy=false,renaming=null,rootIds=null,entrySelection=[],entryEpoch=0,historyEpoch=0,editRecord=null,editSelection=null,nextRecord=9007199254740993n;
+const id=()=> 'demo-'+(++sequence);
+function make(w){const graph=emptyHierarchy(w);const t=addType(graph,w,'Expense','Expense',id),x=addTransaction(graph,w,'Expense',t.id,regularLedgerKind('Expense'),id);addCategory(graph,w,'Dining',x.id,id);addCategory(graph,w,'Transport',x.id,id);return {graph,config:emptyNestedConfig(w),receipts:new Set(),rows:[]}}
+for(const w of ['synthetic-alpha','synthetic-beta'])state.set(w,make(w));
+const controller=createManageOnlyReview({enabled:true,scope:()=>({owner,configOwner:owner,syntheticOnly:true,isolatedWorkspace:true,ready:true,generation:String(generation),graph:state.get(owner).graph}),newId:id,port:{syntheticOnly:true,read:async w=>{if(w!==owner)throw Error('Owner changed');return copy(state.get(w).config)},manage:async(w,cmd)=>{if(w!==owner)throw Error('Owner changed');const s=state.get(w);if(s.receipts.has(cmd.operationId))throw Error('Repeated operation');const next=changeNestedConfig(s.config,w,s.graph,cmd.ids,cmd.action);s.config=compareNestedRevision(s.config,next,w,cmd.expectedRevision);s.receipts.add(cmd.operationId);return {owner:w,operationId:cmd.operationId,revision:s.config.revision}}}});
+const status=s=>{$('status').textContent=s};
+const option=(value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;return o};
+const element=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+function resetEditor(){renaming=null;$('name').value='';$('parent').disabled=false;$('form-title').textContent='Add subcategory';$('save').textContent='Add subcategory';$('cancel').hidden=true}
+function resetEntry(){entryEpoch++;entrySelection=[];document.getElementById('entry-fields').replaceChildren();document.getElementById('entry-path').textContent='';document.getElementById('entry-note').textContent=''}
+function drawEntry(v,tree){
+ const host=$('entry-fields'),path=$('entry-path'),note=$('entry-note'),ticket=++entryEpoch;
+ host.replaceChildren();path.textContent='';note.textContent='';
+ $('clear-path').disabled=busy||!tree||!entrySelection.length;
+ if(!tree||v.status!=='ready'){entrySelection=[];note.textContent='Refresh the demo categories first.';return}
+ const data=tree.serialize(),result=selectionLevels(data,owner,inner,entrySelection),shortened=result.ids.length!==entrySelection.length;
+ entrySelection=result.ids;
+ const currentRoot=controller.roots().find(r=>['type','transaction','category'].every(k=>r.ids[k]===rootIds[k]));
+ if(!currentRoot){resetEntry();note.textContent='Select an available Category.';return}
+ const canonical=element('div',currentRoot.label,'sub');host.append(canonical);
+ result.levels.forEach((level,index)=>{
+  const field=element('label','Subcategory '+(index+1)),input=element('select');
+  input.append(option('','None'),...level.options.map(n=>option(n.id,n.name)));
+  input.value=level.selected||'';input.disabled=busy;
+  const boundOwner=owner,boundGeneration=generation;
+  input.addEventListener('change',()=>{
+   if(busy||ticket!==entryEpoch||owner!==boundOwner||generation!==boundGeneration)return;
+   const value=input.value;
+   if(value&&!level.options.some(n=>n.id===value))return;
+   entrySelection=[...entrySelection.slice(0,index),...(value?[value]:[])];
+   draw();
+  });
+  field.append(input);host.append(field);
+ });
+ const captured=snapshotCategoryPath(data,owner,inner,entrySelection);
+ path.textContent='Selected path: '+[currentRoot.label,...captured.path.map(n=>n.name)].join(' / ');
+ note.textContent=shortened?'Unavailable or archived selections were cleared.':result.levels.length?'Optional subcategories · preview only.':'No active subcategories · root-only selection.';
+ $('clear-path').disabled=busy||!entrySelection.length;
+}
+function resetHistoryReview(){historyEpoch++;editRecord=null;editSelection=null;$('demo-history').replaceChildren();$('edit-fields').replaceChildren();$('edit-original').textContent='';$('edit-draft').textContent=''}
+function drawHistory(v){
+ const ticket=++historyEpoch,who=owner,gen=generation,host=$('demo-history'),fields=$('edit-fields'),original=$('edit-original'),draft=$('edit-draft');
+ const current=state.get(who);host.replaceChildren();fields.replaceChildren();original.textContent='';draft.textContent='';
+ $('capture-demo').disabled=busy||v.status!=='ready'||!rootIds||current.rows.length>=50;
+ $('close-edit').disabled=busy||!editRecord;
+ if(v.status!=='ready'){resetHistoryReview();return}
+ const stillCurrent=()=>!busy&&historyEpoch===ticket&&owner===who&&generation===gen;
+ for(const row of current.rows){
+  const label=historyNestedLabel({owner:who,graph:current.graph,nested:current.config,row});
+  if(label.status==='unavailable')continue;
+  const item=element('div',undefined,'node'),name=element('div',undefined,'node-name'),button=element('button','Review edit');
+  name.append(element('strong',label.label),element('div','Demo #'+row.id+' · '+label.status,'depth'));
+  button.type='button';button.disabled=busy||label.status==='unverified';
+  button.addEventListener('click',()=>{if(stillCurrent()&&!button.disabled){editRecord=row.id;editSelection=null;draw()}});
+  item.append(name,button);host.append(item);
+ }
+ if(!host.childElementCount)host.append(element('p','No demo history yet.','sub'));
+ const row=current.rows.find(r=>r.id===editRecord);
+ if(!row){original.textContent='Select a demo history row to review its category.';return}
+ const label=historyNestedLabel({owner:who,graph:current.graph,nested:current.config,row});
+ if(!['legacy','verified'].includes(label.status)){original.textContent='History path cannot be verified.';return}
+ original.textContent='Original: '+label.label;
+ const link=current.config.links.find(x=>x.recordId===row.id),base=current.graph.links[row.id]?.choiceIds;
+ if(!base){draft.textContent='Original category retained; no verified edit root.';return}
+ try{
+  const active=nestedLevels(current.config,who,current.graph,base,editSelection??link?.path.map(x=>x.id)??[]);
+  const requested=editSelection??link?.path.map(x=>x.id)??[];
+  const shortened=active.ids.length!==requested.length;
+  if(editSelection!==null)editSelection=active.ids;
+  if(shortened&&editSelection===null)draft.textContent='Historical selection is no longer active. Keep original, or explicitly choose a new draft.';
+  else if(editSelection===null)draft.textContent='Original retained. Choose a level only to preview reclassification.';
+  else {const intent=captureNestedIntent(current.config,who,current.graph,base,active.ids);draft.textContent='Proposed only: '+[intent.canonical.category,...intent.path.map(n=>n.name)].join(' → ');}
+  active.levels.forEach((level,i)=>{
+   const field=element('label','Subcategory '+(i+1)),sel=element('select');
+   sel.append(option('','None'),...level.options.map(n=>option(n.id,n.name)));sel.value=level.selected||'';sel.disabled=busy;
+   sel.addEventListener('change',()=>{if(!stillCurrent())return;const value=sel.value;if(value&&!level.options.some(n=>n.id===value))return;editSelection=[...active.ids.slice(0,i),...(value?[value]:[])];draw()});
+   field.append(sel);fields.append(field)
+  });
+  const keep=element('button','Keep original');keep.type='button';keep.disabled=busy;
+  keep.addEventListener('click',()=>{if(stillCurrent()){editSelection=null;draw()}});fields.append(keep)
+ }catch{draft.textContent='Original retained; active category is unavailable.'}
+}
+async function captureDemo(){
+ if(busy||!rootIds||state.get(owner).rows.length>=50)return;
+ await run(async()=>{
+  const current=state.get(owner),graph=copy(current.graph),intent=captureNestedIntent(current.config,owner,graph,rootIds,entrySelection),recordId=String(nextRecord++);
+  const row={id:recordId,user_id:owner,type:intent.canonical.type,category:intent.canonical.category};
+  recordLink(graph,owner,recordId,rootIds.type,rootIds.transaction,rootIds.category);
+  const config=linkConfirmedNestedRecord(current.config,owner,graph,intent,row);
+  current.graph=graph;current.config=config;current.rows.push(row);
+  await controller.refresh();status('Demo history captured in memory only.')
+ })
+}
+function controls(){for(const k of ['member','root','refresh','name','save','cancel','archived'])$(k).disabled=busy;for(const x of $('demo-history').querySelectorAll('button'))x.disabled=busy||x.disabled;for(const x of $('edit-fields').querySelectorAll('select'))x.disabled=busy;$('capture-demo').disabled=busy||!rootIds||state.get(owner).rows.length>=50||controller.view().status!=='ready';$('close-edit').disabled=busy||!editRecord;$('clear-path').disabled=busy||!entrySelection.length;for(const x of $('entry-fields').querySelectorAll('select'))x.disabled=busy;$('parent').disabled=busy||renaming!==null;for(const b of $('tree').querySelectorAll('button'))b.disabled=busy||b.dataset.allowed!=='yes'}
+function setRoots(){resetEntry();const roots=controller.roots();$('root').replaceChildren(...roots.map((r,i)=>option(String(i),r.label)));rootIds=roots[0]?.ids??null}
+function draw(){const v=controller.view();$('version').textContent=v.status==='ready'?'Preview revision '+v.revision:'Refresh required';$('tree').replaceChildren();const previous=$('parent').value;$('parent').replaceChildren(option('','Category root'));if(!rootIds||v.status!=='ready'){drawEntry(v,null);drawHistory(v);controls();$('save').disabled=true;return}
+const tree=controller.tree(rootIds),showArchived=$('archived').checked;drawEntry(v,tree);drawHistory(v);
+function button(label,allowed,run){const b=element('button',label);b.type='button';b.dataset.allowed=allowed?'yes':'no';b.disabled=busy||!allowed;b.addEventListener('click',()=>{if(!busy&&allowed)run()});return b}
+function walk(parent,depth,list,prefix){for(const node of tree.children(inner,parent,{includeArchived:showArchived})){const active=tree.isActive(node.id),path=prefix?prefix+' / '+node.name:node.name,li=element('li'),row=element('div',undefined,'node'),name=element('div',undefined,'node-name');name.append(element('strong',node.name),element('div','Level '+depth+(active?'':' · Archived or inactive'),'depth'));row.append(name);if(active)$('parent').append(option(node.id,path));const actions=element('div',undefined,'actions');actions.append(button('Add child',active,()=>{resetEditor();$('parent').value=node.id;$('name').focus()}),button('Rename',active,()=>{renaming=node.id;$('parent').value=node.parent??'';$('name').value=node.name;$('form-title').textContent='Rename subcategory';$('save').textContent='Save name';$('cancel').hidden=false;controls();$('name').focus()}),button(node.archived?'Restore':'Archive',node.archived?(node.parent===null||tree.isActive(node.parent)):active,()=>perform({kind:node.archived?'restore':'archive',id:node.id})));row.append(actions);li.append(row);const nested=element('ul');walk(node.id,depth+1,nested,path);if(nested.childElementCount)li.append(nested);list.append(li)}}
+walk(null,1,$('tree'),'');if(!$('tree').childElementCount)$('tree').append(element('li','No subcategories yet. Add one above.','muted'));if([...$('parent').options].some(o=>o.value===previous))$('parent').value=previous;controls()}
+async function run(fn){if(busy)return;busy=true;controls();try{await fn()}catch(e){status('Not saved: '+String(e?.message||'Preview unavailable'))}finally{busy=false;try{draw()}catch{resetEntry();resetHistoryReview();status('Preview unavailable; refresh required');$('save').disabled=true}controls();if(controller.view().status!=='ready')$('save').disabled=true}}
+async function perform(action){await run(async()=>{await controller.change(rootIds,action);resetEditor();status('Saved in this simulation only.')})}
+$('editor').addEventListener('submit',e=>{e.preventDefault();if(busy||!rootIds)return;const name=$('name').value.trim();if(!name)return;void perform(renaming?{kind:'rename',id:renaming,name}:{kind:'add',id:id(),name,parent:$('parent').value||null})});
+$('cancel').addEventListener('click',()=>{if(!busy){resetEditor();draw()}});$('archived').addEventListener('change',()=>{if(!busy)draw()});
+$('root').addEventListener('change',()=>{if(busy)return;rootIds=controller.roots()[Number($('root').value)]?.ids??null;resetEntry();resetEditor();draw();status('')});
+$('member').addEventListener('change',()=>{if(busy)return;void run(async()=>{owner=$('member').value;generation++;resetEntry();resetHistoryReview();controller.reset();resetEditor();await controller.refresh();setRoots();status('Switched demo member.')})});
+$('capture-demo').addEventListener('click',()=>void captureDemo());
+$('close-edit').addEventListener('click',()=>{if(!busy){editRecord=null;editSelection=null;draw()}});
+$('clear-path').addEventListener('click',()=>{if(!busy){resetEntry();draw()}});
+$('refresh').addEventListener('click',()=>void run(async()=>{await controller.refresh();resetEditor();status('Preview refreshed.')}));
+void run(async()=>{await controller.refresh();setRoots();status('Ready for simulation.')});
+
+</script></body></html>
