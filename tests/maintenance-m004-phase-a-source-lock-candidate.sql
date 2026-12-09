@@ -177,7 +177,7 @@ BEGIN
  THEN RETURN 'invalid'; END IF;
  FOREACH field IN ARRAY ARRAY['types','transactions','categories'] LOOP
   IF jsonb_typeof(p_graph->field) IS DISTINCT FROM 'array' THEN RETURN 'invalid'; END IF;
-  IF jsonb_array_length(p_graph->field)>CASE field WHEN 'types' THEN 128 WHEN 'transactions' THEN 512 ELSE 1024 END THEN RETURN 'invalid'; END IF;
+  IF jsonb_array_length(p_graph->field)>(CASE field WHEN 'types' THEN 128 WHEN 'transactions' THEN 512 ELSE 1024 END) THEN RETURN 'invalid'; END IF;
   allowed_keys:=CASE field WHEN 'types' THEN ARRAY['archived','id','label','ledgerType']
     WHEN 'transactions' THEN ARRAY['archived','id','kindId','label','parentId']
     ELSE ARRAY['archived','id','label','ledgerGroup','parentId'] END;
