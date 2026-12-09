@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / owner confirms dashboard binding and observability state
+
+- Owner Settings > Bindings screenshot shows one Durable Object binding named PUBLIC_MARKET, linked target text truncated; earlier Durable Objects screenshot establishes PublicMarketSnapshot associated with mmhvault-landing-v2112-isolated. Logs, Traces and Issues toggles off. No additional binding required. Exact namespace and retention on new version remain unverified.
+- Next owner read-only click Edit code and inspect visible entry module tree, selected version, and save/version/deploy controls. Do not change source or click Deploy; stale latest QA version must not be deployed. Preparation approval cf6b022 only. Need supported safe version creation with unchanged binding and class, prior QA gates disabled, no triggers/URLs, and rollback path before separate execution approval. Main observed 242b8787dfc4068d357907259cc4785c6704495f; previous 828-check evidence remains for tested candidate. No runtime changes, Cloudflare writes, provider calls, fees or release.
+
 ## Latest checkpoint — 2026-12-10 / owner verifies no automatic triggers
 
 - Owner screenshot of isolated Worker Settings > Trigger events explicitly shows no cron triggers configured, no queue consumers configured, no routing rules sending email to this Worker. No automatic trigger cleanup necessary. Prior screenshot QA variables may be inherited from latest upload; exact active-versus-latest configuration still unresolved. No secret values inspected.
