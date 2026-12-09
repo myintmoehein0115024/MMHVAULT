@@ -1,0 +1,212 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>MMHVAULT · Shared workflow demo</title><style>:root{color-scheme:light dark;--bg:#f1f5fa;--panel:#fff;--fg:#1b2a40;--line:#ccd7e4;--accent:#275ca0}@media(prefers-color-scheme:dark){:root{--bg:#101927;--panel:#1d2939;--fg:#e6eef8;--line:#3d4e63;--accent:#3269ab}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui}header{position:sticky;top:0;background:var(--panel);padding:16px;border-bottom:1px solid var(--line);font-weight:700}main{max-width:1100px;margin:auto;padding:16px}.panel{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}section{display:grid;grid-template-columns:240px 1fr;gap:12px;margin-top:12px}button,select,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin:4px;min-width:0}button{cursor:pointer}button:focus-visible{outline:3px solid var(--accent)}#messages{min-height:180px;overflow-wrap:anywhere}#threads button{display:block;width:95%;text-align:left}#composer input{width:min(75%,500px)}pre{white-space:pre-wrap;overflow-wrap:anywhere}#status{min-height:24px}@media(max-width:680px){section{grid-template-columns:1fr}main{padding:10px}input,select{font-size:16px}}[hidden]{display:none!important}#filters{display:grid;gap:6px}#filters input,#filters select{width:100%;margin:0}#threads button[aria-current=true]{border-color:var(--accent);outline:1px solid var(--accent)}#messages{max-height:45vh;overflow:auto}#composer{position:sticky;bottom:0;z-index:1;background:var(--panel);border-top:1px solid var(--line);padding:8px 0 max(8px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;align-items:center}#composer input{flex:1;width:auto;min-width:120px}#noteBody{width:100%;margin:4px 0}#notes p{white-space:pre-wrap;overflow-wrap:anywhere}#agentRows .panel{margin-top:8px}#quick{display:flex;gap:4px;flex-wrap:wrap}main{padding-bottom:max(16px,env(safe-area-inset-bottom))}@media(max-width:680px){#threads{max-height:28vh;overflow:auto}#messages{max-height:40vh}#composer input{font-size:16px}} </style></head><body><header>MMHVAULT · 客服工作台 V0.3.5</header><main><div class="panel"><strong>独立模拟预览 — 非真实登录</strong><p>仅合成数据，刷新清空，不输入真实密码或会员信息。身份切换仅演示，不是安全控制。</p><label>模拟身份 <select id="role"><option value="admin">Admin</option><option value="m1">会员 A</option><option value="m2">会员 B</option><option value="a">客服 A</option><option value="b">客服 B</option></select></label><p id="status" role="status"></p></div><section><aside class="panel"><h2>Conversations</h2><div id="filters"><label for="search">搜索会员 ID / 会话 ID</label><input id="search" maxlength="80" autocomplete="off"><label for="mode">会话状态</label><select id="mode"><option value="all">全部</option><option value="ai">AI</option><option value="waiting">等待人工</option><option value="human">人工处理中</option><option value="closed">已关闭</option></select><label><input id="onlyUnread" type="checkbox"> 仅未读</label></div><p id="inboxCount" role="status"></p><div id="threads"></div></aside><article class="panel"><h2 id="detail"></h2><div id="messages" aria-live="polite"></div><div id="quick"></div><form id="composer"><label for="body">模拟消息</label><input id="body" maxlength="500" autocomplete="off"><button type="submit">发送</button></form><div id="actions"></div><section id="notesPanel" class="panel" hidden style="display:block"><h3>Internal Notes · 仅客服与 Admin 可见（模拟）</h3><div id="notes"></div><form id="noteForm"><label for="noteBody">模拟内部备注</label><input id="noteBody" maxlength="500" autocomplete="off"><button type="submit">添加备注</button></form></section><div id="management" class="panel" hidden><h3>Support Agents · 模拟账号管理</h3><p>只允许 demo- 开头的合成账号；不收集密码，不创建真实账号。</p><form id="createAgent"><label for="agentId">模拟账号</label><input id="agentId" placeholder="demo-example" maxlength="21" autocomplete="off"><button type="submit">创建模拟账号</button></form><div id="agentRows"></div></div><pre id="audit"></pre></article></section></main><script id="model">function createWorkflow(){
+ const agents=Object.assign(Object.create(null),{a:{enabled:true,epoch:1,rev:1,resetPending:false},b:{enabled:true,epoch:1,rev:1,resetPending:false}}); const sessions=new Map(); let sessionSeq=0;
+ const threads=Object.assign(Object.create(null),{t1:{id:"t1",member:"m1",owner:null,mode:"ai",rev:1,items:[],pending:null},t2:{id:"t2",member:"m2",owner:null,mode:"ai",rev:1,items:[],pending:null}});
+ const receipts=new Map(), readPositions=new Map(), notes=new Map(), noteOps=new Map(); const audit=[]; let seq=0;
+ const quick=Object.freeze([{id:'hello',text:'您好，请问需要什么帮助？'},{id:'detail',text:'请描述您遇到的问题，请勿发送密码或验证码。'},{id:'followup',text:'感谢您的反馈，我们会继续核查。'}]);
+ const fail=reason=>({ok:false,reason}), copy=x=>JSON.parse(JSON.stringify(x));
+ const isAdmin=c=>c?.role==="admin"&&c.id==="demo-admin";
+ const isStaff=c=>c?.role==="staff"&&agents[c.id]?.enabled&&!agents[c.id].resetPending&&agents[c.id].epoch===c.epoch&&sessions.get(c.sid)?.id===c.id&&sessions.get(c.sid)?.epoch===c.epoch;
+ const isMember=c=>c?.role==="member"&&["m1","m2"].includes(c.id);
+ const access=(c,t)=>!!t&&(isAdmin(c)||(isStaff(c)&&t.owner===c.id)||(isMember(c)&&t.member===c.id));
+ const log=(action,id)=>audit.push({action,id});
+ function list(c){return Object.values(threads).filter(t=>access(c,t)).map(copy)}
+ function canWork(c,t){return access(c,t)&&(isAdmin(c)||isStaff(c))}
+ function readKey(c,t){return JSON.stringify([c.role,c.id,t.id])}
+ function unread(c,t){const from=readPositions.get(readKey(c,t))||0;return t.items.slice(from).filter(x=>isMember(c)?x.from!=="member":x.from==="member").length}
+ function inbox(c,{query="",mode="all",onlyUnread=false}={}){if(typeof query!=="string"||query.length>80||!["all","ai","waiting","human","closed"].includes(mode)||typeof onlyUnread!=="boolean")return [];const q=query.trim().toLowerCase();return Object.values(threads).filter(t=>access(c,t)).filter(t=>(mode==="all"||t.mode===mode)&&(!q||t.id.toLowerCase().includes(q)||t.member.toLowerCase().includes(q))).map(t=>({id:t.id,member:t.member,mode:t.mode,owner:t.owner,rev:t.rev,unread:unread(c,t)})).filter(t=>!onlyUnread||t.unread>0)}
+ function markRead(c,id,rev){const t=threads[id];if(!access(c,t))return fail("denied");if(t.rev!==rev)return fail("conflict");readPositions.set(readKey(c,t),t.items.length);return {ok:true}}
+ function getNotes(c,id){const t=threads[id];return canWork(c,t)?copy(notes.get(id)||[]):null}
+ function addNote(c,id,rev,op,body){const t=threads[id];if(!canWork(c,t))return fail("denied");if(t.mode==="closed")return fail("unavailable");if(typeof op!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(op)||typeof body!=="string"||!body.trim()||body.length>500)return fail("invalid");const key=JSON.stringify([c.role,c.id,id,op]),old=noteOps.get(key);if(old)return old.body===body&&old.epoch===(c.epoch??null)?{ok:true,duplicate:true}:fail("operation_conflict");if(t.rev!==rev)return fail("conflict");const items=notes.get(id)||[];if(items.length>=50||noteOps.size>=100)return fail("demo_limit");items.push({author:c.id,text:body});notes.set(id,items);noteOps.set(key,{body,epoch:c.epoch??null});t.rev++;t.pending=null;log("internal_note",id);return {ok:true,rev:t.rev}}
+ function quickReplies(c){return isAdmin(c)||isStaff(c)?copy(quick):[]}
+ function quickDraft(c,id,template){const t=threads[id];if(!isStaff(c)||!canWork(c,t)||t.mode!=="human")return fail("denied");const q=quick.find(x=>x.id===template);return q?{ok:true,text:q.text}:fail("invalid")}
+
+ function login(id){const g=agents[id];if(!g?.enabled||g.resetPending||sessions.size>=60)return null;const sid="demo-session-"+(++sessionSeq);sessions.set(sid,{id,epoch:g.epoch});return {role:"staff",id,epoch:g.epoch,sid}}
+ function invalidate(id){for(const [sid,s] of sessions)if(s.id===id)sessions.delete(sid)}
+ function logout(c){if(!isStaff(c))return fail("denied");sessions.delete(c.sid);return {ok:true}}
+ function addAgent(c,id){if(!isAdmin(c))return fail("denied");if(typeof id!=="string"||!/^demo-[a-z0-9]{1,16}$/.test(id)||agents[id]||Object.keys(agents).length>=12)return fail("invalid_or_duplicate");agents[id]={enabled:false,epoch:1,rev:1,resetPending:true};log("mock_agent_created",id);return {ok:true}}
+ function manage(c,id,rev,action){if(!isAdmin(c)||!Object.hasOwn(agents,id))return fail("denied");const g=agents[id];if(rev!==g.rev)return fail("conflict");
+ if(action==="revoke"){g.epoch++;invalidate(id)}
+ else if(action==="begin_reset"){if(g.resetPending)return fail("reset_pending");g.resetPending=true;g.epoch++;invalidate(id)}
+ else if(action==="confirm_mock_reset"){if(!g.resetPending)return fail("not_pending");g.resetPending=false;g.epoch++;invalidate(id)}
+ else if(action==="enable"){if(g.enabled||g.resetPending)return fail("unavailable");g.enabled=true;g.epoch++;invalidate(id)}
+ else if(action==="disable"){if(!g.enabled)return fail("unchanged");g.enabled=false;g.epoch++;invalidate(id);for(const t of Object.values(threads))if(t.owner===id&&t.mode!=="closed"){t.owner=null;t.mode="waiting";t.pending=null;t.rev++}}
+ else return fail("invalid");
+ g.rev++;log(action,id);return {ok:true,rev:g.rev}}
+
+ function assign(c,id,rev,to){const t=threads[id];if(!isAdmin(c)||!t)return fail("denied");if(t.rev!==rev)return fail("conflict");if(t.mode==="closed"||!agents[to]?.enabled||agents[to].resetPending)return fail("unavailable");t.owner=to;t.mode="human";t.pending=null;t.rev++;log("assigned",id);return {ok:true,rev:t.rev}}
+ function enabled(c,id,value){if(!isAdmin(c)||!agents[id]||typeof value!=="boolean")return fail("denied");return manage(c,id,agents[id].rev,value?"enable":"disable")}
+ function requestHuman(c,id,rev){const t=threads[id];if(!isMember(c)||!access(c,t))return fail("denied");if(t.rev!==rev)return fail("conflict");if(t.mode!=="ai")return fail("unavailable");t.mode="waiting";t.pending=null;t.rev++;log("human_requested",id);return {ok:true}}
+ function message(c,id,rev,op,body){const t=threads[id];if(!access(c,t)||!(isMember(c)||isStaff(c)))return fail("denied");if(typeof op!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(op)||typeof body!=="string"||!body.trim()||body.length>500)return fail("invalid");if(t.mode==="closed"||isStaff(c)&&t.mode!=="human")return fail("unavailable");const key=JSON.stringify([c.role,c.id,id,op]);const old=receipts.get(key);if(old)return old.body===body&&old.epoch===(c.epoch??null)?{ok:true,duplicate:true,rev:t.rev}:fail("operation_conflict");if(t.rev!==rev)return fail("conflict");if(receipts.size>=500)return fail("demo_limit");t.items.push({from:c.role,text:body});t.rev++;t.pending=null;receipts.set(key,{body,epoch:c.epoch??null});log("message",id);return {ok:true,rev:t.rev}}
+ function startAI(c,id,rev){const t=threads[id];if(!isMember(c)||!access(c,t))return fail("denied");if(t.rev!==rev||t.mode!=="ai"||t.pending)return fail("unavailable");t.pending={key:"mock-"+(++seq),rev:t.rev};return {ok:true,key:t.pending.key}}
+ function completeAI(c,id,key){const t=threads[id];if(!isMember(c)||!access(c,t)||t.mode!=="ai"||!t.pending||t.pending.key!==key||t.pending.rev!==t.rev)return fail("stale");t.items.push({from:"ai",text:"模拟 AI 回复：请查看官方帮助。此处未调用 AI 服务。"});t.pending=null;t.rev++;return {ok:true}}
+ function close(c,id,rev){const t=threads[id];if(!access(c,t)||!(isAdmin(c)||isStaff(c)))return fail("denied");if(t.rev!==rev||t.mode==="closed")return fail("conflict");t.pending=null;t.mode="closed";t.rev++;log("closed",id);return {ok:true}}
+ return {list,inbox,markRead,getNotes,addNote,quickReplies,quickDraft,login,logout,addAgent,manage,assign,enabled,requestHuman,message,startAI,completeAI,close,agents:c=>isAdmin(c)?copy(agents):null,audit:c=>isAdmin(c)?copy(audit):null};
+}
+function runTests(){
+ const m=createWorkflow(),a={role:"admin",id:"demo-admin"},u={role:"member",id:"m1"},v={role:"member",id:"m2"},s=m.login("a"),b=m.login("b");
+ const checks=[],test=(name,ok)=>checks.push({name,ok:!!ok}),rev=()=>m.list(a)[0].rev;
+ test("member isolation",m.list(u).length===1&&m.list(u)[0].id==="t1"&&m.list(v)[0].id==="t2");
+ test("staff initially unassigned",m.list(s).length===0);
+ test("admin overview",m.list(a).length===2);
+ test("member cannot assign",!m.assign(u,"t1",rev(),"a").ok);
+ test("staff cannot manage accounts",!m.enabled(s,"b",false).ok);
+ test("no member credential management",m.agents(u)===null);
+ test("member message",m.message(u,"t1",rev(),"u1","hello").ok);
+ test("duplicate delivery",m.message(u,"t1",1,"u1","hello").duplicate&&m.list(a)[0].items.length===1);
+ test("altered duplicate",!m.message(u,"t1",rev(),"u1","changed").ok);
+ test("cross member write denied",!m.message(v,"t1",rev(),"v1","other").ok);
+ const p=m.startAI(u,"t1",rev());
+ test("mock AI pending",p.ok);
+ test("duplicate AI blocked",!m.startAI(u,"t1",rev()).ok);
+ test("human request",m.requestHuman(u,"t1",rev()).ok);
+ test("stale AI result rejected",!m.completeAI(u,"t1",p.key).ok);
+ test("admin assignment",m.assign(a,"t1",rev(),"a").ok);
+ test("staff assigned-only",m.list(s).length===1&&m.list(b).length===0);
+ test("staff reply",m.message(s,"t1",rev(),"s1","reply").ok);
+ test("member sees staff reply",m.list(u)[0].items.at(-1).from==="staff");
+ test("stale reassignment denied",!m.assign(a,"t1",1,"b").ok);
+ test("reassign",m.assign(a,"t1",rev(),"b").ok);
+ test("old staff denied",m.list(s).length===0&&!m.message(s,"t1",rev(),"s2","late").ok);
+ test("new staff sees history",m.list(b)[0].items.length===2);
+ test("disable revokes",m.enabled(a,"b",false).ok&&m.list(b).length===0&&m.login("b")===null);
+ test("disabled assignee returned to queue",m.list(a)[0].mode==="waiting"&&m.list(a)[0].owner===null);
+ test("disabled assignment denied",!m.assign(a,"t1",rev(),"b").ok);
+ test("enable no old session resurrection",m.enabled(a,"b",true).ok&&m.list(b).length===0);
+ test("assign reenabled staff",m.assign(a,"t1",rev(),"b").ok);
+ test("old epoch denied",!m.message(b,"t1",rev(),"b1","late").ok);
+ const b2=m.login("b");
+ test("new session access",m.list(b2).length===1);
+ test("close",m.close(b2,"t1",rev()).ok);
+ test("closed message denied",!m.message(u,"t1",rev(),"u2","late").ok);
+ test("closed reassignment denied",!m.assign(a,"t1",rev(),"a").ok);
+ test("audit isolation",m.audit(u)===null&&m.audit(b2)===null&&m.audit(a).length>0);
+ const snapshot=m.list(a);snapshot[0].member="bad";
+ test("snapshot immutable",m.list(a)[0].member==="m1");
+ return checks;
+}
+function runAccountTests(){
+ const m=createWorkflow(),a={role:"admin",id:"demo-admin"},u={role:"member",id:"m1"},s=m.login("a"),s2=m.login("a"),b=m.login("b");
+ const out=[],check=(name,ok)=>out.push({name,ok:!!ok}),rev=id=>m.agents(a)[id].rev, tr=()=>m.list(a)[0].rev;
+ check("staff cannot create",!m.addAgent(s,"demo-new").ok);
+ check("member cannot create",!m.addAgent(u,"demo-new").ok);
+ check("invalid fixture id",!m.addAgent(a,"__proto__").ok);
+ check("create disabled pending account",m.addAgent(a,"demo-new").ok&&m.agents(a)["demo-new"].resetPending&&!m.agents(a)["demo-new"].enabled);
+ check("duplicate rejected",!m.addAgent(a,"demo-new").ok);
+ check("pending cannot login",m.login("demo-new")===null);
+ check("pending cannot enable",!m.manage(a,"demo-new",1,"enable").ok);
+ check("staff cannot confirm",!m.manage(s,"demo-new",1,"confirm_mock_reset").ok);
+ check("mock completion",m.manage(a,"demo-new",1,"confirm_mock_reset").ok);
+ check("stale account change denied",!m.manage(a,"demo-new",1,"enable").ok);
+ check("disabled login still denied",m.login("demo-new")===null);
+ check("enable after completion",m.manage(a,"demo-new",2,"enable").ok);
+ const fresh=m.login("demo-new");
+ check("new identity can enter fixture",!!fresh);
+ check("assignment",m.assign(a,"t1",tr(),"a").ok);
+ check("two active fixtures",m.list(s).length===1&&m.list(s2).length===1);
+ check("single logout",m.logout(s).ok&&m.list(s).length===0&&m.list(s2).length===1);
+ check("repeated logout denied",!m.logout(s).ok);
+ check("unknown session denied",m.list({...s2,sid:"invented"}).length===0);
+ check("other identity token denied",m.list({...b,id:"a",epoch:s2.epoch}).length===0);
+ check("admin revoke",m.manage(a,"a",rev("a"),"revoke").ok&&m.list(s2).length===0);
+ const s3=m.login("a");
+ check("fresh session after revoke",m.list(s3).length===1);
+ check("old session still denied",!m.message(s2,"t1",tr(),"bad","old").ok);
+ check("begin reset",m.manage(a,"a",rev("a"),"begin_reset").ok);
+ check("reset invalidates session",m.list(s3).length===0&&m.login("a")===null);
+ check("reset prevents assignment",!m.assign(a,"t2",1,"a").ok);
+ check("reset cannot repeat",!m.manage(a,"a",rev("a"),"begin_reset").ok);
+ check("unknown operation denied",!m.manage(a,"a",rev("a"),"force").ok);
+ check("reset completion",m.manage(a,"a",rev("a"),"confirm_mock_reset").ok);
+ check("old session never restored",m.list(s3).length===0);
+ const s4=m.login("a");
+ check("new session restores assigned visibility",m.list(s4).length===1);
+ check("other staff unaffected",!!m.login("b"));
+ check("disable releases open work",m.manage(a,"a",rev("a"),"disable").ok&&m.list(a)[0].mode==="waiting");
+ check("disabled cannot login",m.login("a")===null);
+ check("closed audit access to staff",m.audit(fresh)===null);
+ check("admin account snapshots isolated",(()=>{const snap=m.agents(a);snap.b.enabled=false;return m.agents(a).b.enabled})());
+ check("prototype identity denied",m.login("constructor")===null&&m.list({role:"staff",id:"__proto__",epoch:1,sid:"bad"}).length===0);
+ check("no real passwords in records",!JSON.stringify(m.agents(a)).includes("password"));
+ return out;
+}
+function runDeskTests(){
+ const m=createWorkflow(),a={role:"admin",id:"demo-admin"},u={role:"member",id:"m1"},v={role:"member",id:"m2"},s=m.login("a"),b=m.login("b"),out=[],check=(name,ok)=>out.push({name,ok:!!ok}),rev=()=>m.list(a)[0].rev,un=c=>m.inbox(c).find(x=>x.id==="t1")?.unread;
+ check("admin search by member",m.inbox(a,{query:"M1"}).length===1);
+ check("admin search by thread",m.inbox(a,{query:"t2"})[0].member==="m2");
+ check("invalid filter rejected",m.inbox(a,{mode:"bad"}).length===0);
+ check("member cannot search others",m.inbox(u,{query:"m2"}).length===0);
+ check("staff cannot search unassigned",m.inbox(s,{query:"m1"}).length===0);
+ check("initial unread zero",un(a)===0);
+ check("member sends",m.message(u,"t1",rev(),"msg1","fixture question").ok);
+ check("admin unread",un(a)===1);
+ check("member own message not unread",un(u)===0);
+ check("unread filter",m.inbox(a,{onlyUnread:true}).length===1);
+ check("stale mark denied",!m.markRead(a,"t1",1).ok&&un(a)===1);
+ check("other member mark denied",!m.markRead(v,"t1",rev()).ok);
+ check("mark explicit",m.markRead(a,"t1",rev()).ok&&un(a)===0);
+ check("assign staff",m.assign(a,"t1",rev(),"a").ok);
+ check("staff unread independent",un(s)===1&&un(a)===0);
+ check("status filter",m.inbox(a,{mode:"human"}).length===1);
+ check("staff mark read",m.markRead(s,"t1",rev()).ok&&un(s)===0);
+ check("member cannot add note",!m.addNote(u,"t1",rev(),"n1","fixture").ok);
+ check("other staff cannot read notes",m.getNotes(b,"t1")===null);
+ check("staff add note",m.addNote(s,"t1",rev(),"n1","internal fixture").ok);
+ check("note is not message",m.list(u)[0].items.length===1);
+ check("note hidden in member list",!JSON.stringify(m.list(u)).includes("internal fixture")&&m.getNotes(u,"t1")===null);
+ check("note visible to admin",m.getNotes(a,"t1")[0].text==="internal fixture");
+ check("note duplicate no new note",m.addNote(s,"t1",1,"n1","internal fixture").duplicate&&m.getNotes(a,"t1").length===1);
+ check("changed duplicate rejected",!m.addNote(s,"t1",rev(),"n1","altered").ok);
+ check("stale note rejected",!m.addNote(s,"t1",1,"n2","stale").ok);
+ check("empty note rejected",!m.addNote(s,"t1",rev(),"n2"," ").ok);
+ check("member no quick replies",m.quickReplies(u).length===0);
+ check("unassigned quick draft denied",!m.quickDraft(b,"t1","hello").ok);
+ const draft=m.quickDraft(s,"t1","hello");
+ check("quick draft only",draft.ok&&m.list(u)[0].items.length===1);
+ check("explicit send",m.message(s,"t1",rev(),"msg2",draft.text).ok);
+ check("member unread reply",un(u)===1);
+ check("staff own reply not unread",un(s)===0);
+ check("member mark read",m.markRead(u,"t1",rev()).ok&&un(u)===0);
+ check("new incoming unread",m.message(u,"t1",rev(),"msg3","next").ok&&un(s)===1&&un(a)===1);
+ check("reassign",m.assign(a,"t1",rev(),"b").ok);
+ check("old staff note blocked",m.getNotes(s,"t1")===null&&!m.addNote(s,"t1",rev(),"n3","late").ok);
+ check("new staff sees notes",m.getNotes(b,"t1").length===1);
+ check("old staff read blocked",!m.markRead(s,"t1",rev()).ok);
+ check("new staff can draft",m.quickDraft(b,"t1","detail").ok);
+ check("close",m.close(b,"t1",rev()).ok);
+ check("closed note blocked",!m.addNote(b,"t1",rev(),"n4","late").ok);
+ check("closed quick blocked",!m.quickDraft(b,"t1","hello").ok);
+ check("closed filter",m.inbox(a,{mode:"closed"})[0].id==="t1");
+ check("notes copy isolated",(()=>{const n=m.getNotes(a,"t1");n[0].text="tamper";return m.getNotes(a,"t1")[0].text==="internal fixture"})());
+ check("audit excludes note text",!JSON.stringify(m.audit(a)).includes("internal fixture"));
+ return out;
+}</script><script id="ui">(()=>{const $=x=>document.getElementById(x),m=createWorkflow();let c={role:"admin",id:"demo-admin"},id="t1",op=0,pending=null;const fixtureRoles=new Set(["admin","m1","m2","a","b"]);
+function label(t){return ({ai:"AI",waiting:"等待人工",human:"人工处理中",closed:"已关闭"})[t.mode]}
+function report(r){$("status").textContent=r?.ok?"模拟操作已完成":"未完成："+(r?.reason||"无有效模拟会话");render()}
+function button(parent,title,fn){const b=document.createElement("button");b.textContent=title;b.onclick=fn;parent.append(b);return b}
+function clearDrafts(){$("body").value="";$("noteBody").value=""}
+function render(){const ts=m.inbox(c,{query:$("search").value,mode:$("mode").value,onlyUnread:$("onlyUnread").checked});if(!ts.some(t=>t.id===id)){id=ts[0]?.id||"";clearDrafts()}const t=m.list(c).find(x=>x.id===id);
+$("inboxCount").textContent=ts.length+" 个会话 · "+ts.reduce((n,x)=>n+x.unread,0)+" 条未读（当前筛选）";$("threads").replaceChildren();for(const x of ts){const b=button($("threads"),x.member+" / "+x.id+" · "+label(x)+(x.unread?" · 未读 "+x.unread:""),()=>{if(id!==x.id)clearDrafts();id=x.id;render()});b.setAttribute("aria-current",String(id===x.id))}$("detail").textContent=t?t.id+" / "+t.member+" / "+label(t)+" / "+(t.owner||"未分配"):"没有可访问的会话";
+$("messages").replaceChildren();for(const x of t?.items||[]){const p=document.createElement("p");p.textContent=x.from+"： "+x.text;$("messages").append(p)}
+$("actions").replaceChildren();const admin=c?.role==="admin",member=c?.role==="member",staff=c?.role==="staff";
+if(t)button($("actions"),"标记为已读（本地）",()=>report(m.markRead(c,t.id,t.rev)));
+$("quick").replaceChildren();if(staff&&t?.mode==="human")for(const q of m.quickReplies(c))button($("quick"),q.text,()=>{const r=m.quickDraft(c,t.id,q.id);if(r.ok){$("body").value=r.text;$("body").focus()}else report(r)});
+const notes=t?m.getNotes(c,t.id):null;$("notesPanel").hidden=notes===null;$("notes").replaceChildren();for(const n of notes||[]){const p=document.createElement("p");p.textContent=n.author+"： "+n.text;$("notes").append(p)}$("noteForm").hidden=notes===null||t?.mode==="closed";
+$("management").hidden=!admin;$("agentRows").replaceChildren();
+if(admin){for(const [k,v] of Object.entries(m.agents(c)||{})){const row=document.createElement("div");row.className="panel";const title=document.createElement("strong");title.textContent=k+" · "+(v.resetPending?"等待模拟凭证确认":v.enabled?"启用":"停用");row.append(title);
+if(!fixtureRoles.has(k)){const o=document.createElement("option");o.value=k;o.textContent="模拟客服 "+k;$("role").append(o);fixtureRoles.add(k)}
+if(v.enabled||!v.resetPending)button(row,v.enabled?"停用":"启用",()=>report(m.manage(c,k,v.rev,v.enabled?"disable":"enable")));
+button(row,"撤销全部模拟会话",()=>report(m.manage(c,k,v.rev,"revoke")));
+button(row,v.resetPending?"确认模拟凭证完成":"开始模拟凭证重置",()=>report(m.manage(c,k,v.rev,v.resetPending?"confirm_mock_reset":"begin_reset")));
+$("agentRows").append(row);if(t&&v.enabled&&!v.resetPending&&t.mode!=="closed")button($("actions"),"分配给 "+k,()=>report(m.assign(c,t.id,t.rev,k)))}} 
+if(staff)button($("actions"),"退出模拟会话",()=>{const result=m.logout(c);c=null;clearDrafts();pending=null;$("role").selectedIndex=-1;report(result)}); 
+if(t&&member&&t.mode==="ai"){button($("actions"),"转人工",()=>report(m.requestHuman(c,t.id,t.rev)));button($("actions"),"开始模拟 AI",()=>{const r=m.startAI(c,t.id,t.rev);if(r.ok)pending={id:t.id,key:r.key};report(r)})}
+if(member&&pending)button($("actions"),"完成模拟 AI",()=>{const p=pending;pending=null;report(m.completeAI(c,p.id,p.key))});
+if(t&&(admin||staff)&&t.mode!=="closed")button($("actions"),"关闭会话",()=>report(m.close(c,t.id,t.rev)));
+$("composer").hidden=!(t&&((member&&t.mode!=="closed")||(staff&&t.mode==="human")));$("audit").hidden=!admin;$("audit").textContent=admin?(m.audit(c)||[]).map(x=>x.action+" · "+x.id).join("\n"):"";
+}
+$("createAgent").onsubmit=e=>{e.preventDefault();const result=m.addAgent(c,$("agentId").value);if(result.ok)$("agentId").value="";report(result)};
+$("role").onchange=()=>{const r=$("role").value;if(c?.role==="staff")m.logout(c);c=r==="admin"?{role:"admin",id:"demo-admin"}:r.startsWith("m")?{role:"member",id:r}:m.login(r);id="";clearDrafts();pending=null;$("search").value="";$("mode").value="all";$("onlyUnread").checked=false;$("status").textContent=c?"已切换模拟身份":"该模拟客服已停用";render()};
+$("composer").onsubmit=e=>{e.preventDefault();const t=m.list(c).find(x=>x.id===id);if(!t)return;const r=m.message(c,id,t.rev,"ui-"+(++op),$("body").value);if(r.ok)$("body").value="";report(r)};
+$("search").oninput=render;$("mode").onchange=render;$("onlyUnread").onchange=render;
+$("noteForm").onsubmit=e=>{e.preventDefault();const t=m.list(c).find(x=>x.id===id);if(!t)return;const r=m.addNote(c,id,t.rev,"note-"+(++op),$("noteBody").value);if(r.ok)$("noteBody").value="";report(r)};
+render()})();</script></body></html>
