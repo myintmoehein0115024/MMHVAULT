@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / dashboard settings shows previous QA variables
+
+- Owner Settings screenshot shows Production runtime variables with truncated names: MARKET_CRON_…=0, MARKET_PUBLI…=0, MARKET_QA_CR…=1, MARKET_QA_EN…=1, MARKET_QA_FR…=1, MARKET_QA_RE…=1; secret value encrypted. Exact names, remaining rows, active versus latest-version configuration and trigger status not verified. Previous active deployment screenshot 5813a186, latest upload 93a086ac. Treat shown QA settings as potential stale/latest-version inheritance risk, not proof active Worker is running real requests. Do not edit/delete variables or deploy stale version.
+- Next owner read-only click Settings right-side Trigger events, inspect Cron and other triggers; then Bindings to confirm exact PUBLIC_MARKET class association and editor entry module if needed. No secret values required. Closed candidate requires legacy gates explicitly 0, prior QA enable gates not 1, new delivery gates unset/0. Need safe dashboard version workflow preserving bindings and rollback; separate write approval before changes. Main observed 3798b35d822084910015476018c02bfe22945e1e; no code changes, provider requests, fees, deployment or release. Prior 828 checks unchanged for tested candidate.
+
 ## Latest checkpoint — 2026-12-10 / owner approves closed deployment preparation only
 
 - Owner explicitly approved Landing V2.0.112 cf6b022 for preparation of closed staging using existing free isolated Worker, preserve original cache binding and rollback, no public access, Cron, real quotes, fees, production changes or release. This is preparation only, not authorization to execute deployment. Main verified 3798b35d822084910015476018c02bfe22945e1e. Exact approved commit cf6b022e64041da44eae0a64d794ca50deb97021 bundle blob 201666bb8767815761da8d16fc1b26c476938272 matches current branch; 244 lines, exports PublicMarketSnapshot and default handler. Prior 828-check CI at 9efa6a3 unchanged. Candidate has independent named object and explicit positive gates; unset MARKET_DELIVERY_ENABLED/distribution/free verification and missing read budget fail closed.
