@@ -356,18 +356,18 @@ export function mountCashflowV2(root,adapter){
   if(dialog){
    if(modal?.open!==true||modal.dataset.cfv2Kind!==dialog||!modal.contains(target))return false;
    if(action==='close')return true;
-   if(dialog!=='report'||!['option','export-report'].includes(action))return false;
+   if(!((dialog==='report'&&['option','export-report'].includes(action))||(dialog==='trend'&&action==='point')))return false;
   }else if(target.closest('[data-cfv2-dialog]')||['close','export-report'].includes(action))return false;
   if(last?.source.owner!==owner||last.source.isCurrent?.()===false)return false;
   if(action==='option'){const picker=target.closest('[data-filter-field]');if(!picker?.open||picker.closest('[hidden]'))return false}
-  if(action==='export-report'&&!['pdf','xlsx','csv','image','print'].includes(target.dataset.key))return false;
+  if(action==='export-report'&&(!target.closest('details[data-report-picker=export]')?.open||!['pdf','xlsx','csv','image','print'].includes(target.dataset.key)))return false;
   return true;
  }
  async function download(format){
   const uid=owner,guarded=adapter.releaseReadOnly;
   if(guarded&&exportTicket)return;
   const ticket={};if(guarded)exportTicket=ticket;
-  const active=()=>!guarded||(!disposed&&exportTicket===ticket&&owner===uid&&adapter.owner()===uid&&dialog==='report');
+  const active=()=>!guarded||(!disposed&&exportTicket===ticket&&owner===uid&&adapter.owner()===uid&&dialog==='report'&&root.querySelector('[data-cfv2-dialog]')?.open===true);
   try{const fresh=snapshot();if(!active()||!fresh?.reportModel?.exportable||fresh.source.owner!==uid||adapter.owner()!==uid)throw Error('Report unavailable');if(dialog!=='report')throw Error('Report closed');const selected=selectedReport(fresh.reportModel,reportSections,locale());if(!selected?.exportable)throw Error('Report incomplete');await exportLocal(win,selected,format,()=>active()&&adapter.owner()===uid&&fresh.source.isCurrent?.()!==false&&adapter.read()?.owner===uid);if(active())exportError=''}catch{if(active()){exportError='failed';paint()}}finally{if(exportTicket===ticket)exportTicket=null}
  }
  function click(ev){
