@@ -17,6 +17,7 @@
 <main>
 <header><div><div class="brand">MMHVAULT · OFFLINE BROWSER ACCEPTANCE</div><h1>Budget</h1></div><div class="spacer"></div><label>Currency <select id="currency"><option>THB</option><option>USD</option></select></label></header>
 <p class="muted">Synthetic data only · No connection to your account · Edits remain in this page.</p>
+<section class="card" aria-label="Browser acceptance"><div class="line"><h2>One-click browser acceptance</h2><button id="run-browser-qa" type="button">Run 14 checks</button></div><p class="muted">Budget, Analyze and Future Assets · synthetic data only · no account login. The test resets the demo.</p><p id="browser-qa-result" role="status" aria-live="polite">Ready to run.</p><ol id="browser-qa-log"></ol></section>
 <div class="tabs" aria-label="Preview sections"><button data-tab="budget" aria-selected="true">Budget</button><button data-tab="analyze" aria-selected="false">Analyze</button><button data-tab="future" aria-selected="false">Future Assets</button></div>
 <div id="status" class="notice" role="status" aria-live="polite">Loading isolated model…</div>
 <section id="summary" class="summary"></section><section id="content"></section>
@@ -1366,20 +1367,21 @@ const {createBudgetV2Preview}=module12;
 const controller=createBudgetV2Preview();
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const status=document.querySelector('#status'),content=document.querySelector('#content'),summary=document.querySelector('#summary'),currency=document.querySelector('#currency');
-let tab='budget',busy=false;
+let tab='budget',busy=false,renderEpoch=0;
 const money=v=>v===null||!Number.isFinite(v)?'—':new Intl.NumberFormat('en',{style:'currency',currency:currency.value,maximumFractionDigits:2}).format(v);
 function message(t,error=false){status.textContent=t;status.dataset.error=String(error)}
 function metric(title,value){const a=el('div',undefined,'card');const amount=Number.isFinite(value)?new Intl.NumberFormat('en',{maximumFractionDigits:2}).format(value):'—';a.append(el('small',title+' · '+currency.value),el('div',amount,'value'));return a}
 const notices={'reload-required':'Parent budget has changed. Editing is locked until the demo is reset.','rebase-required':'Allocation versions differ. Review required.','integrity-conflict':'Budget integrity check failed.','stale':'Older revision rejected.','unavailable':'Budget unavailable. No figures displayed.','unverified':'Budget could not be verified.'};
 async function action(fn){
  if(busy)return;
- busy=true;document.querySelectorAll('button:not([data-tab]),input,select').forEach(x=>x.disabled=true);
+ busy=true;document.querySelectorAll('button:not([data-tab]):not(#run-browser-qa),input,select').forEach(x=>x.disabled=true);
  message('Checking budget versions…');
  try{const r=await fn();if(r.status==='ready')message('Verified simulated snapshot. Changes are local only.');else if(r.status==='invalid')message('Allocation exceeds a parent limit or is invalid. Previous draft retained.',true);else message(notices[r.status]||'Budget is not ready.',true)}
  catch{message('Preview error. No cloud operation attempted.',true);controller.dispose()}
- finally{busy=false;document.querySelectorAll('button:not([data-tab]),input,select').forEach(x=>x.disabled=false);render()}
+ finally{busy=false;document.querySelectorAll('button:not([data-tab]):not(#run-browser-qa),input,select').forEach(x=>x.disabled=false);render()}
 }
 function render(){
+ const ticket=++renderEpoch;
  const state=controller.state();currency.value=state.currency;
  summary.replaceChildren();content.replaceChildren();
  const v=state.view;
@@ -1393,7 +1395,7 @@ function render(){
  }
  for(const g of v.groups){const card=el('article',undefined,'card');card.append(el('h2',g.group));for(const row of g.rows){const title=el('div',undefined,'line');title.append(el('strong',row.name),el('strong',money(row.planned)));card.append(title,el('p','Spent '+money(row.spent)+' · Unallocated '+money(row.childUnallocated),'muted'));const track=el('div',undefined,'track'),bar=el('span');bar.style.width=Math.min(100,100*row.spent/Math.max(1,row.planned))+'%';track.append(bar);card.append(track);
  function walk(r,node,depth){const wrap=el('div',undefined,'node');wrap.style.setProperty('--depth',String(depth));const line=el('div',undefined,'line');const label=el('div',undefined,'node-label');label.append(el('strong',node.name+(node.archived?' · Archived':'')),el('p','Spent '+money(node.spent)+(node.planned===null?'':' · Remaining '+money(node.remaining)),'muted'));line.append(label);
- if(tab==='budget'){const field=el('input');field.type='number';field.min='0';field.step='0.01';field.inputMode='decimal';field.value=String((node.allocationMinor??0)/100);field.setAttribute('aria-label',node.name+' allocation in THB');field.disabled=!node.budgetEditable;field.addEventListener('change',()=>{if(field.value.trim()===''){field.value=String((node.allocationMinor??0)/100);message('Enter an amount.',true);return}action(()=>controller.edit({ids:r.ids,nodeId:node.id,amount:Number(field.value)}))});line.append(field,el('small','THB'))}
+ if(tab==='budget'){const field=el('input');field.type='number';field.min='0';field.step='0.01';field.inputMode='decimal';field.value=String((node.allocationMinor??0)/100);field.setAttribute('aria-label',node.name+' allocation in THB');field.disabled=!node.budgetEditable;field.addEventListener('change',()=>{if(busy||ticket!==renderEpoch||!field.isConnected||field.disabled)return;if(field.value.trim()===''){field.value=String((node.allocationMinor??0)/100);message('Enter an amount.',true);return}action(()=>controller.edit({ids:r.ids,nodeId:node.id,amount:Number(field.value)}))});line.append(field,el('small','THB'))}
  else line.append(el('strong',money(node.spent)));
  wrap.append(line);card.append(wrap);for(const c of node.children)walk(r,c,depth+1)}
  for(const r of row.roots)for(const node of r.children)walk(r,node,1);
@@ -1405,6 +1407,60 @@ document.querySelector('#reset').addEventListener('click',()=>action(controller.
 document.querySelector('#refresh').addEventListener('click',()=>action(controller.refresh));
 document.querySelector('#stale').addEventListener('click',()=>action(controller.simulateStaleParent));
 action(controller.reset);
+
+
+/* One-click real DOM acceptance. No network or persistence. */
+const qaButton=document.querySelector('#run-browser-qa'),qaResult=document.querySelector('#browser-qa-result'),qaLog=document.querySelector('#browser-qa-log');
+const qaIdle=async()=>{for(let i=0;i<100;i++){if(!busy)return;await new Promise(r=>setTimeout(r,20))}throw Error('Preview action did not settle')};
+qaButton.addEventListener('click',async()=>{
+ if(qaButton.disabled)return;
+ qaButton.disabled=true;qaLog.replaceChildren();qaResult.textContent='Running…';
+ let passed=0,failed=false;
+ const check=(name,condition)=>{qaLog.append(el('li',(condition?'PASS · ':'FAIL · ')+name));if(!condition)throw Error(name);passed++};
+ const near=(a,b)=>typeof a==='number'&&Math.abs(a-b)<1e-7;
+ const page=name=>document.querySelector('[data-tab="'+name+'"]').click();
+ const click=async id=>{document.querySelector('#'+id).click();await qaIdle()};
+ const input=name=>content.querySelector('input[aria-label="'+name+' allocation in THB"]');
+ const edit=async(name,amount)=>{const x=input(name);if(!x||x.disabled)throw Error('Editable allocation not found: '+name);x.value=String(amount);x.dispatchEvent(new Event('change',{bubbles:true}));await qaIdle()};
+ const display=async code=>{currency.value=code;currency.dispatchEvent(new Event('change',{bubbles:true}));await qaIdle()};
+ const state=()=>controller.state(),dining=()=>state().view?.groups.find(g=>g.group==='Expense')?.rows.find(r=>r.name==='Dining');
+ const snacks=()=>dining()?.roots.flatMap(r=>r.children).find(n=>n.id==='snacks');
+ const metricText=()=>Array.from(summary.querySelectorAll('.value')).map(x=>x.textContent);
+ const viewport=()=>document.documentElement.scrollWidth<=window.innerWidth+1;
+ try{
+  await qaIdle();page('budget');await click('reset');
+  let v=state().view;
+  check('Canonical planned, spent and remaining totals',state().status==='ready'&&near(v.planned,18000)&&near(v.spent,4200)&&near(v.remaining,13800)&&metricText().join('|')==='18,000|4,200|13,800');
+  check('Parent/child budget and Personal isolation',near(dining().childAllocated,13000)&&near(dining().childUnallocated,2000)&&v.groups.some(g=>g.group==='Personal'&&g.rows.some(r=>r.name==='Shopping'))&&content.textContent.includes('Breakfast')&&content.textContent.includes('Coffee')&&content.textContent.includes('Clothes'));
+  check('Archived allocation read-only',input('Archived item')?.disabled===true);
+  const old=input('Snacks');await edit('Snacks',1000);
+  check('Child budget edit without increasing overall plan',near(dining().childAllocated,14000)&&near(state().view.planned,18000)&&input('Snacks').value==='1000');
+  const rev=state().view.childBudgetRevision;
+  old.value='0';old.dispatchEvent(new Event('change',{bubbles:true}));await qaIdle();
+  check('Detached editor event rejected',state().view.childBudgetRevision===rev&&snacks().allocationMinor===100000);
+  await edit('Snacks',3000);
+  check('Parent cap rejects excessive allocation',state().view.childBudgetRevision===rev&&snacks().allocationMinor===100000&&status.dataset.error==='true'&&input('Snacks').value==='1000');
+  await click('refresh');
+  check('Refresh preserves local draft',state().view.childBudgetRevision===rev&&snacks().allocationMinor===100000&&input('Snacks').value==='1000');
+  page('analyze');
+  const daily=state().daily;
+  check('Analyze daily parent and leaf totals',daily.rows.some(r=>r.nodeId==='coffee'&&near(r.spent,500))&&daily.rows.some(r=>r.nodeId==='breakfast'&&near(r.spent,500))&&content.textContent.includes('Daily budget')&&content.textContent.includes('Parent and child amounts are not additive.')&&content.querySelectorAll('input').length===0);
+  const analyzeFits=viewport();
+  page('future');v=state().view;
+  check('Future Assets read-only reference',near(v.future.planned,18000)&&near(v.future.forecastSpending,17000)&&content.textContent.includes('Forecast reference')&&content.textContent.includes(money(1000))&&content.querySelectorAll('input').length===0);
+  const futureFits=viewport();
+  page('budget');await display('USD');v=state().view;
+  check('Display currency preserves THB allocation',near(v.planned,18000/35)&&snacks().allocationMinor===100000&&input('Snacks').value==='1000'&&currency.value==='USD'&&metricText()[0]==='514.29');
+  await click('stale');
+  check('Stale parent hides amounts and editors',state().status==='reload-required'&&state().view===null&&summary.childElementCount===0&&content.querySelectorAll('input').length===0);
+  await display('THB');
+  check('Currency cannot bypass stale parent',state().status==='reload-required'&&summary.childElementCount===0);
+  await click('reset');
+  check('Reset restores verified initial snapshot',state().status==='ready'&&near(dining().childAllocated,13000)&&input('Snacks').value==='0'&&currency.value==='THB');
+  check('All three pages fit current viewport',analyzeFits&&futureFits&&viewport());
+ }catch(e){failed=true;qaLog.append(el('li','Stopped: '+String(e?.message||e)))}
+ qaResult.textContent=passed+'/14 '+(failed?'checks passed; review required':'checks passed')+' · '+window.innerWidth+' × '+window.innerHeight+' · offline demo only. Reload to repeat.';
+});
 
 </script>
 </body>
