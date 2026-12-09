@@ -97,3 +97,28 @@ export function createCrossOriginBoardHandler({service,enabled=false,distributio
   return new Response(response.body,{status:response.status,headers});
  };
 }
+
+// Admission budget for a future independent delivery runtime. Use a separate,
+// globally serialized durable counter, never the quote store or per-isolate RAM.
+// Counts admitted origin reads, including failed reads; cannot cap Worker ingress
+// or account-wide metering. No budget is active until explicitly configured.
+export function createBudgetedBoardReader({service,store,dailyLimit=0,clock=Date.now}={}){
+ if(typeof service?.read!=='function'||typeof store?.mutate!=='function'||typeof store?.flush!=='function')throw TypeError('Explicit read service and atomic budget store required');
+ if(!Number.isSafeInteger(dailyLimit)||dailyLimit<0||dailyLimit>10000)throw RangeError('Invalid approved read budget');
+ return Object.freeze({async read(){
+  if(dailyLimit===0)throw Error('Read budget closed');
+  const now=clock();
+  if(!Number.isSafeInteger(now)||now<=0)throw Error('Invalid budget clock');
+  const day=Math.floor(now/86400000);
+  const admitted=await store.mutate(raw=>{
+   if(raw!==undefined&&(!raw||Object.keys(raw).length!==2||!Number.isSafeInteger(raw.day)||raw.day<0||!Number.isSafeInteger(raw.used)||raw.used<0||raw.used>10000))throw Error('Invalid read budget state');
+   if(raw&&raw.day>day)throw Error('Budget clock reversed');
+   const current=raw?.day===day?raw:{day,used:0};
+   if(current.used>=dailyLimit)return {state:current,value:false,write:false};
+   return {state:{day,used:current.used+1},value:true,write:true};
+  });
+  if(admitted!==true)throw Error('Read budget exhausted');
+  await store.flush();
+  return service.read();
+ }});
+}
