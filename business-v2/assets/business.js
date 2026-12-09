@@ -252,6 +252,18 @@ const stockScopeCurrent={en:'Fictional inventory, orders, settlements and costin
 for(const lang of Object.keys(stockScopeCurrent))dictionary[lang].stockScopeCurrent=stockScopeCurrent[lang];
 const supported=new Set(['accounts','incomeCategories','incomes','rIncome','expenseCategories','expenseSubCategories','expenses','rExpenses','transfers','rTransfers','printTransfer','currencies','accountAdjustments','rAccountAdjustments','rAccountTransactions','printTransaction','rSummary','rLedger','rTrading','printReceipt','profile','contact',...commerceRoutes]);
 const freshFilters=()=>({income:{query:'',category:''},expense:{query:'',category:''},transfer:{query:''},reports:{},stockReports:{}});let allFilters=freshFilters(),voucherId='';
+function renderDemoTable(d,L,headers,data){
+ const make=(tag,cls,text)=>{const e=d.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=String(text);return e;};
+ const isNumber=v=>typeof v==='number'||(typeof v==='string'&&/^(?:−|-)?USD [\d,]+\.\d{2}$/.test(v));
+ const isMissing=v=>v==='—'||v===L.profitUnknown;
+ const numeric=headers.map((_,i)=>data.some(row=>isNumber(row[i]))&&data.every(row=>isNumber(row[i])||isMissing(row[i])));
+ const wrap=make('div','bd-table-wrap'),t=make('table','bd-table'),thead=make('thead'),tr=make('tr');
+ for(let i=0;i<headers.length;i++){const th=make('th',numeric[i]?'bd-numeric':'',headers[i]);th.scope='col';tr.append(th);}
+ thead.append(tr);t.append(thead);const tb=make('tbody');
+ if(!data.length){const r=make('tr'),c=make('td','bm-muted bd-table-empty',L.empty);c.colSpan=headers.length;r.append(c);tb.append(r);}
+ for(const cells of data){const r=make('tr');for(let i=0;i<cells.length;i++){const v=cells[i],scalar=typeof v==='string'||typeof v==='number',td=make('td',numeric[i]?'bd-numeric':scalar?'bd-table-text':'bd-table-action');if(scalar)td.textContent=String(v);else td.append(v);r.append(td);}tb.append(r);}
+ t.append(tb);wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',headers.join(' / '));wrap.append(t);return wrap;
+}
 function renderCommerce(root,route,lang,refresh){
  const d=root.ownerDocument,L=dictionary[lang]||dictionary.en,i=lang==='zh'?1:lang==='my'?2:0;
  const node=(tag,cls,text)=>{const e=d.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
@@ -260,7 +272,7 @@ function renderCommerce(root,route,lang,refresh){
  head.append(node('span','bd-demo',L.stockDemo),button(L.reset,()=>{if(window.confirm(L.resetConfirm)){ledger.reset();stockDemo.reset();allFilters=freshFilters();voucherId='';refresh();}}));
  panel.append(head,node('p','bm-muted bd-hint',L.stockScopeCurrent));
  const items=stockDemo.items(),warehouses=stockDemo.warehouses(),records=stockDemo.records(),stock=stockDemo.stock(),name=(xs,id)=>xs.find(x=>x.id===id)?.name[i]||'—';
- function table(headers,data){const wrap=node('div','bd-table-wrap'),t=node('table','bd-table'),thead=node('thead'),tr=node('tr');for(const h of headers){const th=node('th','',h);th.scope='col';tr.append(th);}thead.append(tr);t.append(thead);const tb=node('tbody');if(!data.length){const r=node('tr'),c=node('td','bm-muted',L.empty);c.colSpan=headers.length;r.append(c);tb.append(r);}for(const cells of data){const r=node('tr');for(const v of cells){const td=node('td','');if(typeof v==='string'||typeof v==='number')td.textContent=String(v);else td.append(v);r.append(td);}tb.append(r);}t.append(tb);wrap.tabIndex=0;wrap.setAttribute('aria-label',headers.join(' / '));wrap.append(t);return wrap;}
+ function table(headers,data){return renderDemoTable(d,L,headers,data);}
  const select=xs=>{const s=node('select','bd-control');for(const x of xs){const o=node('option','',x.name[i]);o.value=x.id;s.append(o);}return s;};
  const input=type=>{const e=node('input','bd-control');e.type=type;e.required=true;return e;};
  const field=(label,control)=>{const l=node('label','bd-field');l.append(node('span','',label),control);return l;};
@@ -438,7 +450,7 @@ function render(root,route,lang,refresh){
  const accounts=ledger.accounts(),cats=ledger.categories(kind),rows=ledger.records(kind).filter(r=>!isReport||inRange(r)),subs=ledger.subcategories(),name=(xs,id)=>xs.find(x=>x.id===id)?.name[i]||'—',subName=r=>r.subcategory?name(subs,r.subcategory):L.none;
  const status=node('p','bd-feedback');status.setAttribute('role','status');
  const note=message=>{status.textContent=message;};
- function table(headers,data){const wrap=node('div','bd-table-wrap'),t=node('table','bd-table'),thead=node('thead'),tr=node('tr');for(const h of headers){const th=node('th','',h);th.scope='col';tr.append(th);}thead.append(tr);t.append(thead);const tb=node('tbody');if(!data.length){const r=node('tr'),c=node('td','bm-muted',L.empty);c.colSpan=headers.length;r.append(c);tb.append(r);}for(const cells of data){const r=node('tr');for(const val of cells){const td=node('td');if(typeof val==='string')td.textContent=val;else td.append(val);r.append(td);}tb.append(r);}t.append(tb);wrap.tabIndex=0;wrap.setAttribute('aria-label',headers.join(' / '));wrap.append(t);return wrap;}
+ function table(headers,data){return renderDemoTable(d,L,headers,data);}
  const field=(label,control)=>{const l=node('label','bd-field');l.append(node('span','',label),control);return l;};
  const input=(type)=>{const e=node('input','bd-control');e.type=type;e.required=true;return e;};
  const select=(xs)=>{const e=node('select','bd-control');for(const x of xs){const op=node('option','',x.name[i]);op.value=x.id;e.append(op);}return e;};

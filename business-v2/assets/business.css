@@ -195,3 +195,14 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-kpis .bm-kpi{align-content:start;min-width:0}
 #business-v21 .bd-kpis .bm-kpi strong{line-height:1.25;overflow-wrap:anywhere}
 @media(max-width:420px){#business-v21 .bd-kpis .bm-kpi>span{min-width:0;overflow-wrap:anywhere}#business-v21 .bd-kpis .bm-kpi strong{max-width:62%;min-width:0}}
+
+/* Business-only screen table readability; print remains fully expanded. */
+#business-v21 .bd-table .bd-numeric{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+#business-v21 .bd-table .bd-table-text{white-space:normal;overflow-wrap:anywhere;min-width:72px;max-width:300px}
+#business-v21 .bd-table .bd-table-action{white-space:normal}
+#business-v21 .bd-table .bd-table-empty{text-align:center;padding:22px 12px;white-space:normal}
+#business-v21 .bd-table-wrap+.bd-table-wrap{margin-top:10px}
+#business-v21 .bd-table tbody tr:focus-within{background:var(--surface-raised)}
+@media(hover:hover){#business-v21 .bd-table tbody tr:hover{background:var(--surface-raised)}}
+@media(max-width:680px){#business-v21 .bd-table .bd-table-text{min-width:64px;max-width:200px}#business-v21 .bd-table .bm-button{min-height:36px;padding:6px 10px}}
+@media print{#business-v21 .bd-table .bd-table-text,#business-v21 .bd-table .bd-numeric,#business-v21 .bd-table .bd-table-action{min-width:0;max-width:none;white-space:normal!important}}
