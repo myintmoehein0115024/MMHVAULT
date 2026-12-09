@@ -1,0 +1,6 @@
+# Customer Service V0.1.7 — separate staff portal preview
+
+Date: 2026-12-10. Candidate 2c019042d60d1996f5db0f2abfe76c7a854c86ce, blob 28e416e581c178de33f159b55e8108c9f4b80d12.
+23/23 synthetic model tests rerun from committed source; two inline scripts compile. Local sign-in, assigned-thread visibility, minimal member projection (UID/nickname), revision and duplicate operation protection, stale session rejection, simulated assignment changes/revocation, logout cleanup. Demonstration password is public, fixed, and deliberately non-production; no real login, identity, API, database, network or persistence. No actual MFA, RLS, browser or PWA test. Do not deploy this file as a real login. All data synthetic; reload resets all state.
+
+Provisional /support.html production route requires separate approved implementation using verified auth provider, server-side MFA/session validation and staff grants, assignment checks on each read/write, bounded receipts/audit, password setup/reset via approved provider, no broad admin access, session revocation and independent staging identity tests. No real accounts or credentials created. No production configuration or authorization changes. Existing V0.1.6 admin blob de0760b5d08aa364692034de51de45538375b074 preserved. No additional paid resources.
