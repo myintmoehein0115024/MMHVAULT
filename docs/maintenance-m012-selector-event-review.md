@@ -1,0 +1,7 @@
+# M012 — Selector event guard
+
+Baseline 93f06ab4d6c629839df89ec31f4b3b18c3d6c75c (M011 main; M008–M011 actual APP acceptance not confirmed). Release UI change events now require current mounted enabled control, active owner, matching source owner, non-stale snapshot and appropriate modal scope. Background controls cannot change state while a modal is open; Report controls require current open Report dialog. Ranking threshold remains usable in its own modal. Legacy path preserved. Existing owner-change repaint retained for mounted controls. M011 date submit guard unchanged.
+
+Executed exact new helper with mock state and DOM-like objects: 26/26 passed (normal filter, currency, analysis dimension, calendar, detached control, disposed mount, owner change, no owner, source mismatch, stale/missing snapshot, disabled/missing field, Report type/currency/date/content, closed Report, outside Report, closed/wrong modal, background control, non-Report field inside Report, ranking threshold, old modal node, legacy). Verified exact source reversal and Function parse after stripping imports/exports; cache version substitutions reversible. Tests cover helper, not native module execution, real event dispatch, complete APP, Report E2E, iPhone PWA or online cache. No manually dispatched CI.
+
+Cache chain app.html → release → app-entry → UI: 2.0.99-m012.1. Four frontend files and this record only; no database, auth, calculations or other modules changed. Independent branch; explicit release approval required.
