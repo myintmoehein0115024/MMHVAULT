@@ -12,12 +12,12 @@ const check=(x,msg)=>{assert.ok(x,msg);count++};
 try{
  for(const width of [390,1440]){
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
-  let mode='valid',hits=0,enabled=false;const unexpected=[],errors=[];
+  let mode='valid',hits=0,enabled=false,configured=false;const unexpected=[],errors=[];
   await context.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url());
    if(u.origin===origin&&u.pathname==='/')return route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:html});
    if(u.origin===origin&&u.pathname==='/landing-assets/public-market-board-client-v2112.mjs'){const source=readFileSync(u.pathname.slice(1),'utf8'),gate='const BOARD_LANDING_V2112_ENABLED=false;';assert.equal(source.split(gate).length,2);return route.fulfill({status:200,contentType:'application/javascript; charset=utf-8',body:enabled?source.replace(gate,gate.replace('false','true')):source})}
-   if(u.origin===origin&&u.pathname==='/landing-assets/public-market-board-v2112.mjs'){const source=readFileSync(u.pathname.slice(1),'utf8'),gate='export const BOARD_DISPLAY_ENDPOINT_V2112=null;';assert.equal(source.split(gate).length,2);return route.fulfill({contentType:'application/javascript; charset=utf-8',body:source.replace(gate,'export const BOARD_DISPLAY_ENDPOINT_V2112='+JSON.stringify(delivery)+';')})}
+   if(u.origin===origin&&u.pathname==='/landing-assets/public-market-board-v2112.mjs'){const source=readFileSync(u.pathname.slice(1),'utf8'),gate='export const BOARD_DISPLAY_ENDPOINT_V2112=null;';assert.equal(source.split(gate).length,2);return route.fulfill({contentType:'application/javascript; charset=utf-8',body:configured?source.replace(gate,'export const BOARD_DISPLAY_ENDPOINT_V2112='+JSON.stringify(delivery)+';'):source})}
    if(u.origin===origin&&paths.has(u.pathname))return route.fulfill({status:200,contentType:mime(u.pathname),body:readFileSync(u.pathname.slice(1))});
    if(u.href===delivery){
     hits++;requests++;assert.equal(req.method(),'GET');assert.ok(!req.headers().cookie&&!req.headers().authorization&&!req.headers().referer);assert.equal(req.headers().origin,origin);
@@ -36,7 +36,7 @@ try{
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   const open=async()=>{await page.goto(origin+'/#landing-market',{waitUntil:'load'});await page.locator('#landing-market').scrollIntoViewIfNeeded()};
   const quote=(id,k)=>page.locator('#landing-market-'+id+' [data-lm-quote="'+k+'"]');
-  await open();check(hits===0,'default disabled no shared requests');check(await quote('crypto','BTC').textContent()==='—','default disabled no fabricated prices');enabled=true;await page.reload({waitUntil:'load'});await page.locator('#landing-market').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('[data-lm-quote="XAU"]').textContent!=='—');
+  await open();check(hits===0,'default disabled no shared requests');check(await quote('crypto','BTC').textContent()==='—','default disabled no fabricated prices');check(await page.evaluate(async()=>{const {startBoard}=await import('/landing-assets/public-market-board-client-v2112.mjs');let calls=0;const adapter=startBoard({doc:document,fetcher:async()=>{calls++;throw Error('unexpected fetch')}});await adapter.setVisible(true);adapter.stop();return calls===0}),'unset endpoint blocks enabled adapter');configured=true;enabled=true;await page.reload({waitUntil:'load'});await page.locator('#landing-market').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('[data-lm-quote="XAU"]').textContent!=='—');
   for(const lang of ['en','zh','my']){
    await page.locator('#langToggle').click();await page.locator('[data-lang-choice="'+lang+'"]').click();
    for(const theme of ['light','dark']){
