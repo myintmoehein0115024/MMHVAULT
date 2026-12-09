@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {COINS} from '../landing-assets/public-market-board-v2112.mjs';
-import {createBoardService,readOnlyBoardResponse} from '../landing-assets/public-market-board-service-v2112.mjs';
+import {createBoardService,readOnlyBoardResponse,createCrossOriginBoardHandler} from '../landing-assets/public-market-board-service-v2112.mjs';
 // Execute the actual service with a serialized in-memory store; no upstream transport.
 let endpointChecks=0;
 const verify=(condition,label)=>{assert.ok(condition,label);endpointChecks++};
@@ -42,6 +42,25 @@ verify(stale.crypto===null&&stale.gold===null&&loads===2,'expired data fails clo
 const badStore={...store,async read(){throw Error('synthetic failure')}};
 const bad=await readOnlyBoardResponse(request(),createBoardService({store:badStore,load,clock:()=>now,policy:approved}));
 verify(bad.status===503&&bad.headers.get('cache-control')==='no-store','storage failure not cached');
+// Alternate delivery path remains unmounted and explicitly gated.
+const webOrigin='https://mmhvault.com',workerURL='https://display-worker.example.invalid/v1/public-market-board';
+const corsRequest=(url=workerURL,opts={})=>new Request(url,{...opts,headers:{Origin:webOrigin,...opts.headers}});
+let corsReads=0;
+const corsService={async read(){corsReads++;return payload}};
+const corsHandler=options=>createCrossOriginBoardHandler({service:corsService,...options});
+for(const options of [{},{enabled:true},{distributionApproved:true}]){
+ const r=await corsHandler(options)(corsRequest());verify(r.status===404&&corsReads===0&&!r.headers.has('Access-Control-Allow-Origin'),'cross origin default closed');
+}
+const cors=corsHandler({enabled:true,distributionApproved:true});
+for(const [url,options,status] of [[workerURL,{method:'POST'},404],[workerURL,{method:'OPTIONS'},404],[workerURL+'?refresh=1',{},404],[workerURL+'/other',{},404],[workerURL.replace('https:','http:'),{},404],[workerURL,{headers:{Origin:'https://example.invalid'}},403],[workerURL,{headers:{Origin:'null'}},403],[workerURL,{headers:{Cookie:'fixture=1'}},403],[workerURL,{headers:{Authorization:'Bearer fixture'}},403]]){
+ const r=await cors(corsRequest(url,options));verify(r.status===status&&corsReads===0&&r.headers.get('cache-control')==='no-store'&&!r.headers.has('Access-Control-Allow-Origin'),'cross origin invalid request rejected');
+}
+const missingOrigin=await cors(new Request(workerURL));verify(missingOrigin.status===403&&corsReads===0,'origin required');
+const ok=await cors(corsRequest());verify(ok.status===200&&ok.headers.get('Access-Control-Allow-Origin')===webOrigin&&ok.headers.get('Vary')==='Origin'&&!ok.headers.has('Access-Control-Allow-Credentials')&&corsReads===1,'approved origin read only');
+verify(JSON.stringify(await ok.json())===JSON.stringify(payload),'same verified snapshot');
+const broken=createCrossOriginBoardHandler({service:{async read(){throw Error('fixture')}},enabled:true,distributionApproved:true});
+const failed=await broken(corsRequest());verify(failed.status===503&&failed.headers.get('cache-control')==='no-store'&&failed.headers.get('Access-Control-Allow-Origin')===webOrigin,'read failure not cached');
+verify(loads===2,'cross origin requests never refresh provider');
 console.log(JSON.stringify({endpointChecks,syntheticSourceLoads:loads,realProviderRequests:0,scope:'actual service handler, simulated atomic store and source adapter'}));
 const origin='https://market-qa.invalid',workspace=readFileSync('js/mmhvault-market-workspace-v2.js','utf8');
 const gate='const BOARD_DISPLAY_V2112_ENABLED=false;';
