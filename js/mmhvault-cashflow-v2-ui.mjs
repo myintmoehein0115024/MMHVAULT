@@ -64,7 +64,7 @@ export function mountCashflowV2(root,adapter){
  if(!root||typeof adapter?.owner!=='function'||typeof adapter?.read!=='function'||typeof adapter?.today!=='function')throw new TypeError('Explicit workspace adapter required');
  const doc=root.ownerDocument,win=doc.defaultView;let owner=null,tab='summary',preset='month',currency='USD',grain='week',custom={},account='',category='',original='',horizon=12,selected='',dialog='',largeThreshold='',reportType='monthly',reportSelection={},reportSections={},reportCurrency='',exportError='',last=null,disposed=false;
  let currencyChoice='GLOBAL',reportCurrencyChoice='GLOBAL',temporaryChoices=Object.create(null);
- let analysisDimension='accounts';let reportMenu='',reportScroll=0;let filtersOpen=false,calendarKey='',planGrain='month',budgetPeriod='month',budgetKey='',planEdit=null,planConfirm='',planError=false,opener=null,paintedDialog='';
+ let analysisDimension='accounts';let reportMenu='',reportScroll=0;let exportTicket=null;let filtersOpen=false,calendarKey='',planGrain='month',budgetPeriod='month',budgetKey='',planEdit=null,planConfirm='',planError=false,opener=null,paintedDialog='';
  const lang=()=>adapter.language?.()==='zh'?1:adapter.language?.()==='my'?2:0;
  const tr=k=>D[k]?.[lang()]||k;
  const displayChoices=(codes,effective)=>[...(adapter.releaseReadOnly?[['GLOBAL',effective+' · '+['Default','默认','မူလ'][lang()]]]:[]),...codes.map(c=>[c,c])];
@@ -90,7 +90,7 @@ export function mountCashflowV2(root,adapter){
  const grainControls=()=>'<div class="cfv2-grain-segments" role="group" aria-label="'+e(tr('period'))+'">'+grains.map(k=>'<button type="button" data-action="grain" data-key="'+k+'" aria-pressed="'+(k===grain)+'">'+e(tr(k==='week'?'weekly':k==='day'?k:k+'Group'))+'</button>').join('')+'</div>';
  const tone=(v)=>!safeNum(v)||v===0?'':v>0?'positive':'negative';
  const items=(arr,kind='')=>arr?.length?'<div class="cfv2-list">'+arr.map(x=>'<div><span>'+e(x.name)+'</span><strong class="cfv2-tone '+e(kind)+'">'+e(fmt(x.amount))+'</strong></div>').join('')+'</div>':empty('noData');
- function reset(next){temporaryChoices=Object.create(null);currencyChoice=reportCurrencyChoice='GLOBAL';analysisDimension='accounts';owner=next;tab='summary';preset='month';currency='USD';grain='week';filtersOpen=false;calendarKey='';custom={};account=category=original=selected=dialog='';horizon=12;largeThreshold='';reportType='monthly';reportSelection={};reportSections={};reportCurrency='';reportMenu='';reportScroll=0;exportError='';last=null;planGrain='month';budgetPeriod='month';budgetKey='';planEdit=null;planConfirm='';planError=false;opener=null;paintedDialog=''}
+ function reset(next){exportTicket=null;temporaryChoices=Object.create(null);currencyChoice=reportCurrencyChoice='GLOBAL';analysisDimension='accounts';owner=next;tab='summary';preset='month';currency='USD';grain='week';filtersOpen=false;calendarKey='';custom={};account=category=original=selected=dialog='';horizon=12;largeThreshold='';reportType='monthly';reportSelection={};reportSections={};reportCurrency='';reportMenu='';reportScroll=0;exportError='';last=null;planGrain='month';budgetPeriod='month';budgetKey='';planEdit=null;planConfirm='';planError=false;opener=null;paintedDialog=''}
  function currentKey(mode,today){return mode==='month'?today.slice(0,7):today.slice(0,4)}
  function calendarBounds(mode,key,today){
   if(!['month','year'].includes(mode)||!key||key>currentKey(mode,today))return null;
@@ -347,24 +347,45 @@ export function mountCashflowV2(root,adapter){
   restoreCustomDraft(customDraft,s);
   if(previousExpenseScope===expenseScopeKey(s))for(const item of root.querySelectorAll('details[data-expense-group]'))item.open=expandedExpenses.has(item.dataset.expenseGroup);
   enhanceCurrencies(adapter.releaseReadOnly?root.querySelector('.cfv2-currency-anchor'):root,win.MMHCurrencyPickerV3,{labelFor:select=>tr(select.dataset.field==='original'?'original':'currency'),canChange:()=>adapter.owner()===owner&&last?.source.isCurrent?.()!==false});
-  const d=root.querySelector('[data-cfv2-dialog]');if(d){if(adapter.releaseReadOnly&&dialog==='report')enhanceCurrencies(d,win.MMHCurrencyPickerV3,{labelFor:()=>tr('currency'),canChange:()=>adapter.owner()===owner&&last?.source.isCurrent?.()!==false});d.addEventListener('cancel',ev=>{ev.preventDefault();dialog='';reportMenu='';reportScroll=0;paint()},{once:true});d.showModal();if(dialog==='report'){syncReportAll(d);const pickers=Array.from(d.querySelectorAll('.cfv2-rp-controls details'));const restore=pickers.find(p=>reportPickerKey(p)===reportMenu);if(restore&&priorOwner===owner)restore.open=true;for(const picker of pickers){picker.addEventListener('toggle',()=>{if(!picker.isConnected)return;if(picker.open)for(const other of pickers)if(other!==picker)other.open=false});picker.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&picker.open){ev.preventDefault();ev.stopPropagation();picker.open=false;reportMenu='';picker.querySelector('summary')?.focus({preventScroll:true})}})}d.addEventListener('click',ev=>{for(const picker of pickers)if(picker.open&&!picker.contains(ev.target))picker.open=false});if(priorOwner===owner){d.querySelector('.cfv2-dialog-body').scrollTop=reportScroll;if(!doc.hidden&&priorCheckbox&&reportMenu==='content')Array.from(d.querySelectorAll('[data-field=report-section]')).find(x=>x.value===priorCheckbox)?.focus({preventScroll:true});if(reportMenu==='content'){const menu=d.querySelector('.cfv2-rp-content .cfv2-rp-menu');if(menu)menu.scrollTop=priorMenuScroll}}}if(priorOwner===owner&&priorDialog===dialog){if(dialog==='report'&&!doc.hidden&&priorField&&/^report(?:Type|-(?:month(?:-year|-part)?|year|start|end)|Currency)$/.test(priorField)){const field=Array.from(d.querySelectorAll('[data-field]')).find(x=>x.dataset.field===priorField);if(field&&!field.disabled)field.focus({preventScroll:true})}d.querySelector('.cfv2-dialog-body').scrollTop=priorScroll}}else if(priorDialog&&priorOwner===owner){restoreAction(root,opener);opener=null}paintedDialog=dialog;
+  const d=root.querySelector('[data-cfv2-dialog]');if(d){if(adapter.releaseReadOnly&&dialog==='report')enhanceCurrencies(d,win.MMHCurrencyPickerV3,{labelFor:()=>tr('currency'),canChange:()=>adapter.owner()===owner&&last?.source.isCurrent?.()!==false});d.addEventListener('cancel',ev=>{ev.preventDefault();if(adapter.releaseReadOnly&&!canUseAction(d,'close'))return;exportTicket=null;dialog='';reportMenu='';reportScroll=0;paint()},{once:true});d.showModal();if(dialog==='report'){syncReportAll(d);const pickers=Array.from(d.querySelectorAll('.cfv2-rp-controls details'));const restore=pickers.find(p=>reportPickerKey(p)===reportMenu);if(restore&&priorOwner===owner)restore.open=true;for(const picker of pickers){picker.addEventListener('toggle',()=>{if(!picker.isConnected)return;if(picker.open)for(const other of pickers)if(other!==picker)other.open=false});picker.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&picker.open){ev.preventDefault();ev.stopPropagation();picker.open=false;reportMenu='';picker.querySelector('summary')?.focus({preventScroll:true})}})}d.addEventListener('click',ev=>{for(const picker of pickers)if(picker.open&&!picker.contains(ev.target))picker.open=false});if(priorOwner===owner){d.querySelector('.cfv2-dialog-body').scrollTop=reportScroll;if(!doc.hidden&&priorCheckbox&&reportMenu==='content')Array.from(d.querySelectorAll('[data-field=report-section]')).find(x=>x.value===priorCheckbox)?.focus({preventScroll:true});if(reportMenu==='content'){const menu=d.querySelector('.cfv2-rp-content .cfv2-rp-menu');if(menu)menu.scrollTop=priorMenuScroll}}}if(priorOwner===owner&&priorDialog===dialog){if(dialog==='report'&&!doc.hidden&&priorField&&/^report(?:Type|-(?:month(?:-year|-part)?|year|start|end)|Currency)$/.test(priorField)){const field=Array.from(d.querySelectorAll('[data-field]')).find(x=>x.dataset.field===priorField);if(field&&!field.disabled)field.focus({preventScroll:true})}d.querySelector('.cfv2-dialog-body').scrollTop=priorScroll}}else if(priorDialog&&priorOwner===owner){restoreAction(root,opener);opener=null}paintedDialog=dialog;
+ }
+ function canUseAction(target,action){
+  if(!adapter.releaseReadOnly)return true;
+  if(disposed||!target||!root.contains(target)||!owner||adapter.owner()!==owner||target.disabled)return false;
+  const modal=root.querySelector('[data-cfv2-dialog]');
+  if(dialog){
+   if(modal?.open!==true||modal.dataset.cfv2Kind!==dialog||!modal.contains(target))return false;
+   if(action==='close')return true;
+   if(dialog!=='report'||!['option','export-report'].includes(action))return false;
+  }else if(target.closest('[data-cfv2-dialog]')||['close','export-report'].includes(action))return false;
+  if(last?.source.owner!==owner||last.source.isCurrent?.()===false)return false;
+  if(action==='option'){const picker=target.closest('[data-filter-field]');if(!picker?.open||picker.closest('[hidden]'))return false}
+  if(action==='export-report'&&!['pdf','xlsx','csv','image','print'].includes(target.dataset.key))return false;
+  return true;
  }
  async function download(format){
-  const uid=owner;
-  try{const fresh=snapshot();if(!fresh?.reportModel?.exportable||fresh.source.owner!==uid||adapter.owner()!==uid)throw Error('Report unavailable');if(dialog!=='report')throw Error('Report closed');const selected=selectedReport(fresh.reportModel,reportSections,locale());if(!selected?.exportable)throw Error('Report incomplete');await exportLocal(win,selected,format,()=>adapter.owner()===uid&&fresh.source.isCurrent?.()!==false&&adapter.read()?.owner===uid);exportError=''}catch{exportError='failed';paint()}
+  const uid=owner,guarded=adapter.releaseReadOnly;
+  if(guarded&&exportTicket)return;
+  const ticket={};if(guarded)exportTicket=ticket;
+  const active=()=>!guarded||(!disposed&&exportTicket===ticket&&owner===uid&&adapter.owner()===uid&&dialog==='report');
+  try{const fresh=snapshot();if(!active()||!fresh?.reportModel?.exportable||fresh.source.owner!==uid||adapter.owner()!==uid)throw Error('Report unavailable');if(dialog!=='report')throw Error('Report closed');const selected=selectedReport(fresh.reportModel,reportSections,locale());if(!selected?.exportable)throw Error('Report incomplete');await exportLocal(win,selected,format,()=>active()&&adapter.owner()===uid&&fresh.source.isCurrent?.()!==false&&adapter.read()?.owner===uid);if(active())exportError=''}catch{if(active()){exportError='failed';paint()}}finally{if(exportTicket===ticket)exportTicket=null}
  }
  function click(ev){
+  if(adapter.releaseReadOnly&&(disposed||!ev.target||!root.contains(ev.target)))return;
   const option=ev.target.closest('[data-filter-option]');
   if(adapter.releaseReadOnly&&option&&root.contains(option)){
    if(adapter.owner()!==owner||last?.source.isCurrent?.()===false){paint();return}
+   if(!canUseAction(option,'option'))return;
    const picker=option.closest('[data-filter-field]'),field=picker?.dataset.filterField;
    const source=picker?.parentElement?.querySelector('select[data-field]');
    if(!source||source.dataset.field!==field||!(Object.hasOwn(sharedFilterIds,field)||(field==='analysisDimension'&&tab==='analysis'&&picker.closest('.cfv2-card-controls'))||(['reportType','report-month-part'].includes(field)&&dialog==='report'&&picker.closest('[data-cfv2-kind=report]')))||!Array.from(source.options).some(o=>o.value===option.dataset.filterOption))return;
-   picker.open=false;source.value=option.dataset.filterOption;change({target:source});
+   if(!canChangeField(source))return;
+   const priorOwner=owner;picker.open=false;source.value=option.dataset.filterOption;change({target:source});
+   if(disposed||owner!==priorOwner||adapter.owner()!==priorOwner)return;
    root.querySelector('[data-filter-field="'+field+'"] summary')?.focus({preventScroll:true});return;
   }
   const b=ev.target.closest('[data-action]');if(!b||!root.contains(b)||adapter.owner()!==owner){if(adapter.owner()!==owner)paint();return}
-  const a=b.dataset.action,k=b.dataset.key;if(!dialog&&!['tab','point','filters','reset-filters','calendar-mode','calendar-step','grain'].includes(a))opener=actionIdentity(b);
+  const a=b.dataset.action,k=b.dataset.key;if(!canUseAction(b,a))return;if(!dialog&&!['tab','point','filters','reset-filters','calendar-mode','calendar-step','grain'].includes(a))opener=actionIdentity(b);
   if(a.startsWith('plan-')&&last?.planModel){
    planError=false;
    if(['plan-forecast','plan-budget','plan-goals','plan-recurring','plan-trend'].includes(a)){dialog=a;planEdit=null;planConfirm=''}
@@ -380,7 +401,7 @@ export function mountCashflowV2(root,adapter){
    }
    paint();return;
   }
-  if(a==='grain'&&grains.includes(k)){grain=k;selected='';paint();root.querySelector('[data-action=grain][data-key='+k+']')?.focus({preventScroll:true});return}else if(a==='calendar-mode'&&['month','year'].includes(k)){preset=k;calendarKey='';grain=k==='month'?'week':'month';selected=''}else if(a==='calendar-step'&&['month','year'].includes(preset)&&['-1','1'].includes(k)){const today=adapter.today(),next=stepCalendar(preset,calendarKey||currentKey(preset,today),Number(k),today);if(next)calendarKey=next;selected=''}else if(a==='reset-filters'&&adapter.releaseReadOnly){if(last?.source.isCurrent?.()===false){paint();return}preset='month';calendarKey='';custom={};account=category=original=selected='';grain='week';filtersOpen=true;paint();root.querySelector('[data-action=reset-filters]')?.focus({preventScroll:true});return}else if(a==='filters'){if(adapter.releaseReadOnly){if(dialog)return;if(last?.source.isCurrent?.()===false){paint();return}const panel=root.querySelector('#cfv2-advanced-filters');if(panel){if(filtersOpen)closeToolbarFilters();else{filtersOpen=true;panel.hidden=false;b.setAttribute('aria-expanded','true')}return}}filtersOpen=!filtersOpen}else if(a==='tab'){tab=k;dialog='';filtersOpen=false}else if(a==='point'){selected=k}else if(a==='close'){dialog='';reportMenu='';reportScroll=0}else if(a==='export-report'){if(b.disabled||!selectedReport(last?.reportModel,reportSections,locale())?.exportable)return;const picker=b.closest('details');if(picker){picker.open=false;reportMenu='';picker.querySelector('summary')?.focus({preventScroll:true})}download(k);return}else if(['forecast','budget','goals','recurring'].includes(a)&&adapter.openModule){adapter.openModule(a);return}else {if(a==='report'){reportCurrency=currency;reportSections={};reportMenu='';reportScroll=0;exportError=''}dialog=a}
+  if(a==='grain'&&grains.includes(k)){grain=k;selected='';paint();root.querySelector('[data-action=grain][data-key='+k+']')?.focus({preventScroll:true});return}else if(a==='calendar-mode'&&['month','year'].includes(k)){preset=k;calendarKey='';grain=k==='month'?'week':'month';selected=''}else if(a==='calendar-step'&&['month','year'].includes(preset)&&['-1','1'].includes(k)){const today=adapter.today(),next=stepCalendar(preset,calendarKey||currentKey(preset,today),Number(k),today);if(next)calendarKey=next;selected=''}else if(a==='reset-filters'&&adapter.releaseReadOnly){if(last?.source.isCurrent?.()===false){paint();return}preset='month';calendarKey='';custom={};account=category=original=selected='';grain='week';filtersOpen=true;paint();root.querySelector('[data-action=reset-filters]')?.focus({preventScroll:true});return}else if(a==='filters'){if(adapter.releaseReadOnly){if(dialog)return;if(last?.source.isCurrent?.()===false){paint();return}const panel=root.querySelector('#cfv2-advanced-filters');if(panel){if(filtersOpen)closeToolbarFilters();else{filtersOpen=true;panel.hidden=false;b.setAttribute('aria-expanded','true')}return}}filtersOpen=!filtersOpen}else if(a==='tab'){tab=k;dialog='';filtersOpen=false}else if(a==='point'){selected=k}else if(a==='close'){exportTicket=null;dialog='';reportMenu='';reportScroll=0}else if(a==='export-report'){if(b.disabled||(adapter.releaseReadOnly&&exportTicket)||!selectedReport(last?.reportModel,reportSections,locale())?.exportable)return;const picker=b.closest('details');if(picker){picker.open=false;reportMenu='';picker.querySelector('summary')?.focus({preventScroll:true})}download(k);return}else if(['forecast','budget','goals','recurring'].includes(a)&&adapter.openModule){adapter.openModule(a);return}else {if(a==='report'){exportTicket=null;reportCurrency=currency;reportSections={};reportMenu='';reportScroll=0;exportError=''}dialog=a}
   paint();
  }
  function canChangeField(target){
@@ -465,7 +486,7 @@ export function mountCashflowV2(root,adapter){
   if(button)button.setAttribute('aria-expanded','false');
  }
  function reconcileToolbar(ev){
-  if(!adapter.releaseReadOnly||disposed)return;
+  if(!adapter.releaseReadOnly||disposed||dialog||adapter.owner()!==owner)return;
   const dimensionPicker=tab==='analysis'&&!dialog?root.querySelector('.cfv2-card-controls [data-filter-field="analysisDimension"][open]'):null;
   if(dimensionPicker&&!dimensionPicker.contains(ev.target))dimensionPicker.open=false;
   const currencyAnchor=root.querySelector('.cfv2-currency-anchor');
@@ -488,7 +509,7 @@ export function mountCashflowV2(root,adapter){
   }
  }
  root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('keydown',dismissToolbar);doc.addEventListener('click',reconcileToolbar,true);events.forEach(k=>win.addEventListener(k,paint));const resume=()=>{if(!doc.hidden&&dialog==='report')paint()};doc.addEventListener('visibilitychange',resume);paint();
- return {refresh:paint,destroy(){disposed=true;last=null;root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('keydown',dismissToolbar);doc.removeEventListener('click',reconcileToolbar,true);events.forEach(k=>win.removeEventListener(k,paint));doc.removeEventListener('visibilitychange',resume);root.replaceChildren()}};
+ return {refresh:paint,destroy(){disposed=true;exportTicket=null;last=null;root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('keydown',dismissToolbar);doc.removeEventListener('click',reconcileToolbar,true);events.forEach(k=>win.removeEventListener(k,paint));doc.removeEventListener('visibilitychange',resume);root.replaceChildren()}};
 }
 
 // Read-only allocation projection of the existing Cash Flow totals; no accounting changes.
