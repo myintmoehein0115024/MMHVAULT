@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / dashboard editor unavailable
+
+- Owner screenshot in Chrome incognito shows blank code pane, console Connecting, version 93a086ac Latest selected, HTTP preview UI visible. Owner reports persistent Connecting. No editor ready state or safe entry-point editing verified; cannot determine whether browser/session or Cloudflare issue. Do not send preview requests or click Deploy; selected version is previous real QA. One optional normal Chrome window sign-in/reopen without changing security settings; if still blank, stop repeated editor attempts.
+- Alternative read-only evaluation: Cloudflare official Workers Builds docs https://developers.cloudflare.com/workers/ci-cd/builds/ and https://developers.cloudflare.com/workers/ci-cd/builds/configuration/ support connecting an existing Worker to GitHub, but may trigger deployment on connection or branch pushes; not approved. Inspect Settings > Builds only; do not connect or save until exact isolated branch, upload-only behavior, existing binding/class retention, no routes/previews/Cron, free quota and rollback are established and explicitly authorized. No new token, no connector bypass, no platform migration. Existing preparation approval cf6b022 not permission to deploy. Main observed 242b8787dfc4068d357907259cc4785c6704495f; 828 exact prior checks retained. No Cloudflare changes, real requests, fees, new code or release.
+
 ## Latest checkpoint — 2026-12-10 / owner confirms dashboard binding and observability state
 
 - Owner Settings > Bindings screenshot shows one Durable Object binding named PUBLIC_MARKET, linked target text truncated; earlier Durable Objects screenshot establishes PublicMarketSnapshot associated with mmhvault-landing-v2112-isolated. Logs, Traces and Issues toggles off. No additional binding required. Exact namespace and retention on new version remain unverified.
