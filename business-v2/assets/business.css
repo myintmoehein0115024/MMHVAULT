@@ -224,3 +224,30 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 
 /* Keep quick-start focus visible at the first/last step. */
 #business-v21 .bd-guide-body h3:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+
+/* One Business-only native entry dialog: keep record lists on the page. */
+#business-v21 .bd-entry-status-anchor,#business-v21 .bd-inline-cancel{display:none!important}
+#business-v21 .bd-entry-launch{margin:6px 8px 8px 0;min-height:38px}
+#business-v21 .bd-entry-dialog:not([open]){display:none}
+#business-v21 .bd-entry-dialog[open]{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;width:min(560px,calc(100% - 24px));height:fit-content;max-width:none;max-height:calc(100dvh - 32px);padding:0;overflow:hidden;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:0 18px 64px #0005}
+#business-v21 .bd-entry-dialog::backdrop{background:rgba(0,0,0,.52)}
+#business-v21 .bd-entry-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border);flex:none}
+#business-v21 .bd-entry-title{font-size:18px;line-height:1.35;margin:0;overflow-wrap:anywhere}
+#business-v21 .bd-entry-x{font-size:24px;line-height:1;padding:0;width:36px;height:36px;flex:none}
+#business-v21 .bd-entry-content{overflow:auto;overscroll-behavior:contain;padding:16px 20px;min-height:0}
+#business-v21 .bd-entry-content .bd-form{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;margin:0}
+#business-v21 .bd-entry-content .bd-field{display:flex;flex-direction:column;max-width:none;min-width:0;width:100%}
+#business-v21 .bd-entry-content .bd-control{width:100%;min-height:42px;max-width:100%;box-sizing:border-box}
+#business-v21 .bd-entry-content .bd-edit-state:not(:empty),#business-v21 .bd-entry-content>.bd-hint{margin:0 0 12px}
+#business-v21 .bd-entry-content .bd-feedback:not(:empty){margin:0}
+#business-v21 .bd-entry-content .bd-feedback:empty{display:none}
+#business-v21 .bd-entry-footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding-top:14px;border-top:1px solid var(--border)}
+#business-v21 .bd-entry-footer .bm-button{min-height:40px}
+@media(max-width:480px){#business-v21 .bd-entry-dialog[open]{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}#business-v21 .bd-entry-header{padding:12px 14px}#business-v21 .bd-entry-content{padding:14px}#business-v21 .bd-entry-content .bd-control{font-size:16px}}
+@media print{#business-v21 .bd-entry-dialog,#business-v21 .bd-entry-launch{display:none!important}}
+
+/* Entry dialog: consistent required indicator, visible fictional-data boundary and sticky action row. */
+#business-v21 .bd-entry-warning{font-size:12px;line-height:1.5;margin-bottom:12px}
+#business-v21 .bd-entry-dialog .bd-required{color:var(--accent);font-weight:650}
+#business-v21 .bd-entry-footer{position:sticky;bottom:0;z-index:1;background:var(--surface);padding-bottom:2px}
+#business-v21 .bd-entry-content{scroll-padding-block-end:68px}
