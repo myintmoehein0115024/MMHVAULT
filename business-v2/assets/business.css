@@ -206,3 +206,18 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 @media(hover:hover){#business-v21 .bd-table tbody tr:hover{background:var(--surface-raised)}}
 @media(max-width:680px){#business-v21 .bd-table .bd-table-text{min-width:64px;max-width:200px}#business-v21 .bd-table .bm-button{min-height:36px;padding:6px 10px}}
 @media print{#business-v21 .bd-table .bd-table-text,#business-v21 .bd-table .bd-numeric,#business-v21 .bd-table .bd-table-action{min-width:0;max-width:none;white-space:normal!important}}
+
+/* Business-only form and quick-start refinements. */
+#business-v21 .bd-field:focus-within>span{color:var(--text)}
+#business-v21 .bd-field>span{line-height:1.45}
+#business-v21 .bd-edit-state:not(:empty){border-inline-start:2px solid var(--accent);padding:6px 10px;background:var(--surface-raised);border-radius:4px}
+#business-v21 .bd-feedback:not(:empty){padding:8px 10px;border:1px solid var(--border);border-inline-start:2px solid var(--negative);border-radius:6px;overflow-wrap:anywhere}
+#business-v21 .bm-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#business-v21 .bm-button:disabled{opacity:.55;cursor:not-allowed}
+#business-v21 .bd-guide .bd-head{margin-bottom:0}
+#business-v21 .bd-guide-toggle{white-space:normal;text-align:start}
+#business-v21 .bd-guide-body:not([hidden]){display:grid;gap:10px;margin-top:12px}
+#business-v21 .bd-guide-body[hidden]{display:none}
+#business-v21 .bd-guide-body h3{font-size:15px;margin:0;overflow-wrap:anywhere}
+@media(max-width:420px){#business-v21 .bd-form .bd-field,#business-v21 .bd-filters .bd-field{flex-basis:100%;max-width:none}#business-v21 .bd-form>.bm-button,#business-v21 .bd-filters>.bm-button{flex:1 1 auto}#business-v21 .bd-guide .bm-button{min-height:42px}}
+@media print{#business-v21 .bd-guide{display:none!important}}
