@@ -248,17 +248,31 @@ const finalReportText={
  my:{demoLedgerTitle:'စာရင်းအလိုက် နမူနာငွေစာရင်း',demoLedgerHint:'နှစ်ဖက်စာရင်းချုပ် သို့မဟုတ် စမ်းသပ်လက်ကျန် မဟုတ်ပါ။ အစနှင့်အဆုံးလက်ကျန်သည် မှတ်တမ်းရက်စွဲအလိုက် တွက်ချက်မှုသာ ဖြစ်သည်။ အတွင်းငွေလွှဲသည် ဆန့်ကျင်ဘက်ဖြစ်သည်။ ကုန်သွယ်ငွေပေးချေမှု သီးခြားဖြစ်သည်။',periodOpening:'ကာလအစ (မှတ်တမ်းရက်)',periodClosing:'ကာလအဆုံး (မှတ်တမ်းရက်)',periodNet:'ကာလအသားတင်',movementBalance:'စာရင်းပြီးနောက် လက်ကျန်',tradeReportTitle:'နမူနာကုန်သွယ်မှု အစီရင်ခံစာ',tradeReportHint:'ကုန်သွယ်ငွေကို လှုပ်ရှားရက်၊ နမူနာပေးချေမှုကို ပေးချေရက်အလိုက် တွက်သည်။ ငွေစီးဆင်းမှု သို့မဟုတ် အမြတ် မဟုတ်ပါ။ ကုန်ကျစရိတ်တန်ဖိုး မတွက်ပါ။',tradeNet:'အသားတင်ကုန်သွယ်ငွေ',settlementPeriod:'ကာလအတွင်း နမူနာပေးချေမှု',receiptTitle:'နမူနာပေးချေမှုမှတ်တမ်း',receiptHint:'မှတ်ထားသော နမူနာပေးချေမှု သို့မဟုတ် ပြန်အမ်းမှု ရွေးပါ။ ပြေစာ၊ ငွေပေးချေမှု အတည်ပြုချက်အစစ် မဟုတ်ပါ။',receiptWarning:'နမူနာသာ · ငွေပြေစာ သို့မဟုတ် ငွေပေးချေမှုအထောက်အထား မဟုတ်ပါ',receiptEmpty:'ပုံနှိပ်ရန် နမူနာပေးချေမှု မရှိပါ။',profileTitle:'နမူနာလုပ်ငန်းအချက်အလက်',profileHint:'စိတ်ကူးယဉ်ပြသအမည်သာ ယာယီသိမ်းသည်။ လုပ်ငန်းအချက်အလက်အစစ်၊ လိပ်စာ၊ မှတ်ပုံတင်နံပါတ်နှင့် ဆက်သွယ်ရန် မထည့်ပါနှင့်။ အကောင့်၊ အမှတ်တံဆိပ်နှင့် ဝဘ်ဆိုက် မပြောင်းပါ။',profileDefault:'နမူနာလုပ်ငန်း',profileName:'စိတ်ကူးယဉ်ပြသအမည်',profileSave:'နမူနာအမည် သိမ်းရန်',profileClear:'နမူနာအမည် ပြန်ထားရန်',profileInvalid:'စာလုံး ၁–၄၀ ပါ နမူနာအမည် ထည့်ပါ။',profileSaved:'နမူနာအမည် သိမ်းပြီးပါပြီ။',profileCurrency:'စာရင်းငွေကြေး',profileMode:'အမျိုးအစား',profileLocal:'ယာယီနမူနာ'}
 };
 for(const lang of Object.keys(finalReportText))Object.assign(dictionary[lang],finalReportText[lang]);
+const stockScopeCurrent={en:'Fictional inventory, orders, settlements and costing only. Dates are record labels, not historical stock checks. No real payments or cash ledger posting.',zh:'仅模拟库存、订单、结算及成本。日期为记录标签，不代表历史库存核算。不涉及实际支付或资金账本过账。',my:'နမူနာလက်ကျန်၊ အော်ဒါ၊ ပေးချေမှုနှင့် ကုန်ကျစရိတ်သာ ဖြစ်သည်။ ရက်စွဲသည် မှတ်တမ်းအတွက်သာ ဖြစ်သည်။ ငွေပေးချေမှုအစစ်နှင့် ငွေစာရင်းချိတ်ဆက်မှု မရှိပါ။'};
+for(const lang of Object.keys(stockScopeCurrent))dictionary[lang].stockScopeCurrent=stockScopeCurrent[lang];
 const supported=new Set(['accounts','incomeCategories','incomes','rIncome','expenseCategories','expenseSubCategories','expenses','rExpenses','transfers','rTransfers','printTransfer','currencies','accountAdjustments','rAccountAdjustments','rAccountTransactions','printTransaction','rSummary','rLedger','rTrading','printReceipt','profile','contact',...commerceRoutes]);
 const freshFilters=()=>({income:{query:'',category:''},expense:{query:'',category:''},transfer:{query:''},reports:{},stockReports:{}});let allFilters=freshFilters(),voucherId='';
+function renderDemoTable(d,L,headers,data){
+ const make=(tag,cls,text)=>{const e=d.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=String(text);return e;};
+ const isNumber=v=>typeof v==='number'||(typeof v==='string'&&/^(?:−|-)?USD [\d,]+\.\d{2}$/.test(v));
+ const isMissing=v=>v==='—'||v===L.profitUnknown;
+ const numeric=headers.map((_,i)=>data.some(row=>isNumber(row[i]))&&data.every(row=>isNumber(row[i])||isMissing(row[i])));
+ const wrap=make('div','bd-table-wrap'),t=make('table','bd-table'),thead=make('thead'),tr=make('tr');
+ for(let i=0;i<headers.length;i++){const th=make('th',numeric[i]?'bd-numeric':'',headers[i]);th.scope='col';tr.append(th);}
+ thead.append(tr);t.append(thead);const tb=make('tbody');
+ if(!data.length){const r=make('tr'),c=make('td','bm-muted bd-table-empty',L.empty);c.colSpan=headers.length;r.append(c);tb.append(r);}
+ for(const cells of data){const r=make('tr');for(let i=0;i<cells.length;i++){const v=cells[i],scalar=typeof v==='string'||typeof v==='number',td=make('td',numeric[i]?'bd-numeric':scalar?'bd-table-text':'bd-table-action');if(scalar)td.textContent=String(v);else td.append(v);r.append(td);}tb.append(r);}
+ t.append(tb);wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',headers.join(' / '));wrap.append(t);return wrap;
+}
 function renderCommerce(root,route,lang,refresh){
  const d=root.ownerDocument,L=dictionary[lang]||dictionary.en,i=lang==='zh'?1:lang==='my'?2:0;
  const node=(tag,cls,text)=>{const e=d.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
  const button=(label,fn,cls='bm-button')=>{const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
  const panel=node('section','bm-panel bd-panel'),head=node('div','bd-head'),status=node('p','bd-feedback');status.setAttribute('role','status');
  head.append(node('span','bd-demo',L.stockDemo),button(L.reset,()=>{if(window.confirm(L.resetConfirm)){ledger.reset();stockDemo.reset();allFilters=freshFilters();voucherId='';refresh();}}));
- panel.append(head,node('p','bm-muted',L.stockHint),node('p','bm-muted bd-hint',L.stockOnly));
+ panel.append(head,node('p','bm-muted bd-hint',L.stockScopeCurrent));
  const items=stockDemo.items(),warehouses=stockDemo.warehouses(),records=stockDemo.records(),stock=stockDemo.stock(),name=(xs,id)=>xs.find(x=>x.id===id)?.name[i]||'—';
- function table(headers,data){const wrap=node('div','bd-table-wrap'),t=node('table','bd-table'),thead=node('thead'),tr=node('tr');for(const h of headers){const th=node('th','',h);th.scope='col';tr.append(th);}thead.append(tr);t.append(thead);const tb=node('tbody');if(!data.length){const r=node('tr'),c=node('td','bm-muted',L.empty);c.colSpan=headers.length;r.append(c);tb.append(r);}for(const cells of data){const r=node('tr');for(const v of cells){const td=node('td','');if(typeof v==='string'||typeof v==='number')td.textContent=String(v);else td.append(v);r.append(td);}tb.append(r);}t.append(tb);wrap.tabIndex=0;wrap.setAttribute('aria-label',headers.join(' / '));wrap.append(t);return wrap;}
+ function table(headers,data){return renderDemoTable(d,L,headers,data);}
  const select=xs=>{const s=node('select','bd-control');for(const x of xs){const o=node('option','',x.name[i]);o.value=x.id;s.append(o);}return s;};
  const input=type=>{const e=node('input','bd-control');e.type=type;e.required=true;return e;};
  const field=(label,control)=>{const l=node('label','bd-field');l.append(node('span','',label),control);return l;};
@@ -427,16 +441,16 @@ function render(root,route,lang,refresh){
  const node=(tag,cls,text)=>{const e=d.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
  const button=(label,fn,cls='bm-button')=>{const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
  const panel=node('section','bm-panel bd-panel');
- const head=node('div','bd-head');head.append(node('span','bd-demo',L.demo),button(L.reset,()=>{if(window.confirm(L.resetConfirm)){ledger.reset();stockDemo.reset();allFilters=freshFilters();voucherId='';refresh();}}));panel.append(head,node('p','bm-muted',L.intro));
+ const head=node('div','bd-head');head.append(node('span','bd-demo',L.demo),button(L.reset,()=>{if(window.confirm(L.resetConfirm)){ledger.reset();stockDemo.reset();allFilters=freshFilters();voucherId='';refresh();}}));panel.append(head);
  const summary=ledger.summary(),kpis=node('div','bm-kpis bd-kpis'),isReport=['rIncome','rExpenses','rTransfers'].includes(route),range=allFilters.reports[route]||{from:'2026-12-01',to:'2026-12-31'},inRange=r=>r.date>=range.from&&r.date<=range.to;
  for(const [key,v] of [['opening',summary.opening],['receipts',summary.receipts],['expenses',summary.expenses],['net',summary.net],['adjustmentNet',summary.adjustmentIn-summary.adjustmentOut],['balance',summary.balance]]){const card=node('div','bm-kpi');const cls=key==='expenses'||v<0?'bd-negative':key==='receipts'||key==='net'?'bd-positive':'';card.append(node('span','bm-muted',L[key]),node('strong',cls,money(v)));kpis.append(card);}
  if(isReport)panel.append(node('p','bm-muted bd-ledger-label',L.wholeLedger));panel.append(kpis);
  panel.append(node('p','bm-muted bd-hint',L.cashBalanceHint));
- if(route==='dashboard'){panel.append(node('p','bm-muted bd-hint',L.cashHint));root.append(panel);return;}
+ if(route==='dashboard'){root.append(panel);return;}
  const accounts=ledger.accounts(),cats=ledger.categories(kind),rows=ledger.records(kind).filter(r=>!isReport||inRange(r)),subs=ledger.subcategories(),name=(xs,id)=>xs.find(x=>x.id===id)?.name[i]||'—',subName=r=>r.subcategory?name(subs,r.subcategory):L.none;
  const status=node('p','bd-feedback');status.setAttribute('role','status');
  const note=message=>{status.textContent=message;};
- function table(headers,data){const wrap=node('div','bd-table-wrap'),t=node('table','bd-table'),thead=node('thead'),tr=node('tr');for(const h of headers){const th=node('th','',h);th.scope='col';tr.append(th);}thead.append(tr);t.append(thead);const tb=node('tbody');if(!data.length){const r=node('tr'),c=node('td','bm-muted',L.empty);c.colSpan=headers.length;r.append(c);tb.append(r);}for(const cells of data){const r=node('tr');for(const val of cells){const td=node('td');if(typeof val==='string')td.textContent=val;else td.append(val);r.append(td);}tb.append(r);}t.append(tb);wrap.tabIndex=0;wrap.setAttribute('aria-label',headers.join(' / '));wrap.append(t);return wrap;}
+ function table(headers,data){return renderDemoTable(d,L,headers,data);}
  const field=(label,control)=>{const l=node('label','bd-field');l.append(node('span','',label),control);return l;};
  const input=(type)=>{const e=node('input','bd-control');e.type=type;e.required=true;return e;};
  const select=(xs)=>{const e=node('select','bd-control');for(const x of xs){const op=node('option','',x.name[i]);op.value=x.id;e.append(op);}return e;};
@@ -613,8 +627,26 @@ function renderNav(){const nav=$('bm-nav'),sidebar=$('bm-sidebar'),scroll=sideba
 const routeStatus=id=>id==='contact'?t('limited'):((id==='dashboard'||demo?.has(id))&&demo?demo.label(lang):t('pending'));
 function leaf(n,sub){const b=button(title(n),()=>go(n[0]),'bm-navrow'+(sub?' bm-sub':'')+(active===n[0]?' bm-active':''));b.dataset.route=n[0];if(active===n[0])b.setAttribute('aria-current','page');if(n[0]!=='dashboard'){const ready=!!demo?.has(n[0])&&n[0]!=='contact',dot=el('span','bm-dot'+(ready?' bd-ready-dot':''));dot.setAttribute('aria-label',routeStatus(n[0]));dot.title=routeStatus(n[0]);b.append(dot);}return b;}
 function syncNav(){for(const b of $('bm-nav').querySelectorAll('[data-route]')){const selected=b.dataset.route===active;b.classList.toggle('bm-active',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
+const guideSteps=[
+ ['accounts',['Review fictional accounts and balances.','查看模拟账户及余额。','နမူနာငွေစာရင်းနှင့် လက်ကျန်ကို ကြည့်ပါ။']],
+ ['items',['Choose or add a fictional item with its category and unit.','选择或新增虚构商品，并设置分类及单位。','နမူနာပစ္စည်း၊ အမျိုးအစားနှင့် ယူနစ် ရွေးပါ။']],
+ ['purchaseOrders',['Create and complete a fictional purchase order to add stock.','创建并完成模拟采购订单，增加库存。','နမူနာဝယ်ယူအော်ဒါ ပြုလုပ်ပြီး လက်ကျန်တိုးပါ။']],
+ ['saleOrders',['Create and complete a fictional sale order to reduce stock.','创建并完成模拟销售订单，扣减库存。','နမူနာရောင်းချအော်ဒါ ပြုလုပ်ပြီး လက်ကျန်လျော့ပါ။']],
+ ['customerPayments',['Review completed orders and record simulated settlement only.','查看已完成订单，仅登记模拟结算。','ပြီးစီးအော်ဒါကို ကြည့်ပြီး နမူနာပေးချေမှုသာ မှတ်ပါ။']],
+ ['rSummary',['Review cash, trade and stock separately; no actual profit or money movement.','分别查看资金、交易及库存，不代表实际利润或资金变动。','ငွေစာရင်း၊ ကုန်သွယ်မှုနှင့် လက်ကျန်ကို သီးခြားကြည့်ပါ။ ငွေအစစ် မရွှေ့ပါ။']]
+ ];
+const guideLabels={en:['Quick start · demo only','Previous step','Next step','Open module','Step','Do not enter real information. Guide progress is not task completion.'],zh:['快速入门 · 仅供模拟','上一步','下一步','打开模块','步骤','请勿输入真实资料。引导进度不代表业务操作已经完成。'],my:['အမြန်စတင်ရန် · နမူနာသာ','ယခင်အဆင့်','နောက်အဆင့်','ကဏ္ဍဖွင့်ရန်','အဆင့်','အချက်အလက်အစစ် မထည့်ပါနှင့်။ လမ်းညွှန်အဆင့်သည် လုပ်ငန်းပြီးစီးမှု မဟုတ်ပါ။']};
+let guideIndex=0,guideOpen=false;
+function renderGuide(){
+ const labels=guideLabels[lang]||guideLabels.en,i=lang==='zh'?1:lang==='my'?2:0,section=el('section','bm-panel bd-guide'),head=el('div','bd-head'),body=el('div','bd-guide-body'),heading=el('h3',''),description=el('p','bm-muted'),controls=el('div','bd-actions'),hint=el('p','bm-muted bd-hint',labels[5]);
+ const toggle=button(labels[0],()=>{guideOpen=!guideOpen;draw();},'bm-button bd-guide-toggle'),prev=button(labels[1],()=>step(-1),'bm-button'),next=button(labels[2],()=>step(1),'bm-button'),open=button(labels[3],()=>go(guideSteps[guideIndex][0]),'bm-button bd-primary');
+ toggle.setAttribute('aria-controls','bd-guide-body');body.id='bd-guide-body';heading.setAttribute('role','status');heading.tabIndex=-1;controls.append(prev,next,open);body.append(heading,description,controls,hint);head.append(toggle);section.append(head,body);
+ function draw(){body.hidden=!guideOpen;toggle.setAttribute('aria-expanded',String(guideOpen));const [id,descriptions]=guideSteps[guideIndex];heading.textContent=labels[4]+' '+(guideIndex+1)+' / '+guideSteps.length+' · '+title(routes.get(id).item);description.textContent=descriptions[i];prev.disabled=guideIndex===0;next.disabled=guideIndex===guideSteps.length-1;}
+ function step(delta){const index=guideIndex+delta;if(index<0||index>=guideSteps.length)return;guideIndex=index;draw();if((delta<0&&prev.disabled)||(delta>0&&next.disabled))heading.focus?.({preventScroll:true});}
+ draw();return section;
+}
 function render(){const info=routes.get(active),root=$('bm-content');root.replaceChildren();$('bm-title').textContent=title(info.item);$('bm-breadcrumb').textContent=[title(info.group),...(info.parent?[title(info.parent)]:[])].join(' / ');$('bm-notice').textContent=demo?demo.notice(lang):t('notice');$('bm-mobile').setAttribute('aria-label',t('menu'));$('bm-mobile-close').setAttribute('aria-label',t('closeMenu'));$('bm-collapse').setAttribute('aria-label',t(collapsed?'expand':'collapse'));
- if(active==='dashboard'){if(demo)demo.render(root,active,lang,render);const section=el('section','bm-panel');section.append(el('h2','',t('title')),el('p','bm-muted',t('intro')));const grid=el('div','bm-kpis');for(const [label,value] of [['progress',String(routes.size)],['available',String(demo?[...routes.keys()].filter(id=>id!=='contact'&&(id==='dashboard'||demo.has(id))).length:0)],['next','0']]){const c=el('div','bm-kpi');c.append(el('span','bm-muted',t(label)),el('strong','',value));grid.append(c);}section.append(grid);root.append(section);
+ if(active==='dashboard'){if(demo)demo.render(root,active,lang,render);root.append(renderGuide());const section=el('section','bm-panel');section.append(el('h2','',t('title')),el('p','bm-muted',t('intro')));const grid=el('div','bm-kpis');for(const [label,value] of [['progress',String(routes.size)],['available',String(demo?[...routes.keys()].filter(id=>id!=='contact'&&(id==='dashboard'||demo.has(id))).length:0)],['next','0']]){const c=el('div','bm-kpi');c.append(el('span','bm-muted',t(label)),el('strong','',value));grid.append(c);}section.append(grid);root.append(section);
  const modules=el('section','bm-panel');modules.append(el('h2','',t('all')));const list=el('div','bm-modules');for(const g of groups){const block=el('div','bm-module');block.append(el('h3','',title(g)));const items=g[4].flatMap(n=>n[5]||[n]);for(const n of items){const row=button(title(n),()=>go(n[0]),'bm-module-row');row.append(el('small','bm-muted',routeStatus(n[0])));block.append(row);}list.append(block);}modules.append(list);root.append(modules);
  }else if(demo?.has(active)){demo.render(root,active,lang,render);}else{const panel=el('section','bm-panel bm-placeholder');panel.append(el('span','bm-status',t('pending')),el('h2','',title(info.item)),el('p','bm-muted',t('placeholder')),button(t('back'),()=>go('dashboard'),'bm-button'));root.append(panel);}
  const old=el('a','bm-concept',t('concept'));old.href='#concept';root.append(old);

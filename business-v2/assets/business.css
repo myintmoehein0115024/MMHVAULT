@@ -76,11 +76,11 @@
 #business-v21 .bd-report-heading{margin-top:18px;margin-bottom:8px;font-size:14px}
 
 /* V2.1 fictional cash flow summary */
-#business-v21 .bd-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+#business-v21 .bd-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
 #business-v21 .bd-kpis .bm-kpi .bd-positive{color:var(--positive)}
 #business-v21 .bd-kpis .bm-kpi .bd-negative{color:var(--negative)}
 #business-v21 .bd-kpis .bm-kpi:nth-child(3):after{background:linear-gradient(90deg,transparent,var(--negative),transparent)}
-@media(max-width:1200px){#business-v21 .bd-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1200px){#business-v21 .bd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:800px){#business-v21 .bd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){#business-v21 .bd-kpis{grid-template-columns:1fr}}
 
@@ -190,3 +190,37 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 }
 @media(max-width:680px){#business-v21 .bm-mobile{top:60px}#business-v21 .bm-mobile-open .bm-backdrop:not([hidden]){top:60px}}
 @media print{#business-v21 .bm-backdrop,#business-v21 #bm-mobile-close,#business-v21 .bm-mobile{display:none!important}}
+
+/* Business official-domain UI refinement: six balanced cash cards. */
+#business-v21 .bd-kpis .bm-kpi{align-content:start;min-width:0}
+#business-v21 .bd-kpis .bm-kpi strong{line-height:1.25;overflow-wrap:anywhere}
+@media(max-width:420px){#business-v21 .bd-kpis .bm-kpi>span{min-width:0;overflow-wrap:anywhere}#business-v21 .bd-kpis .bm-kpi strong{max-width:62%;min-width:0}}
+
+/* Business-only screen table readability; print remains fully expanded. */
+#business-v21 .bd-table .bd-numeric{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+#business-v21 .bd-table .bd-table-text{white-space:normal;overflow-wrap:anywhere;min-width:72px;max-width:300px}
+#business-v21 .bd-table .bd-table-action{white-space:normal}
+#business-v21 .bd-table .bd-table-empty{text-align:center;padding:22px 12px;white-space:normal}
+#business-v21 .bd-table-wrap+.bd-table-wrap{margin-top:10px}
+#business-v21 .bd-table tbody tr:focus-within{background:var(--surface-raised)}
+@media(hover:hover){#business-v21 .bd-table tbody tr:hover{background:var(--surface-raised)}}
+@media(max-width:680px){#business-v21 .bd-table .bd-table-text{min-width:64px;max-width:200px}#business-v21 .bd-table .bm-button{min-height:36px;padding:6px 10px}}
+@media print{#business-v21 .bd-table .bd-table-text,#business-v21 .bd-table .bd-numeric,#business-v21 .bd-table .bd-table-action{min-width:0;max-width:none;white-space:normal!important}}
+
+/* Business-only form and quick-start refinements. */
+#business-v21 .bd-field:focus-within>span{color:var(--text)}
+#business-v21 .bd-field>span{line-height:1.45}
+#business-v21 .bd-edit-state:not(:empty){border-inline-start:2px solid var(--accent);padding:6px 10px;background:var(--surface-raised);border-radius:4px}
+#business-v21 .bd-feedback:not(:empty){padding:8px 10px;border:1px solid var(--border);border-inline-start:2px solid var(--negative);border-radius:6px;overflow-wrap:anywhere}
+#business-v21 .bm-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#business-v21 .bm-button:disabled{opacity:.55;cursor:not-allowed}
+#business-v21 .bd-guide .bd-head{margin-bottom:0}
+#business-v21 .bd-guide-toggle{white-space:normal;text-align:start}
+#business-v21 .bd-guide-body:not([hidden]){display:grid;gap:10px;margin-top:12px}
+#business-v21 .bd-guide-body[hidden]{display:none}
+#business-v21 .bd-guide-body h3{font-size:15px;margin:0;overflow-wrap:anywhere}
+@media(max-width:420px){#business-v21 .bd-form .bd-field,#business-v21 .bd-filters .bd-field{flex-basis:100%;max-width:none}#business-v21 .bd-form>.bm-button,#business-v21 .bd-filters>.bm-button{flex:1 1 auto}#business-v21 .bd-guide .bm-button{min-height:42px}}
+@media print{#business-v21 .bd-guide{display:none!important}}
+
+/* Keep quick-start focus visible at the first/last step. */
+#business-v21 .bd-guide-body h3:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
