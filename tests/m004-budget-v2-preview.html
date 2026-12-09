@@ -28,15 +28,15 @@ const status=document.querySelector('#status'),content=document.querySelector('#
 let tab='budget',busy=false;
 const money=v=>v===null||!Number.isFinite(v)?'—':new Intl.NumberFormat('en',{style:'currency',currency:currency.value,maximumFractionDigits:2}).format(v);
 function message(t,error=false){status.textContent=t;status.dataset.error=String(error)}
-function metric(title,value){const a=el('div',undefined,'card');a.append(el('small',title),el('div',money(value),'value'));return a}
+function metric(title,value){const a=el('div',undefined,'card');const amount=Number.isFinite(value)?new Intl.NumberFormat('en',{maximumFractionDigits:2}).format(value):'—';a.append(el('small',title+' · '+currency.value),el('div',amount,'value'));return a}
 const notices={'reload-required':'Parent budget has changed. Editing is locked until the demo is reset.','rebase-required':'Allocation versions differ. Review required.','integrity-conflict':'Budget integrity check failed.','stale':'Older revision rejected.','unavailable':'Budget unavailable. No figures displayed.','unverified':'Budget could not be verified.'};
 async function action(fn){
  if(busy)return;
- busy=true;document.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);
+ busy=true;document.querySelectorAll('button:not([data-tab]),input,select').forEach(x=>x.disabled=true);
  message('Checking budget versions…');
  try{const r=await fn();if(r.status==='ready')message('Verified simulated snapshot. Changes are local only.');else if(r.status==='invalid')message('Allocation exceeds a parent limit or is invalid. Previous draft retained.',true);else message(notices[r.status]||'Budget is not ready.',true)}
  catch{message('Preview error. No cloud operation attempted.',true);controller.dispose()}
- finally{busy=false;document.querySelectorAll('button,input,select').forEach(x=>x.disabled=false);render()}
+ finally{busy=false;document.querySelectorAll('button:not([data-tab]),input,select').forEach(x=>x.disabled=false);render()}
 }
 function render(){
  const state=controller.state();currency.value=state.currency;
@@ -58,7 +58,7 @@ function render(){
  for(const r of row.roots)for(const node of r.children)walk(r,node,1);
  }content.append(card)}
 }
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(busy)return;tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));render()}));
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));if(!busy)render()}));
 currency.addEventListener('change',()=>action(()=>controller.setCurrency(currency.value)));
 document.querySelector('#reset').addEventListener('click',()=>action(controller.reset));
 document.querySelector('#refresh').addEventListener('click',()=>action(controller.refresh));
