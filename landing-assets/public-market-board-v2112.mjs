@@ -1,3 +1,6 @@
+// Shared delivery URL: keep null until the exact independent HTTPS endpoint is approved.
+// Never derive this URL from user input, query strings or local storage.
+export const BOARD_DISPLAY_ENDPOINT_V2112=null;
 // Landing-only candidate. No provider traffic, user data, auth, or secret keys.
 // The shared endpoint must be separately authorized and operational before release.
 // Normalizers consume supplied public responses; they do not fetch anything.
