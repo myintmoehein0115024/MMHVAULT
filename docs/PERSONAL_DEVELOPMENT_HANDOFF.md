@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-09 / owner confirms Workers Free plan
+
+- Owner screenshot of Workers plans explicitly shows Free $0, Current plan, 100,000 requests/day, up to 10 ms CPU/request. This confirms current plan, not actual usage or DO consumption. No upgrade/payment action. Main observed 8d94ed7f38ec0fbc394de7cd2ace789183307e10; delivery bundle blob 201666bb8767815761da8d16fc1b26c476938272; prior exact 828-check CI retained for unchanged candidate, no repeated test.
+- Next owner read-only action: click Workers & Pages (already visible at left) and inspect account usage today; if not shown, open existing isolated Worker Overview and Durable Objects usage as available. Do not click Upgrade, enable URLs, deploy, edit bindings, schedules or DNS. For closed-mode staging require confirmed actual plan/headroom, current original active version and supported rollback with same class/binding; exact owner approval before any deployment. Public source redistribution scope still unconfirmed and both display gates off. No Cloudflare write, provider requests, production changes or extra fees. No new runtime code this turn.
+
 ## Latest checkpoint — 2026-12-09 / provider documentation refreshed; deployment remains blocked on owner preflight
 
 - Main reverified 8d94ed7f38ec0fbc394de7cd2ace789183307e10; prior exact 828-check CI 48218808517 and bundle cf6b022e64041da44eae0a64d794ca50deb97021 remain unchanged. No redundant code/test cycle.
