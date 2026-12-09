@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {COINS} from '../landing-assets/public-market-board-v2112.mjs';
-import {createBoardService,readOnlyBoardResponse,createCrossOriginBoardHandler} from '../landing-assets/public-market-board-service-v2112.mjs';
+import {createBoardService,readOnlyBoardResponse,createCrossOriginBoardHandler,createBudgetedBoardReader} from '../landing-assets/public-market-board-service-v2112.mjs';
 // Execute the actual service with a serialized in-memory store; no upstream transport.
 let endpointChecks=0;
 const verify=(condition,label)=>{assert.ok(condition,label);endpointChecks++};
@@ -61,6 +61,23 @@ verify(JSON.stringify(await ok.json())===JSON.stringify(payload),'same verified 
 const broken=createCrossOriginBoardHandler({service:{async read(){throw Error('fixture')}},enabled:true,distributionApproved:true});
 const failed=await broken(corsRequest());verify(failed.status===503&&failed.headers.get('cache-control')==='no-store'&&failed.headers.get('Access-Control-Allow-Origin')===webOrigin,'read failure not cached');
 verify(loads===2,'cross origin requests never refresh provider');
+// Dedicated simulated atomic daily admission counter, never shared with quotes.
+let budgetState,budgetTail=Promise.resolve(),budgetReads=0,budgetFlushes=0,budgetNow=Date.UTC(2026,11,9),failFlush=false,failRead=false;
+const budgetStore={mutate(fn){const p=budgetTail.then(()=>{const result=fn(structuredClone(budgetState));if(result.write)budgetState=structuredClone(result.state);return result.value});budgetTail=p.catch(()=>{});return p},async flush(){budgetFlushes++;if(failFlush)throw Error('fixture flush failure')}};
+const budgetService={async read(){budgetReads++;if(failRead)throw Error('fixture read failure');return payload}};
+const budget=(dailyLimit=0)=>createBudgetedBoardReader({service:budgetService,store:budgetStore,dailyLimit,clock:()=>budgetNow});
+await assert.rejects(budget().read());verify(budgetReads===0&&budgetState===undefined,'unset budget closed');
+for(const n of [-1,10001,1.5,NaN]){assert.throws(()=>budget(n));verify(true,'invalid budget rejected')}
+const competing=await Promise.allSettled(Array.from({length:12},()=>budget(3).read()));
+verify(competing.filter(x=>x.status==='fulfilled').length===3&&budgetReads===3&&budgetFlushes===3&&budgetState.used===3,'global atomic limit across instances');
+await assert.rejects(budget(3).read());verify(budgetReads===3,'exhausted no read');
+budgetNow+=86400000;await budget(3).read();verify(budgetState.used===1&&budgetReads===4,'next UTC day resets once');
+budgetNow-=86400000;await assert.rejects(budget(3).read());verify(budgetReads===4&&budgetState.used===1,'clock reversal cannot reset');
+budgetNow+=86400000;failFlush=true;await assert.rejects(budget(3).read());verify(budgetReads===4&&budgetState.used===2,'failed flush blocks read and reservation retained');
+failFlush=false;failRead=true;await assert.rejects(budget(3).read());verify(budgetReads===5&&budgetState.used===3,'failed reads consume budget');
+await assert.rejects(budget(3).read());verify(budgetReads===5,'no retry after failed read');
+budgetState={day:Math.floor(budgetNow/86400000),used:-1};await assert.rejects(budget(3).read());verify(budgetReads===5,'invalid state fails closed');
+verify(loads===2,'budget never invokes source refresh');
 console.log(JSON.stringify({endpointChecks,syntheticSourceLoads:loads,realProviderRequests:0,scope:'actual service handler, simulated atomic store and source adapter'}));
 const delivery='https://shared-board.invalid/v1/public-market-board',origin='https://market-qa.invalid',workspace=readFileSync('js/mmhvault-market-workspace-v2.js','utf8');
 const gate='const BOARD_DISPLAY_V2112_ENABLED=false;';
