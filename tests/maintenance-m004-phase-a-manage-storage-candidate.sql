@@ -148,4 +148,64 @@ END $fn$;
 REVOKE ALL ON FUNCTION m004_manage_a_qa.apply_manage(text,uuid,bigint,bigint,jsonb,jsonb)
  FROM PUBLIC,anon,authenticated,service_role;
 -- No exposure, no grants, no live source sync. Fixture shape only.
+-- Assertions: execute only as part of approved rollback fixture; no real identities.
+DO $qa$
+DECLARE
+ a text:='synthetic-alpha'; b text:='synthetic-beta';
+ ids jsonb:='{"type":"type-1","transaction":"tx-1","category":"cat-1"}';
+ g jsonb:='{"version":1,"types":[{"id":"type-1","ledgerType":"Expense","archived":false}],"transactions":[{"id":"tx-1","parentId":"type-1","kindId":"Expense|Expense","archived":false}],"categories":[{"id":"cat-1","parentId":"tx-1","ledgerGroup":"Expense","archived":false}]}';
+ add1 jsonb:='{"kind":"add","id":"food","parent":null,"name":"Food"}';
+ add2 jsonb:='{"kind":"add","id":"tea","parent":"food","name":"Tea"}';
+ op1 uuid:='00000000-0000-4000-8000-000000000001';
+ op2 uuid:='00000000-0000-4000-8000-000000000002';
+ op3 uuid:='00000000-0000-4000-8000-000000000003';
+ op4 uuid:='00000000-0000-4000-8000-000000000004';
+ op5 uuid:='00000000-0000-4000-8000-000000000005';
+ op6 uuid:='00000000-0000-4000-8000-000000000006';
+ r jsonb; row_before jsonb; row_after jsonb;
+BEGIN
+ INSERT INTO m004_manage_a_qa.state(owner,revision,source_revision,graph,config)
+ SELECT o,0,10,g||jsonb_build_object('ownerId',o),
+ jsonb_build_object('owner',o,'version',1,'revision',0,'roots','[]'::jsonb,'links','[]'::jsonb)
+ FROM unnest(ARRAY[a,b]) o;
+ r:=m004_manage_a_qa.apply_manage(a,op1,0,10,ids,add1);
+ IF r->>'status' IS DISTINCT FROM 'committed' OR r->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'QA01 create'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op1,0,10,ids,add1);
+ IF r->'replayed' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'QA02 replay'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op1,0,10,ids,add2);
+ IF r->>'status' IS DISTINCT FROM 'operation-conflict' THEN RAISE EXCEPTION 'QA03 operation conflict'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op2,0,10,ids,add2);
+ IF r->>'status' IS DISTINCT FROM 'revision-conflict' THEN RAISE EXCEPTION 'QA04 revision conflict'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op2,1,9,ids,add2);
+ IF r->>'status' IS DISTINCT FROM 'source-conflict' THEN RAISE EXCEPTION 'QA05 source conflict'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op2,1,10,ids,add2);
+ IF r->>'status' IS DISTINCT FROM 'committed' THEN RAISE EXCEPTION 'QA06 nested add'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op3,2,10,ids,'{"kind":"archive","id":"food"}');
+ IF r->>'status' IS DISTINCT FROM 'committed' THEN RAISE EXCEPTION 'QA07 archive'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op4,3,10,ids,'{"kind":"rename","id":"tea","name":"Coffee"}');
+ IF r->>'status' IS DISTINCT FROM 'invalid' THEN RAISE EXCEPTION 'QA08 archived ancestor'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op4,3,10,ids,'{"kind":"restore","id":"food"}');
+ IF r->>'status' IS DISTINCT FROM 'committed' THEN RAISE EXCEPTION 'QA09 restore'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op5,4,10,ids,'{"kind":"delete","id":"food"}');
+ IF r->>'status' IS DISTINCT FROM 'invalid' THEN RAISE EXCEPTION 'QA10 delete blocked'; END IF;
+ r:=m004_manage_a_qa.apply_manage(a,op5,4,10,ids,'{"kind":"add","id":"other","parent":null,"name":"food"}');
+ IF r->>'status' IS DISTINCT FROM 'invalid' THEN RAISE EXCEPTION 'QA11 duplicate sibling'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM m004_manage_a_qa.state WHERE owner=b AND revision=0 AND config->'roots'='[]'::jsonb)
+ OR EXISTS(SELECT 1 FROM m004_manage_a_qa.receipts WHERE owner=b) THEN RAISE EXCEPTION 'QA12 fixture isolation'; END IF;
+ SELECT config INTO row_before FROM m004_manage_a_qa.state WHERE owner=a;
+ BEGIN
+  r:=m004_manage_a_qa.apply_manage(a,op6,4,10,ids,'{"kind":"rename","id":"tea","name":"Coffee"}');
+  IF r->>'status' IS DISTINCT FROM 'committed' THEN RAISE EXCEPTION 'QA13 rollback preparation'; END IF;
+  RAISE EXCEPTION USING ERRCODE='P0041',MESSAGE='intentional rollback';
+ EXCEPTION WHEN SQLSTATE 'P0041' THEN NULL;
+ END;
+ SELECT config INTO row_after FROM m004_manage_a_qa.state WHERE owner=a;
+ IF row_before IS DISTINCT FROM row_after OR EXISTS(SELECT 1 FROM m004_manage_a_qa.receipts WHERE owner=a AND operation_id=op6) THEN RAISE EXCEPTION 'QA13 atomic rollback'; END IF;
+ IF EXISTS(SELECT 1 FROM m004_manage_a_qa.state WHERE config->'links' IS DISTINCT FROM '[]'::jsonb) THEN RAISE EXCEPTION 'QA14 no ledger links'; END IF;
+ IF has_schema_privilege('authenticated','m004_manage_a_qa','USAGE')
+ OR has_table_privilege('authenticated','m004_manage_a_qa.state','SELECT')
+ OR has_function_privilege('authenticated','m004_manage_a_qa.apply_manage(text,uuid,bigint,bigint,jsonb,jsonb)','EXECUTE')
+ THEN RAISE EXCEPTION 'QA15 application access closed'; END IF;
+ RAISE NOTICE '15 fixture assertion groups passed; rollback follows';
+END $qa$;
 ROLLBACK;
