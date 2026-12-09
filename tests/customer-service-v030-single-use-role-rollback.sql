@@ -33,7 +33,8 @@ BEGIN
  -- Global, atomic, no refund and no per-process state. Recheck time after acquiring row lock.
  UPDATE mmh_cs_v030_fixture.ticket t SET consumed_at=clock_timestamp()
  WHERE t.singleton AND t.actor=actor_id AND t.session_id=sid AND t.consumed_at IS NULL
- AND t.expires_at>clock_timestamp() AND (claims->>'exp')::bigint>extract(epoch FROM clock_timestamp());
+ AND t.expires_at>clock_timestamp() AND (claims->>'exp')::bigint>extract(epoch FROM clock_timestamp())
+ AND EXISTS(SELECT 1 FROM mmh_cs_v030_fixture.session_fixture s WHERE s.id=sid AND s.actor=actor_id AND s.active AND s.aal='aal2' AND s.expires_at>clock_timestamp());
  RETURN FOUND;
 END $$;
 REVOKE ALL ON FUNCTION mmh_cs_v030_fixture.consume() FROM PUBLIC, anon, authenticated;
@@ -55,6 +56,8 @@ SET LOCAL ROLE authenticated;
 DO $$
 DECLARE base jsonb:=jsonb_build_object('role','authenticated','aal','aal2','sub','10000000-0000-4000-8000-000000000001','session_id','20000000-0000-4000-8000-000000000001','exp',floor(extract(epoch FROM clock_timestamp()+interval '5 minutes'))::bigint);
 BEGIN
+ PERFORM set_config('request.jwt.claim','',true);
+ PERFORM set_config('request.jwt.claim.sub','',true);
  PERFORM set_config('request.jwt.claims','{}',true);
  IF mmh_cs_v030_fixture.consume() THEN RAISE EXCEPTION 'T05'; END IF;
  PERFORM set_config('request.jwt.claims',(base||'{"aal":"aal1"}'::jsonb)::text,true);
@@ -87,6 +90,11 @@ UPDATE mmh_cs_v030_fixture.session_fixture SET active=false;
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN IF mmh_cs_v030_fixture.consume() THEN RAISE EXCEPTION 'T17'; END IF; END $$;
 RESET ROLE;
-DO $$ BEGIN IF EXISTS(SELECT 1 FROM mmh_cs_v030_fixture.ticket WHERE consumed_at IS NOT NULL) THEN RAISE EXCEPTION 'T18'; END IF; END $$;
+DO $ BEGIN IF EXISTS(SELECT 1 FROM mmh_cs_v030_fixture.ticket WHERE consumed_at IS NOT NULL) THEN RAISE EXCEPTION 'T18'; END IF; END $;
+UPDATE mmh_cs_v030_fixture.session_fixture SET active=true,expires_at=clock_timestamp()-interval '1 second';
+SET LOCAL ROLE authenticated;
+DO $ BEGIN IF mmh_cs_v030_fixture.consume() THEN RAISE EXCEPTION 'T19'; END IF; END $;
+RESET ROLE;
+DO $ BEGIN IF EXISTS(SELECT 1 FROM mmh_cs_v030_fixture.ticket WHERE consumed_at IS NOT NULL) THEN RAISE EXCEPTION 'T20'; END IF; END $;
 ROLLBACK;
 SELECT to_regnamespace('mmh_cs_v030_fixture') IS NULL AS fixture_schema_removed;
