@@ -53,3 +53,17 @@ jobs:
           QA_DELIVERY_BUNDLE=1 node qa/personal-v2112-delivery-worker.test.mjs
           node qa/personal-v2112-landing-board-browser.test.mjs
           node qa/personal-v2112-shared-market-browser.test.mjs
+      - name: Validate pinned Wrangler package without uploading (no Cloudflare credentials)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          npm install --prefix "$scratch" --no-save --no-package-lock --no-audit --no-fund --fetch-retries=0 wrangler@4.172.0
+          test "$(node -p "require('$scratch/node_modules/wrangler/package.json').version")" = 4.172.0
+          mkdir -p "$scratch/home" "$scratch/out"
+          # No inherited credentials, local env files, or networked Cloudflare operations.
+          test ! -e .env && test ! -e .dev.vars
+          env -i PATH="$PATH" HOME="$scratch/home" CI=true WRANGLER_SEND_METRICS=false "$scratch/node_modules/.bin/wrangler" versions upload --config qa/landing-v2112-upload-only/wrangler.json --dry-run --strict --experimental-provision=false --experimental-auto-create=false --install-skills=false --outdir "$scratch/out"
+          echo "Pinned Wrangler dry-run completed; no version upload requested"
