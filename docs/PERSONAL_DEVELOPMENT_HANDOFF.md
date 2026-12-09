@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / owner approves disabled-build repository connection only
+
+- Owner explicitly approves cf6b022 connection of existing isolated Worker mmhvault-landing-v2112-isolated to MMHVAULT branch personal/v2.0.112-landing-integration-candidate, Disable builds on, no expanded authorization, API token creation, build, upload/deployment, public ingress, fees or production config changes. Owner wizard screenshot previously confirms exact selections. Main observed 9a98465e75c8d0f1d40b31b1ecc3a35c1eac9259, approved bundle blob unchanged 201666bb8767815761da8d16fc1b26c476938272. Owner may click Connect once with exact selections, stop if broader authorization or build/activation prompt occurs. Connector remains unavailable; no assistant-side Cloudflare operation.
+- After connection, verify Builds disabled, selected repo/branch and no new build, then verify Active deployment remains 5813a186 and existing binding/routes/triggers unchanged. Do not enable builds until exact upload-only configuration and binding/rollback behavior reviewed and separately approved. Actual connection not yet verified. No runtime code changes, provider requests, deployment or release; previous 828-check evidence retained.
+
 ## Latest checkpoint — 2026-12-10 / owner selects correct repository and disabled builds
 
 - Owner unsubmitted Builds connection screenshot confirms repository MMHVAULT, production branch personal/v2.0.112-landing-integration-candidate, Disable builds on (blue); Connect not yet clicked. Prior screenshot confirms build command fields hidden when disabled. This is intended to prevent builds, but actual connection behavior and permission scope not yet verified. Main observed 9a98465e75c8d0f1d40b31b1ecc3a35c1eac9259. Existing cf6b022 preparation authorization does not explicitly authorize repository connection or credential creation.
