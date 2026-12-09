@@ -437,6 +437,8 @@ export function mountCashflowV2(root,adapter){
  }
  function reconcileToolbar(ev){
   if(!adapter.releaseReadOnly||disposed)return;
+  const dimensionPicker=tab==='analysis'&&!dialog?root.querySelector('.cfv2-card-controls [data-filter-field="analysisDimension"][open]'):null;
+  if(dimensionPicker&&!dimensionPicker.contains(ev.target))dimensionPicker.open=false;
   const currencyAnchor=root.querySelector('.cfv2-currency-anchor');
   if(!currencyAnchor)return;
   const insideCurrency=currencyAnchor.contains(ev.target);
@@ -447,6 +449,10 @@ export function mountCashflowV2(root,adapter){
  }
  function dismissToolbar(ev){
   if(!adapter.releaseReadOnly||disposed||!root.contains(ev.target))return;
+  if(ev.type==='keydown'&&ev.key==='Escape'&&!ev.defaultPrevented&&tab==='analysis'&&!dialog){
+   const dimensionPicker=ev.target.closest?.('.cfv2-card-controls [data-filter-field="analysisDimension"][open]');
+   if(dimensionPicker&&root.contains(dimensionPicker)){ev.preventDefault();dimensionPicker.open=false;dimensionPicker.querySelector('summary')?.focus({preventScroll:true});return}
+  }
   if(ev.type==='keydown'&&ev.key==='Escape'&&filtersOpen&&!ev.defaultPrevented){
    const picker=ev.target.closest('.cfv2-inline-picker[open]');if(picker){ev.preventDefault();picker.open=false;picker.querySelector('summary')?.focus({preventScroll:true});return}
    ev.preventDefault();filtersOpen=false;paint();root.querySelector('[data-action="filters"]')?.focus({preventScroll:true});
