@@ -5,6 +5,8 @@
 import {createHierarchyController} from './mmhvault-v11-manage-hierarchy-controller.mjs?v=0.16.2';
 import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hierarchy-model.mjs?v=0.16.2';
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
+import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
+import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 (()=>{
 'use strict';
 if(window.MMHV11HierarchyLive)return;
@@ -83,6 +85,11 @@ const host={
   changed:()=>{schedule();window.dispatchEvent(new Event('mmhvault:category-config-changed'))}
 };
 const controller=createHierarchyController(host);
+// M004 review only: no transport, no real data access, no synthetic mode in the live app.
+// Activation requires a separately reviewed real endpoint and host lifecycle adapter.
+const nestedM004=createNestedAppBridge();
+// Default closed: no document or owner/session port is supplied in live APP.
+const nestedNativeHost=createM004NativeHost({bridge:nestedM004});
 const safe=(fn,fallback=null)=>{try{return fn()}catch(error){console.warn('[MMHVAULT] Manage safety guard',error);return fallback}};
 const notify=(msg)=>{
   try{if(typeof mmhVaultCustomMessageV449==='function'){
@@ -939,7 +946,7 @@ function renderRecentEntry(){
 }
 function schedule(){
   if(queued)return;queued=true;
-  queueMicrotask(()=>{queued=false;manager();form();renderRecentEntry()});
+  queueMicrotask(()=>{queued=false;manager();form();nestedNativeHost.sync();renderRecentEntry()});
 }
 function retryConfirmedLink(target){
   if(!target||linkSync!==target||!ready()||target.state!=='needs-link')return;
@@ -1509,7 +1516,8 @@ function renderHistoryReference(){
       const nativeEdit=list.querySelector('[data-action="edit-tx"][data-id="'+CSS.escape(String(t.id))+'"]');nativeEdit?.click();
     },'mh-row');
     button.dataset.direction=t.type;
-    const desc=elt('span','mh-cell mh-description',String(t.category||type));desc.append(elt('small','',[account,t.transaction_group||type].filter(Boolean).join(' · ')));
+    const nestedLabel=nestedM004.historyLabel(t);
+    const desc=elt('span','mh-cell mh-description',nestedLabel?.status==='verified'?nestedLabel.label:String(t.category||type));desc.append(elt('small','',[account,t.transaction_group||type].filter(Boolean).join(' · ')));
     const value=income?'+'+amount(t.to_amount,t.to_account):expense?'−'+amount(t.from_amount,t.from_account):amount(t.from_amount,t.from_account)+' → '+amount(t.to_amount,t.to_account);
     button.append(elt('span','mh-cell mh-date',String(t.tx_date||'—')),desc,elt('span','mh-cell mh-account',account||'—'),elt('span','mh-cell mh-type',type),elt('span','mh-cell mh-amount',value),elt('span','mh-chevron','›'));view.append(button);
   }
@@ -1654,9 +1662,14 @@ function boot(){
         }else selection={type:'',transaction:'',category:''};
       }
       else selection.category=selected(e.target);
-      form();
+      form();nestedNativeHost.sync();
     },true);
     f.addEventListener('submit',e=>{
+      // Never let the native ledger path silently discard a nested selection.
+      if(nestedM004.blocksNativeSubmit()||nestedNativeHost.blocksNativeSubmit()){
+        e.preventDefault();e.stopImmediatePropagation();
+        notify(tr('Nested saving is not available yet.','多层分类保存尚未开放。','အဆင့်ဆင့် အုပ်စုခွဲ သိမ်းရန် မရသေးပါ။'));return;
+      }
       // The native V321 wrapper rejects a second submit while busy. Its
       // capture listener must agree: otherwise a rejected second click can
       // overwrite the first confirmed INSERT's pending Manage path.
@@ -1733,6 +1746,7 @@ function boot(){
   }
   for(const event of ['mmhvault:rendered','mmhvault:list-rendered','mmhvault:data-loaded','mmhvault:page-visible','mmhvault-language-change','mmhvault:config-owner-changed'])
     window.addEventListener(event,decorateHistoryPresentation);
+  window.addEventListener('mmhvault:config-owner-changed',()=>{nestedNativeHost.dispose();nestedM004.reset()});
   window.addEventListener('mmhvault:config-owner-changed',()=>{const view=$('mmhHistoryRecordsV2');if(view){view.hidden=true;view.replaceChildren();}historyKeyV2='';historyPageV2=0;});
   // Update after existing ledger rendering; never fetch or mutate transactions here.
   for(const event of ['mmhvault:data-change','mmhvault:rendered','mmhvault:list-rendered'])
