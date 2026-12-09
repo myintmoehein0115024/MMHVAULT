@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / protected environment settings verified by owner screenshots
+
+- Owner screenshots confirm environment personal-landing-v2112-upload-only created; required owner reviewer persisted, prevent self-review off (single reviewer, not independent two-person approval), wait timer off, administrator bypass unchecked, Selected branches and tags with 1 branch/0 tags, exact branch pattern personal/v2.0.112-landing-integration-candidate confirmed in Edit dialog, no secrets. Screenshot-based verification only; actual workflow protection enforcement not tested. Main observed 4c648e12c6f96be0270f42af6e793262d52877d8. Existing QA and Pages environments were not modified by assistant.
+- Next read-only inspect Cloudflare account API token policy UI for Individual Workers scope and Editor on exact isolated Worker. Do not create token, add secret, enable builds or install live workflow until exact separate approval and safe credential handling plan confirmed. Owner may inspect policy form without saving; stop if only broad account-wide scopes are available. No token or secret values requested. Prior 840 checks and Wrangler dry-run remain verified. No upload, deployment, provider calls, production changes or extra fees this turn.
+
 ## Latest checkpoint — 2026-12-10 / owner approves empty protected environment
 
 - Owner explicitly approves creation of separate GitHub environment personal-landing-v2112-upload-only, Personal branch restrictions and execution approval protections only. No Secrets, Token creation, existing environment edits, deployment or fees. Main observed 4c648e12c6f96be0270f42af6e793262d52877d8. Owner dashboard instructions: New environment, exact name, Configure environment, then inspect protection settings. Require exact Personal branch only and required reviewer; avoid admin bypass if supported. No credential provisioning or workflow activation until separate approval and verified controls.
