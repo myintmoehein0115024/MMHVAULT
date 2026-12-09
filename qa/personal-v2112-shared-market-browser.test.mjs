@@ -174,7 +174,7 @@ try{
   await page.locator('.mv284-gold-convert').click();
   check(await page.locator('[data-gold-calc=result]').textContent()==='—','unavailable calculator no estimate');
   check(await page.locator('[data-gold-calc=time] a').count()===0,'unavailable calculator no source link');
-  mode='wrong-origin';const wrong=page.waitForResponse(r=>r.url()===delivery);await page.reload();await wrong;await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');check(await page.locator('[data-mv2-value=gold]').textContent()==='—','CORS denial no shared quote or legacy fallback');
+  mode='wrong-origin';const wrong=page.waitForEvent('requestfailed',{predicate:r=>r.url()===delivery});await page.reload();await wrong;await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');check(await page.locator('[data-mv2-value=gold]').textContent()==='—','CORS denial no shared quote or legacy fallback');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await context.close();
  }
