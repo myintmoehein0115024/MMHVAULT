@@ -1,0 +1,19 @@
+# M004 / M015 storage compatibility and release gate
+
+Reviewed main f7b9bb1a247a2c5508f20f0c069aeef5ab6c96f5, app.html blob 3b8ba752ef870309d3d62af35c124f7dad0f407f, native hierarchy blob d34365589e2e3cd6e71909d7acf723a7e6a76945, controller a9b46867bb50abfcf3ff21277de38c285979f9ed and sync helper 711896a50dcf4adff59c117e93b5f9c12f2988b7. Integration baseline 61e2c37af3c0a6fdf96e8c4aeb06ef1687cc36ce. Source read only.
+
+## Existing config reuse: rejected
+- app.html lines 13569–13605: mmhVaultReadConfig explicitly reconstructs known fields, including txHierarchyV11; mmhVaultPersistConfig persists a local envelope and queues async cloud sync. Returning from persist is not a cloud acknowledgment.
+- Lines 23808–23821: safeConfig constructs a fixed field set and applyCloud rehydrates via mmhVaultReadConfig. An additional top-level nested field would be discarded by these M015 serializers. A new client alone cannot prevent a cached old client from writing a stripped whole-config JSON.
+- Lines 23852–23908: the sidecar guard protects existing V11 links; it does not independently validate M004 nested links or revision.
+- Lines 24010–24025: existing config upload replaces the config JSON under owner + updated_at CAS. That CAS protects a race against the observed row but is not an M004 schema/revision gate. Lines 24039–24055 choose upload or cloud adoption using local/cloud timestamps and the V11 guard. Do not put authoritative M004 data into this replaceable payload or assume read-back checks provide atomic ledger+sidecar commits.
+- Existing live hierarchy cloud verification is post-save, not an atomic M004 financial operation. Do not change V11 behavior or extend its write path as a shortcut.
+
+## Remaining supported path
+Keep M004 storage independent, revision-controlled and owner-scoped, outside the old config JSON. Retain existing immutable ledger link requirements, command-only authoritative writes, shared admission, MFA and active session validation, and transaction rollback. Do not add an enabled bridge, change production auth, grant app roles auth schema access, use service-role browser credentials, or deploy a postgres-owned business runtime. No existing unrelated private routines may be borrowed.
+
+Current official reference: https://supabase.com/kb/troubleshooting/permission-errors-when-granting-custom-roles-access-to-the-auth-schema-9e32e7 describes restricted auth schema ownership and a narrowly scoped private boolean SECURITY DEFINER helper as a platform-documented pattern. This is not proof of an available approved M004 execution identity, and the prior M004 stop gate excludes using a privileged owner as a shortcut. https://supabase.com/docs/guides/auth/sessions describes explicit session_id checks for sensitive operations. getUser alone does not establish all required M004 session/factor and admission guarantees. Changelog markdown was unavailable; no runtime change is based on it.
+
+Next real gate: obtain a platform-supported, independently reviewed least-privilege server identity and session verification mechanism (including owner, active session, factor and revocation semantics), with no shared auth changes or new fees. A provider clarification can identify the supported route; do not assume authorization or send any support request without user consent. Verify free-plan feasibility and explicit staging approval before any deployment. Once the boundary is verified, perform one bounded true HTTPS/concurrency and revocation test, then complete native Manage/Add Transaction/Edit/History and Budget integration on the current baseline. Do not repeat equivalent metadata or simulated tests as progress.
+
+This round proves a source-level compatibility blocker, not an actual data-loss incident. No cloud calls, DB reads/writes, permission changes, workflow dispatches, new paid resources, browser tests, new runtime implementation, or release. Default-closed integration retained; main unchanged.
