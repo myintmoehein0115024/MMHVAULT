@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / owner verifies no automatic triggers
+
+- Owner screenshot of isolated Worker Settings > Trigger events explicitly shows no cron triggers configured, no queue consumers configured, no routing rules sending email to this Worker. No automatic trigger cleanup necessary. Prior screenshot QA variables may be inherited from latest upload; exact active-versus-latest configuration still unresolved. No secret values inspected.
+- Next owner read-only click Bindings in same Settings sidebar; verify existing PUBLIC_MARKET binding, class and any additional bindings before inspecting entry-point/save-version workflow. Keep all resources unchanged. Preparation authorization cf6b022 only; no deployment execution approved. Main observed 242b8787dfc4068d357907259cc4785c6704495f; prior exact 828 checks retained, no repeated tests. No Cloudflare writes, real requests, fees or release. Public distribution authorization and rollback feasibility remain unresolved.
+
 ## Latest checkpoint — 2026-12-10 / dashboard settings shows previous QA variables
 
 - Owner Settings screenshot shows Production runtime variables with truncated names: MARKET_CRON_…=0, MARKET_PUBLI…=0, MARKET_QA_CR…=1, MARKET_QA_EN…=1, MARKET_QA_FR…=1, MARKET_QA_RE…=1; secret value encrypted. Exact names, remaining rows, active versus latest-version configuration and trigger status not verified. Previous active deployment screenshot 5813a186, latest upload 93a086ac. Treat shown QA settings as potential stale/latest-version inheritance risk, not proof active Worker is running real requests. Do not edit/delete variables or deploy stale version.
