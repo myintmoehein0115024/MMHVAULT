@@ -1,0 +1,79 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>MMHVAULT · Shared workflow demo</title><style>:root{color-scheme:light dark;--bg:#f1f5fa;--panel:#fff;--fg:#1b2a40;--line:#ccd7e4;--accent:#275ca0}@media(prefers-color-scheme:dark){:root{--bg:#101927;--panel:#1d2939;--fg:#e6eef8;--line:#3d4e63;--accent:#3269ab}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui}header{position:sticky;top:0;background:var(--panel);padding:16px;border-bottom:1px solid var(--line);font-weight:700}main{max-width:1100px;margin:auto;padding:16px}.panel{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}section{display:grid;grid-template-columns:240px 1fr;gap:12px;margin-top:12px}button,select,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin:4px;min-width:0}button{cursor:pointer}button:focus-visible{outline:3px solid var(--accent)}#messages{min-height:180px;overflow-wrap:anywhere}#threads button{display:block;width:95%;text-align:left}#composer input{width:min(75%,500px)}pre{white-space:pre-wrap;overflow-wrap:anywhere}#status{min-height:24px}@media(max-width:680px){section{grid-template-columns:1fr}main{padding:10px}input,select{font-size:16px}}</style></head><body><header>MMHVAULT · 客服共享流程 V0.3.3</header><main><div class="panel"><strong>独立模拟预览 — 非真实登录</strong><p>仅合成数据，刷新清空，不输入真实密码或会员信息。身份切换仅演示，不是安全控制。</p><label>模拟身份 <select id="role"><option value="admin">Admin</option><option value="m1">会员 A</option><option value="m2">会员 B</option><option value="a">客服 A</option><option value="b">客服 B</option></select></label><p id="status" role="status"></p></div><section><aside class="panel"><h2>Conversations</h2><div id="threads"></div></aside><article class="panel"><h2 id="detail"></h2><div id="messages" aria-live="polite"></div><form id="composer"><label for="body">模拟消息</label><input id="body" maxlength="500" autocomplete="off"><button type="submit">发送</button></form><div id="actions"></div><pre id="audit"></pre></article></section></main><script id="model">function createWorkflow(){
+ const agents={a:{enabled:true,epoch:1},b:{enabled:true,epoch:1}};
+ const threads={t1:{id:"t1",member:"m1",owner:null,mode:"ai",rev:1,items:[],pending:null},t2:{id:"t2",member:"m2",owner:null,mode:"ai",rev:1,items:[],pending:null}};
+ const receipts=new Map(); const audit=[]; let seq=0;
+ const fail=reason=>({ok:false,reason}), copy=x=>JSON.parse(JSON.stringify(x));
+ const isAdmin=c=>c?.role==="admin"&&c.id==="demo-admin";
+ const isStaff=c=>c?.role==="staff"&&agents[c.id]?.enabled&&agents[c.id].epoch===c.epoch;
+ const isMember=c=>c?.role==="member"&&["m1","m2"].includes(c.id);
+ const access=(c,t)=>!!t&&(isAdmin(c)||(isStaff(c)&&t.owner===c.id)||(isMember(c)&&t.member===c.id));
+ const log=(action,id)=>audit.push({action,id});
+ function list(c){return Object.values(threads).filter(t=>access(c,t)).map(copy)}
+ function login(id){return agents[id]?.enabled?{role:"staff",id,epoch:agents[id].epoch}:null}
+ function assign(c,id,rev,to){const t=threads[id];if(!isAdmin(c)||!t)return fail("denied");if(t.rev!==rev)return fail("conflict");if(t.mode==="closed"||!agents[to]?.enabled)return fail("unavailable");t.owner=to;t.mode="human";t.pending=null;t.rev++;log("assigned",id);return {ok:true,rev:t.rev}}
+ function enabled(c,id,value){if(!isAdmin(c)||!agents[id]||typeof value!=="boolean")return fail("denied");if(agents[id].enabled===value)return fail("unchanged");agents[id].enabled=value;agents[id].epoch++;if(!value)for(const t of Object.values(threads))if(t.owner===id&&t.mode!=="closed"){t.owner=null;t.mode="waiting";t.pending=null;t.rev++}log(value?"enabled":"disabled",id);return {ok:true}}
+ function requestHuman(c,id,rev){const t=threads[id];if(!isMember(c)||!access(c,t))return fail("denied");if(t.rev!==rev)return fail("conflict");if(t.mode!=="ai")return fail("unavailable");t.mode="waiting";t.pending=null;t.rev++;log("human_requested",id);return {ok:true}}
+ function message(c,id,rev,op,body){const t=threads[id];if(!access(c,t)||!(isMember(c)||isStaff(c)))return fail("denied");if(typeof op!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(op)||typeof body!=="string"||!body.trim()||body.length>500)return fail("invalid");if(t.mode==="closed"||isStaff(c)&&t.mode!=="human")return fail("unavailable");const key=JSON.stringify([c.role,c.id,id,op]);const old=receipts.get(key);if(old)return old.body===body&&old.epoch===(c.epoch??null)?{ok:true,duplicate:true,rev:t.rev}:fail("operation_conflict");if(t.rev!==rev)return fail("conflict");if(receipts.size>=500)return fail("demo_limit");t.items.push({from:c.role,text:body});t.rev++;t.pending=null;receipts.set(key,{body,epoch:c.epoch??null});log("message",id);return {ok:true,rev:t.rev}}
+ function startAI(c,id,rev){const t=threads[id];if(!isMember(c)||!access(c,t))return fail("denied");if(t.rev!==rev||t.mode!=="ai"||t.pending)return fail("unavailable");t.pending={key:"mock-"+(++seq),rev:t.rev};return {ok:true,key:t.pending.key}}
+ function completeAI(c,id,key){const t=threads[id];if(!isMember(c)||!access(c,t)||t.mode!=="ai"||!t.pending||t.pending.key!==key||t.pending.rev!==t.rev)return fail("stale");t.items.push({from:"ai",text:"模拟 AI 回复：请查看官方帮助。此处未调用 AI 服务。"});t.pending=null;t.rev++;return {ok:true}}
+ function close(c,id,rev){const t=threads[id];if(!access(c,t)||!(isAdmin(c)||isStaff(c)))return fail("denied");if(t.rev!==rev||t.mode==="closed")return fail("conflict");t.pending=null;t.mode="closed";t.rev++;log("closed",id);return {ok:true}}
+ return {list,login,assign,enabled,requestHuman,message,startAI,completeAI,close,agents:c=>isAdmin(c)?copy(agents):null,audit:c=>isAdmin(c)?copy(audit):null};
+}
+function runTests(){
+ const m=createWorkflow(),a={role:"admin",id:"demo-admin"},u={role:"member",id:"m1"},v={role:"member",id:"m2"},s=m.login("a"),b=m.login("b");
+ const checks=[],test=(name,ok)=>checks.push({name,ok:!!ok}),rev=()=>m.list(a)[0].rev;
+ test("member isolation",m.list(u).length===1&&m.list(u)[0].id==="t1"&&m.list(v)[0].id==="t2");
+ test("staff initially unassigned",m.list(s).length===0);
+ test("admin overview",m.list(a).length===2);
+ test("member cannot assign",!m.assign(u,"t1",rev(),"a").ok);
+ test("staff cannot manage accounts",!m.enabled(s,"b",false).ok);
+ test("no member credential management",m.agents(u)===null);
+ test("member message",m.message(u,"t1",rev(),"u1","hello").ok);
+ test("duplicate delivery",m.message(u,"t1",1,"u1","hello").duplicate&&m.list(a)[0].items.length===1);
+ test("altered duplicate",!m.message(u,"t1",rev(),"u1","changed").ok);
+ test("cross member write denied",!m.message(v,"t1",rev(),"v1","other").ok);
+ const p=m.startAI(u,"t1",rev());
+ test("mock AI pending",p.ok);
+ test("duplicate AI blocked",!m.startAI(u,"t1",rev()).ok);
+ test("human request",m.requestHuman(u,"t1",rev()).ok);
+ test("stale AI result rejected",!m.completeAI(u,"t1",p.key).ok);
+ test("admin assignment",m.assign(a,"t1",rev(),"a").ok);
+ test("staff assigned-only",m.list(s).length===1&&m.list(b).length===0);
+ test("staff reply",m.message(s,"t1",rev(),"s1","reply").ok);
+ test("member sees staff reply",m.list(u)[0].items.at(-1).from==="staff");
+ test("stale reassignment denied",!m.assign(a,"t1",1,"b").ok);
+ test("reassign",m.assign(a,"t1",rev(),"b").ok);
+ test("old staff denied",m.list(s).length===0&&!m.message(s,"t1",rev(),"s2","late").ok);
+ test("new staff sees history",m.list(b)[0].items.length===2);
+ test("disable revokes",m.enabled(a,"b",false).ok&&m.list(b).length===0&&m.login("b")===null);
+ test("disabled assignee returned to queue",m.list(a)[0].mode==="waiting"&&m.list(a)[0].owner===null);
+ test("disabled assignment denied",!m.assign(a,"t1",rev(),"b").ok);
+ test("enable no old session resurrection",m.enabled(a,"b",true).ok&&m.list(b).length===0);
+ test("assign reenabled staff",m.assign(a,"t1",rev(),"b").ok);
+ test("old epoch denied",!m.message(b,"t1",rev(),"b1","late").ok);
+ const b2=m.login("b");
+ test("new session access",m.list(b2).length===1);
+ test("close",m.close(b2,"t1",rev()).ok);
+ test("closed message denied",!m.message(u,"t1",rev(),"u2","late").ok);
+ test("closed reassignment denied",!m.assign(a,"t1",rev(),"a").ok);
+ test("audit isolation",m.audit(u)===null&&m.audit(b2)===null&&m.audit(a).length>0);
+ const snapshot=m.list(a);snapshot[0].member="bad";
+ test("snapshot immutable",m.list(a)[0].member==="m1");
+ return checks;
+}</script><script id="ui">(()=>{const $=x=>document.getElementById(x),m=createWorkflow();let c={role:"admin",id:"demo-admin"},id="t1",op=0,pending=null;
+function label(t){return ({ai:"AI",waiting:"等待人工",human:"人工处理中",closed:"已关闭"})[t.mode]}
+function report(r){$("status").textContent=r?.ok?"模拟操作已完成":"未完成："+(r?.reason||"无有效模拟会话");render()}
+function button(parent,title,fn){const b=document.createElement("button");b.textContent=title;b.onclick=fn;parent.append(b)}
+function render(){const ts=m.list(c),current=ts.find(t=>t.id===id);if(!current)id=ts[0]?.id||"";const t=ts.find(t=>t.id===id);
+$("threads").replaceChildren();for(const x of ts)button($("threads"),x.id+" · "+label(x),()=>{id=x.id;render()});$("detail").textContent=t?t.id+" / "+t.member+" / "+label(t)+" / "+(t.owner||"未分配"):"没有可访问的会话";
+$("messages").replaceChildren();for(const x of t?.items||[]){const p=document.createElement("p");p.textContent=x.from+"： "+x.text;$("messages").append(p)}
+$("actions").replaceChildren();const admin=c?.role==="admin",member=c?.role==="member",staff=c?.role==="staff";
+if(admin){for(const [k,v] of Object.entries(m.agents(c)||{})){button($("actions"),(v.enabled?"停用 ":"启用 ")+k,()=>report(m.enabled(c,k,!v.enabled)));if(t&&v.enabled&&t.mode!=="closed")button($("actions"),"分配给 "+k,()=>report(m.assign(c,t.id,t.rev,k)))}} 
+if(t&&member&&t.mode==="ai"){button($("actions"),"转人工",()=>report(m.requestHuman(c,t.id,t.rev)));button($("actions"),"开始模拟 AI",()=>{const r=m.startAI(c,t.id,t.rev);if(r.ok)pending={id:t.id,key:r.key};report(r)})}
+if(member&&pending)button($("actions"),"完成模拟 AI",()=>{const p=pending;pending=null;report(m.completeAI(c,p.id,p.key))});
+if(t&&(admin||staff)&&t.mode!=="closed")button($("actions"),"关闭会话",()=>report(m.close(c,t.id,t.rev)));
+$("composer").hidden=!(t&&(member||staff)&&t.mode!=="closed");$("audit").hidden=!admin;$("audit").textContent=admin?(m.audit(c)||[]).map(x=>x.action+" · "+x.id).join("\n"):"";
+}
+$("role").onchange=()=>{const r=$("role").value;c=r==="admin"?{role:"admin",id:"demo-admin"}:r.startsWith("m")?{role:"member",id:r}:m.login(r);id="";$("body").value="";$("status").textContent=c?"已切换模拟身份":"该模拟客服已停用";render()};
+$("composer").onsubmit=e=>{e.preventDefault();const t=m.list(c).find(x=>x.id===id);if(!t)return;const r=m.message(c,id,t.rev,"ui-"+(++op),$("body").value);if(r.ok)$("body").value="";report(r)};
+render()})();</script></body></html>
