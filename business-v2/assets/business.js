@@ -438,6 +438,7 @@ function renderCommerce(root,route,lang,refresh){
 // Business-only native entry dialogs. The existing submit handlers remain the mutation path.
 const entryRoutes=new Set(['accounts','incomeCategories','expenseCategories','expenseSubCategories','incomes','expenses','transfers','accountAdjustments','inventories','items','townships','customers','suppliers','users','mainCategories','subCategories','units','pricing','itemAdjustments','purchase','retail','wholesale','saleReturns','purchaseReturns','saleOrders','purchaseOrders','saleEdits','purchaseEdits','customerPayments','supplierPayments','additionalExpense','profile']);
 const entryText={en:['New','Add data','Edit data','Close','Save','This browser does not support the entry dialog.'],zh:['新增','新增数据','编辑数据','关闭','保存','当前浏览器不支持录入弹窗。'],my:['အသစ်','အချက်အလက် ထည့်ရန်','အချက်အလက် ပြင်ရန်','ပိတ်ရန်','သိမ်းရန်','ဤဘရောက်ဇာတွင် ဖြည့်စွက်ဝင်းဒိုး မရနိုင်ပါ။']};
+const entryWarning={en:'Demo only. Do not enter real information.',zh:'仅供模拟，请勿输入真实资料。',my:'နမူနာသာ ဖြစ်သည်။ အချက်အလက်အစစ် မထည့်ပါနှင့်။'};
 const entryOpeners=new WeakMap();
 function openEntryEdit(form){entryOpeners.get(form)?.(true);}
 function mountEntryDialogs(root,route,lang,onDismiss,setActive){
@@ -453,22 +454,25 @@ function mountEntryDialogs(root,route,lang,onDismiss,setActive){
  const initial=submit.textContent,editOnly=['saleEdits','purchaseEdits','profile'].includes(route),generic=initial===L.add,primaryTitle=editOnly?words[2]:generic?words[1]:initial;
  const indicator=form.previousElementSibling?.className==='bd-edit-state'?form.previousElementSibling:null,after=form.nextElementSibling,detail=after?.className==='bm-muted bd-hint'&&after.nextElementSibling===statusAnchor?after:null;
  const dialog=make('dialog','bd-entry-dialog'),header=make('div','bd-entry-header'),heading=make('h2','bd-entry-title',primaryTitle),content=make('div','bd-entry-content'),footer=make('div','bd-entry-footer'),launch=btn((generic&&!editOnly?'+ '+words[0]:initial),()=>open(false),'bm-button bd-primary bd-entry-launch');
- launch.dataset.entryIndex=String(index);const titleId='bd-entry-title-'+index;heading.id=titleId;dialog.setAttribute('aria-labelledby',titleId);dialog.setAttribute('aria-modal','true');launch.setAttribute('aria-haspopup','dialog');
+ launch.dataset.entryIndex=String(index);const titleId='bd-entry-title-'+index,warning=make('p','bm-muted bd-entry-warning',entryWarning[lang]||entryWarning.en);heading.id=titleId;warning.id=titleId+'-warning';dialog.setAttribute('aria-labelledby',titleId);dialog.setAttribute('aria-describedby',warning.id);dialog.setAttribute('aria-modal','true');launch.setAttribute('aria-haspopup','dialog');
+ for(const label of Array.from(form.children).filter(e=>e.tagName.toLowerCase()==='label')){const control=Array.from(label.children).find(e=>['input','select','textarea'].includes(e.tagName.toLowerCase()));if(control?.required){const star=make('span','bd-required',' *');star.setAttribute('aria-hidden','true');label.children[0]?.append(star);}}
  const close=()=>{if(dialog.open)onDismiss(index);},x=btn('×',close,'bm-button bd-entry-x'),cancel=btn(words[3],close,'bm-button bd-entry-close');x.setAttribute('aria-label',words[3]);header.append(heading,x);
  for(const e of Array.from(form.children).filter(e=>e.className.split(' ').includes('bd-inline-cancel'))){e.setAttribute('aria-hidden','true');e.tabIndex=-1;}
- panel.insertBefore(launch,form);panel.insertBefore(dialog,form);if(indicator)content.append(indicator);if(detail)content.append(detail);
+ panel.insertBefore(launch,form);panel.insertBefore(dialog,form);content.append(warning);if(indicator)content.append(indicator);if(detail)content.append(detail);
  if(generic)submit.textContent=words[4];footer.append(cancel,submit);form.append(footer);content.append(form);dialog.append(header,content);
- function restore(){if(status&&status.parentNode===form)statusAnchor.after(status);if(dialog.open)dialog.close();}
+ let closing=false;
+ function restore(){closing=true;if(status&&status.parentNode===form)statusAnchor.after(status);if(dialog.open)dialog.close();}
  function open(edit){
   if(dialog.open)return;
   if(typeof dialog.showModal!=='function'){if(status)status.textContent=words[5];return;}
   heading.textContent=edit||editOnly?words[2]:primaryTitle;
   if(status){status.textContent='';form.insertBefore(status,footer);}
   if(generic&&!edit)submit.textContent=words[4];
-  try{dialog.showModal();setActive({index,restore});const first=Array.from(form.querySelectorAll('input,select,textarea')).find(e=>!e.disabled&&e.type!=='hidden');(first||submit).focus?.({preventScroll:true});}catch(e){restore();if(status)status.textContent=words[5];}
+  try{closing=false;dialog.showModal();setActive({index,restore});const first=Array.from(form.querySelectorAll('input,select,textarea')).find(e=>!e.disabled&&e.type!=='hidden');(first||submit).focus?.({preventScroll:true});}catch(e){restore();if(status)status.textContent=words[5];}
  }
  entryOpeners.set(form,open);
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+ dialog.addEventListener('close',()=>{if(!closing&&!dialog.open)onDismiss(index);});
  // No backdrop dismissal: avoid accidental loss of unsaved entry.
  });
 }
