@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / owner approves empty protected environment
+
+- Owner explicitly approves creation of separate GitHub environment personal-landing-v2112-upload-only, Personal branch restrictions and execution approval protections only. No Secrets, Token creation, existing environment edits, deployment or fees. Main observed 4c648e12c6f96be0270f42af6e793262d52877d8. Owner dashboard instructions: New environment, exact name, Configure environment, then inspect protection settings. Require exact Personal branch only and required reviewer; avoid admin bypass if supported. No credential provisioning or workflow activation until separate approval and verified controls.
+- Environment creation cannot be executed by current GitHub connector; owner UI action pending. Existing environments mmh-landing-v2112-qa and github-pages preserved; no token or secret read/creation, no deployment or production changes. Prior 840-check and Wrangler dry-run evidence unchanged.
+
 ## Latest checkpoint — 2026-12-10 / owner confirms existing GitHub environments
 
 - Owner screenshot of MMHVAULT Settings > Environments shows existing mmh-landing-v2112-qa (2 protection rules, 4 secrets) and github-pages (1 protection rule), plus New environment button. No existing secret values or individual rule details read. Keep both existing environments intact; no reuse of existing QA/production credentials. Main observed 4c648e12c6f96be0270f42af6e793262d52877d8.
