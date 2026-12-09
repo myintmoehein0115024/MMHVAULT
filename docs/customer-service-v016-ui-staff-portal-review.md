@@ -1,0 +1,8 @@
+# Customer Service V0.1.6 — UI and separate staff portal review
+Date: 2026-12-10.
+Candidate da3ec8b193ce8333f8e67a9ec095dd336d9b0c81, blob de0760b5d08aa364692034de51de45538375b074.
+Baseline main 999b491963b6b9423ed470a685721b3fccf323fd, admin blob 175ff7dd6c6977522136a150dbfc9c5bd2115b71.
+
+Approved visual direction: native details dialog, default-closed quick reply drawer in message-body right side (narrow view overlay above composer), stronger selected contact contrast. No composer CSS dimension changes. Explicit close/Escape, hidden-view and stale detail cleanup, no fabricated read receipts. Clicking a quick reply inserts text only. 20/20 mock DOM tests on exact committed function bodies; 9/9 inline syntax checks; static comparisons {"baseline":true,"candidate":true,"rpcStorage":true,"send":true,"external":true,"quickOutsideForm":true,"quickHidden":true,"modalHidden":true,"noFalseReceipt":true,"noPreview":true}. Full browser/PWA and live interface not tested. No production write, DB, real user reads, auth change, AI calls or paid resource.
+
+Future separate staff portal (design only): provisional route /support.html, not reserved or deployed. Dedicated individual accounts using existing authorized authentication provider, no plaintext password storage, session verification and MFA, staff grants separate from Admin, least-privilege assignment, server-enforced access on every conversation/read/reply, revocation and expiry, audit, no member financial data. Never grant broad admin role to staff; no account creation or credential distribution until approved. Require staging identity/RLS/HTTPS/concurrency tests, then explicit authorization and release. No real URL or login created.
