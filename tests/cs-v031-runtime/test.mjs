@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {createHandler,fixedProbe} from './handler.mjs';
+const body='{"operation":"scrypt_fixture"}',token='Bearer fixture.test.token';
+let clock=1000,calls=0,probes=0,available=true,responseMode='ok';
+const stall=()=>new ReadableStream({start(){}});
+const req=(value=body,extra={})=>new Request('https://fixture.invalid/benchmark',{method:'POST',headers:{'content-type':'application/json',authorization:token},body:value,...extra});
+const cfg={enabled:true,deadline:10000,publishableKey:'sb_publishable_fixture',now:()=>clock,readTimeoutMs:30,probe:()=>{probes++;return {matched:true,elapsedMs:10}},fetcher:async(url,init)=>{calls++;assert.equal(url,'https://ldivswlhtgmznzwhzsoi.supabase.co/rest/v1/rpc/mmh_cs_v031_consume');assert.equal(init.headers.authorization,token);assert.equal(init.redirect,'error');assert.equal(init.body,'{}');if(responseMode==='stall')return new Response(stall());if(responseMode==='large')return new Response('x'.repeat(257));if(responseMode==='boolean')return Response.json(true);if(responseMode==='expired')return Response.json({allowed:true,validUntilMs:clock});if(responseMode==='long')return Response.json({allowed:true,validUntilMs:10001});if(responseMode==='short')return Response.json({allowed:true,validUntilMs:clock+1000});const allowed=available;available=false;return Response.json({allowed,validUntilMs:9000})}};
+let n=0;async function check(name,p,status){assert.equal((await p).status,status,name);n++}
+const h=createHandler(cfg);
+await check('closed',createHandler()(req()),503);
+await check('bad body',h(req('x'.repeat(1000))),503);
+await check('stalled body',h(req(stall(),{duplex:'half'})),503);assert.equal(calls,0);
+await check('wrong operation',h(req('x')),400);assert.equal(calls,0);
+responseMode='boolean';await check('reject old boolean RPC',h(req()),403);
+responseMode='stall';await check('stalled RPC body',h(req()),503);
+responseMode='large';await check('oversized RPC body',h(req()),503);
+responseMode='expired';await check('expired server proof',h(req()),403);
+responseMode='long';await check('proof past activation',h(req()),403);
+responseMode='short';await check('insufficient time',h(req()),503);assert.equal(probes,0);
+responseMode='ok';available=true;const pair=await Promise.all([h(req()),h(req())]);assert.deepEqual(pair.map(r=>r.status).sort(),[200,403]);n++;assert.equal(probes,1);
+available=true;await check('expires during compute',createHandler({...cfg,probe:()=>{clock=9000;return {matched:true,elapsedMs:10}}})(req()),503);
+const real=fixedProbe();assert(real.matched);n++;
+console.log(JSON.stringify({passed:n,total:13,actualProbeMs:real.elapsedMs,node:process.version,networkCalls:0}));assert.equal(n,13);
