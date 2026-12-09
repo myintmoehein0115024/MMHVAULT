@@ -42,9 +42,9 @@ export function createM004SessionObservation({enabled=false,expectedOwner,expire
       const post=await request('user');
       if(post.status===200)return result('still-accepted',{http:200});
       let body;try{body=await post.json()}catch{}
-      const code=allowedCode(body?.code??body?.error_code);body=null;
+      const code=allowedCode(body?.error_code??body?.code);body=null;
       if(!valid())return result('inconclusive-expiry',{http:post.status,code});
-      return result(post.status===401&&code==='session_not_found'?'observed-session-not-found':'inconclusive-rejection',{http:post.status,code});
+      return result([401,403].includes(post.status)&&code==='session_not_found'?'observed-session-not-found':'inconclusive-rejection',{http:post.status,code});
     }catch{return result('stopped-no-retry')}
     finally{accessToken=null}
   }});
