@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / disabled-build GitHub connection confirmed
+
+- Owner screenshot after approved Connect shows existing isolated Worker linked to MMHVAULT, production branch personal/v2.0.112-landing-integration-candidate, Disable builds on, no deploy hooks defined. Connection confirmed by owner screenshot, not connector. No additional permission or token creation reported; not independently audited. No build or deployment authorized. Need verify Active deployment remains 5813a186 and no new build/version before considering upload-only configuration. Do not toggle Disable builds off. Main observed 9a98465e75c8d0f1d40b31b1ecc3a35c1eac9259; exact approved bundle cf6b022 unchanged as previously verified; previous 828 checks apply to tested candidate, not current hosted runtime.
+- Next owner read-only click Deployments, verify active and latest versions; then assess whether upload-only command can be configured without enabling automatic builds. Stop if no safe path, do not use default deployment command. No assistant-side Cloudflare operation, no runtime code change, no real quote request, no fees or production release. Public distribution permission and rollback still unresolved.
+
 ## Latest checkpoint — 2026-12-10 / owner approves disabled-build repository connection only
 
 - Owner explicitly approves cf6b022 connection of existing isolated Worker mmhvault-landing-v2112-isolated to MMHVAULT branch personal/v2.0.112-landing-integration-candidate, Disable builds on, no expanded authorization, API token creation, build, upload/deployment, public ingress, fees or production config changes. Owner wizard screenshot previously confirms exact selections. Main observed 9a98465e75c8d0f1d40b31b1ecc3a35c1eac9259, approved bundle blob unchanged 201666bb8767815761da8d16fc1b26c476938272. Owner may click Connect once with exact selections, stop if broader authorization or build/activation prompt occurs. Connector remains unavailable; no assistant-side Cloudflare operation.
