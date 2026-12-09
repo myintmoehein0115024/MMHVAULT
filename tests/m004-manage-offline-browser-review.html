@@ -8,6 +8,7 @@
 </style></head>
 <body><main><header><p class="sub">MMHVAULT / Transactions</p><h1>Manage subcategories</h1><p class="sub">Phase A · offline browser acceptance</p></header>
 <p class="banner">Offline browser acceptance · No account login, cloud save or financial data. Changes are discarded when this page closes.</p>
+<section class="panel" aria-label="Browser acceptance"><div class="head"><h2>One-click browser acceptance</h2><button id="run-browser-qa" type="button">Run 12 checks</button></div><p class="sub">Run on a fresh page. All data are synthetic and discarded on reload. No login or cloud requests.</p><p id="browser-qa-result" role="status" aria-live="polite"></p><ol id="browser-qa-log"></ol></section>
 <section class="panel"><div class="fields"><label>Demo member<select id="member"><option value="synthetic-alpha">Demo A</option><option value="synthetic-beta">Demo B</option></select></label><label>Category<select id="root"></select></label></div><div class="head" style="margin-top:12px"><p id="version" class="sub">Not loaded</p><button id="refresh" type="button">Refresh preview</button></div></section>
 <section class="panel"><div class="head"><h2 id="form-title">Add subcategory</h2><button id="cancel" type="button" hidden>Cancel rename</button></div><form id="editor"><div class="fields" style="margin:12px 0"><label>Parent<select id="parent"></select></label><label>Name<input id="name" maxlength="100" required autocomplete="off"></label></div><button class="primary" id="save" type="submit">Add subcategory</button></form><p role="status" id="status" aria-live="polite"></p></section>
 <section class="panel"><div class="head"><h2>Category tree</h2><label style="display:flex;align-items:center;gap:5px"><input id="archived" type="checkbox" checked style="min-height:0"> Show archived</label></div><ul class="tree" id="tree"></ul></section>
@@ -976,5 +977,39 @@ $('close-edit').addEventListener('click',()=>{if(!busy){editRecord=null;editSele
 $('clear-path').addEventListener('click',()=>{if(!busy){resetEntry();draw()}});
 $('refresh').addEventListener('click',()=>void run(async()=>{await controller.refresh();resetEditor();status('Preview refreshed.')}));
 void run(async()=>{await controller.refresh();setRoots();status('Ready for simulation.')});
+
+
+/* Browser-only QA harness: uses actual DOM events, not a mocked DOM. */
+const qaButton=$('run-browser-qa'),qaLog=$('browser-qa-log'),qaResult=$('browser-qa-result');
+async function qaIdle(){
+ for(let i=0;i<100;i++){if(!busy)return;await new Promise(r=>setTimeout(r,20))}
+ throw Error('Preview action did not settle');
+}
+qaButton.addEventListener('click',async()=>{
+ if(qaButton.disabled)return;
+ qaButton.disabled=true;qaLog.replaceChildren();qaResult.textContent='Running…';
+ let count=0,failed=false;
+ const assert=(label,pass)=>{const row=element('li',(pass?'PASS · ':'FAIL · ')+label);qaLog.append(row);if(!pass)throw Error(label);count++};
+ const byText=(host,label,index=0)=>Array.from($(host).querySelectorAll('button')).filter(b=>b.textContent===label)[index];
+ const select=(host,i,label)=>{const el=$(host).querySelectorAll('select')[i];const opt=Array.from(el.options).find(x=>x.textContent===label);if(!opt)throw Error('Missing choice '+label);el.value=opt.value;el.dispatchEvent(new Event('change',{bubbles:true}));return el.value};
+ const submit=async name=>{$('name').value=name;$('editor').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await qaIdle()};
+ try{
+  await qaIdle();
+  if(owner!=='synthetic-alpha'||state.get(owner).config.revision!==0||state.get(owner).rows.length||$('root').value!=='0')throw Error('Reload this offline page before starting the test.');
+  assert('Root-only initial selector',$('entry-path').textContent.includes('Dining')&&$('entry-fields').querySelectorAll('select').length===0);
+  await submit('早餐');assert('Manage add immediately appears',Array.from($('entry-fields').querySelector('select').options).some(o=>o.textContent==='早餐'));
+  const parentId=select('entry-fields',0,'早餐');$('parent').value=parentId;await submit('ကော်ဖီ');assert('Second-level choice appears',$('entry-fields').querySelectorAll('select').length===2);
+  select('entry-fields',1,'ကော်ဖီ');assert('Selected full path',$('entry-path').textContent.includes('早餐 / ကော်ဖီ'));
+  $('capture-demo').click();await qaIdle();assert('Verified historical snapshot',$('demo-history').textContent.includes('Dining → 早餐 → ကော်ဖီ')&&$('demo-history').textContent.includes('verified'));
+  byText('tree','Rename').click();await submit('Morning');assert('Rename updates live selector, not history',$('entry-path').textContent.includes('Morning / ကော်ဖီ')&&$('demo-history').textContent.includes('早餐 → ကော်ဖီ'));
+  byText('demo-history','Review edit').click();assert('Edit opens original historical path',$('edit-original').textContent.includes('早餐 → ကော်ဖီ'));
+  select('edit-fields',1,'None');assert('Edit draft is independent',$('edit-draft').textContent.includes('Proposed only: Dining → Morning')&&$('demo-history').textContent.includes('早餐 → ကော်ဖီ'));
+  byText('edit-fields','Keep original').click();const stale=$('edit-fields').querySelector('select');byText('tree','Archive').click();await qaIdle();stale.dispatchEvent(new Event('change',{bubbles:true}));assert('Archive and stale event preserve history',$('demo-history').textContent.includes('早餐 → ကော်ဖီ')&&$('edit-draft').textContent.includes('no longer active'));
+  $('member').value='synthetic-beta';$('member').dispatchEvent(new Event('change',{bubbles:true}));await qaIdle();assert('Other demo member isolated',$('demo-history').textContent.includes('No demo history')&&!$('edit-original').textContent.includes('早餐'));
+  $('member').value='synthetic-alpha';$('member').dispatchEvent(new Event('change',{bubbles:true}));await qaIdle();assert('Original demo member restores history',$('demo-history').textContent.includes('早餐 → ကော်ဖီ'));
+  assert('Page fits current viewport',document.documentElement.scrollWidth<=window.innerWidth+1);
+ }catch(e){failed=true;qaLog.append(element('li','Stopped: '+String(e?.message||e)))}
+ qaResult.textContent=count+'/12 '+(failed?'checks passed; review required':'checks passed')+' · '+window.innerWidth+' × '+window.innerHeight+' · offline demo only. Reload to repeat.';
+});
 
 </script></body></html>
