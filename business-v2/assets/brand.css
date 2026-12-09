@@ -1,0 +1,13 @@
+.mark:has(>.mmh-brand-image){background:transparent!important;border:0!important;box-shadow:none!important;border-radius:50%!important;overflow:visible!important;padding:0!important;flex-shrink:0}
+.mmh-brand-image{display:block!important;width:100%!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain;border-radius:50%;aspect-ratio:1;flex:none}
+:root{--bg:#131923;--sidebar:#192230;--surface:#1a2330;--surface-raised:#263344;--border:#343e4c;--text:#f0f0f1;--muted:#b9c3d2;--accent:#91adf2;--positive:#39c9a0;--negative:#f18484;--mmh-header:#151c27;--mmh-hover:#29384e;--mmh-panel:rgba(25,34,47,.86)}
+:root[data-theme=light]{--bg:#f1f5fb;--sidebar:#f5f8fc;--surface:#fff;--surface-raised:#edf2fa;--border:#d5dfec;--text:#20242c;--muted:#596372;--accent:#315fba;--positive:#087653;--negative:#b73743;--mmh-header:#f5f8fc;--mmh-hover:#e8effb;--mmh-panel:rgba(255,255,255,.86)}
+/* Same gradients and subtle grid as login/register; avoid altering AI iframe sizing. */
+html{background:var(--bg)}
+body{isolation:isolate;background:radial-gradient(ellipse at 15% 20%,rgba(65,92,145,.19),transparent 48%),radial-gradient(ellipse at 85% 85%,rgba(41,73,110,.16),transparent 43%),linear-gradient(145deg,#131923 0%,#101318 48%,#121821 100%);background-attachment:fixed;color:var(--text)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(145,173,242,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(145,173,242,.035) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse at center,transparent 20%,#000 90%);-webkit-mask-image:radial-gradient(ellipse at center,transparent 20%,#000 90%)}
+html[data-theme=light] body{background:radial-gradient(ellipse at 12% 18%,rgba(83,126,207,.10),transparent 46%),radial-gradient(ellipse at 90% 86%,rgba(77,141,178,.10),transparent 46%),linear-gradient(145deg,#f1f5fb,#fafbfc 52%,#f0f4f9);background-attachment:fixed}
+html[data-theme=light] body::before{background-image:linear-gradient(rgba(49,95,186,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(49,95,186,.045) 1px,transparent 1px)}
+
+.b-header{background:var(--mmh-header);border-bottom-color:var(--border)}
+@media(max-width:767px){body:not([data-view]){background-attachment:scroll}}

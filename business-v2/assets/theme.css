@@ -1,0 +1,10 @@
+/* Shared MMHVAULT V2 light/dark theme. Dark remains the default. */
+:root[data-theme=light]{color-scheme:light;--bg:#f7f8fa;--sidebar:#fff;--surface:#fff;--surface-raised:#f0f2f5;--border:#dce0e6;--text:#20242c;--muted:#596372;--accent:#315fba;--positive:#087653;--negative:#b73743}
+.theme-toggle{width:38px;height:38px;display:grid;place-items:center;padding:0;border:1px solid var(--border);border-radius:7px;background:var(--surface-raised);color:var(--text);flex:none}
+.theme-toggle .ico{width:17px;height:17px}
+.theme-toggle .theme-moon{display:none}
+:root[data-theme=light] .theme-toggle .theme-sun{display:none}
+:root[data-theme=light] .theme-toggle .theme-moon{display:block}
+.topbar-end{display:flex;align-items:center;gap:10px;min-width:0}
+
+@media(max-width:767px){.topbar-end{gap:7px}.topbar-end>.muted{font-size:10px;white-space:nowrap}.theme-toggle{width:40px;height:40px}.topbar{gap:8px}}
