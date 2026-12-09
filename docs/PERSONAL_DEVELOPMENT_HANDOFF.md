@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / editor Save dropdown unavailable
+
+- Owner reports Deploy dropdown arrow cannot be clicked. Cause not verified (possibly no source change or editor initialization). Do not make arbitrary changes to stale 93a086ac QA code just to enable controls. Stop repeated editor checks. No version uploaded or deployment executed.
+- Next read-only alternative: return to existing isolated Worker Settings > Builds and inspect available GitHub connection/build configuration, without connecting/saving. Existing owner approval cf6b022 is preparation only. Before proposing any automated upload, verify isolated branch, exact source, upload-only command, no automatic production deployment, no migration or binding replacement, no routes/Cron, free quota, and rollback; require separate execution approval. If those guarantees cannot be established, keep baseline closed. Do not reconnect unavailable connector, create credentials or resources, or modify production. Main observed 9a98465e75c8d0f1d40b31b1ecc3a35c1eac9259; prior exact 828 checks retained. No new runtime code, provider calls, Cloudflare writes, fees or release.
+
 ## Latest checkpoint — 2026-12-10 / editor code loaded; upload-only Save documented
 
 - Owner screenshot now shows the editor source pane loaded, selected 93a086ac Latest, open qa/personal-v2112-landing-board-real-cron-worker.mjs with prior multi-module imports; two editor diagnostics, Console still Connecting. Console is not needed for closed upload preparation. Do not send preview requests, click Visit or deploy previous code. Open file is the previous QA wrapper; entry-point/module-tree confirmation still needed.
