@@ -11,11 +11,14 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
 const integer=x=>Number.isSafeInteger(x)&&x>=0;
 const wireRevision=x=>{if(typeof x!=='string'||!/^(0|[1-9][0-9]{0,15})$/.test(x)||!integer(Number(x)))fail('Invalid revision');return Number(x)};
-const off=()=>Object.freeze({enabled:false,syntheticOnly:true,read:()=>fail('Closed'),manage:()=>fail('Closed'),reset(){}});
+const off=()=>Object.freeze({enabled:false,syntheticOnly:true,read:()=>fail('Closed'),manage:()=>fail('Closed'),recover:async()=>({status:'closed'}),reset(){}});
 export function createManageStorageContract({enabled=false,scope,fixture}={}){
  if(!enabled)return off();
  if(typeof scope!=='function'||fixture?.syntheticOnly!==true||typeof fixture.snapshot!=='function'||typeof fixture.command!=='function')fail('Synthetic storage fixture required');
  let epoch=0,busy=false,loaded=null,watermark=null;
+ // Memory-only uncertainty latch. Neither refresh nor reset removes it.
+ // A real implementation needs a durable server-side recovery boundary.
+ const pending=new Map();
  function reset(){epoch++;loaded=null;watermark=null}
  function context(owner){
   const s=scope();
@@ -41,12 +44,13 @@ export function createManageStorageContract({enabled=false,scope,fixture}={}){
   return next;
  }
  async function read(owner){
-  if(busy)fail('Operation pending');const c=context(owner);busy=true;loaded=null;
+  if(busy)fail('Operation pending');const c=context(owner);if(pending.has(owner))fail('Unconfirmed operation; explicit recovery required');busy=true;loaded=null;
   try{const raw=await fixture.snapshot(owner);guard(c);const next=parse(raw,c);loaded=next;watermark=next;return copy(next.config)}
   finally{busy=false}
  }
  async function manage(owner,cmd){
   if(busy)fail('Operation pending');const c=context(owner),before=loaded;
+  if(pending.has(owner)||pending.size>=32)fail('Unconfirmed operation; explicit recovery required');
   if(!before||before.identity!==c.identity||before.graphKey!==c.graphKey||before.fullGraphKey!==c.fullGraphKey)fail('Refresh required');
   if(!cmd||!uuid(cmd.operationId)||cmd.expectedRevision!==before.revision||!['add','rename','archive','restore'].includes(cmd.action?.kind)||before.revision>=Number.MAX_SAFE_INTEGER)fail('Invalid Manage command');
   const ids=copy(cmd.ids),action=copy(cmd.action);pathFor(c.graph,owner,ids.type,ids.transaction,ids.category);
@@ -57,17 +61,43 @@ export function createManageStorageContract({enabled=false,scope,fixture}={}){
   if(action.kind==='add'||action.kind==='rename'){if(typeof action.name!=='string'||action.name!==action.name.trim())fail('Invalid name')}
   const expected=changeNestedConfig(before.config,owner,c.graph,ids,action);
   if(expected.links.length)fail('Unexpected ledger link');
-  loaded=null;busy=true;
+  const request={operationId:cmd.operationId,expectedRevision:String(before.revision),expectedSourceRevision:String(before.sourceRevision),ids,action};
+  const item={identity:c.identity,graphKey:c.graphKey,fullGraphKey:c.fullGraphKey,request:copy(request),expected:copy(expected),sourceRevision:before.sourceRevision};
+  loaded=null;busy=true;pending.set(owner,item);
   try{
-   const out=await fixture.command(owner,{operationId:cmd.operationId,expectedRevision:String(before.revision),expectedSourceRevision:String(before.sourceRevision),ids,action});
+   const out=await fixture.command(owner,copy(request));
    guard(c);
    if(!out||out.syntheticOnly!==true||out.owner!==owner||wireRevision(out.sourceRevision)!==before.sourceRevision||out.result?.status!=='committed'||out.result.operationId!==cmd.operationId||wireRevision(out.result.revision)!==expected.revision||typeof out.result.replayed!=='boolean')fail('Unverified receipt');
    // Force independent readback; even a successful receipt does not unlock another command.
    const raw=await fixture.snapshot(owner);guard(c);const next=parse(raw,c);
    if(next.sourceRevision!==before.sourceRevision||stable(next.config)!==stable(expected))fail('Unverified readback');
-   watermark=next;
+   watermark=next;pending.delete(owner);
    return {owner,operationId:cmd.operationId,revision:expected.revision};
   }finally{busy=false}
  }
- return Object.freeze({enabled:true,syntheticOnly:true,read,manage,reset});
+ // Explicit read-only recovery. The optional fixture receipt reader must
+ // return the original stored request fields, not a reconstructed echo.
+ // Missing receipt is NOT proof of rollback. No resend or unlock on absence.
+ async function recover(owner){
+  if(busy)return {status:'busy'};
+  let c;
+  try{c=context(owner)}catch{return {status:'unavailable'}}
+  const item=pending.get(owner);
+  if(!item)return {status:'none'};
+  if(item.identity!==c.identity||item.graphKey!==c.graphKey||item.fullGraphKey!==c.fullGraphKey||typeof fixture.receipt!=='function')return {status:'review-required'};
+  busy=true;loaded=null;
+  try{
+   const hit=await fixture.receipt(owner,item.request.operationId);guard(c);
+   if(!hit)return {status:'pending'};
+   if(hit.owner!==owner||hit.syntheticOnly!==true||stable(hit.request)!==stable(item.request)
+    ||wireRevision(hit.sourceRevision)!==item.sourceRevision||hit.result?.status!=='committed'
+    ||hit.result.operationId!==item.request.operationId||wireRevision(hit.result.revision)!==item.expected.revision
+    ||typeof hit.result.replayed!=='boolean')return {status:'review-required'};
+   const next=parse(await fixture.snapshot(owner),guard(c));guard(c);
+   if(next.sourceRevision!==item.sourceRevision||stable(next.config)!==stable(item.expected))return {status:'review-required'};
+   watermark=next;pending.delete(owner);
+   return {status:'verified',owner,operationId:item.request.operationId,revision:next.revision};
+  }catch{return {status:'review-required'}}finally{busy=false}
+ }
+ return Object.freeze({enabled:true,syntheticOnly:true,read,manage,recover,reset});
 }
