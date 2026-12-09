@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>MMHVAULT · M004 Budget Preview</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6fa;--surface:#fff;--ink:#162438;--muted:#64748b;--border:#dce3ec;--accent:#316bb0;--ok:#167954;--bad:#b34d50}
+@media(prefers-color-scheme:dark){:root{--bg:#101722;--surface:#192332;--ink:#e8edf6;--muted:#9daec3;--border:#304155;--accent:#83b8f8;--ok:#6bd0a2;--bad:#f29b9b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom));min-width:0}header{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 12px}p{margin:6px 0;line-height:1.5}.muted,small{color:var(--muted)}.brand{font-size:11px;letter-spacing:.14em;color:var(--muted)}.spacer{flex:1}button,select,input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px;min-width:0}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button[disabled]{opacity:.5;cursor:not-allowed}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button[aria-selected=true]{border-color:var(--accent);color:var(--accent);font-weight:600}.card{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:14px;margin:12px 0;min-width:0}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.summary .card{margin:0;border-bottom:2px solid var(--accent)}.value{font-size:clamp(17px,3vw,24px);font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere}.line{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.node{padding:10px 0;border-top:1px solid var(--border);margin-inline-start:calc(min(var(--depth),4)*12px)}.node-label{min-width:0;flex:1;overflow-wrap:anywhere}.node input{width:112px;max-width:100%;font-variant-numeric:tabular-nums}.track{height:5px;background:var(--border);border-radius:10px;overflow:hidden;margin:8px 0}.track span{display:block;height:100%;background:var(--accent)}.negative{color:var(--bad)}.positive{color:var(--ok)}.notice{border-left:3px solid var(--accent);padding:8px 12px;margin:10px 0;background:var(--surface)}.notice[data-error=true]{border-color:var(--bad);color:var(--bad)}[hidden]{display:none!important}@media(max-width:500px){main{padding:10px 10px calc(20px + env(safe-area-inset-bottom))}.summary{gap:5px}.summary .card{padding:9px}.node input{width:90px}.node{margin-inline-start:calc(min(var(--depth),3)*8px)}h1{font-size:20px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="brand">MMHVAULT · ISOLATED PREVIEW</div><h1>Budget</h1></div><div class="spacer"></div><label>Currency <select id="currency"><option>THB</option><option>USD</option></select></label></header>
+<p class="muted">Synthetic data only · No connection to your account · Edits remain in this page.</p>
+<div class="tabs" aria-label="Preview sections"><button data-tab="budget" aria-selected="true">Budget</button><button data-tab="analyze" aria-selected="false">Analyze</button><button data-tab="future" aria-selected="false">Future Assets</button></div>
+<div id="status" class="notice" role="status" aria-live="polite">Loading isolated model…</div>
+<section id="summary" class="summary"></section><section id="content"></section>
+<div class="line"><button id="reset" type="button">Reset demo</button><small>No cloud save available in this preview.</small></div>
+</main>
+<script type="module">
+import {createChildBudgetModel} from '../js/mmhvault-nested-child-budget-m004.mjs';
+const owner='synthetic-preview',month='2026-12',parentToken='00000000-0000-4000-8000-000000000401';
+const dining={type:'expense',transaction:'spend',category:'dining'},shopping={type:'expense',transaction:'personal',category:'shopping'};
+const n=(id,name,spent,children=[],archived=false)=>({id,name,spent,children,archived,direct:spent-children.reduce((s,c)=>s+c.spent,0)});
+const root=(ids,name,children)=>({ids,name,archived:false,children,spent:children.reduce((s,c)=>s+c.spent,0)});
+const rate=code=>code==='THB'?35:code==='USD'?1:null;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
+const status=document.querySelector('#status'),content=document.querySelector('#content'),summary=document.querySelector('#summary'),currency=document.querySelector('#currency');
+let tab='budget',model,plan;
+const money=v=>v===null||!Number.isFinite(v)?'—':new Intl.NumberFormat('en',{style:'currency',currency:currency.value,maximumFractionDigits:2}).format(v);
+function context(){
+ const f=currency.value==='USD'?1/35:1;
+ const tree=(x)=>({...x,spent:x.spent*f,direct:x.direct*f,children:x.children.map(tree)});
+ const row=(name,cap,spent,r)=>({name,sourceLimit:cap,planned:cap*f,spent:spent*f,roots:[{...r,spent:r.spent*f,children:r.children.map(tree)}]});
+ const projection={owner,month,currency:currency.value,revision:5,status:'set',income:30000*f,planned:18000*f,spent:4200*f,remaining:13800*f,groups:[
+ {group:'Expense',rows:[row('Dining',15000,3500,root(dining,'Dining',[n('breakfast','Breakfast',2000,[n('coffee','Coffee',500)]),n('dinner','Dinner',1000),n('snacks','Snacks',100)]))]},
+ {group:'Personal',rows:[row('Shopping',3000,700,root(shopping,'Shopping',[n('clothes','Clothes',700),n('archived','Archived item',0,[],true)]))]}],future:{planned:18000*f,forecastSpending:17000*f}};
+ return createChildBudgetModel({projection,owner,month,sourceCurrency:'THB',codes:['THB','USD'],rate,parentToken});
+}
+function reset(){model=context();plan=model.empty();for(const [ids,nodeId,amount] of [[dining,'breakfast',5000],[dining,'coffee',1500],[dining,'dinner',8000],[shopping,'clothes',2500]])plan=model.edit(plan,{expectedRevision:plan.revision,ids,nodeId,amount});message('Demo allocations loaded. Changes are local only.');render()}
+function message(t,error=false){status.textContent=t;status.dataset.error=String(error)}
+function metric(title,value){const a=el('div',undefined,'card');a.append(el('small',title),el('div',money(value),'value'));return a}
+function render(){
+ const v=model.view(plan);summary.replaceChildren(metric('Planned',v.planned),metric('Spent',v.spent),metric('Remaining',v.remaining));content.replaceChildren();
+ if(tab==='future'){const card=el('article',undefined,'card');card.append(el('h2','Forecast reference'),el('p','Budget: '+money(v.future.planned)),el('p','Forecast spending: '+money(v.future.forecastSpending)),el('p','Difference: '+money(v.future.planned-v.future.forecastSpending),'positive'),el('small','Child allocations are included in parent limits, never added to the forecast.'));content.append(card);return}
+ for(const g of v.groups){const card=el('article',undefined,'card');card.append(el('h2',g.group));for(const row of g.rows){const title=el('div',undefined,'line');title.append(el('strong',row.name),el('strong',money(row.planned)));card.append(title,el('p','Spent '+money(row.spent)+' · Unallocated '+money(row.childUnallocated),'muted'));const track=el('div',undefined,'track'),bar=el('span');bar.style.width=Math.min(100,100*row.spent/Math.max(1,row.planned))+'%';track.append(bar);card.append(track);
+ function walk(r,node,depth){const wrap=el('div',undefined,'node');wrap.style.setProperty('--depth',String(depth));const line=el('div',undefined,'line');const label=el('div',undefined,'node-label');label.append(el('strong',node.name+(node.archived?' · Archived':'')),el('p','Spent '+money(node.spent)+(node.planned===null?'':' · Remaining '+money(node.remaining)),'muted'));line.append(label);
+ if(tab==='budget'){const field=el('input');field.type='number';field.min='0';field.step='0.01';field.inputMode='decimal';field.value=String((node.allocationMinor??0)/100);field.setAttribute('aria-label',node.name+' allocation in THB');field.disabled=!node.budgetEditable;field.addEventListener('change',()=>{try{if(field.value.trim()==='')throw Error('Enter an amount');plan=model.edit(plan,{expectedRevision:plan.revision,ids:r.ids,nodeId:node.id,amount:Number(field.value)});message('Local draft updated.');render()}catch{field.value=String((node.allocationMinor??0)/100);message('Allocation exceeds a parent limit or is invalid. Previous draft retained.',true)}});line.append(field,el('small','THB'))}
+ else line.append(el('strong',money(node.spent)));
+ wrap.append(line);card.append(wrap);for(const c of node.children)walk(r,c,depth+1)}
+ for(const r of row.roots)for(const node of r.children)walk(r,node,1);
+ }content.append(card)}
+ if(tab==='analyze')content.prepend(el('p','Monthly spending detail · Parent and child amounts are not additive.','muted'));
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));render()}));
+currency.addEventListener('change',()=>{model=context();render()});document.querySelector('#reset').addEventListener('click',reset);reset();
+</script>
+</body>
+</html>
