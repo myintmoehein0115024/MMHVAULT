@@ -1,0 +1,7 @@
+# M007 — Analyze dimension picker dismissal
+
+Baseline main 3798b35d822084910015476018c02bfe22945e1e. M006 user reported normal operation. Source audit found Analyze account/currency dimension details lacked outside-click dismissal and Escape handling when toolbar filters were closed. Fix 4d8df4bc846afdea2c2fbf07a52c4554cc24b1a7 adds scoped handling to existing document capture click and root keydown listeners; no repaint for dimension dismissal, Escape returns focus to summary. Existing selection, owner guards, toolbar and report logic unchanged. No data, authentication, accounting or dependency changes.
+
+Local Chromium Playwright isolated native details fixture: copied the three exact relevant functions from GitHub readback; old behavior reconstructed by removing the two added blocks. Mock paint, state, controls; network blocked. Initial fixture reset reused globals, corrected by navigating to about:blank between baseline and candidate. Old issue reproduced 2/2 at 390x844 and 1440x900; candidate 20/20 each (40/40). Covered outside/inside clicks, Escape from option/summary, focus return, no repaint, tab/dialog/read-only/disposal guards, toolbar Escape and currency dismissal, report isolation, no page errors. Actual option selection handler and full APP not exercised; physical iPhone Safari/PWA and production CDN unverified.
+
+Cache chain app.html -> release -> app-entry -> ui now 2.0.99-m007.1. Independent branch only. No production access, paid CI, database operations or release. Explicit UI-only release approval required.
