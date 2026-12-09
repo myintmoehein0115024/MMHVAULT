@@ -28,7 +28,7 @@ jobs:
           test "$(git rev-parse "$base:app.html")" = "$(git rev-parse HEAD:app.html)"
           git diff --name-only "$base" HEAD | while IFS= read -r path; do
             case "$path" in
-              index.html|js/mmhvault-market-workspace-v2.js|js/mmhvault-shared-market-display-v2112.mjs|landing-assets/public-market-board-v2112.mjs|landing-assets/public-market-board-client-v2112.mjs|landing-assets/public-market-board-service-v2112.mjs|qa/personal-v2112-landing-board-browser.test.mjs|qa/personal-v2112-shared-market-browser.test.mjs|qa/personal-v2112-dashboard-worker.mjs|qa/personal-v2112-dashboard-worker.test.mjs|qa/personal-v2112-delivery-worker.mjs|qa/personal-v2112-delivery-worker.test.mjs|.github/workflows/personal-v2112-integration-candidate.yml|docs/PERSONAL_DEVELOPMENT_HANDOFF.md) ;;
+              index.html|js/mmhvault-market-workspace-v2.js|js/mmhvault-shared-market-display-v2112.mjs|landing-assets/public-market-board-v2112.mjs|landing-assets/public-market-board-client-v2112.mjs|landing-assets/public-market-board-service-v2112.mjs|qa/personal-v2112-landing-board-browser.test.mjs|qa/personal-v2112-shared-market-browser.test.mjs|qa/personal-v2112-dashboard-worker.mjs|qa/personal-v2112-dashboard-worker.test.mjs|qa/personal-v2112-delivery-worker.mjs|qa/personal-v2112-delivery-worker.test.mjs|qa/personal-v2112-delivery-worker-bundle.mjs|.github/workflows/personal-v2112-integration-candidate.yml|docs/PERSONAL_DEVELOPMENT_HANDOFF.md) ;;
               *) echo "Unexpected changed path: $path"; exit 1 ;;
             esac
           done
@@ -48,5 +48,7 @@ jobs:
           node qa/personal-v2112-dashboard-worker.test.mjs
           node --check qa/personal-v2112-delivery-worker.mjs
           node qa/personal-v2112-delivery-worker.test.mjs
+          node --check qa/personal-v2112-delivery-worker-bundle.mjs
+          QA_DELIVERY_BUNDLE=1 node qa/personal-v2112-delivery-worker.test.mjs
           node qa/personal-v2112-landing-board-browser.test.mjs
           node qa/personal-v2112-shared-market-browser.test.mjs
