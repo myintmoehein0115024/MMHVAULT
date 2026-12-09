@@ -1,0 +1,73 @@
+name: Personal V2.0.112 dependency lock review (NO CLOUD ACCESS)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-integration-candidate']
+    paths: ['.github/workflows/personal-v2112-wrangler-lock-review.yml']
+permissions: {}
+concurrency:
+  group: personal-v2112-wrangler-lock-review
+  cancel-in-progress: false
+jobs:
+  lock-review:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.ref == 'refs/heads/personal/v2.0.112-landing-integration-candidate' && github.event_name == 'push' && github.event.before == '1700979f41ae10befe97654730e14a3d493d57b2' && github.event.forced == false && github.event.created == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Fetch exact public candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=2 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = '1700979f41ae10befe97654730e14a3d493d57b2'
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' '.github/workflows/personal-v2112-wrangler-lock-review.yml')"
+          test "$(git rev-parse HEAD:qa/personal-v2112-delivery-worker-bundle.mjs)" = '201666bb8767815761da8d16fc1b26c476938272'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/wrangler.json)" = 'd246b6476d5b890026a2e9bf268286e58f93dc8b'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/verify.mjs)" = 'baff338270114b2b3b3ed3c3e7024111443a0074'
+      - name: Resolve and inspect public npm dependency lock without install scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          mkdir -p "$scratch/home" "$scratch/out" "$scratch/pkg"
+          cd "$scratch/pkg"
+          printf '%s\n' '{"name":"mmhvault-personal-upload-review","version":"1.0.0","private":true,"dependencies":{"wrangler":"4.172.0"}}' > package.json
+          clean_npm() { env -i PATH="$PATH" HOME="$scratch/home" CI=true npm "$@" --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=30000; }
+          clean_npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=commonjs <<'NODE'
+          const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
+          const raw=fs.readFileSync('package-lock.json','utf8'),lock=JSON.parse(raw);
+          assert.equal(lock.lockfileVersion,3);
+          assert.equal(lock.packages['node_modules/wrangler'].version,'4.172.0');
+          assert.deepEqual(lock.packages[''].dependencies,{wrangler:'4.172.0'});
+          let count=0;
+          for(const [key,p] of Object.entries(lock.packages)){
+            if(!key)continue;
+            assert.ok(key.startsWith('node_modules/'));
+            assert.ok(!p.link && !p.inBundle && typeof p.version==='string');
+            const u=new URL(p.resolved);
+            assert.equal(u.origin,'https://registry.npmjs.org');
+            assert.ok(!u.username&&!u.password&&!u.search&&!u.hash);
+            assert.match(p.integrity,/^sha512-[A-Za-z0-9+/]+={0,2}$/);
+            count++;
+          }
+          console.log('LOCK_CHECK_PASS packages='+count+' sha256='+crypto.createHash('sha256').update(raw).digest('hex'));
+          for(const line of raw.split('\n'))console.log('MMH_LOCK_LINE:'+line);
+          NODE
+          clean_npm ci --ignore-scripts --no-audit --no-fund
+          test "$(node -p "require('./node_modules/wrangler/package.json').version")" = 4.172.0
+          node --version
+          npm --version
+          cd "$GITHUB_WORKSPACE"
+          env -i PATH="$PATH" HOME="$scratch/home" CI=true WRANGLER_SEND_METRICS=false node qa/landing-v2112-upload-only/verify.mjs
+          env -i PATH="$PATH" HOME="$scratch/home" CI=true WRANGLER_SEND_METRICS=false "$scratch/pkg/node_modules/.bin/wrangler" versions upload --config qa/landing-v2112-upload-only/wrangler.json --dry-run --strict --experimental-provision=false --experimental-auto-create=false --install-skills=false --outdir "$scratch/out"
+          echo 'LOCKED_DRY_RUN_PASS no remote Cloudflare upload'
+          cd "$scratch/pkg"
+          set +e
+          clean_npm audit --package-lock-only --omit=dev --json > "$scratch/audit.json"
+          result=$?
+          set -e
+          node --input-type=commonjs -e 'const x=require(process.argv[1]); console.log("NPM_AUDIT_METADATA "+JSON.stringify(x.metadata?.vulnerabilities||null)); console.log("NPM_AUDIT_ERROR "+Boolean(x.error));' "$scratch/audit.json"
+          echo "NPM_AUDIT_EXIT=$result"
