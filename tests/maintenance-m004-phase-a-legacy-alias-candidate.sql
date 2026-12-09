@@ -1,0 +1,356 @@
+-- M004 Phase A: private Manage-only storage review, rollback fixture.
+-- NOT a migration. No real Auth identity, financial tables, external API or grants.
+-- Execute only in an explicitly approved isolated test environment.
+BEGIN;
+CREATE SCHEMA m004_alias_a_qa;
+REVOKE ALL ON SCHEMA m004_alias_a_qa FROM PUBLIC,anon,authenticated,service_role;
+CREATE TABLE m004_alias_a_qa.state (
+ owner text PRIMARY KEY CHECK(owner ~ '^synthetic-[A-Za-z0-9_-]{1,100}$'),
+ revision bigint NOT NULL CHECK(revision BETWEEN 0 AND 9007199254740991),
+ source_revision bigint NOT NULL CHECK(source_revision BETWEEN 0 AND 9007199254740991),
+ graph jsonb NOT NULL,
+ config jsonb NOT NULL,
+ CHECK((jsonb_typeof(graph)='object' AND graph->>'ownerId'=owner AND graph->'version'='1'::jsonb) IS TRUE),
+ CHECK((jsonb_typeof(config)='object' AND config->>'owner'=owner AND config->'version'='1'::jsonb
+   AND config->'revision'=to_jsonb(revision) AND jsonb_typeof(config->'roots')='array'
+   AND config->'links'='[]'::jsonb) IS TRUE),
+ CHECK(octet_length(graph::text)<=5000000 AND octet_length(config::text)<=5000000)
+);
+CREATE TABLE m004_alias_a_qa.receipts(
+ owner text NOT NULL REFERENCES m004_alias_a_qa.state(owner),
+ operation_id uuid NOT NULL,
+ payload jsonb NOT NULL CHECK(jsonb_typeof(payload)='object' AND octet_length(payload::text)<=32768),
+ revision bigint NOT NULL CHECK(revision BETWEEN 1 AND 9007199254740991),
+ PRIMARY KEY(owner,operation_id), UNIQUE(owner,revision)
+);
+ALTER TABLE m004_alias_a_qa.state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE m004_alias_a_qa.state FORCE ROW LEVEL SECURITY;
+ALTER TABLE m004_alias_a_qa.receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE m004_alias_a_qa.receipts FORCE ROW LEVEL SECURITY;
+-- No policies or application grants: only the approved rollback test owner can run fixtures.
+REVOKE ALL ON ALL TABLES IN SCHEMA m004_alias_a_qa FROM PUBLIC,anon,authenticated,service_role;
+
+-- Reuse reviewed category validator from blob 3e3aa83bbed05e3e62236cb115ebc1d02b0c822a; schema name only changed.
+CREATE FUNCTION m004_alias_a_qa.js_text_valid(s text, max_units integer)
+RETURNS boolean LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path=pg_catalog AS $text$
+ SELECT length(s)>0 AND
+ (length(s)+(SELECT count(*) FROM regexp_split_to_table(s,'') c WHERE octet_length(c)=4))<=max_units
+ AND btrim(s,chr(9)||chr(10)||chr(11)||chr(12)||chr(13)||chr(32)||chr(160)||chr(5760)||chr(8192)||chr(8193)||chr(8194)||chr(8195)||chr(8196)||chr(8197)||chr(8198)||chr(8199)||chr(8200)||chr(8201)||chr(8202)||chr(8232)||chr(8233)||chr(8239)||chr(8287)||chr(12288)||chr(65279))=s
+ AND s COLLATE "C" !~ '[[:cntrl:]]'
+$text$;
+REVOKE ALL ON FUNCTION m004_alias_a_qa.js_text_valid(text,integer) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION m004_alias_a_qa.apply_category_action(cfg jsonb, graph jsonb, ids jsonb, act jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $fn$
+DECLARE w text:=cfg->>'owner'; kind text:=act->>'kind'; nid text:=act->>'id'; par text:=act->>'parent'; nm text; idx int; ni int; nodes jsonb; node jsonb; parent_node jsonb; cur text; depth int; pos bigint; sibling_ids text[]; requested text[]; k text; required text[]; cnt int; roots jsonb:=cfg->'roots';
+BEGIN
+ IF jsonb_typeof(ids) IS DISTINCT FROM 'object' OR jsonb_typeof(act) IS DISTINCT FROM 'object' OR jsonb_typeof(roots) IS DISTINCT FROM 'array' OR cfg->'links' IS DISTINCT FROM '[]'::jsonb OR cfg->'version' IS DISTINCT FROM '1'::jsonb OR graph->>'ownerId' IS DISTINCT FROM w OR graph->'version' IS DISTINCT FROM '1'::jsonb THEN RETURN NULL;END IF;
+ IF (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(ids) key) IS DISTINCT FROM ARRAY['category','transaction','type'] THEN RETURN NULL;END IF;
+ FOREACH k IN ARRAY ARRAY['type','transaction','category'] LOOP
+ IF jsonb_typeof(ids->k) IS DISTINCT FROM 'string' OR m004_alias_a_qa.js_text_valid(ids->>k,180) IS NOT TRUE THEN RETURN NULL;END IF;
+ END LOOP;
+ -- Graph is server-owned; verify active parent chain and canonical ledger mapping.
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(graph->'types') a
+ JOIN jsonb_array_elements(graph->'transactions') b ON b->>'parentId'=a->>'id'
+ JOIN jsonb_array_elements(graph->'categories') c ON c->>'parentId'=b->>'id'
+ WHERE a->>'id'=ids->>'type' AND b->>'id'=ids->>'transaction' AND c->>'id'=ids->>'category'
+ AND a->'archived'='false'::jsonb AND b->'archived'='false'::jsonb AND c->'archived'='false'::jsonb
+ AND (a->>'ledgerType',b->>'kindId',c->>'ledgerGroup') IN (('Income','Income|Income','Income'),('Expense','Expense|Expense','Expense'),('Expense','Expense|Personal','Personal'),('Income','Income|Loans','LoanIncome'),('Expense','Expense|Loans','LoanExpense'),('Transfer','Transfer|Transfer','Transfer'),('Income','Income|Data Adjustment','Data Adjustment'),('Expense','Expense|Data Adjustment','Data Adjustment'))) THEN RETURN NULL;END IF;
+ required:=CASE kind WHEN 'add' THEN ARRAY['id','kind','name','parent'] WHEN 'rename' THEN ARRAY['id','kind','name'] WHEN 'archive' THEN ARRAY['id','kind'] WHEN 'restore' THEN ARRAY['id','kind'] WHEN 'reorder' THEN ARRAY['ids','kind','parent'] ELSE NULL END;
+ IF required IS NULL OR (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(act) key) IS DISTINCT FROM required THEN RETURN NULL;END IF;
+ IF kind<>'reorder' AND (jsonb_typeof(act->'id') IS DISTINCT FROM 'string' OR nid !~ '^[A-Za-z0-9_-]{1,128}$') THEN RETURN NULL;END IF;
+ IF kind IN ('add','reorder') AND (jsonb_typeof(act->'parent') NOT IN ('null','string') OR (par IS NOT NULL AND par !~ '^[A-Za-z0-9_-]{1,128}$')) THEN RETURN NULL;END IF;
+ IF kind IN ('add','rename') THEN
+  IF jsonb_typeof(act->'name') IS DISTINCT FROM 'string' THEN RETURN NULL;END IF;
+  nm:=normalize(act->>'name',NFC);
+  IF m004_alias_a_qa.js_text_valid(act->>'name',100) IS NOT TRUE OR m004_alias_a_qa.js_text_valid(nm,100) IS NOT TRUE THEN RETURN NULL;END IF;
+ END IF;
+ SELECT ordinality::int-1 INTO idx FROM jsonb_array_elements(roots) WITH ORDINALITY AS r(value,ordinality) WHERE r.value->'ids'=ids;
+ IF NOT FOUND THEN
+  IF kind<>'add' OR jsonb_array_length(roots)>=1024 THEN RETURN NULL;END IF;
+  idx:=jsonb_array_length(roots);roots:=roots||jsonb_build_array(jsonb_build_object('ids',ids,'tree',jsonb_build_object('owner',w,'nodes','[]'::jsonb)));
+ END IF;
+ nodes:=roots->idx->'tree'->'nodes';
+ IF jsonb_typeof(nodes) IS DISTINCT FROM 'array' OR roots->idx->'tree'->>'owner' IS DISTINCT FROM w THEN RETURN NULL;END IF;
+ SELECT ordinality::int-1,value INTO ni,node FROM jsonb_array_elements(nodes) WITH ORDINALITY AS x(value,ordinality) WHERE x.value->>'id'=nid;
+ IF kind='add' THEN
+  IF ni IS NOT NULL OR (SELECT coalesce(sum(jsonb_array_length(r->'tree'->'nodes')),0) FROM jsonb_array_elements(roots) r)>=2000 THEN RETURN NULL;END IF;
+ ELSIF kind<>'reorder' AND ni IS NULL THEN RETURN NULL;
+ END IF;
+ -- Walk the existing ancestor chain, no moving or deleting existing nodes.
+ IF kind IN ('add','rename','restore','reorder') THEN
+  cur:=CASE WHEN kind IN ('add','reorder') THEN par WHEN kind='rename' THEN nid ELSE node->>'parent' END;
+  depth:=0;
+  WHILE cur IS NOT NULL LOOP
+   depth:=depth+1;
+   IF depth>64 OR (kind='add' AND depth>=64) THEN RETURN NULL;END IF;
+   SELECT value INTO parent_node FROM jsonb_array_elements(nodes) x(value) WHERE value->>'id'=cur;
+   IF NOT FOUND OR (kind<>'reorder' AND parent_node->'archived' IS DISTINCT FROM 'false'::jsonb) THEN RETURN NULL;END IF;
+   cur:=parent_node->>'parent';
+  END LOOP;
+ END IF;
+ IF kind='rename' THEN par:=node->>'parent';END IF;
+ IF kind IN ('add','rename') AND EXISTS(SELECT 1 FROM jsonb_array_elements(nodes) n WHERE n->>'id'<>nid AND (n->>'parent') IS NOT DISTINCT FROM par AND lower(normalize(n->>'name',NFC))=lower(nm)) THEN RETURN NULL;END IF;
+ IF kind='add' THEN
+  SELECT coalesce(max((n->>'order')::bigint),-1)+1 INTO pos FROM jsonb_array_elements(nodes) n WHERE (n->>'parent') IS NOT DISTINCT FROM par;
+  IF pos>9007199254740991 THEN RETURN NULL;END IF;
+  nodes:=nodes||jsonb_build_array(jsonb_build_object('owner',w,'id',nid,'parent',par,'root',jsonb_build_object('type','Expense','transaction','Nested','category','Root'),'name',nm,'archived',false,'order',pos));
+ ELSIF kind='rename' THEN nodes:=jsonb_set(nodes,ARRAY[ni::text,'name'],to_jsonb(nm));
+ ELSIF kind IN ('archive','restore') THEN nodes:=jsonb_set(nodes,ARRAY[ni::text,'archived'],to_jsonb(kind='archive'));
+ ELSE
+  IF jsonb_typeof(act->'ids') IS DISTINCT FROM 'array' OR jsonb_array_length(act->'ids')>2000 OR EXISTS(SELECT 1 FROM jsonb_array_elements(act->'ids') x WHERE jsonb_typeof(x)<>'string' OR x#>>'{}' !~ '^[A-Za-z0-9_-]{1,128}$') THEN RETURN NULL;END IF;
+  SELECT coalesce(array_agg(n->>'id' ORDER BY n->>'id'),ARRAY[]::text[]) INTO sibling_ids FROM jsonb_array_elements(nodes) n WHERE (n->>'parent') IS NOT DISTINCT FROM par;
+  SELECT coalesce(array_agg(x ORDER BY x),ARRAY[]::text[]) INTO requested FROM jsonb_array_elements_text(act->'ids') x;
+  IF requested IS DISTINCT FROM sibling_ids THEN RETURN NULL;END IF;
+  SELECT coalesce(jsonb_agg(CASE WHEN (x.value->>'parent') IS NOT DISTINCT FROM par THEN jsonb_set(x.value,'{order}',to_jsonb((SELECT y.ordinality-1 FROM jsonb_array_elements_text(act->'ids') WITH ORDINALITY y(value,ordinality) WHERE y.value=x.value->>'id'))) ELSE x.value END ORDER BY x.ordinality),'[]'::jsonb) INTO nodes FROM jsonb_array_elements(nodes) WITH ORDINALITY x(value,ordinality);
+ END IF;
+ roots:=jsonb_set(roots,ARRAY[idx::text,'tree','nodes'],nodes);
+ RETURN jsonb_set(jsonb_set(cfg,'{roots}',roots),'{revision}',to_jsonb((cfg->>'revision')::bigint+1));
+END $fn$;
+REVOKE ALL ON FUNCTION m004_alias_a_qa.apply_category_action(jsonb,jsonb,jsonb,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+
+-- Private fixture command. Caller owner is a synthetic test parameter, not an Auth proof.
+-- Do not publish or grant EXECUTE to app roles. Real source locks and identity remain separate.
+CREATE FUNCTION m004_alias_a_qa.apply_manage(
+ p_owner text,p_operation uuid,p_revision bigint,p_source_revision bigint,p_ids jsonb,p_action jsonb
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $fn$
+DECLARE s m004_alias_a_qa.state%ROWTYPE; previous m004_alias_a_qa.receipts%ROWTYPE;
+ payload jsonb; next_cfg jsonb;
+BEGIN
+ IF p_owner IS NULL OR p_owner !~ '^synthetic-[A-Za-z0-9_-]{1,100}$' OR p_operation IS NULL
+ OR p_revision IS NULL OR p_revision NOT BETWEEN 0 AND 9007199254740990
+ OR p_source_revision IS NULL OR p_source_revision NOT BETWEEN 0 AND 9007199254740991
+ OR jsonb_typeof(p_ids) IS DISTINCT FROM 'object' OR jsonb_typeof(p_action) IS DISTINCT FROM 'object'
+ OR coalesce(p_action->>'kind','') NOT IN ('add','rename','archive','restore')
+ OR octet_length(p_ids::text)+octet_length(p_action::text)>30000
+ THEN RETURN '{"status":"invalid"}'; END IF;
+ SELECT * INTO s FROM m004_alias_a_qa.state WHERE owner=p_owner FOR UPDATE;
+ IF NOT FOUND THEN RETURN '{"status":"not-found"}'; END IF;
+ payload:=jsonb_build_object('revision',p_revision,'sourceRevision',p_source_revision,'ids',p_ids,'action',p_action);
+ SELECT * INTO previous FROM m004_alias_a_qa.receipts WHERE owner=p_owner AND operation_id=p_operation;
+ IF FOUND THEN
+  IF previous.payload IS DISTINCT FROM payload THEN RETURN '{"status":"operation-conflict"}'; END IF;
+  RETURN jsonb_build_object('status','committed','operationId',p_operation,'revision',previous.revision::text,'replayed',true);
+ END IF;
+ IF s.source_revision<>p_source_revision THEN RETURN '{"status":"source-conflict"}'; END IF;
+ IF s.revision<>p_revision THEN RETURN '{"status":"revision-conflict"}'; END IF;
+ IF (SELECT count(*) FROM m004_alias_a_qa.receipts WHERE owner=p_owner)>=200 THEN RETURN '{"status":"fixture-limit"}'; END IF;
+ next_cfg:=m004_alias_a_qa.apply_category_action(s.config,s.graph,p_ids,p_action);
+ IF next_cfg IS NULL OR next_cfg->'links' IS DISTINCT FROM '[]'::jsonb
+ OR next_cfg->'revision' IS DISTINCT FROM to_jsonb(p_revision+1)
+ OR octet_length(next_cfg::text)>5000000 THEN RETURN '{"status":"invalid"}'; END IF;
+ UPDATE m004_alias_a_qa.state SET config=next_cfg,revision=p_revision+1
+ WHERE owner=p_owner AND revision=p_revision AND source_revision=p_source_revision;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Manage fixture changed unexpectedly'; END IF;
+ INSERT INTO m004_alias_a_qa.receipts(owner,operation_id,payload,revision)
+ VALUES(p_owner,p_operation,payload,p_revision+1);
+ RETURN jsonb_build_object('status','committed','operationId',p_operation,'revision',(p_revision+1)::text,'replayed',false);
+END $fn$;
+REVOKE ALL ON FUNCTION m004_alias_a_qa.apply_manage(text,uuid,bigint,bigint,jsonb,jsonb)
+ FROM PUBLIC,anon,authenticated,service_role;
+-- No exposure, no grants, no live source sync. Fixture shape only.
+
+-- Source graph update and Manage command take the SAME owner-row lock.
+-- This is a closed synthetic transaction fixture, not a production trigger,
+-- an Auth proof, or permission to update any real source table.
+CREATE FUNCTION m004_alias_a_qa.apply_source(
+ p_owner text,p_expected_source bigint,p_expected_tree bigint,p_graph jsonb
+) RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $source$
+DECLARE s m004_alias_a_qa.state%ROWTYPE; r jsonb; ids jsonb; g jsonb;
+ a jsonb; b jsonb; c jsonb; oa jsonb; ob jsonb; oc jsonb;
+ field text; allowed_keys text[]; n jsonb; all_ids text[]:=ARRAY[]::text[];
+BEGIN
+ IF p_owner IS NULL OR p_owner !~ '^synthetic-[A-Za-z0-9_-]{1,100}$'
+ OR p_expected_source IS NULL OR p_expected_source NOT BETWEEN 0 AND 9007199254740990
+ OR p_expected_tree IS NULL OR p_expected_tree NOT BETWEEN 0 AND 9007199254740991
+ OR jsonb_typeof(p_graph) IS DISTINCT FROM 'object'
+ OR octet_length(p_graph::text)>5000000 THEN RETURN 'invalid'; END IF;
+ SELECT * INTO s FROM m004_alias_a_qa.state WHERE owner=p_owner FOR UPDATE;
+ IF NOT FOUND THEN RETURN 'not-found'; END IF;
+ IF s.source_revision<>p_expected_source THEN RETURN 'source-conflict'; END IF;
+ IF s.revision<>p_expected_tree THEN RETURN 'tree-conflict'; END IF;
+ -- Validate a projected, stable-ID graph only. No history, extra properties or
+ -- arbitrary client-owned mapping. The real source must be server-derived.
+ IF p_graph->>'ownerId' IS DISTINCT FROM p_owner OR p_graph->'version' IS DISTINCT FROM '1'::jsonb
+ OR p_graph->'links' IS DISTINCT FROM '{}'::jsonb
+ OR (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(p_graph) key)
+ IS DISTINCT FROM ARRAY['categories','links','ownerId','transactions','types','version']
+ THEN RETURN 'invalid'; END IF;
+ FOREACH field IN ARRAY ARRAY['types','transactions','categories'] LOOP
+  IF jsonb_typeof(p_graph->field) IS DISTINCT FROM 'array' THEN RETURN 'invalid'; END IF;
+  IF jsonb_array_length(p_graph->field)>(CASE field WHEN 'types' THEN 128 WHEN 'transactions' THEN 512 ELSE 1024 END) THEN RETURN 'invalid'; END IF;
+  allowed_keys:=CASE field WHEN 'types' THEN ARRAY['archived','id','label','ledgerType']
+    WHEN 'transactions' THEN ARRAY['archived','id','kindId','label','parentId']
+    ELSE ARRAY['archived','id','label','ledgerGroup','parentId'] END;
+  FOR n IN SELECT value FROM jsonb_array_elements(p_graph->field) LOOP
+   IF jsonb_typeof(n) IS DISTINCT FROM 'object' THEN RETURN 'invalid'; END IF;
+   IF (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(n-'legacy') key) IS DISTINCT FROM allowed_keys
+   OR (n ? 'legacy' AND jsonb_typeof(n->'legacy') IS DISTINCT FROM 'boolean')
+   OR (n->'legacy'='true'::jsonb AND NOT EXISTS(
+     SELECT 1 FROM jsonb_array_elements(s.graph->field) previous_node
+     WHERE previous_node->>'id'=n->>'id' AND previous_node->'legacy'='true'::jsonb))
+   OR EXISTS(SELECT 1 FROM jsonb_array_elements(s.graph->field) previous_node
+     WHERE previous_node->>'id'=n->>'id' AND previous_node->'legacy'='true'::jsonb
+       AND n->'legacy' IS DISTINCT FROM 'true'::jsonb)
+   OR jsonb_typeof(n->'id') IS DISTINCT FROM 'string'
+   OR m004_alias_a_qa.js_text_valid(n->>'id',180) IS NOT TRUE
+   OR (n->>'id')=ANY(all_ids)
+   OR jsonb_typeof(n->'label') IS DISTINCT FROM 'string'
+   OR m004_alias_a_qa.js_text_valid(n->>'label',40) IS NOT TRUE
+   OR jsonb_typeof(n->'archived') IS DISTINCT FROM 'boolean'
+   THEN RETURN 'invalid'; END IF;
+   all_ids:=array_append(all_ids,n->>'id');
+  END LOOP;
+ END LOOP;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_graph->'types') t
+  WHERE jsonb_typeof(t->'ledgerType') IS DISTINCT FROM 'string' OR t->>'ledgerType' NOT IN ('Income','Expense','Transfer'))
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_graph->'transactions') x WHERE NOT EXISTS(
+ SELECT 1 FROM jsonb_array_elements(p_graph->'types') t WHERE t->>'id'=x->>'parentId'
+ AND (t->>'ledgerType',x->>'kindId') IN (('Income','Income|Income'),('Expense','Expense|Expense'),('Expense','Expense|Personal'),('Income','Income|Loans'),('Expense','Expense|Loans'),('Transfer','Transfer|Transfer'),('Income','Income|Data Adjustment'),('Expense','Expense|Data Adjustment'))))
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_graph->'categories') z WHERE NOT EXISTS(
+ SELECT 1 FROM jsonb_array_elements(p_graph->'transactions') x WHERE x->>'id'=z->>'parentId'
+ AND (x->>'kindId',z->>'ledgerGroup') IN (('Income|Income','Income'),('Expense|Expense','Expense'),('Expense|Personal','Personal'),('Income|Loans','LoanIncome'),('Expense|Loans','LoanExpense'),('Transfer|Transfer','Transfer'),('Income|Data Adjustment','Data Adjustment'),('Expense|Data Adjustment','Data Adjustment'))))
+ THEN RETURN 'invalid'; END IF;
+ -- Match the legacy model's duplicate-name rule for persisted source graphs.
+ -- Distinct stable IDs may share a canonical Category label only when both
+ -- were already marked legacy. Do not manufacture a new legacy exception.
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_graph->'types') a1
+   JOIN jsonb_array_elements(p_graph->'types') a2 ON a1->>'id'<>a2->>'id'
+   AND lower(a1->>'label')=lower(a2->>'label'))
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_graph->'transactions') a1
+   JOIN jsonb_array_elements(p_graph->'transactions') a2 ON a1->>'id'<>a2->>'id'
+   AND a1->>'parentId'=a2->>'parentId' AND lower(a1->>'label')=lower(a2->>'label'))
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_graph->'categories') a1
+   JOIN jsonb_array_elements(p_graph->'categories') a2 ON a1->>'id'<>a2->>'id'
+   AND a1->>'ledgerGroup'=a2->>'ledgerGroup' AND lower(a1->>'label')=lower(a2->>'label')
+   WHERE a1->'legacy' IS DISTINCT FROM 'true'::jsonb OR a2->'legacy' IS DISTINCT FROM 'true'::jsonb)
+ THEN RETURN 'invalid'; END IF;
+ -- Nonempty partitions, including archived children, retain the same stable
+ -- root IDs, parent chain and canonical mapping. No name-based reassociation.
+ FOR r IN SELECT value FROM jsonb_array_elements(s.config->'roots') LOOP
+  IF jsonb_array_length(r->'tree'->'nodes')=0 THEN CONTINUE; END IF;
+  ids:=r->'ids'; g:=s.graph;
+  SELECT value INTO oa FROM jsonb_array_elements(g->'types') WHERE value->>'id'=ids->>'type';
+  SELECT value INTO ob FROM jsonb_array_elements(g->'transactions') WHERE value->>'id'=ids->>'transaction' AND value->>'parentId'=ids->>'type';
+  SELECT value INTO oc FROM jsonb_array_elements(g->'categories') WHERE value->>'id'=ids->>'category' AND value->>'parentId'=ids->>'transaction';
+  IF oa IS NULL OR ob IS NULL OR oc IS NULL THEN RETURN 'detached-source'; END IF;
+  SELECT value INTO a FROM jsonb_array_elements(p_graph->'types') WHERE value->>'id'=ids->>'type';
+  SELECT value INTO b FROM jsonb_array_elements(p_graph->'transactions') WHERE value->>'id'=ids->>'transaction' AND value->>'parentId'=ids->>'type';
+  SELECT value INTO c FROM jsonb_array_elements(p_graph->'categories') WHERE value->>'id'=ids->>'category' AND value->>'parentId'=ids->>'transaction';
+  IF a IS NULL OR b IS NULL OR c IS NULL THEN RETURN 'protected-root'; END IF;
+  IF a->'ledgerType' IS DISTINCT FROM oa->'ledgerType' OR b->'kindId' IS DISTINCT FROM ob->'kindId'
+   OR c->'ledgerGroup' IS DISTINCT FROM oc->'ledgerGroup' THEN RETURN 'protected-mapping'; END IF;
+ END LOOP;
+ IF p_graph=s.graph THEN RETURN 'unchanged'; END IF;
+ UPDATE m004_alias_a_qa.state SET graph=p_graph,source_revision=p_expected_source+1
+ WHERE owner=p_owner AND revision=p_expected_tree AND source_revision=p_expected_source;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Unexpected source conflict'; END IF;
+ RETURN 'committed';
+END $source$;
+REVOKE ALL ON FUNCTION m004_alias_a_qa.apply_source(text,bigint,bigint,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+
+
+-- Simulates the existing full-JSON configuration UPDATE and metadata-only
+-- UPDATE. This is NOT the existing public.personal_configuration table.
+-- No trigger on an existing table and no application role grants.
+CREATE TABLE m004_alias_a_qa.legacy_fixture(
+ owner text PRIMARY KEY REFERENCES m004_alias_a_qa.state(owner),
+ config jsonb NOT NULL CHECK(jsonb_typeof(config)='object'),
+ language text NOT NULL DEFAULT 'en',
+ timezone text NOT NULL DEFAULT 'Asia/Bangkok',
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE m004_alias_a_qa.legacy_fixture ENABLE ROW LEVEL SECURITY;
+ALTER TABLE m004_alias_a_qa.legacy_fixture FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON m004_alias_a_qa.legacy_fixture FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION m004_alias_a_qa.guard_legacy_update()
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $guard$
+DECLARE s m004_alias_a_qa.state%ROWTYPE; g jsonb; projected jsonb; result text;
+BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION USING ERRCODE='P0043', MESSAGE='fixture deletion not supported'; END IF;
+ IF NEW.owner IS DISTINCT FROM OLD.owner THEN RAISE EXCEPTION USING ERRCODE='P0043',MESSAGE='source owner immutable'; END IF;
+ IF NEW.config IS NOT DISTINCT FROM OLD.config THEN RETURN NEW; END IF;
+ SELECT * INTO s FROM m004_alias_a_qa.state WHERE owner=OLD.owner FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0043',MESSAGE='missing source state'; END IF;
+ g:=NEW.config->'txHierarchyV11';
+ IF jsonb_typeof(g) IS DISTINCT FROM 'object' OR g->>'ownerId' IS DISTINCT FROM OLD.owner
+ OR g->'version' IS DISTINCT FROM '1'::jsonb OR jsonb_typeof(g->'links') IS DISTINCT FROM 'object'
+ THEN RAISE EXCEPTION USING ERRCODE='P0043',MESSAGE='verified stable hierarchy required'; END IF;
+ -- Strip only transaction links. Do not read their contents, or accept
+ -- unrelated financial fields into the independent classification state.
+ projected:=jsonb_build_object('version',g->'version','ownerId',g->'ownerId',
+ 'types',g->'types','transactions',g->'transactions','categories',g->'categories','links','{}'::jsonb);
+ result:=m004_alias_a_qa.apply_source(OLD.owner,s.source_revision,s.revision,projected);
+ IF result NOT IN ('committed','unchanged') OR result IS NULL THEN
+  RAISE EXCEPTION USING ERRCODE='P0043',MESSAGE='source update rejected: '||coalesce(result,'unknown');
+ END IF;
+ RETURN NEW;
+END $guard$;
+REVOKE ALL ON FUNCTION m004_alias_a_qa.guard_legacy_update() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER fixture_legacy_guard BEFORE UPDATE OR DELETE ON m004_alias_a_qa.legacy_fixture
+ FOR EACH ROW EXECUTE FUNCTION m004_alias_a_qa.guard_legacy_update();
+
+
+-- Phase A compatibility fixture for ALREADY persisted V11 legacy aliases.
+-- Bootstrap of unpersisted derived graphs, account deletion, true concurrent
+-- sessions and production authorization are separate release gates.
+-- SQL lower() and JS locale folding are not proven equivalent for all Unicode.
+DO $qa$
+DECLARE a text:='synthetic-alpha'; b text:='synthetic-beta';
+ ga jsonb; old_cfg jsonb; q jsonb; bad jsonb; blocked boolean;
+ root_a jsonb:='{"type":"legacy:type:Expense","transaction":"legacy:transaction:Expense%7CExpense","category":"legacy:category:Expense%7CExpense%7CDining"}';
+ root_b jsonb:='{"type":"legacy:type:Expense","transaction":"legacy:transaction:link:alias","category":"legacy:category:link:alias"}';
+ g jsonb:='{"version":1,"links":{},"types":[{"id":"legacy:type:Expense","label":"Expense","ledgerType":"Expense","archived":false,"legacy":true}],"transactions":[{"id":"legacy:transaction:Expense%7CExpense","label":"Expense","parentId":"legacy:type:Expense","kindId":"Expense|Expense","archived":false,"legacy":true},{"id":"legacy:transaction:link:alias","label":"Daily","parentId":"legacy:type:Expense","kindId":"Expense|Expense","archived":false,"legacy":true}],"categories":[{"id":"legacy:category:Expense%7CExpense%7CDining","label":"Dining","parentId":"legacy:transaction:Expense%7CExpense","ledgerGroup":"Expense","archived":false,"legacy":true},{"id":"legacy:category:link:alias","label":"Dining","parentId":"legacy:transaction:link:alias","ledgerGroup":"Expense","archived":false,"legacy":true}]}';
+ op1 uuid:='00000000-0000-4000-8000-000000000001'; op2 uuid:='00000000-0000-4000-8000-000000000002';
+BEGIN
+ INSERT INTO m004_alias_a_qa.state(owner,revision,source_revision,graph,config)
+ SELECT o,0,10,g||jsonb_build_object('ownerId',o),
+ jsonb_build_object('owner',o,'version',1,'revision',0,'roots','[]'::jsonb,'links','[]'::jsonb)
+ FROM unnest(ARRAY[a,b]) o;
+ INSERT INTO m004_alias_a_qa.legacy_fixture(owner,config)
+ SELECT owner,jsonb_build_object('txHierarchyV11',graph,'accounts','[]'::jsonb) FROM m004_alias_a_qa.state;
+ ga:=g||jsonb_build_object('ownerId',a);
+ IF m004_alias_a_qa.apply_source(a,10,0,ga)<>'unchanged' THEN RAISE EXCEPTION 'A01 existing legacy graph'; END IF;
+ q:=m004_alias_a_qa.apply_manage(a,op1,0,10,root_a,'{"kind":"add","id":"breakfast","parent":null,"name":"Breakfast"}');
+ IF q->>'status' IS DISTINCT FROM 'committed' THEN RAISE EXCEPTION 'A02 first alias partition'; END IF;
+ q:=m004_alias_a_qa.apply_manage(a,op2,1,10,root_b,'{"kind":"add","id":"dinner","parent":null,"name":"Dinner"}');
+ IF q->>'status' IS DISTINCT FROM 'committed' THEN RAISE EXCEPTION 'A03 second alias partition'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM m004_alias_a_qa.state WHERE owner=a AND jsonb_array_length(config->'roots')=2
+ AND config#>>'{roots,0,tree,nodes,0,name}'='Breakfast' AND config#>>'{roots,1,tree,nodes,0,name}'='Dinner')
+ THEN RAISE EXCEPTION 'A04 same label independent stable roots'; END IF;
+ UPDATE m004_alias_a_qa.legacy_fixture SET timezone='UTC' WHERE owner=a;
+ IF NOT EXISTS(SELECT 1 FROM m004_alias_a_qa.state WHERE owner=a AND source_revision=10 AND revision=2) THEN RAISE EXCEPTION 'A05 timezone-only write'; END IF;
+ UPDATE m004_alias_a_qa.legacy_fixture SET config=jsonb_set(config,'{txHierarchyV11,transactions,1,label}','"Everyday"') WHERE owner=a;
+ IF NOT EXISTS(SELECT 1 FROM m004_alias_a_qa.state WHERE owner=a AND source_revision=11 AND revision=2
+ AND graph#>>'{transactions,1,label}'='Everyday' AND graph#>'{transactions,1,legacy}'='true'::jsonb)
+ THEN RAISE EXCEPTION 'A06 legacy rename'; END IF;
+ SELECT config INTO old_cfg FROM m004_alias_a_qa.legacy_fixture WHERE owner=a;
+ blocked:=false;
+ BEGIN UPDATE m004_alias_a_qa.legacy_fixture SET config=jsonb_set(config,'{txHierarchyV11,categories,0,legacy}','"true"') WHERE owner=a;
+ EXCEPTION WHEN SQLSTATE 'P0043' THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'A07 nonboolean marker'; END IF;
+ blocked:=false;
+ BEGIN UPDATE m004_alias_a_qa.legacy_fixture SET config=config #- '{txHierarchyV11,categories,0,legacy}' WHERE owner=a;
+ EXCEPTION WHEN SQLSTATE 'P0043' THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'A08 legacy marker removal'; END IF;
+ blocked:=false;
+ BEGIN UPDATE m004_alias_a_qa.legacy_fixture SET config=jsonb_set(config,'{txHierarchyV11,categories}',
+ config#>'{txHierarchyV11,categories}'||'[{"id":"new-legacy","label":"Dining","parentId":"legacy:transaction:Expense%7CExpense","ledgerGroup":"Expense","archived":false,"legacy":true}]'::jsonb) WHERE owner=a;
+ EXCEPTION WHEN SQLSTATE 'P0043' THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'A09 fabricated legacy marker'; END IF;
+ blocked:=false;
+ BEGIN UPDATE m004_alias_a_qa.legacy_fixture SET config=jsonb_set(config,'{txHierarchyV11,categories}',
+ config#>'{txHierarchyV11,categories}'||'[{"id":"new-ordinary","label":"Dining","parentId":"legacy:transaction:Expense%7CExpense","ledgerGroup":"Expense","archived":false}]'::jsonb) WHERE owner=a;
+ EXCEPTION WHEN SQLSTATE 'P0043' THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'A10 ordinary duplicate'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM m004_alias_a_qa.legacy_fixture WHERE owner=a AND config=old_cfg)
+ OR NOT EXISTS(SELECT 1 FROM m004_alias_a_qa.state WHERE owner=a AND source_revision=11 AND revision=2)
+ OR NOT EXISTS(SELECT 1 FROM m004_alias_a_qa.state WHERE owner=b AND source_revision=10 AND revision=0)
+ THEN RAISE EXCEPTION 'A11 failed writes and separate owner'; END IF;
+ UPDATE m004_alias_a_qa.legacy_fixture SET config=jsonb_set(config,'{txHierarchyV11,categories}',
+ config#>'{txHierarchyV11,categories}'||'[{"id":"new-valid","label":"Transport","parentId":"legacy:transaction:Expense%7CExpense","ledgerGroup":"Expense","archived":false}]'::jsonb) WHERE owner=a;
+ IF NOT EXISTS(SELECT 1 FROM m004_alias_a_qa.state WHERE owner=a AND source_revision=12 AND revision=2 AND jsonb_array_length(graph->'categories')=3)
+ THEN RAISE EXCEPTION 'A12 regular category addition'; END IF;
+ RAISE NOTICE '12 persisted legacy compatibility assertion groups completed';
+END $qa$;
+ROLLBACK;
