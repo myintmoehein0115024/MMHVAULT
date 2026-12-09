@@ -9,7 +9,8 @@ const unavailable=()=>new Response(null,{status:503,headers:{'Cache-Control':'no
 function limit(value,max){return typeof value==='string'&&/^[1-9][0-9]*$/.test(value)&&Number(value)<=max?Number(value):0}
 function policy(env,now){
  const until=Number(env.MARKET_DELIVERY_APPROVED_UNTIL_MS);
- const approved=env.MARKET_DELIVERY_ENABLED==='1'&&env.MARKET_DELIVERY_DISTRIBUTION_APPROVED==='1'&&env.MARKET_DELIVERY_FREE_VERIFIED==='1'&&Number.isSafeInteger(until)&&until>now&&until-now<=7*86400000;
+ const legacyClosed=['MARKET_PUBLIC_ENABLED','MARKET_REFRESH_ENABLED','MARKET_CRON_TEST_ENABLED','MARKET_TRIGGER_PROBE_ENABLED'].every(k=>env[k]==='0')&&['MARKET_QA_ENABLED','MARKET_QA_CRON_ENABLED','MARKET_QA_REAL_ENABLED'].every(k=>env[k]!=='1');
+ const approved=legacyClosed&&env.MARKET_DELIVERY_ENABLED==='1'&&env.MARKET_DELIVERY_DISTRIBUTION_APPROVED==='1'&&env.MARKET_DELIVERY_FREE_VERIFIED==='1'&&Number.isSafeInteger(until)&&until>now&&until-now<=7*86400000;
  const dailyLimit=limit(env.MARKET_DELIVERY_READ_LIMIT,10000);
  const cryptoLimit=limit(env.MARKET_DELIVERY_CRYPTO_LIMIT,288),goldLimit=limit(env.MARKET_DELIVERY_GOLD_LIMIT,144);
  return {approved:approved&&dailyLimit>0,dailyLimit,cryptoLimit,goldLimit,cryptoDisplayApproved:env.MARKET_DELIVERY_CRYPTO_APPROVED==='1'&&cryptoLimit>0,goldDisplayApproved:env.MARKET_DELIVERY_GOLD_APPROVED==='1'&&goldLimit>0,refreshEnabled:env.MARKET_DELIVERY_REFRESH_ENABLED==='1'};
@@ -32,12 +33,13 @@ export class PublicMarketSnapshot{
   try{
    const service=createBoardService({store:store(this.storage,KEYS.quotes),policy:{...p,freeQuotaVerified:true,publicEnabled:true},load:async kind=>{
     if(!policy(this.env,Date.now()).approved||!policy(this.env,Date.now()).refreshEnabled)throw Error('Approval expired');
-    const source=createBudgetedBoardReader({store:store(this.storage,KEYS[kind]),dailyLimit:p[kind+'Limit'],service:{read:()=>loadBoardSource(kind,fetch)}});
+    const source=createBudgetedBoardReader({store:store(this.storage,KEYS[kind]),dailyLimit:p[kind+'Limit'],service:{read:()=>{const current=policy(this.env,Date.now());if(!current.approved||!current.refreshEnabled||!current[kind+'DisplayApproved'])throw Error('Approval expired before source dispatch');return loadBoardSource(kind,fetch)}}});
     return source.read();
    }});
    if(refresh)return Response.json(await service.refresh(),{headers:{'Cache-Control':'no-store'}});
    const reader=createBudgetedBoardReader({service,store:store(this.storage,KEYS.reads),dailyLimit:p.dailyLimit});
-   return Response.json(await reader.read(),{headers:{'Cache-Control':'no-store'}});
+   const board=await reader.read();if(!policy(this.env,Date.now()).approved)return closed();
+   return Response.json(board,{headers:{'Cache-Control':'no-store'}});
   }catch{return unavailable()}
  }
 }
@@ -47,12 +49,15 @@ export default {
   const p=policy(env,Date.now());
   const service={async read(){
    const r=await stub(env).fetch(INTERNAL+'/read',{method:'GET'});
-   if(!r.ok)throw Error('Delivery unavailable');
+   if(!r.ok||!policy(env,Date.now()).approved)throw Error('Delivery unavailable');
    const board=validateBoard(await r.json(),Date.now());
    if(!board||board.fx!==null)throw Error('Invalid snapshot');
    return board;
   }};
-  return createCrossOriginBoardHandler({service,enabled:p.approved,distributionApproved:p.approved})(req);
+  const response=await createCrossOriginBoardHandler({service,enabled:p.approved,distributionApproved:p.approved})(req);
+  // Durable cache remains shared; do not let an intermediary serve past approval expiry.
+  const headers=new Headers(response.headers);headers.set('Cache-Control','no-store');
+  return new Response(response.body,{status:response.status,headers});
  },
  async scheduled(event,env){
   const now=Date.now(),p=policy(env,now);
