@@ -38,18 +38,20 @@ function createPolicy({now=()=>Date.now(),retentionMs=7*86400000,maxLogs=200}={}
  const observed=ingress=>ingress?.verifiedIngress===true?parseIP(ingress.address):null;
  const prune=()=>{while(logs.length&&(logs[0].time<now()-retentionMs||logs.length>maxLogs))logs.shift()};
  function event(id,ingress,outcome){const ip=observed(ingress);logs.push({id,time:now(),ip:ip?ingress.address:null,outcome});prune()}
- function access(g,ip){if(!g?.enabled||!ip)return false;if(g.deny.some(r=>matches(ip,r)))return false;return g.mode==='normal'||g.allow.some(r=>matches(ip,r))}
+ function access(g,ip){if(!g?.enabled||g.resetPending||!ip)return false;if(g.deny.some(r=>matches(ip,r)))return false;return g.mode==='normal'||g.allow.some(r=>matches(ip,r))}
  function setRules(ctx,id,rev,{mode,allow=[],deny=[]}={}){
   if(!admin(ctx))return no('denied');const g=grants.get(id);if(!g||g.rev!==rev)return no('conflict');
   if(!['normal','allowlist'].includes(mode)||!Array.isArray(allow)||!Array.isArray(deny)||allow.length>32||deny.length>32)return no('invalid');
   const a=allow.map(parseRule),d=deny.map(parseRule);if([...a,...d].some(x=>!x)||mode==='allowlist'&&!a.length)return no('invalid');
   g.mode=mode;g.allow=a;g.deny=d;g.rev++;g.epoch++;audit.push({action:'ip_rules',id,time:now()});return ok({revision:g.rev});
  }
- // This models a completed, independently verified provider admin action; no credential input.
+ // Begin locks admission before a provider action. Confirmation is a synthetic trusted signal only; no credential input.
  function credentialAction(ctx,id,rev,action,providerResult){
   if(!admin(ctx))return no('denied');const g=grants.get(id);if(!g||g.rev!==rev)return no('conflict');
-  if(!['reset_password','disable','enable','revoke_sessions'].includes(action))return no('invalid');
-  if(action==='reset_password'&&providerResult!=='verified_complete')return no('provider_unconfirmed');
+  if(!['begin_password_reset','confirm_password_reset','disable','enable','revoke_sessions'].includes(action))return no('invalid');
+  if(action==='begin_password_reset'){if(g.resetPending)return no('reset_pending');g.resetPending=true}
+  if(action==='confirm_password_reset'){if(!g.resetPending||providerResult!=='verified_complete')return no('provider_unconfirmed');g.resetPending=false}
+  if(action==='enable'&&g.resetPending)return no('reset_pending');
   if(action==='disable')g.enabled=false;if(action==='enable')g.enabled=true;
   g.rev++;g.epoch++;audit.push({action,id,time:now()});return ok({revision:g.rev});
  }
@@ -75,10 +77,13 @@ function runV021(){
  check('whitelist with deny precedence',m.setRules(a,'staff-a',2,{mode:'allowlist',allow:['192.0.2.0/24','2001:db8::/32'],deny:['192.0.2.10']}).ok);
  check('deny wins',!m.login(s,ip).ok);check('IPv6 admitted',m.login(s,six).ok);check('nonlisted rejected',!m.login(s,other).ok);
  const fresh=m.login(s,ingress('192.0.2.11')).token;check('IP rechecked every request',m.authorize(s,fresh,ingress('192.0.2.11'))&&!m.authorize(s,fresh,other));
- check('staff reset denied',!m.credentialAction(s,'staff-a',3,'reset_password','verified_complete').ok);
- check('unconfirmed provider reset not reported',!m.credentialAction(a,'staff-a',3,'reset_password','unknown').ok);
- check('confirmed reset invalidates admission',m.credentialAction(a,'staff-a',3,'reset_password','verified_complete').ok&&!m.authorize(s,fresh,six));
- const next=m.login(s,six).token;check('disable blocks existing session',m.credentialAction(a,'staff-a',4,'disable').ok&&!m.authorize(s,next,six));check('disabled login denied',!m.login(s,six).ok);check('reenable does not restore old session',m.credentialAction(a,'staff-a',5,'enable').ok&&!m.authorize(s,next,six));const last=m.login(s,six).token;m.logout(s,last);check('logout blocks session',!m.authorize(s,last,six));
+ check('staff reset denied',!m.credentialAction(s,'staff-a',3,'begin_password_reset').ok);
+ check('confirmation without begin denied',!m.credentialAction(a,'staff-a',3,'confirm_password_reset','verified_complete').ok);
+ check('begin reset locks existing admission',m.credentialAction(a,'staff-a',3,'begin_password_reset').ok&&!m.authorize(s,fresh,six));
+ check('reset pending blocks login',!m.login(s,six).ok);check('unconfirmed provider reset stays locked',!m.credentialAction(a,'staff-a',4,'confirm_password_reset','unknown').ok&&!m.login(s,six).ok);
+ check('ordinary enable cannot clear reset lock',!m.credentialAction(a,'staff-a',4,'enable').ok);check('duplicate begin denied',!m.credentialAction(a,'staff-a',4,'begin_password_reset').ok);
+ check('confirmed reset invalidates admission',m.credentialAction(a,'staff-a',4,'confirm_password_reset','verified_complete').ok&&!m.authorize(s,fresh,six));
+ const next=m.login(s,six).token;check('disable blocks existing session',m.credentialAction(a,'staff-a',5,'disable').ok&&!m.authorize(s,next,six));check('disabled login denied',!m.login(s,six).ok);check('reenable does not restore old session',m.credentialAction(a,'staff-a',6,'enable').ok&&!m.authorize(s,next,six));const last=m.login(s,six).token;m.logout(s,last);check('logout blocks session',!m.authorize(s,last,six));
  check('staff cannot view IP logs',m.readAudit(s)===null);check('admin logs bounded',m.readAudit(a).login.length<=5);check('audit no passwords',!JSON.stringify(m.readAudit(a)).includes('verified_complete'));time+=101;check('login history retention',m.readAudit(a).login.length===0);return r;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={createPolicy,parseIP,parseRule,runV021};
