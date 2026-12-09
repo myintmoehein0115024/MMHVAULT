@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / owner confirms existing GitHub environments
+
+- Owner screenshot of MMHVAULT Settings > Environments shows existing mmh-landing-v2112-qa (2 protection rules, 4 secrets) and github-pages (1 protection rule), plus New environment button. No existing secret values or individual rule details read. Keep both existing environments intact; no reuse of existing QA/production credentials. Main observed 4c648e12c6f96be0270f42af6e793262d52877d8.
+- Request explicit approval to create separate empty personal-landing-v2112-upload-only environment, exact Personal branch only and required owner review, no admin bypass if supported; no secret/token, executable workflow, upload, deployment, fees or production changes. Once approved, owner may create and configure via dashboard; verify protection controls and selected branch before any credential provisioning. If required protection unavailable, stop. Existing Cloudflare Builds remains disabled, existing active deployment 5813a186 unchanged as last observed. No environment created or other external configuration changed by assistant; prior 840-check and Wrangler dry-run evidence retained.
+
 ## Latest checkpoint — 2026-12-10 / protected upload execution design, no live workflow
 
 - Main verified 4c648e12c6f96be0270f42af6e793262d52877d8. Previous approval permits only preparing scoped-token plan. Runtime cf6b022, config blob d246b6476d5b890026a2e9bf268286e58f93dc8b and exact 840-check + Wrangler dry-run evidence remain the reviewed basis. No new runtime code or repeated CI.
