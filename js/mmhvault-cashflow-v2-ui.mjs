@@ -332,7 +332,7 @@ export function mountCashflowV2(root,adapter){
   const expenseScopeKey=s=>s?JSON.stringify([s.source.owner,s.scope.start,s.scope.end,s.scope.currency,s.scope.accounts,s.scope.categories,s.scope.originalCurrencies]):'';
   const previousExpenseScope=expenseScopeKey(last),expandedExpenses=new Set(Array.from(root.querySelectorAll('details[data-expense-group][open]')).map(x=>x.dataset.expenseGroup));
   last=null;let s;try{s=snapshot()}catch{s=null}
-  if(!s){opener=null;paintedDialog='';root.innerHTML='<div class="cfv2"><p role="status">'+e(tr('unavailable'))+'</p></div>';return}
+  if(!s){exportTicket=null;opener=null;paintedDialog='';root.innerHTML='<div class="cfv2"><p role="status">'+e(tr('unavailable'))+'</p></div>';return}
   last=s;const opts=(a)=>[['',tr('all')],...(a||[]).map(v=>[String(v),String(v)])];
   const isFlow=tab!=='planning';
   const filters=filterSelect('preset',presets.map(k=>[k,tr(k==='all'?'allTime':k)]),preset,'period')+filterSelect('account',opts(s.source.accounts),account,'account')+filterSelect('category',opts(s.source.categories),category,'category')+filterSelect('original',opts(s.codes),original,'original')+(adapter.releaseReadOnly?'<button type="button" data-action="reset-filters">'+e(tr('resetFilters'))+'</button>':'');
@@ -509,7 +509,7 @@ export function mountCashflowV2(root,adapter){
   }
  }
  root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('keydown',dismissToolbar);doc.addEventListener('click',reconcileToolbar,true);events.forEach(k=>win.addEventListener(k,paint));const resume=()=>{if(!doc.hidden&&dialog==='report')paint()};doc.addEventListener('visibilitychange',resume);paint();
- return {refresh:paint,destroy(){disposed=true;exportTicket=null;last=null;root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('keydown',dismissToolbar);doc.removeEventListener('click',reconcileToolbar,true);events.forEach(k=>win.removeEventListener(k,paint));doc.removeEventListener('visibilitychange',resume);root.replaceChildren()}};
+ return {refresh:paint,destroy(){if(disposed)return;disposed=true;exportTicket=null;last=null;root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('keydown',dismissToolbar);doc.removeEventListener('click',reconcileToolbar,true);events.forEach(k=>win.removeEventListener(k,paint));doc.removeEventListener('visibilitychange',resume);root.replaceChildren()}};
 }
 
 // Read-only allocation projection of the existing Cash Flow totals; no accounting changes.
