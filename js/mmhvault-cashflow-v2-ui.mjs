@@ -427,7 +427,7 @@ export function mountCashflowV2(root,adapter){
   }catch{planError=true}
   paint();
  }
- function submit(ev){if(ev.target.matches('[data-cfv2-plan]')){submitPlan(ev);return}if(!ev.target.matches('[data-cfv2-range]'))return;ev.preventDefault();const f=new win.FormData(ev.target),next={start:f.get('start'),end:f.get('end')};try{dateRange('custom',adapter.today(),null,next);custom=next;paint()}catch{ev.target.querySelector('[name=end]').setCustomValidity(tr('invalid'));ev.target.querySelector('[name=end]').reportValidity();ev.target.querySelector('[name=end]').addEventListener('input',x=>x.target.setCustomValidity(''),{once:true})}}
+ function submit(ev){if(ev.target.matches('[data-cfv2-plan]')){submitPlan(ev);return}if(!ev.target.matches('[data-cfv2-range]'))return;ev.preventDefault();const f=new win.FormData(ev.target),next={start:f.get('start'),end:f.get('end')};try{dateRange('custom',adapter.today(),null,next);custom=next;paint()}catch{const form=ev.target,end=form.querySelector('[name=end]');end.setCustomValidity(tr('invalid'));const clear=event=>{if(!event.target.matches('[name=start],[name=end]'))return;end.setCustomValidity('');form.removeEventListener('input',clear);form.removeEventListener('change',clear)};form.addEventListener('input',clear);form.addEventListener('change',clear);end.reportValidity()}}
  const events=['mmhvault-language-change','mmhvault:config-owner-changed','mmhvault:data-state','mmhvault:data-loading','mmhvault:data-error','mmhvault:data-loaded','mmhvault:data-change','mmhvault:exchange-reference-updated','mmhvault:theme-mode-changed','mmhvault:budget-changed','mmhvault:market-updated'];
  function closeToolbarFilters(){
   filtersOpen=false;
