@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / owner confirms low Workers usage
+
+- Owner Workers & Pages screenshot shows Today: 20/100000 requests and 2/200000 observability events; remaining at screenshot time 99980 and 199998. Prior owner screenshot confirms Free $0. DO-specific usage not shown. No account-wide Access changes, no upgrade, no new application. Main observed 8d94ed7f38ec0fbc394de7cd2ace789183307e10; single-file candidate blob 201666bb8767815761da8d16fc1b26c476938272. Prior exact 828-check evidence retained.
+- Next read-only owner action: click existing Durable Objects menu, verify separate usage; then return to existing mmhvault-landing-v2112-isolated Worker and verify active baseline, existing PUBLIC_MARKET class binding and supported rollback before exact closed staging approval. No need to repeat Workers plan/usage screenshots in same session. Closed staging must leave all gates off, no URLs, schedules or provider requests; public activation requires separate approval and source distribution permission. No deployment, new runtime code, production changes, provider calls or fees this turn.
+
 ## Latest checkpoint — 2026-12-09 / owner confirms Workers Free plan
 
 - Owner screenshot of Workers plans explicitly shows Free $0, Current plan, 100,000 requests/day, up to 10 ms CPU/request. This confirms current plan, not actual usage or DO consumption. No upgrade/payment action. Main observed 8d94ed7f38ec0fbc394de7cd2ace789183307e10; delivery bundle blob 201666bb8767815761da8d16fc1b26c476938272; prior exact 828-check CI retained for unchanged candidate, no repeated test.
