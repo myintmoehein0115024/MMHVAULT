@@ -18,45 +18,52 @@
 <div class="tabs" aria-label="Preview sections"><button data-tab="budget" aria-selected="true">Budget</button><button data-tab="analyze" aria-selected="false">Analyze</button><button data-tab="future" aria-selected="false">Future Assets</button></div>
 <div id="status" class="notice" role="status" aria-live="polite">Loading isolated model…</div>
 <section id="summary" class="summary"></section><section id="content"></section>
-<div class="line"><button id="reset" type="button">Reset demo</button><small>No cloud save available in this preview.</small></div>
+<div class="line"><button id="refresh" type="button">Refresh</button><button id="stale" type="button">Simulate parent change</button><button id="reset" type="button">Reset demo</button><small>No cloud save available in this preview.</small></div>
 </main>
 <script type="module">
-import {createChildBudgetModel} from '../js/mmhvault-nested-child-budget-m004.mjs';
-const owner='synthetic-preview',month='2026-12',parentToken='00000000-0000-4000-8000-000000000401';
-const dining={type:'expense',transaction:'spend',category:'dining'},shopping={type:'expense',transaction:'personal',category:'shopping'};
-const n=(id,name,spent,children=[],archived=false)=>({id,name,spent,children,archived,direct:spent-children.reduce((s,c)=>s+c.spent,0)});
-const root=(ids,name,children)=>({ids,name,archived:false,children,spent:children.reduce((s,c)=>s+c.spent,0)});
-const rate=code=>code==='THB'?35:code==='USD'?1:null;
+import {createBudgetV2Preview} from '../js/mmhvault-budget-v2-preview-m004.mjs';
+const controller=createBudgetV2Preview();
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const status=document.querySelector('#status'),content=document.querySelector('#content'),summary=document.querySelector('#summary'),currency=document.querySelector('#currency');
-let tab='budget',model,plan;
+let tab='budget',busy=false;
 const money=v=>v===null||!Number.isFinite(v)?'—':new Intl.NumberFormat('en',{style:'currency',currency:currency.value,maximumFractionDigits:2}).format(v);
-function context(){
- const f=currency.value==='USD'?1/35:1;
- const tree=(x)=>({...x,spent:x.spent*f,direct:x.direct*f,children:x.children.map(tree)});
- const row=(name,cap,spent,r)=>({name,sourceLimit:cap,planned:cap*f,spent:spent*f,roots:[{...r,spent:r.spent*f,children:r.children.map(tree)}]});
- const projection={owner,month,currency:currency.value,revision:5,status:'set',income:30000*f,planned:18000*f,spent:4200*f,remaining:13800*f,groups:[
- {group:'Expense',rows:[row('Dining',15000,3500,root(dining,'Dining',[n('breakfast','Breakfast',2000,[n('coffee','Coffee',500)]),n('dinner','Dinner',1000),n('snacks','Snacks',100)]))]},
- {group:'Personal',rows:[row('Shopping',3000,700,root(shopping,'Shopping',[n('clothes','Clothes',700),n('archived','Archived item',0,[],true)]))]}],future:{planned:18000*f,forecastSpending:17000*f}};
- return createChildBudgetModel({projection,owner,month,sourceCurrency:'THB',codes:['THB','USD'],rate,parentToken});
-}
-function reset(){model=context();plan=model.empty();for(const [ids,nodeId,amount] of [[dining,'breakfast',5000],[dining,'coffee',1500],[dining,'dinner',8000],[shopping,'clothes',2500]])plan=model.edit(plan,{expectedRevision:plan.revision,ids,nodeId,amount});message('Demo allocations loaded. Changes are local only.');render()}
 function message(t,error=false){status.textContent=t;status.dataset.error=String(error)}
 function metric(title,value){const a=el('div',undefined,'card');a.append(el('small',title),el('div',money(value),'value'));return a}
+const notices={'reload-required':'Parent budget has changed. Editing is locked until the demo is reset.','rebase-required':'Allocation versions differ. Review required.','integrity-conflict':'Budget integrity check failed.','stale':'Older revision rejected.','unavailable':'Budget unavailable. No figures displayed.','unverified':'Budget could not be verified.'};
+async function action(fn){
+ if(busy)return;
+ busy=true;document.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);
+ message('Checking budget versions…');
+ try{const r=await fn();if(r.status==='ready')message('Verified simulated snapshot. Changes are local only.');else if(r.status==='invalid')message('Allocation exceeds a parent limit or is invalid. Previous draft retained.',true);else message(notices[r.status]||'Budget is not ready.',true)}
+ catch{message('Preview error. No cloud operation attempted.',true);controller.dispose()}
+ finally{busy=false;document.querySelectorAll('button,input,select').forEach(x=>x.disabled=false);render()}
+}
 function render(){
- const v=model.view(plan);summary.replaceChildren(metric('Planned',v.planned),metric('Spent',v.spent),metric('Remaining',v.remaining));content.replaceChildren();
+ const state=controller.state();currency.value=state.currency;
+ summary.replaceChildren();content.replaceChildren();
+ const v=state.view;
+ if(state.status!=='ready'||!v){content.append(el('article',notices[state.status]||'No verified budget available.','card'));return}
+ summary.append(metric('Planned',v.planned),metric('Spent',v.spent),metric('Remaining',v.remaining));
  if(tab==='future'){const card=el('article',undefined,'card');card.append(el('h2','Forecast reference'),el('p','Budget: '+money(v.future.planned)),el('p','Forecast spending: '+money(v.future.forecastSpending)),el('p','Difference: '+money(v.future.planned-v.future.forecastSpending),'positive'),el('small','Child allocations are included in parent limits, never added to the forecast.'));content.append(card);return}
+ if(tab==='analyze'){
+  const card=el('article',undefined,'card');card.append(el('h2','Daily budget · '+state.daily.date));
+  for(const d of state.daily.rows){const line=el('div',undefined,'line');line.append(el('strong',d.path.join(' / ')),el('span',money(d.remaining),d.over?'negative':'positive'));card.append(line,el('p','Spent '+money(d.spent)+' · Daily limit '+money(d.limit),'muted'))}
+  card.append(el('small','Parent and child amounts are not additive.'));content.append(card);
+ }
  for(const g of v.groups){const card=el('article',undefined,'card');card.append(el('h2',g.group));for(const row of g.rows){const title=el('div',undefined,'line');title.append(el('strong',row.name),el('strong',money(row.planned)));card.append(title,el('p','Spent '+money(row.spent)+' · Unallocated '+money(row.childUnallocated),'muted'));const track=el('div',undefined,'track'),bar=el('span');bar.style.width=Math.min(100,100*row.spent/Math.max(1,row.planned))+'%';track.append(bar);card.append(track);
  function walk(r,node,depth){const wrap=el('div',undefined,'node');wrap.style.setProperty('--depth',String(depth));const line=el('div',undefined,'line');const label=el('div',undefined,'node-label');label.append(el('strong',node.name+(node.archived?' · Archived':'')),el('p','Spent '+money(node.spent)+(node.planned===null?'':' · Remaining '+money(node.remaining)),'muted'));line.append(label);
- if(tab==='budget'){const field=el('input');field.type='number';field.min='0';field.step='0.01';field.inputMode='decimal';field.value=String((node.allocationMinor??0)/100);field.setAttribute('aria-label',node.name+' allocation in THB');field.disabled=!node.budgetEditable;field.addEventListener('change',()=>{try{if(field.value.trim()==='')throw Error('Enter an amount');plan=model.edit(plan,{expectedRevision:plan.revision,ids:r.ids,nodeId:node.id,amount:Number(field.value)});message('Local draft updated.');render()}catch{field.value=String((node.allocationMinor??0)/100);message('Allocation exceeds a parent limit or is invalid. Previous draft retained.',true)}});line.append(field,el('small','THB'))}
+ if(tab==='budget'){const field=el('input');field.type='number';field.min='0';field.step='0.01';field.inputMode='decimal';field.value=String((node.allocationMinor??0)/100);field.setAttribute('aria-label',node.name+' allocation in THB');field.disabled=!node.budgetEditable;field.addEventListener('change',()=>{if(field.value.trim()===''){field.value=String((node.allocationMinor??0)/100);message('Enter an amount.',true);return}action(()=>controller.edit({ids:r.ids,nodeId:node.id,amount:Number(field.value)}))});line.append(field,el('small','THB'))}
  else line.append(el('strong',money(node.spent)));
  wrap.append(line);card.append(wrap);for(const c of node.children)walk(r,c,depth+1)}
  for(const r of row.roots)for(const node of r.children)walk(r,node,1);
  }content.append(card)}
- if(tab==='analyze')content.prepend(el('p','Monthly spending detail · Parent and child amounts are not additive.','muted'));
 }
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));render()}));
-currency.addEventListener('change',()=>{model=context();render()});document.querySelector('#reset').addEventListener('click',reset);reset();
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(busy)return;tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));render()}));
+currency.addEventListener('change',()=>action(()=>controller.setCurrency(currency.value)));
+document.querySelector('#reset').addEventListener('click',()=>action(controller.reset));
+document.querySelector('#refresh').addEventListener('click',()=>action(controller.refresh));
+document.querySelector('#stale').addEventListener('click',()=>action(controller.simulateStaleParent));
+action(controller.reset);
 </script>
 </body>
 </html>
