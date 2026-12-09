@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / owner selects correct repository and disabled builds
+
+- Owner unsubmitted Builds connection screenshot confirms repository MMHVAULT, production branch personal/v2.0.112-landing-integration-candidate, Disable builds on (blue); Connect not yet clicked. Prior screenshot confirms build command fields hidden when disabled. This is intended to prevent builds, but actual connection behavior and permission scope not yet verified. Main observed 9a98465e75c8d0f1d40b31b1ecc3a35c1eac9259. Existing cf6b022 preparation authorization does not explicitly authorize repository connection or credential creation.
+- Next request separate explicit approval for connecting existing isolated Worker to the exact branch with builds disabled, no expanded GitHub permissions, no manual/automatic builds, no token creation, no upload/deployment, no public URLs/Cron, fees or production changes. If connection prompts broader permissions or build activation, stop. After owner connects, verify Builds disabled and Active deployment remains 5813a186, no other settings change; then independently review pinned upload-only config and binding retention before any build. Do not use default wrangler deploy. Prior 828-check evidence retained. No Cloudflare write or deployment performed.
+
 ## Latest checkpoint — 2026-12-10 / Builds connection wizard inspected
 
 - Owner screenshot shows Connect to a repository wizard: default repository MMHVAULT-V2 (wrong repo), production branch main, Disable builds off, optional build command blank, deploy command npx wrangler deploy, preview command partly visible. No connection confirmed. Do not connect with defaults. Existing approval cf6b022 is preparation only.
