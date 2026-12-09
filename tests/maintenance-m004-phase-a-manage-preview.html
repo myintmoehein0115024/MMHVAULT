@@ -11,16 +11,19 @@
 <section class="panel"><div class="fields"><label>Demo member<select id="member"><option value="synthetic-alpha">Demo A</option><option value="synthetic-beta">Demo B</option></select></label><label>Category<select id="root"></select></label></div><div class="head" style="margin-top:12px"><p id="version" class="sub">Not loaded</p><button id="refresh" type="button">Refresh preview</button></div></section>
 <section class="panel"><div class="head"><h2 id="form-title">Add subcategory</h2><button id="cancel" type="button" hidden>Cancel rename</button></div><form id="editor"><div class="fields" style="margin:12px 0"><label>Parent<select id="parent"></select></label><label>Name<input id="name" maxlength="100" required autocomplete="off"></label></div><button class="primary" id="save" type="submit">Add subcategory</button></form><p role="status" id="status" aria-live="polite"></p></section>
 <section class="panel"><div class="head"><h2>Category tree</h2><label style="display:flex;align-items:center;gap:5px"><input id="archived" type="checkbox" checked style="min-height:0"> Show archived</label></div><ul class="tree" id="tree"></ul></section>
-<section class="panel" aria-labelledby="entry-title"><div class="head"><h2 id="entry-title">Add Transaction · category preview</h2><button id="clear-path" type="button">Clear selection</button></div><p class="sub">Uses the current demo member and Category selected above. No amount, account or transaction is saved.</p><div class="fields" id="entry-fields" style="margin-top:12px"></div><p class="sub" id="entry-path" aria-live="polite" style="margin-top:12px;overflow-wrap:anywhere"></p><p class="sub" id="entry-note" role="status"></p></section></main>
+<section class="panel" aria-labelledby="entry-title"><div class="head"><h2 id="entry-title">Add Transaction · category preview</h2><button id="clear-path" type="button">Clear selection</button></div><p class="sub">Uses the current demo member and Category selected above. No amount, account or real transaction is saved.</p><div class="fields" id="entry-fields" style="margin-top:12px"></div><p class="sub" id="entry-path" aria-live="polite" style="margin-top:12px;overflow-wrap:anywhere"></p><p class="sub" id="entry-note" role="status"></p><button id="capture-demo" type="button" style="margin-top:12px">Capture demo history path</button></section>
+<section class="panel"><h2>Transaction History · simulation</h2><p class="sub">Historical labels stay unchanged when Manage names change or are archived.</p><div id="demo-history"></div></section>
+<section class="panel"><div class="head"><h2>Edit Transaction · path review</h2><button id="close-edit" type="button">Close review</button></div><p class="sub" id="edit-original"></p><div class="fields" id="edit-fields"></div><p class="sub" id="edit-draft" aria-live="polite"></p><p class="sub">Review only. No change is written to history or a ledger.</p></section></main>
 <script type="module">
-import {emptyHierarchy,addType,addTransaction,addCategory,regularLedgerKind} from '../js/mmhvault-v11-manage-hierarchy-model.mjs';
-import {emptyNestedConfig,changeNestedConfig,compareNestedRevision} from '../js/mmhvault-nested-persistence-m004.mjs';
+import {emptyHierarchy,addType,addTransaction,addCategory,regularLedgerKind,recordLink} from '../js/mmhvault-v11-manage-hierarchy-model.mjs';
+import {emptyNestedConfig,changeNestedConfig,compareNestedRevision,captureNestedIntent,linkConfirmedNestedRecord,nestedLevels} from '../js/mmhvault-nested-persistence-m004.mjs';
 import {createManageOnlyReview} from '../js/mmhvault-m004-manage-only.mjs';
 import {selectionLevels,snapshotCategoryPath} from '../js/mmhvault-nested-categories-m004.mjs';
+import {historyNestedLabel} from '../js/mmhvault-nested-app-m004.mjs';
 const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x)),inner={type:'Expense',transaction:'Nested',category:'Root'};
-const state=new Map();let sequence=0,owner='synthetic-alpha',generation=0,busy=false,renaming=null,rootIds=null,entrySelection=[],entryEpoch=0;
+const state=new Map();let sequence=0,owner='synthetic-alpha',generation=0,busy=false,renaming=null,rootIds=null,entrySelection=[],entryEpoch=0,historyEpoch=0,editRecord=null,editSelection=null,nextRecord=9007199254740993n;
 const id=()=> 'demo-'+(++sequence);
-function make(w){const graph=emptyHierarchy(w);const t=addType(graph,w,'Expense','Expense',id),x=addTransaction(graph,w,'Expense',t.id,regularLedgerKind('Expense'),id);addCategory(graph,w,'Dining',x.id,id);addCategory(graph,w,'Transport',x.id,id);return {graph,config:emptyNestedConfig(w),receipts:new Set()}}
+function make(w){const graph=emptyHierarchy(w);const t=addType(graph,w,'Expense','Expense',id),x=addTransaction(graph,w,'Expense',t.id,regularLedgerKind('Expense'),id);addCategory(graph,w,'Dining',x.id,id);addCategory(graph,w,'Transport',x.id,id);return {graph,config:emptyNestedConfig(w),receipts:new Set(),rows:[]}}
 for(const w of ['synthetic-alpha','synthetic-beta'])state.set(w,make(w));
 const controller=createManageOnlyReview({enabled:true,scope:()=>({owner,configOwner:owner,syntheticOnly:true,isolatedWorkspace:true,ready:true,generation:String(generation),graph:state.get(owner).graph}),newId:id,port:{syntheticOnly:true,read:async w=>{if(w!==owner)throw Error('Owner changed');return copy(state.get(w).config)},manage:async(w,cmd)=>{if(w!==owner)throw Error('Owner changed');const s=state.get(w);if(s.receipts.has(cmd.operationId))throw Error('Repeated operation');const next=changeNestedConfig(s.config,w,s.graph,cmd.ids,cmd.action);s.config=compareNestedRevision(s.config,next,w,cmd.expectedRevision);s.receipts.add(cmd.operationId);return {owner:w,operationId:cmd.operationId,revision:s.config.revision}}}});
 const status=s=>{$('status').textContent=s};
@@ -57,19 +60,75 @@ function drawEntry(v,tree){
  note.textContent=shortened?'Unavailable or archived selections were cleared.':result.levels.length?'Optional subcategories · preview only.':'No active subcategories · root-only selection.';
  $('clear-path').disabled=busy||!entrySelection.length;
 }
-function controls(){for(const k of ['member','root','refresh','name','save','cancel','archived'])$(k).disabled=busy;$('clear-path').disabled=busy||!entrySelection.length;for(const x of $('entry-fields').querySelectorAll('select'))x.disabled=busy;$('parent').disabled=busy||renaming!==null;for(const b of $('tree').querySelectorAll('button'))b.disabled=busy||b.dataset.allowed!=='yes'}
+function resetHistoryReview(){historyEpoch++;editRecord=null;editSelection=null;$('demo-history').replaceChildren();$('edit-fields').replaceChildren();$('edit-original').textContent='';$('edit-draft').textContent=''}
+function drawHistory(v){
+ const ticket=++historyEpoch,who=owner,gen=generation,host=$('demo-history'),fields=$('edit-fields'),original=$('edit-original'),draft=$('edit-draft');
+ const current=state.get(who);host.replaceChildren();fields.replaceChildren();original.textContent='';draft.textContent='';
+ $('capture-demo').disabled=busy||v.status!=='ready'||!rootIds||current.rows.length>=50;
+ $('close-edit').disabled=busy||!editRecord;
+ if(v.status!=='ready'){resetHistoryReview();return}
+ const stillCurrent=()=>!busy&&historyEpoch===ticket&&owner===who&&generation===gen;
+ for(const row of current.rows){
+  const label=historyNestedLabel({owner:who,graph:current.graph,nested:current.config,row});
+  if(label.status==='unavailable')continue;
+  const item=element('div',undefined,'node'),name=element('div',undefined,'node-name'),button=element('button','Review edit');
+  name.append(element('strong',label.label),element('div','Demo #'+row.id+' · '+label.status,'depth'));
+  button.type='button';button.disabled=busy||label.status==='unverified';
+  button.addEventListener('click',()=>{if(stillCurrent()&&!button.disabled){editRecord=row.id;editSelection=null;draw()}});
+  item.append(name,button);host.append(item);
+ }
+ if(!host.childElementCount)host.append(element('p','No demo history yet.','sub'));
+ const row=current.rows.find(r=>r.id===editRecord);
+ if(!row){original.textContent='Select a demo history row to review its category.';return}
+ const label=historyNestedLabel({owner:who,graph:current.graph,nested:current.config,row});
+ if(!['legacy','verified'].includes(label.status)){original.textContent='History path cannot be verified.';return}
+ original.textContent='Original: '+label.label;
+ const link=current.config.links.find(x=>x.recordId===row.id),base=current.graph.links[row.id]?.choiceIds;
+ if(!base){draft.textContent='Original category retained; no verified edit root.';return}
+ try{
+  const active=nestedLevels(current.config,who,current.graph,base,editSelection??link?.path.map(x=>x.id)??[]);
+  const requested=editSelection??link?.path.map(x=>x.id)??[];
+  const shortened=active.ids.length!==requested.length;
+  if(editSelection!==null)editSelection=active.ids;
+  if(shortened&&editSelection===null)draft.textContent='Historical selection is no longer active. Keep original, or explicitly choose a new draft.';
+  else if(editSelection===null)draft.textContent='Original retained. Choose a level only to preview reclassification.';
+  else {const intent=captureNestedIntent(current.config,who,current.graph,base,active.ids);draft.textContent='Proposed only: '+[intent.canonical.category,...intent.path.map(n=>n.name)].join(' → ');}
+  active.levels.forEach((level,i)=>{
+   const field=element('label','Subcategory '+(i+1)),sel=element('select');
+   sel.append(option('','None'),...level.options.map(n=>option(n.id,n.name)));sel.value=level.selected||'';sel.disabled=busy;
+   sel.addEventListener('change',()=>{if(!stillCurrent())return;const value=sel.value;if(value&&!level.options.some(n=>n.id===value))return;editSelection=[...active.ids.slice(0,i),...(value?[value]:[])];draw()});
+   field.append(sel);fields.append(field)
+  });
+  const keep=element('button','Keep original');keep.type='button';keep.disabled=busy;
+  keep.addEventListener('click',()=>{if(stillCurrent()){editSelection=null;draw()}});fields.append(keep)
+ }catch{draft.textContent='Original retained; active category is unavailable.'}
+}
+async function captureDemo(){
+ if(busy||!rootIds||state.get(owner).rows.length>=50)return;
+ await run(async()=>{
+  const current=state.get(owner),graph=copy(current.graph),intent=captureNestedIntent(current.config,owner,graph,rootIds,entrySelection),recordId=String(nextRecord++);
+  const row={id:recordId,user_id:owner,type:intent.canonical.type,category:intent.canonical.category};
+  recordLink(graph,owner,recordId,rootIds.type,rootIds.transaction,rootIds.category);
+  const config=linkConfirmedNestedRecord(current.config,owner,graph,intent,row);
+  current.graph=graph;current.config=config;current.rows.push(row);
+  await controller.refresh();status('Demo history captured in memory only.')
+ })
+}
+function controls(){for(const k of ['member','root','refresh','name','save','cancel','archived'])$(k).disabled=busy;for(const x of $('demo-history').querySelectorAll('button'))x.disabled=busy||x.disabled;for(const x of $('edit-fields').querySelectorAll('select'))x.disabled=busy;$('capture-demo').disabled=busy||!rootIds||state.get(owner).rows.length>=50||controller.view().status!=='ready';$('close-edit').disabled=busy||!editRecord;$('clear-path').disabled=busy||!entrySelection.length;for(const x of $('entry-fields').querySelectorAll('select'))x.disabled=busy;$('parent').disabled=busy||renaming!==null;for(const b of $('tree').querySelectorAll('button'))b.disabled=busy||b.dataset.allowed!=='yes'}
 function setRoots(){resetEntry();const roots=controller.roots();$('root').replaceChildren(...roots.map((r,i)=>option(String(i),r.label)));rootIds=roots[0]?.ids??null}
-function draw(){const v=controller.view();$('version').textContent=v.status==='ready'?'Preview revision '+v.revision:'Refresh required';$('tree').replaceChildren();const previous=$('parent').value;$('parent').replaceChildren(option('','Category root'));if(!rootIds||v.status!=='ready'){drawEntry(v,null);controls();$('save').disabled=true;return}
-const tree=controller.tree(rootIds),showArchived=$('archived').checked;drawEntry(v,tree);
+function draw(){const v=controller.view();$('version').textContent=v.status==='ready'?'Preview revision '+v.revision:'Refresh required';$('tree').replaceChildren();const previous=$('parent').value;$('parent').replaceChildren(option('','Category root'));if(!rootIds||v.status!=='ready'){drawEntry(v,null);drawHistory(v);controls();$('save').disabled=true;return}
+const tree=controller.tree(rootIds),showArchived=$('archived').checked;drawEntry(v,tree);drawHistory(v);
 function button(label,allowed,run){const b=element('button',label);b.type='button';b.dataset.allowed=allowed?'yes':'no';b.disabled=busy||!allowed;b.addEventListener('click',()=>{if(!busy&&allowed)run()});return b}
 function walk(parent,depth,list,prefix){for(const node of tree.children(inner,parent,{includeArchived:showArchived})){const active=tree.isActive(node.id),path=prefix?prefix+' / '+node.name:node.name,li=element('li'),row=element('div',undefined,'node'),name=element('div',undefined,'node-name');name.append(element('strong',node.name),element('div','Level '+depth+(active?'':' · Archived or inactive'),'depth'));row.append(name);if(active)$('parent').append(option(node.id,path));const actions=element('div',undefined,'actions');actions.append(button('Add child',active,()=>{resetEditor();$('parent').value=node.id;$('name').focus()}),button('Rename',active,()=>{renaming=node.id;$('parent').value=node.parent??'';$('name').value=node.name;$('form-title').textContent='Rename subcategory';$('save').textContent='Save name';$('cancel').hidden=false;controls();$('name').focus()}),button(node.archived?'Restore':'Archive',node.archived?(node.parent===null||tree.isActive(node.parent)):active,()=>perform({kind:node.archived?'restore':'archive',id:node.id})));row.append(actions);li.append(row);const nested=element('ul');walk(node.id,depth+1,nested,path);if(nested.childElementCount)li.append(nested);list.append(li)}}
 walk(null,1,$('tree'),'');if(!$('tree').childElementCount)$('tree').append(element('li','No subcategories yet. Add one above.','muted'));if([...$('parent').options].some(o=>o.value===previous))$('parent').value=previous;controls()}
-async function run(fn){if(busy)return;busy=true;controls();try{await fn()}catch(e){status('Not saved: '+String(e?.message||'Preview unavailable'))}finally{busy=false;try{draw()}catch{resetEntry();status('Preview unavailable; refresh required');$('save').disabled=true}controls();if(controller.view().status!=='ready')$('save').disabled=true}}
+async function run(fn){if(busy)return;busy=true;controls();try{await fn()}catch(e){status('Not saved: '+String(e?.message||'Preview unavailable'))}finally{busy=false;try{draw()}catch{resetEntry();resetHistoryReview();status('Preview unavailable; refresh required');$('save').disabled=true}controls();if(controller.view().status!=='ready')$('save').disabled=true}}
 async function perform(action){await run(async()=>{await controller.change(rootIds,action);resetEditor();status('Saved in this simulation only.')})}
 $('editor').addEventListener('submit',e=>{e.preventDefault();if(busy||!rootIds)return;const name=$('name').value.trim();if(!name)return;void perform(renaming?{kind:'rename',id:renaming,name}:{kind:'add',id:id(),name,parent:$('parent').value||null})});
 $('cancel').addEventListener('click',()=>{if(!busy){resetEditor();draw()}});$('archived').addEventListener('change',()=>{if(!busy)draw()});
 $('root').addEventListener('change',()=>{if(busy)return;rootIds=controller.roots()[Number($('root').value)]?.ids??null;resetEntry();resetEditor();draw();status('')});
-$('member').addEventListener('change',()=>{if(busy)return;void run(async()=>{owner=$('member').value;generation++;resetEntry();controller.reset();resetEditor();await controller.refresh();setRoots();status('Switched demo member.')})});
+$('member').addEventListener('change',()=>{if(busy)return;void run(async()=>{owner=$('member').value;generation++;resetEntry();resetHistoryReview();controller.reset();resetEditor();await controller.refresh();setRoots();status('Switched demo member.')})});
+$('capture-demo').addEventListener('click',()=>void captureDemo());
+$('close-edit').addEventListener('click',()=>{if(!busy){editRecord=null;editSelection=null;draw()}});
 $('clear-path').addEventListener('click',()=>{if(!busy){resetEntry();draw()}});
 $('refresh').addEventListener('click',()=>void run(async()=>{await controller.refresh();resetEditor();status('Preview refreshed.')}));
 void run(async()=>{await controller.refresh();setRoots();status('Ready for simulation.')});
