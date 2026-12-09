@@ -1,0 +1,76 @@
+# INERT REVIEW TEMPLATE: outside .github/workflows; not executable by GitHub Actions.
+# Never activate with placeholders or disabled gate changed without exact owner approval.
+name: Personal V2.0.112 closed version upload (REVIEW ONLY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-integration-candidate']
+    paths: ['.github/workflows/personal-v2112-one-shot-upload.yml']
+permissions: {}
+concurrency:
+  group: personal-v2112-closed-version-upload
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: false # REVIEW ONLY. Later replace with exact repository/ref/push/before/run_attempt/non-force guards.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Exact approved commit and blob preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=2 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 'REQUIRES_OWNER_APPROVED_PARENT_SHA'
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' '.github/workflows/personal-v2112-one-shot-upload.yml')"
+          test "$(git rev-parse HEAD:qa/personal-v2112-delivery-worker-bundle.mjs)" = '201666bb8767815761da8d16fc1b26c476938272'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/wrangler.json)" = 'd246b6476d5b890026a2e9bf268286e58f93dc8b'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/verify.mjs)" = 'baff338270114b2b3b3ed3c3e7024111443a0074'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/deps/package.json)" = '8d3d5548d4f523280e2aafd53d4d2c972a8ab0b6'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/deps/package-lock.json)" = 'e22d46a154ecbc7af70c1c259a777ef64908e76d'
+          printf '%s  %s\n' 'c69bf49647aba38df2d6ef9cb3e9adb41dc3293dac057d9edc55ce20763239dc' 'qa/landing-v2112-upload-only/deps/package-lock.json' | sha256sum -c -
+          node qa/landing-v2112-upload-only/verify.mjs
+  upload:
+    if: false # REVIEW ONLY. Must remain disabled until separate authorization.
+    needs: preflight
+    environment: personal-landing-v2112-upload-only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Recheck approved tree in fresh runner; prepare pinned dependencies without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=2 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 'REQUIRES_OWNER_APPROVED_PARENT_SHA'
+          test "$(git diff --name-status HEAD^ HEAD)" = "$(printf 'A\t%s' '.github/workflows/personal-v2112-one-shot-upload.yml')"
+          test "$(git rev-parse HEAD:qa/personal-v2112-delivery-worker-bundle.mjs)" = '201666bb8767815761da8d16fc1b26c476938272'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/wrangler.json)" = 'd246b6476d5b890026a2e9bf268286e58f93dc8b'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/verify.mjs)" = 'baff338270114b2b3b3ed3c3e7024111443a0074'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/deps/package.json)" = '8d3d5548d4f523280e2aafd53d4d2c972a8ab0b6'
+          test "$(git rev-parse HEAD:qa/landing-v2112-upload-only/deps/package-lock.json)" = 'e22d46a154ecbc7af70c1c259a777ef64908e76d'
+          printf '%s  %s\n' 'c69bf49647aba38df2d6ef9cb3e9adb41dc3293dac057d9edc55ce20763239dc' 'qa/landing-v2112-upload-only/deps/package-lock.json' | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/mmh-upload/home" "$RUNNER_TEMP/mmh-upload/pkg" "$RUNNER_TEMP/mmh-upload/out"
+          cp qa/landing-v2112-upload-only/deps/package*.json "$RUNNER_TEMP/mmh-upload/pkg/"
+          (cd "$RUNNER_TEMP/mmh-upload/pkg" && env -i PATH="$PATH" HOME="$RUNNER_TEMP/mmh-upload/home" CI=true npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org --fetch-retries=0 --fetch-timeout=30000)
+          test "$(node -p "require(process.env.RUNNER_TEMP+'/mmh-upload/pkg/node_modules/wrangler/package.json').version")" = 4.172.0
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP/mmh-upload/home" CI=true WRANGLER_SEND_METRICS=false node qa/landing-v2112-upload-only/verify.mjs
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP/mmh-upload/home" CI=true WRANGLER_SEND_METRICS=false "$RUNNER_TEMP/mmh-upload/pkg/node_modules/.bin/wrangler" versions upload --config qa/landing-v2112-upload-only/wrangler.json --dry-run --strict --experimental-provision=false --experimental-auto-create=false --install-skills=false --outdir "$RUNNER_TEMP/mmh-upload/out"
+      - name: Single approved upload command (inactive draft)
+        if: false # REVIEW ONLY. No live upload permitted.
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: '${{ secrets.MMH_PERSONAL_UPLOAD_TOKEN }}'
+          CLOUDFLARE_ACCOUNT_ID: '${{ vars.MMH_PERSONAL_UPLOAD_ACCOUNT_ID }}'
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          # Final reviewed command only; no fallback or shell-level retry.
+          HOME="$RUNNER_TEMP/mmh-upload/home" CI=true "$RUNNER_TEMP/mmh-upload/pkg/node_modules/.bin/wrangler" versions upload --config qa/landing-v2112-upload-only/wrangler.json --strict --experimental-provision=false --experimental-auto-create=false --install-skills=false
+          # The CLI may perform multiple HTTP operations; one command does not prove one HTTP request.
