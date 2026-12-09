@@ -261,7 +261,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
  function invalidateChatRender(){++chatRenderGeneration;chatReadyKey=null;chatReadyRow=null;delete $('acReplyV1517').dataset.rowId;$('acReplySendV1517').disabled=true}
  function chatCanSend(key,row){return !$('dashboard').hidden&&!$('adminChatView').hidden&&!$('acConversationV1517').hidden&&!!row&&chatReadyKey===key&&chatReadyRow===String(row.id)&&$('acReplyV1517').dataset.rowId===String(row.id)}
  async function renderConversation(key){
-  const wasSame=chatReadyKey===key&&key!==null,thread=$('acThreadV1517'),oldTop=thread.scrollTop,nearBottom=thread.scrollHeight-thread.clientHeight-oldTop<64;
+  const wasSame=chatReadyKey===key&&key!==null,thread=$('acThreadV1517'),oldTop=thread.scrollTop,nearBottom=thread.scrollHeight-thread.clientHeight-oldTop<=16;
   invalidateChatRender();const generation=chatRenderGeneration,token=inboxEpoch,g=groups().find(x=>x.key===key);
   const valid=()=>generation===chatRenderGeneration&&token===inboxEpoch&&key===selectedMember&&!document.hidden&&!$('dashboard').hidden&&!$('adminChatView').hidden;
   if(!g){cs003CloseHistory();$('cs003SearchToggle').disabled=true;cs001CloseDetails();$('cs001DetailToggle').disabled=true;thread.replaceChildren();$('acEmptyV1517').hidden=false;$('acConversationV1517').hidden=true;return}
