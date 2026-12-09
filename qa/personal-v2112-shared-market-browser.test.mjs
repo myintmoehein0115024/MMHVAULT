@@ -62,7 +62,7 @@ const broken=createCrossOriginBoardHandler({service:{async read(){throw Error('f
 const failed=await broken(corsRequest());verify(failed.status===503&&failed.headers.get('cache-control')==='no-store'&&failed.headers.get('Access-Control-Allow-Origin')===webOrigin,'read failure not cached');
 verify(loads===2,'cross origin requests never refresh provider');
 console.log(JSON.stringify({endpointChecks,syntheticSourceLoads:loads,realProviderRequests:0,scope:'actual service handler, simulated atomic store and source adapter'}));
-const origin='https://market-qa.invalid',workspace=readFileSync('js/mmhvault-market-workspace-v2.js','utf8');
+const delivery='https://shared-board.invalid/v1/public-market-board',origin='https://market-qa.invalid',workspace=readFileSync('js/mmhvault-market-workspace-v2.js','utf8');
 const gate='const BOARD_DISPLAY_V2112_ENABLED=false;';
 assert.equal(workspace.split(gate).length,2);
 const browser=await chromium.launch({executablePath:process.env.QA_CHROME,headless:true,args:['--no-sandbox','--disable-background-networking']});
@@ -94,8 +94,9 @@ try{
    const req=route.request(),u=new URL(req.url());
    if(u.origin===origin&&u.pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:shell});
    if(u.origin===origin&&u.pathname==='/js/mmhvault-market-workspace-v2.js')return route.fulfill({contentType:'application/javascript; charset=utf-8',body:enabled?workspace.replace(gate,gate.replace('false','true')):workspace});
+   if(u.origin===origin&&u.pathname==='/landing-assets/public-market-board-v2112.mjs'){const source=readFileSync(u.pathname.slice(1),'utf8'),gate='export const BOARD_DISPLAY_ENDPOINT_V2112=null;';assert.equal(source.split(gate).length,2);return route.fulfill({contentType:'application/javascript; charset=utf-8',body:source.replace(gate,'export const BOARD_DISPLAY_ENDPOINT_V2112='+JSON.stringify(delivery)+';')})}
    if(u.origin===origin&&['/js/mmhvault-shared-market-display-v2112.mjs','/landing-assets/public-market-board-v2112.mjs'].includes(u.pathname))return route.fulfill({contentType:'application/javascript; charset=utf-8',body:readFileSync(u.pathname.slice(1))});
-   if(u.origin===origin&&u.pathname==='/v1/public-market-board'&&!u.search){hits++;reads++;assert.equal(req.method(),'GET');assert.ok(!req.headers().cookie&&!req.headers().authorization);return route.fulfill(mode==='offline'?{status:503,body:''}:{contentType:'application/json',body:JSON.stringify(board)})}
+   if(u.href===delivery){hits++;reads++;assert.equal(req.method(),'GET');assert.ok(!req.headers().cookie&&!req.headers().authorization&&!req.headers().referer);assert.equal(req.headers().origin,origin);return route.fulfill(mode==='offline'?{status:503,headers:{'access-control-allow-origin':origin},body:''}:{contentType:'application/json',headers:{'access-control-allow-origin':mode==='wrong-origin'?'https://other.invalid':origin},body:JSON.stringify(board)})}
    // Main's inert markup may contain image assets. Abort without external traffic.
    if(mainApp&&req.resourceType()==='image')return route.abort();
    unexpected.push(u.origin+u.pathname);return route.abort();
@@ -165,7 +166,7 @@ try{
   }
   check(hits===1,'one endpoint read across views and languages');
   check(await page.evaluate(()=>livePrices.BTC.price===999&&goldMarketState.spotUSD===888&&MMH_CRYPTO_SHARED_SOURCE_V296===null),'legacy state untouched');
-  mode='offline';const unavailable=page.waitForResponse(r=>r.url()===origin+'/v1/public-market-board'&&r.status()===503);await page.reload();await unavailable;await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');
+  mode='offline';const unavailable=page.waitForResponse(r=>r.url()===delivery&&r.status()===503);await page.reload();await unavailable;await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');
   check(await page.locator('[data-mv2-value=gold]').textContent()==='—','no legacy fallback in shared display');
   check(await page.locator('[data-mv2112-attribution]').isHidden(),'no attribution for unavailable data');
   check(!(await page.locator('[data-watch-id="crypto:BTC"]').innerText()).includes('CoinXview'),'unavailable watch no source');
@@ -173,6 +174,7 @@ try{
   await page.locator('.mv284-gold-convert').click();
   check(await page.locator('[data-gold-calc=result]').textContent()==='—','unavailable calculator no estimate');
   check(await page.locator('[data-gold-calc=time] a').count()===0,'unavailable calculator no source link');
+  mode='wrong-origin';const wrong=page.waitForResponse(r=>r.url()===delivery);await page.reload();await wrong;await page.waitForFunction(()=>document.querySelector('[data-mv2-value=crypto]')?.textContent==='—');check(await page.locator('[data-mv2-value=gold]').textContent()==='—','CORS denial no shared quote or legacy fallback');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await context.close();
  }
