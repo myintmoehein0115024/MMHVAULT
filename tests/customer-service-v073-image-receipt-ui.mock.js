@@ -1,0 +1,45 @@
+// V0.7.3 synthetic image receipt and confirmation UI acceptance.
+async function runV073(makeDOM,ids,run,createIntegrated){
+ const d=makeDOM(ids),$=id=>d.getElementById(id),checks=[];
+ const check=(name,ok)=>{if(!ok)throw Error(name);checks.push(name)};
+ const flush=async()=>{for(let i=0;i<35;i++)await Promise.resolve()};
+ const role=async v=>{$("role").value=v;$("role").onchange();await flush()};
+ const find=(id,label)=>{const b=$(id).children.find(x=>x.textContent===label);if(!b?.onclick)throw Error("missing "+label);return b};
+ const click=async(id,label)=>{find(id,label).onclick();await flush()};
+ run(d);await role("m1");$("attachFixture").onclick();$("loseImageAck").checked=true;await click("attachmentDraft","发送模拟图片");
+ check("lost ack visible",!$("imageReceipt").hidden&&$("imageReceipt").textContent.includes("待确认"));
+ check("one committed image",$("messages").children.filter(x=>x.textContent==="member： [模拟图片]").length===1);
+ check("unknown blocks new image",$("attachFixture").disabled);
+ $("attachFixture").onclick();check("direct callback cannot bypass pending",$("attachmentDraft").hidden);
+ $("body").value="must not send";$("composer").onsubmit({preventDefault(){}});await flush();
+ check("unknown blocks text send",$("send").disabled&&$("queue").children.length===0&&$("body").value==="must not send");
+ $("transportOffline").checked=true;$("transportOffline").onchange();await flush();check("offline hides receipt",$("imageReceipt").hidden);
+ $("transportOffline").checked=false;$("transportOffline").onchange();await flush();check("reconnect restores receipt",!$("imageReceipt").hidden);
+ await role("m2");check("other member cannot see receipt",$("imageReceipt").hidden&&$("messages").children.length===0);
+ await role("m1");check("same member restores unresolved receipt",!$("imageReceipt").hidden);
+ await click("imageReceipt","查询图片回执");check("receipt recovery unblocks", $("imageReceipt").hidden&&!$("attachFixture").disabled&&!$("send").disabled);
+ check("no duplicate on receipt",$("messages").children.filter(x=>x.textContent==="member： [模拟图片]").length===1);
+ await click("messages","删除模拟图片");check("first click only opens confirmation",!$("imageDeleteConfirm").hidden&&$("messages").textContent.includes("[模拟图片]"));
+ const stale=find("imageDeleteConfirm","确认删除图片");await click("imageDeleteConfirm","取消删除");stale.onclick();await flush();
+ check("cancelled confirmation cannot delete",$("imageDeleteConfirm").hidden&&$("messages").textContent.includes("[模拟图片]"));
+ await click("messages","删除模拟图片");const offline=find("imageDeleteConfirm","确认删除图片");$("transportOffline").checked=true;$("transportOffline").onchange();offline.onclick();await flush();
+ check("offline invalidates confirmation",$("imageDeleteConfirm").hidden);
+ $("transportOffline").checked=false;$("transportOffline").onchange();await flush();check("reconnect image remains", $("messages").textContent.includes("[模拟图片]"));
+ await click("messages","删除模拟图片");await click("imageDeleteConfirm","确认删除图片");
+ check("confirmed deletion", $("messages").textContent.includes("[模拟图片已删除]")&&$("imageDeleteConfirm").hidden);
+ const w=createIntegrated(),u={role:"member",id:"m1"},v={role:"member",id:"m2"},admin={role:"admin",id:"demo-admin"},s=w.login("a");
+ check("missing receipt unknown",w.fixtureImageReceipt(u,"t1","op").status==="unknown");
+ check("malformed operation rejected",w.fixtureImageReceipt(u,"t1","../x").status==="invalid");
+ w.sendFixtureImage(u,"t1",1,"op");
+ check("committed image receipt",w.fixtureImageReceipt(u,"t1","op").status==="committed"&&w.fixtureImageReceipt(u,"t1","op").revision===2);
+ check("other member receipt denied",w.fixtureImageReceipt(v,"t1","op").status==="denied");
+ check("admin receipt denied",w.fixtureImageReceipt(admin,"t1","op").status==="denied");
+ check("unassigned staff receipt denied",w.fixtureImageReceipt(s,"t1","op").status==="denied");
+ w.message(u,"t1",2,"txt","sample");
+ check("text operation not image receipt",w.fixtureImageReceipt(u,"t1","txt").status==="operation_conflict");
+ w.requestHuman(u,"t1",3);w.assign(admin,"t1",4,"a");w.sendFixtureImage(s,"t1",5,"staff-op");
+ check("staff receipt scoped",w.fixtureImageReceipt(s,"t1","staff-op").status==="committed"&&w.fixtureImageReceipt(u,"t1","staff-op").status==="unknown");
+ w.logout(s);check("logged out staff receipt denied",w.fixtureImageReceipt(s,"t1","staff-op").status==="denied");
+ return checks;
+}
+if(typeof module!=="undefined")module.exports={runV073};
