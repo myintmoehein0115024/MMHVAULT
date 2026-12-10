@@ -110,9 +110,9 @@ BEGIN
  RETURN true;
 END $fn$;
 CREATE FUNCTION m004_save_v2_candidate.read_pending(p_owner uuid,p_after bigint DEFAULT NULL,p_limit integer DEFAULT 20)
- RETURNS TABLE(issued_seq text,operation_id uuid,state text,revision text,record_id text,intent jsonb,expected_config_stamp text,expected_nested_revision text)
+ RETURNS TABLE(owner text,issued_seq text,operation_id uuid,state text,revision text,record_id text,intent jsonb,expected_config_stamp text,expected_nested_revision text)
  LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $fn$
- SELECT r.issued_seq::text,r.operation_id,r.state,r.revision::text,r.record_id::text,r.intent,r.expected_config_stamp,r.expected_nested_revision::text
+ SELECT r.owner::text,r.issued_seq::text,r.operation_id,r.state,r.revision::text,r.record_id::text,r.intent,r.expected_config_stamp,r.expected_nested_revision::text
  FROM m004_save_v2_candidate.operations r
  WHERE r.owner=p_owner AND r.state IN ('issued','claiming','ledger-confirmed') AND (p_after IS NULL OR r.issued_seq>p_after)
  ORDER BY r.issued_seq LIMIT greatest(1,least(coalesce(p_limit,20),50))
