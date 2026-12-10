@@ -4,7 +4,7 @@ BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='30s';
 DO $$ BEGIN
- IF NOT pg_has_role(current_user,'pg_signal_backend','USAGE') OR
+ IF NOT pg_has_role(current_user,'pg_signal_backend','USAGE') OR NOT pg_has_role(current_user,'pg_read_all_stats','USAGE') OR
  to_regnamespace('mmh_board_v2112_qa') IS NULL OR
  (SELECT count(*) FROM pg_roles WHERE rolname IN ('mmh_board_v2112_owner','mmh_board_v2112_read','mmh_board_v2112_refresh','mmh_board_v2112_outsider','mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa') AND NOT(rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls))<>6 OR
  (SELECT count(*) FROM pg_proc WHERE pronamespace=to_regnamespace('mmh_board_v2112_qa'))<>9 OR
