@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   lifecycle:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '4c7db572ffb658054e2d9e7f6b51c9a531814afb' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'cd95dfe49debf60437985928f269f26134be5de2' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
@@ -16,7 +16,7 @@ jobs:
           git init -q
           git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = '4c7db572ffb658054e2d9e7f6b51c9a531814afb'
+          test "$(git rev-parse HEAD^)" = 'cd95dfe49debf60437985928f269f26134be5de2'
           git diff --name-only 5d19b987e850565ee5d61a44110cdbc2c6f4e82c HEAD | while IFS= read -r file; do
             case "$file" in
               qa/personal-v2112-tls-closed-provision.sql|qa/personal-v2112-tls-cleanup.sql|.github/workflows/personal-v2112-tls-lifecycle-qa.yml) ;;
@@ -35,7 +35,24 @@ jobs:
           done
           # postgres here is the disposable GitHub runner's LOCAL database.
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE ROLE mmh_v2112_lifecycle_executor NOLOGIN NOSUPERUSER CREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; GRANT CREATE ON DATABASE postgres TO mmh_v2112_lifecycle_executor; GRANT pg_signal_backend TO mmh_v2112_lifecycle_executor"
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c 'SET SESSION AUTHORIZATION mmh_v2112_lifecycle_executor' -c "SELECT current_user, current_setting('server_version'), rolsuper,rolcreaterole FROM pg_roles WHERE rolname=current_user" -f "$sqltmp/personal-v2112-tls-closed-provision.sql" -c "SELECT count(*) AS disabled_login_roles FROM pg_roles WHERE rolname IN ('mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa') AND NOT rolcanlogin" -f "$sqltmp/personal-v2112-tls-cleanup.sql"
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c 'SET SESSION AUTHORIZATION mmh_v2112_lifecycle_executor' -c "SELECT current_user, current_setting('server_version'), rolsuper,rolcreaterole FROM pg_roles WHERE rolname=current_user" -f "$sqltmp/personal-v2112-tls-closed-provision.sql" -c "SELECT count(*) AS disabled_login_roles FROM pg_roles WHERE rolname IN ('mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa') AND NOT rolcanlogin"
+          # Only this disposable runner gets a synthetic login and active socket.
+          pw=$(openssl rand -hex 32)
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -d postgres -v pw="$pw" <<'SQL'
+          ALTER ROLE mmh_board_v2112_read_login_qa LOGIN PASSWORD :'pw';
+          SQL
+          PGPASSWORD="$pw" psql -X -h 127.0.0.1 -U mmh_board_v2112_read_login_qa -d postgres -c "SELECT pg_sleep(30)" > /dev/null 2>&1 &
+          target=$!
+          unset pw
+          for i in $(seq 1 30); do
+            if test "$(sudo -u postgres psql -X -At -d postgres -c "SELECT count(*) FROM pg_stat_activity WHERE usename='mmh_board_v2112_read_login_qa' AND backend_type='client backend'")" = 1; then break; fi
+            sleep 0.2
+          done
+          test "$(sudo -u postgres psql -X -At -d postgres -c "SELECT count(*) FROM pg_stat_activity WHERE usename='mmh_board_v2112_read_login_qa' AND backend_type='client backend'")" = 1
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c 'SET SESSION AUTHORIZATION mmh_v2112_lifecycle_executor' -f "$sqltmp/personal-v2112-tls-cleanup.sql"
+          if wait "$target"; then echo "Expected temporary connection to be terminated"; exit 1; fi
+          echo "Active temporary connection terminated and unrelated runner database still reachable."
+
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres <<'SQL'
           DO $$ BEGIN
            IF to_regnamespace('mmh_board_v2112_qa') IS NOT NULL OR EXISTS(SELECT FROM pg_roles WHERE rolname IN ('mmh_board_v2112_owner','mmh_board_v2112_read','mmh_board_v2112_refresh','mmh_board_v2112_outsider','mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa')) THEN RAISE EXCEPTION 'cleanup residual'; END IF;
