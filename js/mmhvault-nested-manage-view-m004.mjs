@@ -13,7 +13,7 @@ export function mountM004ManageView({host,port,newId}={}){
  if(port?.enabled!==true)return Object.freeze({refresh:()=>{},dispose:()=>{}});
  if(!host?.ownerDocument||typeof newId!=='function'||!['view','refresh','change','recover','acceptReviewed'].every(k=>typeof port[k]==='function'))throw Error('Manage host unavailable');
  const d=host.ownerDocument;
- let active=true,renderId=0,running=false,rootKey='',nodeId='',lastTicket=null;
+ let active=true,renderId=0,running=false,rootKey='',nodeId='',lastTicket=null,localError=false;
  const el=(tag,label)=>{const n=d.createElement(tag);if(label!==undefined)n.textContent=label;return n};
  const field=(label,input)=>{const n=el('label');n.append(el('span',label),input);return n};
  function render(){
@@ -22,8 +22,8 @@ export function mountM004ManageView({host,port,newId}={}){
   host.replaceChildren();
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
   const snap=v.snapshot;
-  if(lastTicket!==snap?.ticket){rootKey='';nodeId='';lastTicket=snap?.ticket??null}
-  const status=el('p',running||v.busy?'Working…':messages[v.status]||messages.unavailable);status.setAttribute('role','status');host.append(el('h4','Subcategories'),status);
+  if(lastTicket!==snap?.ticket){rootKey='';nodeId='';lastTicket=snap?.ticket??null;localError=false}
+  const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':messages[v.status]||messages.unavailable);status.setAttribute('role','status');host.append(el('h4','Subcategories'),status);
   const valid=()=>active&&version===renderId&&!running&&!v.busy;
   const button=(label,fn,disabled=false)=>{
    const n=el('button',label);n.type='button';n.disabled=disabled||running||v.busy;
@@ -32,17 +32,17 @@ export function mountM004ManageView({host,port,newId}={}){
     // Old DOM must not act after a session or snapshot transition.
     let now;try{now=port.view()}catch{render();return}
     if(now.snapshot?.ticket!==snap?.ticket||now.status!==v.status||now.busy){render();return}
-    running=true;
-    try{const task=fn();render();await task}catch{if(active)status.textContent='Action unavailable. Reload or review before trying again.'}
+    running=true;localError=false;
+    try{const task=fn();render();await task}catch{if(active)localError=true}
     finally{running=false;if(active)render()}
    });return n;
   };
-  const refresh=button('Reload configuration',()=>port.refresh(),v.pending||v.status==='unavailable');
+  const refresh=button('Reload configuration',()=>port.refresh(),v.pending);
   if(v.pending){host.append(button('Check save result',()=>port.recover()));}
   else host.append(refresh);
   if(!snap)return;
   const roots=snap.roots;
-  if(!roots.length){host.append(el('p','No active categories'));return}
+  if(!roots.length){host.append(el('p','No active categories'));if(v.status==='review-required')renderReview();return}
   let root=roots.find(x=>key(x.ids)===rootKey)||roots[0];rootKey=key(root.ids);
   const choose=el('select');
   for(const item of roots){const o=el('option',item.label);o.value=key(item.ids);choose.append(o)}
@@ -62,12 +62,13 @@ export function mountM004ManageView({host,port,newId}={}){
   select.value=nodeId;select.disabled=running||v.busy;select.addEventListener('change',()=>{if(valid()){nodeId=select.value;render()}});
   host.append(field('Subcategory / parent',select));
   const node=byId.get(nodeId);
-  if(v.status==='review-required'){
+  function renderReview(){
    host.append(el('p',v.reason==='candidate-state-matches'?'The proposed subcategory data matches the current state; the old save is still unconfirmed.':'The current configuration differs from the proposed change.'));
    const ack=el('input');ack.type='checkbox';host.append(field('Use the current configuration without confirming the previous save',ack));
    const accept=button('Accept current configuration',()=>{if(!ack.checked)throw Error('Acknowledgement required');return port.acceptReviewed({acknowledge:true,expectedStamp:snap.stamp,expectedRevision:snap.revision,expectedTicket:snap.ticket})},true);
-   ack.addEventListener('change',()=>{if(valid())accept.disabled=!ack.checked});host.append(accept);return;
+   ack.addEventListener('change',()=>{if(valid())accept.disabled=!ack.checked});host.append(accept);
   }
+  if(v.status==='review-required'){renderReview();return}
   if(!v.editable)return;
   const change=action=>port.change({ids:{...root.ids},action,expectedStamp:snap.stamp,expectedRevision:snap.revision,expectedTicket:snap.ticket});
   const name=el('input');name.type='text';name.maxLength=100;host.append(field(node?'New child name':'New subcategory name',name));
