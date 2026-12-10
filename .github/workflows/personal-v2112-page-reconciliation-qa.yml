@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   isolated-browser:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'd4b277537e3cb05ac792ef687b909a9912a48178' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'd16f482994827c16e122fb44b91b2301e9798c12' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     steps:
@@ -14,13 +14,13 @@ jobs:
         run: |
           set -euo pipefail
           git init -q
-          git fetch --depth=12 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git fetch --depth=18 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = 'd4b277537e3cb05ac792ef687b909a9912a48178'
+          test "$(git rev-parse HEAD^)" = 'd16f482994827c16e122fb44b91b2301e9798c12'
           test "$(git rev-parse HEAD:app.html)" = "$(git rev-parse 50febe9d891888988039a30d3260ee438db84b0f:app.html)"
           git diff --name-only 50febe9d891888988039a30d3260ee438db84b0f HEAD | while IFS= read -r file; do
             case "$file" in
-              index.html|js/mmhvault-market-workspace-v2.js|js/mmhvault-shared-market-display-v2112.mjs|landing-assets/public-market-board-v2112.mjs|landing-assets/public-market-board-client-v2112.mjs|landing-assets/public-market-board-service-v2112.mjs|qa/personal-v2112-board-withdrawal.test.mjs|qa/personal-v2112-landing-board-browser.test.mjs|qa/personal-v2112-shared-market-browser.test.mjs|.github/workflows/personal-v2112-page-reconciliation-qa.yml) ;;
+              index.html|js/mmhvault-market-workspace-v2.js|js/mmhvault-shared-market-display-v2112.mjs|landing-assets/public-market-board-v2112.mjs|landing-assets/public-market-board-client-v2112.mjs|landing-assets/public-market-board-service-v2112.mjs|qa/personal-v2112-board-withdrawal.test.mjs|qa/personal-v2112-landing-board-browser.test.mjs|qa/personal-v2112-shared-market-browser.test.mjs|docs/PERSONAL_DEVELOPMENT_HANDOFF.md|.github/workflows/personal-v2112-page-reconciliation-qa.yml) ;;
               *) echo "Unexpected changed path: $file"; exit 1 ;;
             esac
           done
