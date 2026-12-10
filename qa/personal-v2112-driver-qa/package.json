@@ -1,0 +1,9 @@
+{
+  "name": "mmh-v2112-disposable-driver-qa",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "dependencies": {
+    "pg": "8.17.0"
+  }
+}
