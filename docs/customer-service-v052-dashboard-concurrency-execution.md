@@ -1,0 +1,9 @@
+# V0.5.2 dashboard concurrency acceptance
+Date: 2026-12-10. Approved commit 842596390e12e8add008e1ad1574437632e444c5, runbook blob 900ef69ab1516c0416210afc7870faae36f88eab. Auth-Staging only. Preflight schema absent; exact setup completed, verified active at 01:01:59 UTC, expiry 01:06:57 UTC. User ran four dashboard requests; assistant did not invoke test function.
+Actual receipts (UTC, all contended=false):
+- replay a, backend 445282, admitted, 01:02:42.494072–01:02:50.500354.
+- replay b, backend 445287, denied, 01:02:52.011684–01:03:00.021829.
+- capacity a, backend 445306, admitted, 01:03:22.533726–01:03:30.542784.
+- capacity b, backend 445310, capacity, 01:03:31.728237–01:03:39.738033.
+Aggregate: replay 2 receipts, 2 backends, active_count 1, admitted 1, denied 1; capacity 2 receipts, 2 backends, active_count 3, admitted 1, capacity_denials 1. Neither group observed contention. RLS tables 2, callable_by_app_roles 0. Sequential semantics pass; actual simultaneous contention remains unverified. Gaps between first completion and second start 1.511330s and 1.185453s. Cause not established; no retry. Exact cleanup executed; independent postflight schema_removed=true, remaining_relations=0, remaining_functions=0. Before/after all 31 Edge Function names, IDs, versions and updated_at fields match. No deployment or modification of existing functions, real credentials or accounts, production access, or new paid resources. Main observed 50febe9d891888988039a30d3260ee438db84b0f. No main write.
+Next: defer repeated dashboard races; consider isolated real multi-client transport after approval and keep concurrency as release gate. Continue independent credential/MFA and staff-chat integration preparation without claiming real auth acceptance. No new resources authorized by this record.
