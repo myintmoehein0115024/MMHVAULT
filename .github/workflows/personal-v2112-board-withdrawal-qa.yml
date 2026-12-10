@@ -1,0 +1,39 @@
+name: Personal V2.0.112 board withdrawal QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-shared-display-reconciliation']
+    paths: ['.github/workflows/personal-v2112-board-withdrawal-qa.yml']
+permissions: {}
+jobs:
+  isolated-node:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'ae175bc7e7d3e0cc89895c9be06dda304b5d99fe' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Fetch exact candidate and verify scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=6 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = 'ae175bc7e7d3e0cc89895c9be06dda304b5d99fe'
+          test "$(git rev-parse HEAD:landing-assets/public-market-board-v2112.mjs)" = '414408e18196778031ab8ba5b5415f4065492cb6'
+          test "$(git rev-parse HEAD:landing-assets/public-market-board-client-v2112.mjs)" = '1421ea0e53d2f79c8b816401803b355a9199f44c'
+          test "$(git rev-parse HEAD:js/mmhvault-shared-market-display-v2112.mjs)" = '0b56701e51ec9329b99f0f9c24802ed3f5bc10c3'
+          test "$(git rev-parse HEAD:qa/personal-v2112-board-withdrawal.test.mjs)" = '3d01e8dbe2eb70c748c1be2907337e29f3ea8782'
+          git diff --name-only 51c24789027f9ec3a9fffd60204e63915465143a HEAD | while IFS= read -r file; do
+            case "$file" in
+              landing-assets/public-market-board-v2112.mjs|landing-assets/public-market-board-client-v2112.mjs|js/mmhvault-shared-market-display-v2112.mjs|qa/personal-v2112-board-withdrawal.test.mjs|.github/workflows/personal-v2112-board-withdrawal-qa.yml) ;;
+              *) echo "Unexpected changed path: $file"; exit 1 ;;
+            esac
+          done
+      - name: Run exact modules with synthetic responses only
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          for f in landing-assets/public-market-board-v2112.mjs landing-assets/public-market-board-client-v2112.mjs js/mmhvault-shared-market-display-v2112.mjs qa/personal-v2112-board-withdrawal.test.mjs; do
+            node --check "$f"
+          done
+          node qa/personal-v2112-board-withdrawal.test.mjs
