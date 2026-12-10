@@ -1,0 +1,9 @@
+# M004 Phase A — dedicated session handoff (2026-12-10)
+
+Baseline a7f00b506874efe79f7b2f9f56b346d0c71e74fb; M016/M017 already integrated, main remains 50febe9. Existing candidate js/mmhvault-m004-auth-session-observation.mjs is not imported by the APP. Its bounded observation permits at most two Auth user reads and one local logout, with no retries. It does not prove factor pairing or atomic database revocation.
+
+Historical project handoff identifies an existing dedicated Beta QA identity and the Auth QA page https://mmhvault-v2-auth-qa.pages.dev/. Current reachability and identity authorization are unverified; previous M003 temporary database authorization expired and must not be restored. The discussion #54979 and QA page could not be retrieved during this review. This is not evidence of no reply or site outage.
+
+Next user-assisted checkpoint: open the existing QA page only, without signing in or changing settings, and confirm that the QA-ready screen and Beta choice are visible. No account identifiers beyond the test alias, passwords, tokens, MFA codes, or recovery keys in chat/screenshots. Review exact page implementation and current authorization separately before login or integration. Never repurpose another project's active session or collect credentials into a new page. If unavailable, stop and separately review a dedicated isolated interface; do not reset passwords or revive expired access under this handoff.
+
+No Auth requests, SQL, logout, test claims, deployment, permission changes, paid resources, or main update. Release remains HOLD until supported least-privilege command runtime, current authorized staging session, authoritative storage and lifecycle, real concurrency and native APP/device acceptance are proven. This checkpoint replaces equivalent synthetic loops, not existing security gates.
