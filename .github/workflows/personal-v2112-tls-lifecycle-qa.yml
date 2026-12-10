@@ -1,0 +1,46 @@
+name: Personal V2.0.112 closed TLS lifecycle QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-supabase-cache-candidate']
+    paths: ['.github/workflows/personal-v2112-tls-lifecycle-qa.yml']
+permissions: {}
+jobs:
+  lifecycle:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '4c7db572ffb658054e2d9e7f6b51c9a531814afb' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Verify exact QA scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '4c7db572ffb658054e2d9e7f6b51c9a531814afb'
+          git diff --name-only 5d19b987e850565ee5d61a44110cdbc2c6f4e82c HEAD | while IFS= read -r file; do
+            case "$file" in
+              qa/personal-v2112-tls-closed-provision.sql|qa/personal-v2112-tls-cleanup.sql|.github/workflows/personal-v2112-tls-lifecycle-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+      - name: Run exact closed provisioning and cleanup under disposable non-superuser
+        run: |
+          set -euo pipefail
+          read -r version cluster < <(pg_lsclusters --no-header | awk 'NR==1 {print $1,$2}')
+          sudo pg_ctlcluster "$version" "$cluster" start || pg_isready
+          sqltmp=$(sudo -u postgres mktemp -d)
+          trap 'sudo -u postgres rm -rf "$sqltmp"' EXIT
+          for file in personal-v2112-tls-closed-provision.sql personal-v2112-tls-cleanup.sql; do
+            sudo install -o postgres -g postgres -m 0600 "qa/$file" "$sqltmp/$file"
+          done
+          # postgres here is the disposable GitHub runner's LOCAL database.
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE ROLE mmh_v2112_lifecycle_executor NOLOGIN NOSUPERUSER CREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; GRANT CREATE ON DATABASE postgres TO mmh_v2112_lifecycle_executor; GRANT pg_signal_backend TO mmh_v2112_lifecycle_executor"
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c 'SET SESSION AUTHORIZATION mmh_v2112_lifecycle_executor' -c "SELECT current_user, current_setting('server_version'), rolsuper,rolcreaterole FROM pg_roles WHERE rolname=current_user" -f "$sqltmp/personal-v2112-tls-closed-provision.sql" -c "SELECT count(*) AS disabled_login_roles FROM pg_roles WHERE rolname IN ('mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa') AND NOT rolcanlogin" -f "$sqltmp/personal-v2112-tls-cleanup.sql"
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+          DO $$ BEGIN
+           IF to_regnamespace('mmh_board_v2112_qa') IS NOT NULL OR EXISTS(SELECT FROM pg_roles WHERE rolname IN ('mmh_board_v2112_owner','mmh_board_v2112_read','mmh_board_v2112_refresh','mmh_board_v2112_outsider','mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa')) THEN RAISE EXCEPTION 'cleanup residual'; END IF;
+          END $$;
+          REVOKE CREATE ON DATABASE postgres FROM mmh_v2112_lifecycle_executor;
+          DROP ROLE mmh_v2112_lifecycle_executor;
+          SQL
+          echo "Exact closed provisioning and RESTRICT cleanup verified; no hosted connections or provider requests."
