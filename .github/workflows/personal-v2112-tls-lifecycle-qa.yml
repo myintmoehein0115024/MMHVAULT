@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   lifecycle:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'cd95dfe49debf60437985928f269f26134be5de2' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '3410abb8c360b88e56e610deaf3bf2f94e52d9cb' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
@@ -16,7 +16,7 @@ jobs:
           git init -q
           git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = 'cd95dfe49debf60437985928f269f26134be5de2'
+          test "$(git rev-parse HEAD^)" = '3410abb8c360b88e56e610deaf3bf2f94e52d9cb'
           git diff --name-only 5d19b987e850565ee5d61a44110cdbc2c6f4e82c HEAD | while IFS= read -r file; do
             case "$file" in
               qa/personal-v2112-tls-closed-provision.sql|qa/personal-v2112-tls-cleanup.sql|.github/workflows/personal-v2112-tls-lifecycle-qa.yml) ;;
@@ -34,7 +34,7 @@ jobs:
             sudo install -o postgres -g postgres -m 0600 "qa/$file" "$sqltmp/$file"
           done
           # postgres here is the disposable GitHub runner's LOCAL database.
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE ROLE mmh_v2112_lifecycle_executor NOLOGIN NOSUPERUSER CREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; GRANT CREATE ON DATABASE postgres TO mmh_v2112_lifecycle_executor; GRANT pg_signal_backend TO mmh_v2112_lifecycle_executor"
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE ROLE mmh_v2112_lifecycle_executor NOLOGIN NOSUPERUSER CREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; GRANT CREATE ON DATABASE postgres TO mmh_v2112_lifecycle_executor; GRANT pg_signal_backend, pg_read_all_stats TO mmh_v2112_lifecycle_executor"
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c 'SET SESSION AUTHORIZATION mmh_v2112_lifecycle_executor' -c "SELECT current_user, current_setting('server_version'), rolsuper,rolcreaterole FROM pg_roles WHERE rolname=current_user" -f "$sqltmp/personal-v2112-tls-closed-provision.sql" -c "SELECT count(*) AS disabled_login_roles FROM pg_roles WHERE rolname IN ('mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa') AND NOT rolcanlogin"
           # Only this disposable runner gets a synthetic login and active socket.
           pw=$(openssl rand -hex 32)
