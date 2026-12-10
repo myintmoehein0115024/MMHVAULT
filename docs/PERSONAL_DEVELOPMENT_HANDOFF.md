@@ -1,5 +1,11 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-11 / R2 closed deployment preflight PASS, deployment not authorized
+
+- Exact R2 candidate b6e8c499cb1aa096b0177c63e6f0a189a51f948f; main readback 50febe9d891888988039a30d3260ee438db84b0f; all four manifest blobs independently matched, JWT=true. Existing R1 closed provision blob b0c4fafd5d326c37bbb96057140ffe3623e95909, cleanup blob 0a7bffc3accdef80eca4ed0ab5d4c7b8da37f2a0, R1 offline generator blob 9accbdb77f21d2254f2ac643eeb41e029702b1ad unchanged. Previous R2 CI 33/33 PASS, not rerun.
+- Actual Auth-Staging project healthy; organization plan free independently confirmed. 31 Edge Functions all ACTIVE, exact QA slug absent; database PG17.11/SCRAM 4096, QA schema absent, six roles absent, no QA sessions, existing signal/stats permissions present. Remaining invocation/egress quota not exposed by available tools; prior Secret deletion owner-confirmed, not independently verified. No hosted writes or deployment this turn.
+- NEXT: obtain explicit approval for one closed provisioning batch (same exact SQL, one schema/table/nine functions/six NOLOGIN roles) and one R2 synthetic-only Edge Function deployment with JWT true. Preflight no collision, confirm free limits/no paid features, stop on failure, verify existing 31 function metadata against fresh pre-deployment baseline. No credential/Secret/login/invocation until separate activation authorization. Prior R1 authorization exhausted. No production changes, provider call, fee or release.
+
 ## Latest checkpoint — 2026-12-11 / R2 dashboard envelope offline regression PASS
 
 - Candidate b6e8c499cb1aa096b0177c63e6f0a189a51f948f; main readback 50febe9d891888988039a30d3260ee438db84b0f. R2 exact diagnostic source db555ec124b0aa2d6bd37627a26087bc97ea3c3f accepts absent body or exactly two bytes `{}` only; bounded stream reads, 1s deadline, abort on invalid length/encoding/bytes, proof and active window before reading and active window rechecked after reading. No arbitrary JSON, no provider calls. Malformed body may now receive auth rejection earlier than body rejection; still no DB access. Exact bundle manifest updated, original entry/runtime/display source and dependency lock unchanged.
