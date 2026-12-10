@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"><title>MMHVAULT V2.0.112 — Offline TLS QA</title><style>body{font:16px system-ui;max-width:840px;margin:32px auto;padding:0 20px;color:#172334;background:#f7f9fc}h1{font-size:24px}textarea{width:100%;box-sizing:border-box;min-height:110px;font:13px monospace;margin:8px 0 16px}button{padding:10px 16px;margin:8px 10px 8px 0}label{display:block;font-weight:600}p{line-height:1.5}#status{font-weight:600}</style></head><body>
+<h1>MMHVAULT · 离线 TLS 测试凭据</h1><p>仅限已经批准的 Auth-Staging 独立测试。下载到本地后断开网络打开。不要在未获得明确批准时使用生成结果。不要截图、上传或分享任何输出。SQL 校验值也属于敏感资料。此工具不连接服务器、不保存数据、不自动复制。</p>
+<label for="ca">Auth-Staging 官方数据库 CA（PEM，来自控制台）</label><textarea id="ca" autocomplete="off" spellcheck="false"></textarea>
+<button id="make">生成一次临时配置</button><button id="clear">清空输出</button><p id="status" role="status">尚未生成。开始前需确认已完成准备工作。</p>
+<label for="config">仅粘贴到已批准的临时 Secret：MMH_V2112_EDGE_QA_CONFIG</label><textarea readonly id="config" autocomplete="off" spellcheck="false"></textarea>
+<label for="sql">仅粘贴到 Auth-Staging SQL Editor（校验值，不含明文密码）</label><textarea readonly id="sql" autocomplete="off" spellcheck="false"></textarea>
+<label for="proof">仅用于批准的一次测试请求：X-MMH-QA-Proof</label><textarea readonly id="proof" autocomplete="off" spellcheck="false"></textarea>
+<p>生成后不自动延长窗口。过期或失败时按已批准的清理流程撤销登录、清除 Secret、删除测试函数。关闭页面并清除剪贴板。</p>
+<script>
+// Offline QA generator. No fetch, storage, clipboard, logging or external dependency.
+const projectRef='ldivswlhtgmznzwhzsoi';
+const utf8=s=>new TextEncoder().encode(s);
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const random=n=>crypto.getRandomValues(new Uint8Array(n));
+const digest=async b=>crypto.subtle.digest('SHA-256',b);
+async function hmac(key,msg){
+ const k=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return crypto.subtle.sign('HMAC',k,utf8(msg));
+}
+async function verifier(password,salt){
+ if(!/^[a-f0-9]{64}$/.test(password)||!(salt instanceof Uint8Array)||salt.length!==16)throw Error('invalid fixture input');
+ const k=await crypto.subtle.importKey('raw',utf8(password),'PBKDF2',false,['deriveBits']);
+ const salted=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:4096},k,256);
+ return 'SCRAM-SHA-256$4096:'+b64(salt)+'$'+b64(await digest(await hmac(salted,'Client Key')))+':'+b64(await hmac(salted,'Server Key'));
+}
+function activation(start,until,readV,refreshV){
+ const v=/^SCRAM-SHA-256\$4096:[A-Za-z0-9+/]{22}==\$[A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}=$/;
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(until)||until-start!==300000||start<=0||Math.floor(start/86400000)!==Math.floor((until-1)/86400000)||!v.test(readV)||!v.test(refreshV)||readV===refreshV)throw Error('invalid activation');
+ const expiry=new Date(until).toISOString();
+ return [
+ '-- ONLY exact approved Auth-Staging closed QA objects. Treat verifiers as sensitive.',
+ 'BEGIN;',
+ "SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='20s';",
+ 'DO $$ BEGIN',
+ " IF current_database()<>'postgres' OR NOT pg_has_role(current_user,'pg_signal_backend','USAGE') OR NOT pg_has_role(current_user,'pg_read_all_stats','USAGE') OR to_regnamespace('mmh_board_v2112_qa') IS NULL",
+ " OR (SELECT count(*) FROM pg_roles WHERE rolname IN ('mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa') AND NOT (rolcanlogin OR rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls OR rolinherit) AND rolconnlimit=1)<>2",
+ " OR (SELECT count(*) FROM pg_proc WHERE pronamespace=to_regnamespace('mmh_board_v2112_qa'))<>9",
+ " THEN RAISE EXCEPTION 'QA activation preflight failed'; END IF;",
+ 'END $$;',
+ 'SET LOCAL ROLE mmh_board_v2112_owner;',
+ 'DO $$ DECLARE n bigint; g mmh_board_v2112_qa.slot%ROWTYPE; BEGIN',
+ " SELECT * INTO STRICT g FROM mmh_board_v2112_qa.slot WHERE kind='gold' FOR UPDATE;",
+ " n:=floor(extract(epoch FROM clock_timestamp())*1000)::bigint;",
+ ' IF n<'+start+'-180000 OR n>='+until+'-30000 OR g.enabled OR g.cap<>0 OR g.qa_from<>0 OR g.qa_until<>0 OR g.used<>0 OR g.ticket<>0 OR g.pending OR g.quote IS NOT NULL',
+ " OR EXISTS(SELECT FROM mmh_board_v2112_qa.slot WHERE kind='crypto' AND (enabled OR cap<>0 OR qa_from<>0 OR qa_until<>0 OR used<>0 OR ticket<>0 OR pending OR quote IS NOT NULL))",
+ " THEN RAISE EXCEPTION 'QA window expired or already activated'; END IF;",
+ " UPDATE mmh_board_v2112_qa.slot SET enabled=true,cap=1,qa_from="+start+',qa_until='+until+" WHERE kind='gold';",
+ 'END $$;',
+ 'RESET ROLE;',
+ "ALTER ROLE mmh_board_v2112_read_login_qa LOGIN PASSWORD '"+readV+"' VALID UNTIL '"+expiry+"';",
+ "ALTER ROLE mmh_board_v2112_refresh_login_qa LOGIN PASSWORD '"+refreshV+"' VALID UNTIL '"+expiry+"';",
+ 'COMMIT;',
+ "SELECT 'one_shot_qa_activation_committed' AS result;"
+ ].join('\n');
+}
+async function generate(ca,now=Date.now()){
+ ca=ca.trim();
+ if(!/^-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----$/.test(ca)||ca.length>16000)throw Error('invalid certificate format');
+ if(!Number.isSafeInteger(now)||now<=0)throw Error('invalid clock');
+ const start=now+120000,until=start+300000;
+ if(Math.floor(start/86400000)!==Math.floor((until-1)/86400000))throw Error('UTC day boundary');
+ const readPassword=hex(random(32)),refreshPassword=hex(random(32)),proof=hex(random(32));
+ if(new Set([readPassword,refreshPassword,proof]).size!==3)throw Error('random collision');
+ const [readV,refreshV,hash]=await Promise.all([verifier(readPassword,random(16)),verifier(refreshPassword,random(16)),digest(utf8(proof))]);
+ const config={projectRef,start,until,proofSha256:hex(hash),ca,readPassword,refreshPassword};
+ return {config,proof,sql:activation(start,until,readV,refreshV)};
+}
+
+// UI only. No secret is generated automatically.
+const el=id=>document.getElementById(id);let generated=false,timer=null,epoch=0;
+function clear(){epoch++;for(const k of ['ca','config','sql','proof'])el(k).value='';el('status').textContent='输出已清空。不得重新激活已使用的测试窗口。';el('make').disabled=true;if(timer)clearTimeout(timer)}
+el('clear').addEventListener('click',clear);
+window.addEventListener('pagehide',clear);
+el('make').addEventListener('click',async()=>{
+ if(generated)return;el('make').disabled=true;const e=++epoch;
+ try{if(!globalThis.crypto?.subtle)throw Error('WebCrypto unavailable');const x=await generate(el('ca').value);if(e!==epoch)return;generated=true;el('config').value=JSON.stringify(x.config);el('sql').value=x.sql;el('proof').value=x.proof;el('status').textContent='开始 UTC '+new Date(x.config.start).toISOString()+' / 结束 UTC '+new Date(x.config.until).toISOString()+'。请勿截图。';timer=setTimeout(clear,Math.max(0,x.config.until-Date.now()));}
+ catch{if(e===epoch){el('status').textContent='生成失败：检查官方 CA 格式、浏览器 WebCrypto 或 UTC 日期边界。';el('make').disabled=false}}
+});
+</script></body></html>
