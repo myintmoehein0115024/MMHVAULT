@@ -1,0 +1,47 @@
+// V0.7.2 offline DOM + structured synthetic image message assertions.
+async function runV072(makeDOM,ids,run,createIntegrated,createFixtureAdapter){
+ const checks=[],check=(name,ok)=>{if(!ok)throw Error(name);checks.push(name)};
+ const d=makeDOM(ids),$=id=>d.getElementById(id);const flush=async()=>{for(let i=0;i<35;i++)await Promise.resolve()};
+ const role=async v=>{$("role").value=v;$("role").onchange();await flush()};
+ const find=(id,label)=>{const b=$(id).children.find(x=>x.textContent===label);if(!b?.onclick)throw Error("missing "+label);return b};
+ const click=async(id,label)=>{find(id,label).onclick();await flush()};
+ run(d);await role("m1");
+ $("attachFixture").onclick();
+ check("draft preview",!$("attachmentDraft").hidden&&$("attachmentDraft").children[0].src.startsWith("data:image/png"));
+ const oldSend=find("attachmentDraft","发送模拟图片");await click("attachmentDraft","取消图片");
+ check("cancel clears",$("attachmentDraft").hidden&&$("attachmentDraft").children.length===0);
+ oldSend.onclick();await flush();check("cancelled callback blocked",$("messages").children.length===0);
+ $("attachFixture").onclick();const replaced=find("attachmentDraft","发送模拟图片");$("attachFixture").onclick();replaced.onclick();await flush();
+ check("replaced draft callback blocked",!$("attachmentDraft").hidden&&$("messages").children.length===0);
+ $("failSend").checked=true;const beforeFailure=find("attachmentDraft","发送模拟图片");await click("attachmentDraft","发送模拟图片");
+ check("simulated failure retained",$("attachmentDraft").textContent.includes("模拟发送失败")&&$("messages").children.length===0);
+ beforeFailure.onclick();await flush();check("stale failure callback blocked",$("attachmentDraft").textContent.includes("模拟发送失败")&&$("messages").children.length===0);
+ await click("attachmentDraft","重试图片发送");check("image committed",$("messages").textContent.includes("[模拟图片]")&&$("attachmentDraft").hidden);
+ await click("messages","查看模拟图片");check("history preview",!$("imageViewer").hidden&&$("imageViewer").children[0].src.startsWith("data:image/png"));
+ $("transportOffline").checked=true;$("transportOffline").onchange();await flush();
+ check("offline clears preview",$("imageViewer").hidden&&$("imageViewer").children.length===0&&$("attachFixture").disabled);
+ $("transportOffline").checked=false;$("transportOffline").onchange();await flush();await click("messages","查看模拟图片");await role("m2");
+ check("switch clears preview",$("imageViewer").hidden&&$("messages").children.length===0);
+ await role("m1");await click("messages","查看模拟图片");await click("messages","删除模拟图片");
+ check("delete tombstone",$("messages").textContent.includes("[模拟图片已删除]")&&!$("messages").children.some(x=>x.textContent==="查看模拟图片")&&$("imageViewer").hidden);
+ $("body").value="[模拟图片]";$("composer").onsubmit({preventDefault(){}});await flush();$("queue").children[0].children.find(x=>x.textContent==="完成模拟发送").onclick();await flush();
+ check("text marker not image",!$("messages").children.some(x=>x.textContent==="查看模拟图片"));
+ $("attachFixture").onclick();const late=find("attachmentDraft","发送模拟图片");$("transportOffline").checked=true;$("transportOffline").onchange();late.onclick();await flush();
+ check("offline draft callback blocked",$("messages").children.length===0&&$("attachmentDraft").hidden&&$("attachmentDraft").children.length===0);
+ $("transportOffline").checked=false;$("transportOffline").onchange();await flush();check("same revision restores draft",!$("attachmentDraft").hidden);
+ await role("m2");check("identity switch clears draft",$("attachmentDraft").hidden&&$("attachmentDraft").children.length===0);
+ const w=createIntegrated(),u={role:"member",id:"m1"},v={role:"member",id:"m2"},admin={role:"admin",id:"demo-admin"},s=w.login("a"),rev=()=>w.list(u)[0].rev;
+ check("cross member send denied",!w.sendFixtureImage(v,"t1",1,"i").ok);check("staff unassigned denied",!w.sendFixtureImage(s,"t1",1,"i").ok);check("image send",w.sendFixtureImage(u,"t1",1,"i").ok);
+ check("duplicate image idempotent",w.sendFixtureImage(u,"t1",1,"i").duplicate&&w.list(u)[0].items.length===1);
+ check("text receipt cannot spoof image",w.messageReceipt(u,"t1","i","[模拟图片]").status==="operation_conflict"&&!w.message(u,"t1",rev(),"i","[模拟图片]").ok);
+ const item=w.list(u)[0].items[0];check("handoff",w.requestHuman(u,"t1",rev()).ok&&w.assign(admin,"t1",rev(),"a").ok);
+ check("staff sees image",w.list(s)[0].items[0].attachment.state==="ready");
+ check("staff cannot delete member image",!w.removeFixtureImage(s,"t1",rev(),item.attachment.id).ok);
+ check("other member delete denied",!w.removeFixtureImage(v,"t1",rev(),item.attachment.id).ok);
+ check("stale revision delete denied",!w.removeFixtureImage(u,"t1",1,item.attachment.id).ok);
+ check("owner delete",w.removeFixtureImage(u,"t1",rev(),item.attachment.id).ok);
+ check("duplicate send cannot resurrect",w.sendFixtureImage(u,"t1",1,"i").duplicate&&w.list(u)[0].items[0].attachment.state==="deleted");
+ const read=createFixtureAdapter(w,{mode:"synthetic-only"});const proj=await read(u,"t1");check("minimal attachment projection",Object.keys(proj.snapshot.items[0].attachment).sort().join()==="id,state");
+ return checks;
+}
+if(typeof module!=="undefined")module.exports={runV072};
