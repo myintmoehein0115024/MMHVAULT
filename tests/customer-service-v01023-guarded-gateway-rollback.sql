@@ -404,10 +404,13 @@ BEGIN
   act:=p->>'action';
   wanted:=CASE p_kind WHEN 'prepare' THEN ARRAY['confirm','requestId','window'] WHEN 'issue' THEN ARRAY['confirm','nonce'] WHEN 'ticketStatus' THEN ARRAY['nonce'] WHEN 'cancelTicket' THEN ARRAY['confirm','nonce'] WHEN 'status' THEN ARRAY['op'] WHEN 'list' THEN ARRAY[]::text[] WHEN 'close' THEN ARRAY['confirm','op'] ELSE ARRAY['action','confirm','expected','generation','id','op']||CASE WHEN act='create' THEN ARRAY['body','category','source'] WHEN act='edit' THEN ARRAY['body'] WHEN act IN('approve','return') THEN ARRAY['reason'] ELSE ARRAY[]::text[] END END;
   SELECT coalesce(array_agg(k ORDER BY k),ARRAY[]::text[]) INTO actual FROM jsonb_object_keys(p) k;
-  IF actual IS DISTINCT FROM (SELECT array_agg(k ORDER BY k) FROM unnest(wanted) k) AND cardinality(wanted)>0 OR cardinality(wanted)=0 AND cardinality(actual)<>0 THEN RETURN '{"status":"invalid"}'; END IF;
+  IF actual IS DISTINCT FROM (SELECT coalesce(array_agg(k ORDER BY k),ARRAY[]::text[]) FROM unnest(wanted) k) THEN RETURN '{"status":"invalid"}'; END IF;
+  IF ('confirm'=ANY(wanted) AND p->'confirm' IS DISTINCT FROM 'true'::jsonb) OR ('window'=ANY(wanted) AND jsonb_typeof(p->'window') IS DISTINCT FROM 'number') OR ('expected'=ANY(wanted) AND jsonb_typeof(p->'expected') IS DISTINCT FROM 'number') OR ('generation'=ANY(wanted) AND jsonb_typeof(p->'generation') IS DISTINCT FROM 'number') THEN RETURN '{"status":"invalid"}'; END IF;
+  IF EXISTS(SELECT 1 FROM unnest(wanted) k WHERE k IN('requestId','nonce','op','action','id','source','category','reason') AND jsonb_typeof(p->k) IS DISTINCT FROM 'string') THEN RETURN '{"status":"invalid"}'; END IF;
   IF p_kind='prepare' THEN RETURN cs_v01023_fixture.prepare_request(p_session,p->>'requestId',(p->>'window')::bigint,(p->>'confirm')::boolean); END IF;
   IF p_kind='issue' THEN
    IF p->'confirm' IS DISTINCT FROM 'true'::jsonb THEN RETURN '{"status":"invalid"}'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM cs_v01023_fixture.ticket t WHERE t.actor=a.id AND t.nonce=p->>'nonce' AND t.epoch=a.epoch) THEN RETURN '{"status":"denied"}'; END IF;
    res:=cs_v01023_fixture.ticket_lookup(p_session,p->>'nonce');
    IF res->>'status'='cancelled' THEN RETURN res; END IF;
    IF res->>'status' IN('issued','pending','committed','closed','expired') THEN RETURN res; END IF;
@@ -563,6 +566,7 @@ END$$;
 DO $$DECLARE res jsonb; nonce_id text; first_nonce text; op_id text; role_id text; b jsonb:='{"en":{"title":"Gateway","answer":"First"},"zh":{"title":"测试","answer":"模拟"},"my":{"title":"စမ်းသပ်","answer":"စမ်းသပ်ချက်"}}'; b2 jsonb;
 BEGIN
  b2:=jsonb_set(b,'{en,answer}','"Second"');
+ SET CONSTRAINTS ALL DEFERRED;
  UPDATE cs_v01023_fixture.manifest SET tick=300 WHERE id=1;
  INSERT INTO cs_v01023_fixture.source VALUES('guide-two','demo-release',repeat('b',64),false);
  PERFORM cs_v01023_fixture.expect(cs_v01023_fixture.gateway('member','prepare',jsonb_build_object('confirm',true,'requestId','prep-'||lpad('1',32,'0'),'window',5))->>'status'='denied','member gateway denied');
@@ -593,6 +597,7 @@ BEGIN
  PERFORM cs_v01023_fixture.expect(cs_v01023_fixture.gateway('other','list','{}'::jsonb)->'pending'->0->>'op'=op_id,'issued discovered');
  PERFORM cs_v01023_fixture.expect(cs_v01023_fixture.gateway('other','cancelTicket',jsonb_build_object('nonce',nonce_id,'confirm',true))->>'status'='issued','issued cancellation reports op');
  PERFORM cs_v01023_fixture.expect(cs_v01023_fixture.gateway('author2','status',jsonb_build_object('op',op_id))->>'status'='unknown','other actor op isolated');
+ PERFORM cs_v01023_fixture.expect(cs_v01023_fixture.gateway('other','prepare',jsonb_build_object('confirm',true,'requestId','prep-'||lpad('4',32,'0'),'window',6))->>'nonce'=nonce_id,'sixth write attempt stable replay');
  PERFORM cs_v01023_fixture.expect(cs_v01023_fixture.gateway('other','execute',jsonb_build_object('action','create','id','gateway-demo','expected',0,'generation',1,'op',op_id,'confirm',true,'body',b,'source','guide-two','category','General'))->>'status'='limited','gateway cap prevents execute');
  PERFORM cs_v01023_fixture.expect(cs_v01023_fixture.gateway('other','close',jsonb_build_object('op',op_id,'confirm',true))->>'status'='closed','close at write cap');
  UPDATE cs_v01023_fixture.manifest SET tick=420 WHERE id=1;
@@ -643,6 +648,8 @@ BEGIN
  BEGIN DELETE FROM cs_v01023_fixture.preparation; RAISE EXCEPTION 'mutable preparation'; EXCEPTION WHEN SQLSTATE 'P1012' THEN PERFORM cs_v01023_fixture.expect(true,'immutable preparation'); END;
  BEGIN DELETE FROM cs_v01023_fixture.ticket_cancel; RAISE EXCEPTION 'mutable cancellation'; EXCEPTION WHEN SQLSTATE 'P1012' THEN PERFORM cs_v01023_fixture.expect(true,'immutable cancellation'); END;
  PERFORM cs_v01023_fixture.expect((SELECT count(*) FROM cs_v01023_fixture.article z WHERE z.id='gateway-demo' AND z.revision=1 AND NOT z.publication_allowed)=1,'single gateway knowledge write');
+ PERFORM cs_v01023_fixture.expect(cs_v01023_fixture.gateway('other','close',jsonb_build_object('confirm','true','op',op_id))->>'status'='invalid','string confirmation rejected');
+ SET CONSTRAINTS ALL IMMEDIATE;
  PERFORM cs_v01023_fixture.expect((SELECT count(*) FROM cs_v01023_fixture.audit)=8 AND (SELECT count(*) FROM cs_v01023_fixture.receipt)=8,'baseline plus gateway audit');
 END$$;
 ROLLBACK;
