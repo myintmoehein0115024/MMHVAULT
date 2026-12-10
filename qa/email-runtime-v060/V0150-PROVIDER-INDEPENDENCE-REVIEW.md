@@ -1,0 +1,12 @@
+# V0.15.0 — Provider independence design review (2026-12-10)
+Status: documentation only; not a deployed implementation.
+Read V0140, V0141, V0142 on the isolated Email branch. Verified that branch matched b6d2a2fcec2c7ed84eb7cb7e7984fd51e2db6e91 before this change. Main was 82 commits ahead of the V0140 release baseline 8d94ed7f38ec0fbc394de7cd2ace789183307e10, including admin.html changes. Do not restore the older admin.html or merge the old branch wholesale. Re-review latest main before any approved future integration.
+## Retain versus re-evaluate
+- Retain the accepted offline V2 Email Center, three mailbox labels, navigation, draft/template/search/archive/star presentation, language/theme work, and independent notification UI.
+- Conceptual neutral model: mailbox identity, local message/thread identity, direction, presentation status, template language and attachment metadata. These describe UI semantics only; existing sample IDs and state are not evidence of permanent storage or interoperable real mail.
+- Separate presentation from provider-specific quota definitions, message identity mapping, delivery state semantics, attachment limits and data retention. Any future eligible service must establish these independently; do not assume equivalent behavior, quota or historical migration.
+- Notification state and mail delivery remain separate; receipt/retention/deletion authorization issues identified in V0131/V0142 remain unresolved.
+## Readiness decision
+Keep the production UI and current configuration unchanged. Do not add adapters, executable network code, service credentials, activation instructions, DNS changes, or alternate routes around the existing live-service eligibility block. The official support reply summarized in the project chat referred to terms/policy and did not grant an exception. No compliant zero-cost full-duplex replacement is established. Provider choice and live integration remain explicitly deferred until legitimate eligibility and authorization, privacy, security, and cost requirements are independently verified. No further mock UI expansion.
+## Handoff
+Design-only revision; no runtime changes or functional tests, no provider/DB access, no real sends, no deployment. No new paid resource authorized. Next meaningful step requires new authoritative evidence or a separately scoped independent notification review. Preserve the current main changes and read the latest handoffs. This document is not an approval or a release candidate.
