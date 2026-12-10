@@ -64,7 +64,7 @@ CREATE FUNCTION mmh_board_v2112_qa.set_policy(k text, active boolean,lim integer
 LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 BEGIN
  IF k IS NULL OR k NOT IN ('crypto','gold') OR active IS NULL OR lim IS NULL OR lim<0
- OR lim>CASE k WHEN 'crypto' THEN 288 ELSE 144 END OR (NOT active AND lim<>0)
+ OR lim>(CASE k WHEN 'crypto' THEN 288 ELSE 144 END) OR (NOT active AND lim<>0)
  THEN RAISE EXCEPTION 'invalid policy'; END IF;
  UPDATE mmh_board_v2112_qa.slot SET enabled=active,cap=lim,
  pending=CASE WHEN NOT active THEN false ELSE pending END,
@@ -86,7 +86,7 @@ BEGIN
  u:=CASE WHEN d=s.day THEN s.used ELSE 0 END;
  IF u>=s.cap THEN RETURN NULL; END IF;
  UPDATE mmh_board_v2112_qa.slot SET day=d,used=u+1,ticket=s.ticket+1,pending=true,
- last_clock=n,next_at=n+CASE k WHEN 'crypto' THEN 300000 ELSE 600000 END WHERE kind=k;
+ last_clock=n,next_at=n+(CASE k WHEN 'crypto' THEN 300000 ELSE 600000 END) WHERE kind=k;
  RETURN s.ticket+1;
 END $$;
 
