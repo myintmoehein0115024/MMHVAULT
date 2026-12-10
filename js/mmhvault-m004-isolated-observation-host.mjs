@@ -18,7 +18,7 @@ export function createM004ObservationHost({enabled=false,expiresAt,port,now=Date
       counts.login++;opened=true;
       const x=await port.loginBeta();live(e);bind(x);assert(x.aal==='aal1');owner=x.owner;session=x.session;token=x.accessToken;
       counts.factor++;const f=await port.verifiedFactor(token);live(e);assert(f?.owner===owner&&f?.session===session&&f?.slot==='qa_v2_beta'&&uuid(f.factor)&&f.type==='totp'&&f.status==='verified');factor=f.factor;
-      stage='mfa';return snapshot();
+      stage='mfa';busy=false;return snapshot();
     }catch{return stop()}finally{busy=false}
   }
   async function mfa(confirmed=false){
@@ -26,7 +26,7 @@ export function createM004ObservationHost({enabled=false,expiresAt,port,now=Date
     if(!valid())return stop();busy=true;const e=epoch;
     try{
       counts.challenge++;const c=await port.challenge(token,factor);live(e);assert(uuid(c?.id));challenge=c.id;
-      counts.verify++;const x=await port.verify(token,factor,challenge);live(e);bind(x);assert(x.owner===owner&&x.session===session&&x.aal==='aal2'&&x.accessToken!==token);token=x.accessToken;factor=challenge=null;stage='ready';return snapshot();
+      counts.verify++;const x=await port.verify(token,factor,challenge);live(e);bind(x);assert(x.owner===owner&&x.session===session&&x.aal==='aal2'&&x.accessToken!==token);token=x.accessToken;factor=challenge=null;stage='ready';busy=false;return snapshot();
     }catch{return stop()}finally{busy=false}
   }
   async function observe(confirmed=false){
@@ -35,7 +35,7 @@ export function createM004ObservationHost({enabled=false,expiresAt,port,now=Date
     try{
       counts.observation++;const x=await port.observe({owner,session,accessToken:token,expiresAt});live(e);
       assert(x?.status==='observed-session-not-found'&&x.reads===2&&x.signouts===1);
-      wipe();opened=false;stage='complete';return snapshot();
+      wipe();opened=false;stage='complete';busy=false;return snapshot();
     }catch{return stop()}finally{busy=false}
   }
   return Object.freeze({login,mfa,observe,stop,snapshot});
