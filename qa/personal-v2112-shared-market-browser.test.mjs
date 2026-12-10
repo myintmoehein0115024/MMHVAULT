@@ -119,6 +119,8 @@ try{
    unexpected.push(u.origin+u.pathname);return route.abort();
   });
   await context.addInitScript(()=>localStorage.setItem('mmhvault-market-watchlist-v204:fixture-user',JSON.stringify({version:1,owner:'fixture-user',rows:['crypto:BTC','gold:XAU']})));
+  // Install the dynamic clock before modules capture Date.now; offset is fixture-only.
+  await context.addInitScript(()=>{const real=Date.now.bind(Date);window.__mmhQaClockOffset=0;Date.now=()=>real()+window.__mmhQaClockOffset});
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin);await page.locator('#exchange[data-market-v2-mounted]').waitFor();
   check(hits===0,'disabled gate no requests');
@@ -188,10 +190,12 @@ try{
   await page.locator('[data-crypto-trend=BTC]').click();
   check(await page.locator('dialog.mv275-history-dialog').isVisible(),'history initially visible before withdrawal');
   const oldHits=hits;board.crypto=null;
-  await page.evaluate(()=>{const real=Date.now.bind(Date);Date.now=()=>real()+300001;document.dispatchEvent(new Event('visibilitychange'))});
+  const withdrawalResponse=page.waitForResponse(r=>r.url()===delivery&&r.status()===200);
+  await page.evaluate(()=>{window.__mmhQaClockOffset=300001;document.dispatchEvent(new Event('visibilitychange'))});
+  await withdrawalResponse;
   await page.waitForFunction(()=>!document.querySelector('dialog.mv275-history-dialog').open);
   check(hits===oldHits+1,'one withdrawal read without reload');
-  check(await page.locator('dialog.mv275-history-dialog').innerText()==='','withdrawn quote removed from closed dialog');
+  check(await page.locator('dialog.mv275-history-dialog').textContent()==='','withdrawn quote removed from closed dialog');
   await page.locator('[data-mv2-section=all]').click();
   check(await page.locator('[data-mv2-value=crypto]').textContent()==='—','same-page overview quote withdrawn');
   check(await page.locator('[data-mv2-value=gold]').textContent()!=='—','unrelated gold retained');
