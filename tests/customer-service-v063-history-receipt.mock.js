@@ -57,15 +57,15 @@ function createRecovery(adapter,{mode='closed'}={}){
  async function send(input){
   if(!ctx||busy||pending&&pending.status==='unknown')return {status:'blocked'};
   const g=generation;busy=true;pending={...input,status:'sending'};
-  try{const r=await adapter.send(ctx,thread,input);if(g!==generation)return {status:'stale'};pending={...pending,status:r.status,seq:r.seq??null};return state()}
-  catch{if(g!==generation)return {status:'stale'};pending.status='unknown';return state()}
+  try{const r=await adapter.send(ctx,thread,input);if(g!==generation)return {status:'stale'};const valid=r&&((['sent','duplicate'].includes(r.status)&&Number.isSafeInteger(r.seq)&&r.seq>0)||['denied','invalid','closed','conflict','operation_conflict','fixture_limit'].includes(r.status));pending={...pending,status:valid?r.status:'unknown',seq:valid&&['sent','duplicate'].includes(r.status)?r.seq:null};busy=false;return state()}
+  catch{if(g!==generation)return {status:'stale'};pending.status='unknown';busy=false;return state()}
   finally{if(g===generation)busy=false}
  }
  async function recover(){
   if(!ctx||busy||pending?.status!=='unknown')return {status:'blocked'};
   const g=generation;busy=true;
-  try{const r=await adapter.receipt(ctx,thread,{operation:pending.operation,body:pending.body});if(g!==generation)return {status:'stale'};pending={...pending,status:r.status,seq:r.seq??null};return state()}
-  catch{if(g!==generation)return {status:'stale'};return state()}
+  try{const r=await adapter.receipt(ctx,thread,{operation:pending.operation,body:pending.body});if(g!==generation)return {status:'stale'};const valid=r&&((r.status==='committed'&&Number.isSafeInteger(r.seq)&&r.seq>0)||['denied','invalid','operation_conflict','unknown'].includes(r.status));pending={...pending,status:valid?r.status:'unknown',seq:valid&&r.status==='committed'?r.seq:null};busy=false;return state()}
+  catch{if(g!==generation)return {status:'stale'};busy=false;return state()}
   finally{if(g===generation)busy=false}
  }
  return {select,state,send,recover,clear:()=>select(null,null)};
@@ -125,6 +125,15 @@ async function runV063(){
  check('new epoch cannot recover old receipt',service.fixtureRevoke('m1')&&service.receipt({...m,epoch:2},'t1',{operation:'lost',body:'fixture lost ack'}).status==='operation_conflict');
  check('old member epoch denied',page().status==='denied');
  client.clear();check('clear pending state',client.state().status==='idle'&&(await client.recover()).status==='blocked');
+ const bad=createRecovery({send:async()=>({status:'sent'}),receipt:async()=>({status:'committed',seq:-1})},{mode:'synthetic-only'});
+ bad.select(m,'t1');const badSend=await bad.send({operation:'bad',body:'fixture',revision:1});
+ check('invalid send acknowledgement fails closed',badSend.status==='unknown'&&badSend.busy===false);
+ const badReceipt=await bad.recover();check('invalid receipt fails closed',badReceipt.status==='unknown'&&badReceipt.busy===false);
+ const good=createRecovery({send:async()=>({status:'sent',seq:2}),receipt:async()=>({status:'committed',seq:2})},{mode:'synthetic-only'});
+ good.select(m,'t1');check('successful response releases busy',(await good.send({operation:'good',body:'fixture',revision:1})).busy===false);
+ const fail=createRecovery({send:async()=>{throw Error('offline')},receipt:async()=>{throw Error('offline')}},{mode:'synthetic-only'});
+ fail.select(m,'t1');check('send failure releases busy',(await fail.send({operation:'fail',body:'fixture',revision:1})).busy===false);
+ check('receipt failure releases busy',(await fail.recover()).busy===false&&fail.state().status==='unknown');
  return checks;
 }
 if(typeof module!=='undefined')module.exports={createV063,createRecovery,runV063};
