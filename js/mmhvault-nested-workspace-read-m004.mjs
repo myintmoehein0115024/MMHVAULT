@@ -14,7 +14,7 @@ const month=/^\d{4}-(0[1-9]|1[0-2])$/;
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 export function createM004WorkspaceRead({enabled=false,scope,read}={}){
  const off=()=>null;
- if(enabled!==true)return Object.freeze({enabled:false,refresh:()=>false,prepare:off,readSurface:off,readBudget:off,invalidate(){},dispose(){}});
+ if(enabled!==true)return Object.freeze({enabled:false,refresh:()=>false,isCurrent:()=>false,prepare:off,readSurface:off,readBudget:off,invalidate(){},dispose(){}});
  if(typeof scope!=='function'||typeof read!=='function')throw Error('Explicit isolated snapshot source required');
  let disposed=false,serial=0,active=null;
  function identity(){
@@ -78,5 +78,5 @@ export function createM004WorkspaceRead({enabled=false,scope,read}={}){
   if(kind==='analyze'&&!a.budget.daily||kind==='future'&&!a.budget.view.future)return null;
   return clone(a.budget);
  }
- return Object.freeze({enabled:true,refresh,prepare,readSurface,readBudget,invalidate,dispose(){disposed=true;invalidate()}});
+ return Object.freeze({enabled:true,refresh,isCurrent:()=>!!current(),prepare,readSurface,readBudget,invalidate,dispose(){disposed=true;invalidate()}});
 }
