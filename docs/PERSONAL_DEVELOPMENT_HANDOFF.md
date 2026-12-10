@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-11 / closed cloud runtime QA complete, temporary function deleted
+
+- Owner confirmed manual deletion of mmh-personal-market-edge-qa-v2112. Actual Supabase connector list readback in existing Auth-Staging confirms exact temporary slug absent, 31 functions total, 31 ACTIVE. Previous deployment readback confirmed original 31 IDs/versions/statuses/JWT flags unchanged; this cleanup check confirms count/status/absence only. No Secret or DB credentials were created in this stage; no production changes or provider requests. Cloud runtime boot and closed POST 404 acceptance evidence retained.
+- Main readback 50febe9d891888988039a30d3260ee438db84b0f. Next prepare exact bounded TLS diagnostic and independently reviewed credential/cleanup procedure, or a less complex existing infrastructure approach; do not rerun completed smoke test. Actual authorized database TLS, dedicated hosted login identity, quota abuse protection, data provider permission and actual market refresh remain unresolved. No permission to deploy again or create persistent objects/credentials under the consumed approval.
+
 ## Latest checkpoint — 2026-12-11 / owner cloud runtime smoke evidence PASS, deletion pending
 
 - Owner supplied dashboard Test and Logs screenshots for exact new function mmh-personal-market-edge-qa-v2112 in Auth-Staging. Empty response POST 404; Logs screenshot shows booted (time: 18ms) and POST 404 at displayed 2026-12-11 04:20:47, shutdown at 04:22:02, three rows total. Evidence confirms actual cloud function startup and default-denial behavior, not merely deployment status. No actual DB TLS, successful authorized refresh, independent JWT rejection or provider call verified. No further request required for this stage.
