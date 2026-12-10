@@ -1,12 +1,23 @@
 /* All exports are local. Never request libraries or transmit report data. */
 import {csv,xlsx,pdf,zip} from './mmhvault-cashflow-v2-report.mjs?v=2.0.42';
 import {reportLogo,reportCell,reportTone} from './mmhvault-cashflow-v2-report-format.mjs?v=2.0.44';
-function download(win,bytes,mime,filename){const url=win.URL.createObjectURL(new win.Blob([bytes],{type:mime}));const a=win.document.createElement('a');a.href=url;a.download=filename;a.rel='noopener';win.document.body.append(a);a.click();a.remove();win.setTimeout(()=>win.URL.revokeObjectURL(url),1000)}
+function download(win,bytes,mime,filename,stillCurrent){
+ if(!stillCurrent())throw Error('Session changed');
+ const url=win.URL.createObjectURL(new win.Blob([bytes],{type:mime}));let a,started=false;
+ try{a=win.document.createElement('a');a.href=url;a.download=filename;a.rel='noopener';win.document.body.append(a);if(!stillCurrent())throw Error('Session changed');a.click();started=true}
+ finally{
+  try{a?.remove()}finally{
+   if(started){try{win.setTimeout(()=>win.URL.revokeObjectURL(url),1000)}catch{win.URL.revokeObjectURL(url)}}
+   else win.URL.revokeObjectURL(url);
+  }
+ }
+}
+function releasePages(pages){for(const canvas of pages){try{canvas.width=0;canvas.height=0}catch{}}}
 function renderPages(doc,model,logo){
  const pages=[];let canvas,ctx,y;const left=54,width=1082,bottom=1615;
  const tones={income:'#087659',expense:'#b23950',net:'#345caa',savings:'#087659'};
- const next=()=>{if(pages.length>=100)throw new RangeError('Report exceeds 100 pages; shorten the range');canvas=doc.createElement('canvas');canvas.width=1190;canvas.height=1684;ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');ctx.fillStyle='#fff';ctx.fillRect(0,0,1190,1684);ctx.fillStyle='#1c2531';ctx.fillRect(0,0,1190,114);ctx.drawImage(logo,54,24,64,64);ctx.fillStyle='#edf0f6';ctx.font='bold 30px sans-serif';ctx.fillText('MMHVAULT · Cash Flow',136,52);ctx.font='20px sans-serif';ctx.fillText(model.scope.start+' – '+model.scope.end+' · '+model.scope.currency,136,83);ctx.fillText(String(pages.length+1),1080,55);y=140;pages.push(canvas)};
- next();
+ const next=()=>{if(pages.length>=100)throw new RangeError('Report exceeds 100 pages; shorten the range');canvas=doc.createElement('canvas');canvas.width=1190;canvas.height=1684;pages.push(canvas);ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');ctx.fillStyle='#fff';ctx.fillRect(0,0,1190,1684);ctx.fillStyle='#1c2531';ctx.fillRect(0,0,1190,114);ctx.drawImage(logo,54,24,64,64);ctx.fillStyle='#edf0f6';ctx.font='bold 30px sans-serif';ctx.fillText('MMHVAULT · Cash Flow',136,52);ctx.font='20px sans-serif';ctx.fillText(model.scope.start+' – '+model.scope.end+' · '+model.scope.currency,136,83);ctx.fillText(String(pages.length+1),1080,55);y=140};
+ try{next();
  const wrap=(value,w)=>{const lines=[];let line='';for(const ch of String(value??'—')){if(line&&ctx.measureText(line+ch).width>w){lines.push(line);line=ch}else line+=ch}if(line||!lines.length)lines.push(line);return lines};
  const font=(bold=false)=>{ctx.font=(bold?'bold ':'')+'20px sans-serif'};
  const heading=(name)=>{ctx.font='bold 23px sans-serif';const lines=wrap(name,width);if(y+lines.length*29+62>bottom)next();ctx.font='bold 23px sans-serif';ctx.fillStyle='#365fae';for(const line of lines){ctx.fillText(line,left,y+23);y+=29}y+=5};
@@ -29,18 +40,20 @@ function renderPages(doc,model,logo){
   rows.forEach((row,i)=>{if(row.h+header.h+85>bottom-140)throw new RangeError('Report row too long');if(y+row.h>bottom){next();heading(section.name);paintRow(header,0)}paintRow(row,i)});y+=15;
  }
  return pages;
+ }catch(error){releasePages(pages);throw error}
 }
 const bytes=(win,c,type)=>{const s=c.toDataURL(type,.93).split(',')[1];if(!s)throw Error('Canvas export unavailable');return Uint8Array.from(win.atob(s),c=>c.charCodeAt(0))};
 export async function exportLocal(win,model,format,stillCurrent){
  if(!model?.exportable||!stillCurrent())throw Error('Report unavailable');
  const name='MMHVAULT-Cashflow-'+model.type+'-'+model.scope.start+'-'+model.scope.end+'-'+model.scope.currency;
- if(format==='csv'){download(win,csv(model),'text/csv;charset=utf-8',name+'.csv');return}
- if(format==='xlsx'){download(win,xlsx(model),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',name+'.xlsx');return}
+ if(format==='csv'){download(win,csv(model),'text/csv;charset=utf-8',name+'.csv',stillCurrent);return}
+ if(format==='xlsx'){download(win,xlsx(model),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',name+'.xlsx',stillCurrent);return}
  if(!['pdf','image','print'].includes(format))throw Error('Unknown export');
  const logo=new win.Image();logo.src=reportLogo;await logo.decode();if(!stillCurrent())throw Error('Session changed');const pages=renderPages(win.document,model,logo);
- if(!stillCurrent())throw Error('Session changed');
- if(format==='pdf'){download(win,pdf(pages.map(c=>({jpeg:bytes(win,c,'image/jpeg'),width:c.width,height:c.height}))),'application/pdf',name+'.pdf');return}
- if(format==='image'){if(pages.length===1){download(win,bytes(win,pages[0],'image/png'),'image/png',name+'.png');return}download(win,zip(pages.map((c,i)=>['page-'+(i+1)+'.png',bytes(win,c,'image/png')])),'application/zip',name+'-images.zip');return}
+ try{if(!stillCurrent())throw Error('Session changed');
+ if(format==='pdf'){download(win,pdf(pages.map(c=>({jpeg:bytes(win,c,'image/jpeg'),width:c.width,height:c.height}))),'application/pdf',name+'.pdf',stillCurrent);return}
+ if(format==='image'){if(pages.length===1){download(win,bytes(win,pages[0],'image/png'),'image/png',name+'.png',stillCurrent);return}download(win,zip(pages.map((c,i)=>['page-'+(i+1)+'.png',bytes(win,c,'image/png')])),'application/zip',name+'-images.zip',stillCurrent);return}
  const frame=win.document.createElement('iframe');frame.setAttribute('title','MMHVAULT print preview');frame.style.cssText='position:fixed;width:1px;height:1px;right:0;bottom:0;border:0;opacity:0;pointer-events:none';win.document.body.append(frame);
  try{const d=frame.contentDocument;if(!d)throw Error('Print frame unavailable');const style=d.createElement('style');style.textContent='@page{size:A4;margin:0}body{margin:0}canvas{display:block;width:210mm;height:297mm;break-after:page}canvas:last-child{break-after:auto}';d.head.append(style);for(const p of pages){const c=d.createElement('canvas');c.width=p.width;c.height=p.height;c.getContext('2d').drawImage(p,0,0);d.body.append(c)}if(!stillCurrent())throw Error('Session changed');frame.contentWindow.focus();frame.contentWindow.print()}finally{frame.remove()}
+ }finally{releasePages(pages)}
 }
