@@ -1,4 +1,4 @@
-name: Personal V2.0.112 offline SCRAM activation QA (NO DEPLOY)
+name: Personal V2.0.112 offline SCRAM activation R1 QA (NO DEPLOY)
 on:
   push:
     branches: ['personal/v2.0.112-supabase-cache-candidate']
@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   offline-activation:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '9f6c1e40cd0983dd43d46153d1f47694d16a13fa' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '74bae7b280fbfa3739e7fb35067c5f4d1ad9cc30' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
@@ -16,9 +16,10 @@ jobs:
           git init -q
           git fetch --depth=16 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = '9f6c1e40cd0983dd43d46153d1f47694d16a13fa'
-          git diff --name-only 3ec9a6fe0f6832729edf7eeb1c8f5f94bdcfe1c3 HEAD | while IFS= read -r file; do
+          test "$(git rev-parse HEAD^)" = '74bae7b280fbfa3739e7fb35067c5f4d1ad9cc30'
+          git diff --name-only ec6bc4041ae078f64dd2312e0ec6afe5d4a0d238 HEAD | while IFS= read -r file; do
             case "$file" in
+              docs/PERSONAL_DEVELOPMENT_HANDOFF.md) ;;
               qa/personal-v2112-tls-offline-generator.html|qa/personal-v2112-driver-qa/offline-generator.test.mjs|.github/workflows/personal-v2112-tls-offline-generator-qa.yml) ;;
               *) echo "Unexpected path: $file"; exit 1 ;;
             esac
