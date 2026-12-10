@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   deno-bundle:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '1d294d2eaf07130a8e95a239561e3d5079dc5932' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'acc204d7df3ebbcd532e076565f6932fb75fd065' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -16,10 +16,10 @@ jobs:
           git init -q
           git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = '1d294d2eaf07130a8e95a239561e3d5079dc5932'
+          test "$(git rev-parse HEAD^)" = 'acc204d7df3ebbcd532e076565f6932fb75fd065'
           git diff --name-only 158fe78fb05e9064376c2dfc721f2f0acd7ef985 HEAD | while IFS= read -r file; do
             case "$file" in
-              qa/personal-v2112-edge-bundle-manifest.json|.github/workflows/personal-v2112-supabase-deno-qa.yml) ;;
+              qa/personal-v2112-edge-bundle-manifest.json|qa/personal-v2112-supabase-edge-diagnostic.mjs|.github/workflows/personal-v2112-supabase-deno-qa.yml) ;;
               *) echo "Unexpected path: $file"; exit 1 ;;
             esac
           done
