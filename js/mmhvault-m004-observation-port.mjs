@@ -2,18 +2,20 @@
 import {createM004SessionObservation} from './mmhvault-m004-auth-session-observation.mjs';
 export function createM004ObservationPort({enabled=false,expiresAt,apiKey,origin,path,readLogin,readCode,fetcher,now=Date.now}={}){
  const base='https://ldivswlhtgmznzwhzsoi.supabase.co',issuer=base+'/auth/v1',host='https://mmhvault-v2-auth-qa.pages.dev',route='/m004-observation/';
- const valid=()=>enabled===true&&origin===host&&path===route&&Number.isFinite(expiresAt)&&expiresAt>now()&&expiresAt-now()<=1800000&&typeof apiKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(apiKey)&&typeof fetcher==='function';
+ const valid=()=>enabled===true&&origin===host&&path===route&&Number.isFinite(expiresAt)&&expiresAt>now()&&expiresAt-now()<=1800000&&typeof apiKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(apiKey)&&typeof fetcher==='function'&&typeof AbortSignal.any==='function'&&typeof AbortSignal.timeout==='function';
  const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x)&&x!=='00000000-0000-0000-0000-000000000000';
  const assert=x=>{if(!x)throw Error('observation stopped')};
  let stage=0,owner=null,session=null,factor=null,challenge=null,closed=false;
+ const cancellation=new AbortController();
+ const guardedFetch=async(url,options)=>{live();assert(typeof AbortSignal.any==='function');const result=await fetcher(url,{...options,signal:AbortSignal.any([cancellation.signal,options.signal])});live();return result};
  const counts={login:0,user:0,challenge:0,verify:0,observe:0};
  const live=()=>assert(!closed&&valid());
  const decode=t=>{try{const parts=t.split('.');if(parts.length!==3||!parts.every(x=>/^[A-Za-z0-9_-]+$/.test(x)))return null;return JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/')))}catch{return null}};
  const claims=(t,aal)=>{assert(typeof t==='string'&&t.length<16000);const c=decode(t);assert(c?.iss===issuer&&c.aud==='authenticated'&&c.role==='authenticated'&&c.aal===aal&&c.is_anonymous===false&&uuid(c.sub)&&uuid(c.session_id)&&Number.isFinite(c.exp)&&c.exp*1000>now()+60000);return c};
  const binding=(t,aal)=>{const c=claims(t,aal);assert(c.sub===owner&&c.session_id===session);return c};
  const beta=u=>u?.id===owner&&u?.app_metadata?.mmhvault_auth_kind==='v2_auth_qa'&&u?.app_metadata?.mmhvault_qa_slot==='qa_v2_beta';
- const request=async(url,method,body,t)=>{live();const res=await fetcher(url,{method,headers:{apikey:apiKey,...(body===undefined?{}:{'Content-Type':'application/json'}),...(t?{Authorization:'Bearer '+t}:{})},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(Math.max(1,Math.min(8000,expiresAt-now())))});live();assert(res?.status===200);const data=await res.json();live();return data};
- const stop=()=>{closed=true;owner=session=factor=challenge=null};
+ const request=async(url,method,body,t)=>{live();const res=await guardedFetch(url,{method,headers:{apikey:apiKey,...(body===undefined?{}:{'Content-Type':'application/json'}),...(t?{Authorization:'Bearer '+t}:{})},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(Math.max(1,Math.min(8000,expiresAt-now())))});live();assert(res?.status===200);const data=await res.json();live();return data};
+ const stop=()=>{closed=true;cancellation.abort();owner=session=factor=challenge=null};
  const record=(t,aal)=>({slot:'qa_v2_beta',owner,session,accessToken:t,aal});
  async function loginBeta(){
   live();assert(stage===0&&typeof readLogin==='function');stage=1;let v=null;
@@ -33,7 +35,7 @@ export function createM004ObservationPort({enabled=false,expiresAt,apiKey,origin
  }
  async function observe(input){
   live();assert(stage===8&&input?.owner===owner&&input?.session===session&&input?.expiresAt===expiresAt);stage=9;
-  try{binding(input.accessToken,'aal2');counts.observe++;return await createM004SessionObservation({enabled:true,expectedOwner:owner,expectedSession:session,expiresAt,apiKey,fetcher,now}).run({accessToken:input.accessToken,confirmedLocalLogout:true})}finally{stop()}
+  try{binding(input.accessToken,'aal2');counts.observe++;return await createM004SessionObservation({enabled:true,expectedOwner:owner,expectedSession:session,expiresAt,apiKey,fetcher:guardedFetch,now}).run({accessToken:input.accessToken,confirmedLocalLogout:true})}finally{stop()}
  }
  return Object.freeze({isolated:true,loginBeta,verifiedFactor,challenge:challengeFactor,verify,observe,stop,counts:()=>Object.freeze({...counts})});
 }
