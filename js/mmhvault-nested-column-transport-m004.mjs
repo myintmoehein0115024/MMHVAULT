@@ -4,6 +4,7 @@
  * Unknown outcomes are never replayed. Pending reviews are owner-scoped in memory. */
 import {readM004Column,prepareM004ColumnChange,verifyM004ColumnReadback} from './mmhvault-nested-config-column-m004.mjs';
 import {prepareM004LedgerAssociation} from './mmhvault-nested-ledger-association-m004.mjs';
+import {exactTransactionId} from './mmhvault-nested-atomic-save-m004.mjs';
 import {changeNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
 const fields='user_id,config,updated_at,subcategories_m004';
 const fail=m=>{throw Error(m)};
@@ -45,18 +46,19 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
   if(pendingByOwner.has(s.owner))fail('Resolve previous operation first');
   busy=true;try{await authenticate(s);return await read(s)}finally{busy=false}
  }
- async function writePrepared(s,prepared){
+ async function writePrepared(s,prepared,kind='manage'){
+   const check=()=>kind==='association'?fixtureScope(s):guard(s);
    const expectedStamp=prepared.expectedStamp,expectedRevision=prepared.expectedRevision;
-   const updatedAt=nextStamp(expectedStamp);guard(s);
+   const updatedAt=nextStamp(expectedStamp);check();
    let q=db.from('personal_configuration').update({...prepared.patch,updated_at:updatedAt}).eq('user_id',s.owner).eq('updated_at',expectedStamp);
    q=prepared.expectedNull?q.is('subcategories_m004',null):q.eq('subcategories_m004->>revision',String(expectedRevision));
-   const p={prepared,updatedAt,review:null};pendingByOwner.set(s.owner,p);
+   const p={prepared,updatedAt,review:null,kind};pendingByOwner.set(s.owner,p);
    try{
-    const result=await q.select('user_id,updated_at').maybeSingle();guard(s);
+    const result=await q.select('user_id,updated_at').maybeSingle();check();
     if(result?.error)return {status:'unverified'};
     if(!result?.data){pendingByOwner.delete(s.owner);return {status:'conflict'}}
     if(result.data.user_id!==s.owner||!sameWrittenStamp(result.data.updated_at,updatedAt))return {status:'unverified'};
-    const confirmed=await read(s);
+    const confirmed=await read(s);check();
     if(!exact(p,confirmed,s))return {status:'unverified'};
     pendingByOwner.delete(s.owner);return {status:'verified',row:confirmed};
    }catch{return {status:'unverified'}}
@@ -68,16 +70,19 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
  async function associateConfirmed({captured,receipt}={}){
   if(busy)fail('Operation in progress');const s=identity();fixtureScope(s);
   if(pendingByOwner.has(s.owner)||pendingByOwner.size>=8)fail('Resolve previous operation first');
+  const request=copy({captured,receipt});
+  const op=request.captured?.operationId;
+  if(typeof op!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(op)||request.receipt?.status!=='ledger-confirmed')return {status:'association-unverified',repeatLedger:false};
+  try{exactTransactionId(request.receipt.recordId)}catch{return {status:'association-unverified',repeatLedger:false}}
   busy=true;
   try{
    await authenticate(s);fixtureScope(s);
-   const request=copy({captured,receipt});
    if(request.captured?.intent?.owner!==s.owner||request.receipt?.owner!==s.owner||request.receipt?.operationId!==request.captured?.operationId)return {status:'association-unverified',repeatLedger:false};
    const confirmedLedger=await syntheticAssociation.readConfirmed({owner:s.owner,operationId:request.captured.operationId,recordId:request.receipt.recordId});fixtureScope(s);
    const row=await read(s);fixtureScope(s);
    const result=prepareM004LedgerAssociation({owner:s.owner,...request,confirmedLedger,row});
    if(result.status!=='metadata-candidate')return result;
-   const out=await writePrepared(s,result.prepared);
+   const out=await writePrepared(s,result.prepared,'association');
    return {...out,repeatLedger:false};
   }finally{busy=false}
  }
@@ -100,12 +105,13 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
   try{
    // A later session for the SAME authenticated owner may recover, but every
    // await is guarded by the current generation. No other owner sees this state.
-   await authenticate(s);const row=await read(s);
-   if(exact(p,row,s)){pendingByOwner.delete(s.owner);return {status:'verified',row}}
+   if(p.kind==='association')fixtureScope(s);
+   await authenticate(s);const row=await read(s);if(p.kind==='association')fixtureScope(s);
+   if(exact(p,row,s)){pendingByOwner.delete(s.owner);return {status:'verified',row,operationKind:p.kind}}
    const current=readM004Column(row,s.owner);
    const matches=current.exists&&stable(current.nested)===stable(p.prepared.patch.subcategories_m004);
    p.review={generation:s.generation,row:copy(row)};
-   return {status:'review-required',reason:matches?'candidate-state-matches':'cloud-state-differs',row};
+   return {status:'review-required',reason:matches?'candidate-state-matches':'cloud-state-differs',row,operationKind:p.kind};
   }catch{return {status:'unverified'}}finally{busy=false}
  }
  async function acceptCurrent({acknowledge=false,expectedStamp,expectedRevision}={}){
@@ -115,11 +121,12 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
   if(prior.stamp!==expectedStamp||prior.nested.revision!==expectedRevision)fail('Review changed');
   busy=true;
   try{
-   await authenticate(s);const row=await read(s);
+   if(p.kind==='association')fixtureScope(s);
+   await authenticate(s);const row=await read(s);if(p.kind==='association')fixtureScope(s);
    if(stable(row)!==stable(reviewed)){p.review=null;return {status:'review-changed'}}
    // This acknowledges only the current cloud snapshot, not that the old
    // operation succeeded. The old action is never replayed.
-   pendingByOwner.delete(s.owner);return {status:'reconciled',row};
+   pendingByOwner.delete(s.owner);return {status:'reconciled',row,operationKind:p.kind};
   }catch{p.review=null;return {status:'unverified'}}finally{busy=false}
  }
  return Object.freeze({enabled:true,load,manage,associateConfirmed,recover,acceptCurrent,hasPending:ownPending});
