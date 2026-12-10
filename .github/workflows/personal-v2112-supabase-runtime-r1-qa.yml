@@ -1,0 +1,40 @@
+name: Personal V2.0.112 managed role R1 QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-supabase-cache-candidate']
+    paths: ['.github/workflows/personal-v2112-supabase-runtime-r1-qa.yml']
+permissions: {}
+jobs:
+  non-superuser:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '9808ca99dfc09f44f036621e7b81f04d5401f9ce' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Verify exact QA scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '9808ca99dfc09f44f036621e7b81f04d5401f9ce'
+          git diff --name-only f508279a8f55369e2bd7ed9405dd58a104c342f9 HEAD | while IFS= read -r file; do
+            case "$file" in
+              qa/personal-v2112-supabase-runtime-roles-r1.sql|qa/personal-v2112-supabase-runtime-roles-r1.test.sql|.github/workflows/personal-v2112-supabase-runtime-r1-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+      - name: Actual disposable PostgreSQL non-superuser role test
+        run: |
+          set -euo pipefail
+          read -r version cluster < <(pg_lsclusters --no-header | awk 'NR==1 {print $1,$2}')
+          sudo pg_ctlcluster "$version" "$cluster" start || pg_isready
+          db=mmh_v2112_runtime_r1_qa
+          sudo -u postgres createdb "$db"
+          sqltmp=$(sudo -u postgres mktemp -d)
+          trap 'sudo -u postgres dropdb --if-exists "$db"; sudo -u postgres psql -X -v ON_ERROR_STOP=1 -c "DROP ROLE IF EXISTS mmh_board_v2112_executor_fixture"; sudo -u postgres rm -rf "$sqltmp"' EXIT
+          for file in personal-v2112-supabase-cache.sql personal-v2112-supabase-runtime-roles-r1.sql personal-v2112-supabase-runtime-roles-r1.test.sql; do
+            sudo install -o postgres -g postgres -m 0600 "qa/$file" "$sqltmp/$file"
+          done
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d "$db" -c "CREATE ROLE mmh_board_v2112_executor_fixture NOLOGIN NOSUPERUSER CREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; GRANT CREATE ON DATABASE mmh_v2112_runtime_r1_qa TO mmh_board_v2112_executor_fixture"
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d "$db" -c 'SET SESSION AUTHORIZATION mmh_board_v2112_executor_fixture' -c "SELECT current_user, current_setting('server_version'), rolsuper, rolcreaterole FROM pg_roles WHERE rolname=current_user" -f "$sqltmp/personal-v2112-supabase-runtime-roles-r1.test.sql"
+          echo "No Supabase connection, real provider request, credentials or deployment."
