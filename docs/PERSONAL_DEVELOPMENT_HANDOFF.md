@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-11 / R1 disposable PostgreSQL regression PASS, hosted activation NOT authorized
+
+- Exact R1 candidate 94b197a28a96fb201be820318c2fbe60a734b283, main readback 50febe9d891888988039a30d3260ee438db84b0f. Public standard ubuntu-24.04 runner, one push-only exact-parent guarded run, permissions {}, no artifacts or deploy. GitHub run 48651603685/job 149528222945 completed SUCCESS; 28 actual fixture assertions including early activation denial, disabled early login, actual SCRAM authentication, stale/replayed activation denial, role separation and one-shot reservation; exact disposable cleanup and residual assertions passed. No cloud TLS, real provider request or hosted credential created. Public standard runner free per official GitHub billing documentation.
+- NEXT: explicit owner approval required for R1 exact candidate 94b197a and existing Edge bundle 9ec5c07: temporary project-wide Secret MMH_V2112_EDGE_QA_CONFIG (potentially visible to other project functions), two dedicated test logins for bounded five-minute window, one JWT-protected synthetic diagnostic request, no real market call, cleanup and verify exact objects. Use R1 offline HTML (blob 9accbdb77f21d2254f2ac643eeb41e029702b1ad) and previously supplied trusted dashboard CA; never transmit generated password, verifier, proof, JWT or Secret contents through chat. Password expiry does not terminate existing sessions, cleanup mandatory. Browser and live TLS untested; owner assistance needed. Existing hosted closed preparation unchanged, no production changes, no release. If activation declined, obtain cleanup authorization.
+
 ## Latest checkpoint — 2026-12-11 / TLS activation window R1, no hosted activation
 
 - Uploaded owner dashboard CA parsed locally as Supabase Root 2021 CA, validity 2021-04-28 to 2031-04-26 UTC; SHA256 fingerprint 80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA. Uploaded original HTML git blob exactly b407691c69ae6d09dd42f61603d206e5ddf4454f. CA format/identity metadata verified, live peer chain not tested.
