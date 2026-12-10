@@ -3,6 +3,17 @@ import {readNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
 import {normalizePersistedHierarchy,ledgerKind,storedLinkMatches} from './mmhvault-v11-manage-hierarchy-model.mjs?v=0.16.2';
 import {summarize} from './mmhvault-cashflow-v2-core.mjs';
 import {budgetDetailsM003,forecastBudgetM003} from './mmhvault-budget-details-m003.mjs';
+import {exactTransactionId} from './mmhvault-nested-atomic-save-m004.mjs';
+// Native ledger identities are positive bigint text. Existing isolated tests
+// also use opaque string identifiers; preserve those ONLY in synthetic scopes.
+// Never stringify an unsafe JS number into a potentially different ledger ID.
+const ledgerId=(v,owner)=>{
+ if(typeof v==='number')return Number.isSafeInteger(v)&&v>0?exactTransactionId(String(v)):null;
+ if(typeof v!=='string'||!v.length)return null;
+ try{return exactTransactionId(v)}catch{
+  return owner.startsWith('synthetic-')&&/^[A-Za-z][A-Za-z0-9_-]{0,127}$/.test(v)?v:null;
+ }
+};
 export function nestedBudgetProjection({snapshot,owner,configOwner,configuration,nested,graph,month,currency,budgetLoaded=false,budget=null,forecast=null}={}){
  const live=()=>typeof owner==="string"&&owner.length>0&&configOwner===owner&&snapshot?.owner===owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
  const finite=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0;
@@ -13,6 +24,11 @@ export function nestedBudgetProjection({snapshot,owner,configOwner,configuration
  const within=(x,a,b)=>x>=a&&x<=b;
  try{
   if(!live()||!Array.isArray(snapshot.rows)||!snapshot.rows.every(r=>r?.user_id===owner)||!snapshot.currencies?.includes(currency))return null;
+  // Validate the entire snapshot before totals or early budget status returns.
+  const byId=new Map(),seen=new Set();
+  for(const r of snapshot.rows){
+   const id=ledgerId(r.id,owner);if(id===null||byId.has(id))return null;byId.set(id,r);
+  }
   const cfg=readNestedConfig(nested,owner),g=normalizePersistedHierarchy(graph,owner);
   if(!g)return null;
   const details=budgetDetailsM003({snapshot,owner,configOwner,configuration,month,currency,budgetLoaded,budget});
@@ -22,11 +38,6 @@ export function nestedBudgetProjection({snapshot,owner,configOwner,configuration
   const [y,m]=month.split("-").map(Number),start=month+"-01",end=month+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate());
   const actual=summarize({rows:snapshot.rows,scope:{start,end,currency},accountRate:snapshot.accountRate,displayRate:snapshot.displayRate,groupOf:snapshot.groupOf,isLinkedInvestment:snapshot.isLinkedInvestment});
   if(!actual.complete||!live()||!eq(actual.totals.expense,details.spent))return null;
-  const byId=new Map(),seen=new Set();
-  for(const r of snapshot.rows){
-   if(r.id===null||r.id===undefined)continue;
-   const id=String(r.id);if(byId.has(id))return null;byId.set(id,r);
-  }
   const partitions=new Map(cfg.roots.map(r=>[key(r.ids),r]));
   const roots=new Map(),groups=new Map();
   // Active Manage paths and archived paths are kept distinct. Canonical
@@ -50,7 +61,7 @@ export function nestedBudgetProjection({snapshot,owner,configOwner,configuration
   for(const included of actual.included){
    if(included.kind!=="expense")continue;
    if(!finite(included.amount)||!within(included.date,start,end)||included.id===null||included.id===undefined)return null;
-   const id=String(included.id),row=byId.get(id);
+   const id=ledgerId(included.id,owner),row=id===null?null:byId.get(id);
    if(!row||seen.has(id))return null;seen.add(id);
    const link=links.get(id),root=link&&roots.get(key(link.ids)),gkey=groupKey(included.group,included.category);
    let path=null;

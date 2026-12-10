@@ -51,7 +51,22 @@ async function test(make,model,assert){
  active=false;ok(make(base)===null,"stale session");active=true;
  const bad=JSON.parse(JSON.stringify(cfg));bad.links[0].canonical.group="Personal";ok(make({...base,nested:bad})===null,"mismatched canonical history");
  const noLink=JSON.parse(JSON.stringify(cfg));noLink.links=[];const p2=make({...base,nested:noLink});ok(Math.abs(p2.groups[0].rows[0].unassigned-300)<1e-8,"no speculative child allocation");
- const extra=model.addCategory(g,owner,"Transport",tr.id,()=>"transport");
+ // Exact bigint transport and alias/corruption protection, including rows
+ // outside the selected month. A rounded number must never find a string key.
+ const big="9007199254740993",bg=JSON.parse(JSON.stringify(g)),bc=JSON.parse(JSON.stringify(cfg));
+ const old=rows[0].id;const bigRow={...rows[0],id:big};
+ model.recordLink(bg,owner,big,ids.type,ids.transaction,ids.category);
+ let bigCfg=bc;bigCfg.links=bigCfg.links.filter(l=>l.recordId!==old);
+ bigCfg=model.linkConfirmedNestedRecord(bigCfg,owner,bg,model.captureNestedIntent(bigCfg,owner,bg,ids,["breakfast","coffee"]),bigRow);
+ const bigRows=[bigRow,...rows.slice(1)],bigBase={...base,graph:bg,nested:bigCfg,snapshot:{...snapshot,rows:bigRows}};
+ ok(Math.abs((make(bigBase)?.groups[0].rows.find(r=>r.name==="Dining")?.linked??-1)-200)<1e-8,"exact bigint text remains linked");
+ ok(make({...bigBase,snapshot:{...snapshot,rows:[{...bigRow,id:Number(big)},...rows.slice(1)]}})===null,"rounded bigint input rejected");
+ for(const badId of [0,-1,1.5,NaN,Infinity,"01","9223372036854775808",null,undefined]){
+  ok(make({...base,snapshot:{...snapshot,rows:rows.map((r,i)=>i===3?{...r,id:badId}:r)}})===null,"invalid out-of-period identity "+String(badId));
+ }
+ ok(make({...base,snapshot:{...snapshot,rows:[...rows,{...rows[3],id:123},{...rows[3],id:"123"}]}})===null,"safe numeric/text alias collision");
+ ok(make({...base,snapshot:{...snapshot,rows:rows.map((r,i)=>i===3?{...r,id:123}:r)}})?.status==="set","safe positive integer legacy transport");
+ const extra=model.addCategory(g,owner,"Transport",tr.id,()=> "transport");
  const p3=make(base);ok(p3.groups[0].rows.some(r=>r.name==="Transport"&&r.configured&&r.spent===0&&r.planned===null),"new Manage category without transactions or budget");
  let reordered=model.changeNestedConfig(cfg,owner,g,ids,{kind:"add",id:"lunch",parent:null,name:"Lunch"});
  reordered=model.changeNestedConfig(reordered,owner,g,ids,{kind:"reorder",parent:null,ids:["lunch","breakfast"]});
