@@ -1,15 +1,24 @@
 /* M004 existing personal_configuration transport candidate. Default closed, unmounted.
  * Existing authenticated client only; no credential provisioning or ledger mutation.
- * Server RLS/trigger and schema must be independently verified before activation. */
+ * Server RLS/trigger and schema must be independently verified before activation.
+ * Unknown outcomes are never replayed. Pending reviews are owner-scoped in memory. */
 import {readM004Column,prepareM004ColumnChange,verifyM004ColumnReadback} from './mmhvault-nested-config-column-m004.mjs';
 import {changeNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
 const fields='user_id,config,updated_at,subcategories_m004';
 const fail=m=>{throw Error(m)};
 const copy=x=>JSON.parse(JSON.stringify(x));
+const stable=x=>JSON.stringify(x,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+// Generated write stamps have millisecond precision. Do not accept an extra
+// nonzero sub-millisecond fraction as an exact write receipt.
+function sameWrittenStamp(actual,expected){
+ if(typeof actual!=='string'||typeof expected!=='string')return false;
+ const m=actual.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}:?\d{2})$/i);
+ return !!m&&!/[1-9]/.test((m[1]||'').slice(3))&&Number.isFinite(Date.parse(actual))&&Date.parse(actual)===Date.parse(expected);
+}
 export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now}={}){
  if(enabled!==true)return Object.freeze({enabled:false});
  if(typeof scope!=='function'||typeof now!=='function'||typeof db?.from!=='function'||typeof db?.auth?.getUser!=='function')fail('Missing existing client');
- let busy=false,pending=null;
+ let busy=false;const pendingByOwner=new Map();
  function identity(){
   const s=scope();
   if(!s?.ready||s.conflict||typeof s.owner!=='string'||!s.owner||s.configOwner!==s.owner||!Number.isSafeInteger(s.generation)||s.generation<0)fail('Owner scope unavailable');
@@ -27,39 +36,65 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now}=
   if(!Number.isSafeInteger(n)||!Number.isFinite(prior)||n<prior-300000)fail('Clock out of range');
   return new Date(Math.max(n,prior+1)).toISOString();
  }
- async function load(){if(busy||pending)fail('Resolve previous operation first');busy=true;try{const s=identity();await authenticate(s);return await read(s)}finally{busy=false}}
+ function ownPending(){try{return pendingByOwner.has(identity().owner)}catch{return false}}
+ function exact(p,row,s){return sameWrittenStamp(row.updated_at,p.updatedAt)&&verifyM004ColumnReadback({owner:s.owner,prepared:p.prepared,row})}
+ async function load(){
+  if(busy)fail('Operation in progress');const s=identity();
+  if(pendingByOwner.has(s.owner))fail('Resolve previous operation first');
+  busy=true;try{await authenticate(s);return await read(s)}finally{busy=false}
+ }
  async function manage({expectedStamp,expectedRevision,ids,action}={}){
-  if(busy||pending)fail('Resolve previous operation first');busy=true;
+  if(busy)fail('Operation in progress');const s=identity();
+  if(pendingByOwner.has(s.owner)||pendingByOwner.size>=8)fail('Resolve previous operation first');
+  busy=true;
   try{
-   const s=identity();await authenticate(s);const row=await read(s);
+   await authenticate(s);const row=await read(s);
    const current=readM004Column(row,s.owner);
    if(current.stamp!==expectedStamp||current.nested.revision!==expectedRevision)return {status:'conflict'};
    const next=changeNestedConfig(current.nested,s.owner,current.graph,ids,action);
    const prepared=prepareM004ColumnChange({owner:s.owner,row,expectedStamp,expectedRevision,candidate:next});
    const updatedAt=nextStamp(expectedStamp);guard(s);
-   // Preserve the original config, timestamp CAS, and nested version CAS.
    let q=db.from('personal_configuration').update({...prepared.patch,updated_at:updatedAt}).eq('user_id',s.owner).eq('updated_at',expectedStamp);
    q=prepared.expectedNull?q.is('subcategories_m004',null):q.eq('subcategories_m004->>revision',String(expectedRevision));
-   pending={s,prepared,updatedAt};
+   const p={prepared,updatedAt,review:null};pendingByOwner.set(s.owner,p);
    try{
     const result=await q.select('user_id,updated_at').maybeSingle();guard(s);
     if(result?.error)return {status:'unverified'};
-    if(!result?.data){pending=null;return {status:'conflict'}}
-    if(result.data.user_id!==s.owner||Date.parse(result.data.updated_at)!==Date.parse(updatedAt))return {status:'unverified'};
+    if(!result?.data){pendingByOwner.delete(s.owner);return {status:'conflict'}}
+    if(result.data.user_id!==s.owner||!sameWrittenStamp(result.data.updated_at,updatedAt))return {status:'unverified'};
     const confirmed=await read(s);
-    if(Date.parse(confirmed.updated_at)!==Date.parse(updatedAt)||!verifyM004ColumnReadback({owner:s.owner,prepared,row:confirmed}))return {status:'unverified'};
-    pending=null;return {status:'verified',row:confirmed};
+    if(!exact(p,confirmed,s))return {status:'unverified'};
+    pendingByOwner.delete(s.owner);return {status:'verified',row:confirmed};
    }catch{return {status:'unverified'}}
   }finally{busy=false}
  }
  async function recover(){
-  if(busy||!pending)fail('No pending operation');
-  const {s,prepared,updatedAt}=pending;busy=true;
+  if(busy)fail('Operation in progress');const s=identity(),p=pendingByOwner.get(s.owner);
+  if(!p)fail('No pending operation');busy=true;p.review=null;
   try{
+   // A later session for the SAME authenticated owner may recover, but every
+   // await is guarded by the current generation. No other owner sees this state.
    await authenticate(s);const row=await read(s);
-   if(Date.parse(row.updated_at)===Date.parse(updatedAt)&&verifyM004ColumnReadback({owner:s.owner,prepared,row})){pending=null;return {status:'verified',row}}
-   return {status:'unverified'};
+   if(exact(p,row,s)){pendingByOwner.delete(s.owner);return {status:'verified',row}}
+   const current=readM004Column(row,s.owner);
+   const matches=current.exists&&stable(current.nested)===stable(p.prepared.patch.subcategories_m004);
+   p.review={generation:s.generation,row:copy(row)};
+   return {status:'review-required',reason:matches?'candidate-state-matches':'cloud-state-differs',row};
   }catch{return {status:'unverified'}}finally{busy=false}
  }
- return Object.freeze({enabled:true,load,manage,recover,hasPending:()=>!!pending});
+ async function acceptCurrent({acknowledge=false,expectedStamp,expectedRevision}={}){
+  if(busy)fail('Operation in progress');const s=identity(),p=pendingByOwner.get(s.owner);
+  if(acknowledge!==true||!p?.review||p.review.generation!==s.generation)fail('Review current cloud state first');
+  const reviewed=p.review.row,prior=readM004Column(reviewed,s.owner);
+  if(prior.stamp!==expectedStamp||prior.nested.revision!==expectedRevision)fail('Review changed');
+  busy=true;
+  try{
+   await authenticate(s);const row=await read(s);
+   if(stable(row)!==stable(reviewed)){p.review=null;return {status:'review-changed'}}
+   // This acknowledges only the current cloud snapshot, not that the old
+   // operation succeeded. The old action is never replayed.
+   pendingByOwner.delete(s.owner);return {status:'reconciled',row};
+  }catch{p.review=null;return {status:'unverified'}}finally{busy=false}
+ }
+ return Object.freeze({enabled:true,load,manage,recover,acceptCurrent,hasPending:ownPending});
 }
