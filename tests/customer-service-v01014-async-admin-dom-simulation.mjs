@@ -44,6 +44,7 @@ async function simulatePreview(html){
  newDraft("demo-two","New");confirm();mode("hold");click("save");await flush();check("new session saving",()=>phase()==="Saving"&&$("articleId").value==="demo-two");
  await act("releaseResponse");check("old callback cannot overwrite current operation",()=>phase()==="Saving"&&$("articleId").value==="demo-two"&&!$("releaseResponse").disabled);
  await act("releaseResponse");check("new callback completes",()=>phase()==="Saved"&&count("draftCount")===1&&$("versionLabel").textContent.includes("Revision 1"));
+ newDraft("never-created","Temporary");confirm();mode("drop-before");await act("save");closeConfirm();await act("closeOperation");check("closed new draft clears hidden inputs",()=>phase()==="Closed"&&$("detail").hidden&&$("articleId").value===""&&$("answer-en").value===""&&$("leftVersion").textContent==="");check("controls restored after closed create",()=>!$("newArticle").disabled&&!$("restart").disabled);choose("demo-two");
  set("answer-en","Unsaved");click("expireSession");check("forced revocation ignores dirty form",()=>$("workspace").hidden&&$("operationPanel").hidden&&$("answer-en").value===""&&$("articleId").value===""&&$("role").value==="out");
  role("author");check("revoked author denied reentry",()=>$("workspace").hidden&&$("role").value==="out");
  role("reviewer");choose("demo-one");check("other reviewer can see reviewed state",()=>count("approvedCount")===1&&$("rounds").textContent.includes("Reviewed"));
