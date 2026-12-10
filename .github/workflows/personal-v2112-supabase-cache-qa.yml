@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   disposable-postgres:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '3344737b3c6d8aa2c8b6ceb29c631c109b4a395f' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '5cac696ef5043c8a44d86a4552bcddb75d90743f' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
@@ -16,7 +16,7 @@ jobs:
           git init -q
           git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = '3344737b3c6d8aa2c8b6ceb29c631c109b4a395f'
+          test "$(git rev-parse HEAD^)" = '5cac696ef5043c8a44d86a4552bcddb75d90743f'
           git diff --name-only bef87e6231e02b00e1ff500ec5f2ffe9364c5d7d HEAD | while IFS= read -r file; do
             case "$file" in
               qa/personal-v2112-supabase-cache.sql|qa/personal-v2112-supabase-cache.test.sql|.github/workflows/personal-v2112-supabase-cache-qa.yml) ;;
