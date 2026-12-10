@@ -1,4 +1,4 @@
-name: Personal V2.0.112 isolated Deno bundle preflight (NO DEPLOY)
+name: Personal V2.0.112 R2 dashboard envelope and Deno bundle preflight (NO DEPLOY)
 on:
   push:
     branches: ['personal/v2.0.112-supabase-cache-candidate']
@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   deno-bundle:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '8596eab8b2af39e2208189a35b9b16019ea995d4' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '1cb0777e8bd61607c10acbd29f9dac344de8f5be' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -16,10 +16,10 @@ jobs:
           git init -q
           git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = '8596eab8b2af39e2208189a35b9b16019ea995d4'
-          git diff --name-only 158fe78fb05e9064376c2dfc721f2f0acd7ef985 HEAD | while IFS= read -r file; do
+          test "$(git rev-parse HEAD^)" = '1cb0777e8bd61607c10acbd29f9dac344de8f5be'
+          git diff --name-only 43de10e7ca6837538877ef9fc32f4dddfe6287dd HEAD | while IFS= read -r file; do
             case "$file" in
-              qa/personal-v2112-edge-bundle-manifest.json|qa/personal-v2112-edge-deno.lock|qa/personal-v2112-supabase-edge-diagnostic.mjs|.github/workflows/personal-v2112-supabase-deno-qa.yml) ;;
+              qa/personal-v2112-driver-qa/dashboard-envelope-r2.test.mjs|qa/personal-v2112-edge-bundle-manifest.json|qa/personal-v2112-edge-deno.lock|qa/personal-v2112-supabase-edge-diagnostic.mjs|.github/workflows/personal-v2112-supabase-deno-qa.yml) ;;
               *) echo "Unexpected path: $file"; exit 1 ;;
             esac
           done
@@ -31,6 +31,11 @@ jobs:
           for(const f of m.files)if(execFileSync('git',['hash-object',f.name],{encoding:'utf8'}).trim()!==f.gitBlob)throw Error('blob mismatch');
           console.log('Verified all four exact bundle blobs');
           JS
+      - name: R2 offline Fetch request gate regression
+        run: |
+          set -euo pipefail
+          node --check qa/personal-v2112-supabase-edge-diagnostic.mjs
+          node qa/personal-v2112-driver-qa/dashboard-envelope-r2.test.mjs
       - name: Pinned Deno binary and dependency resolution
         run: |
           set -euo pipefail
