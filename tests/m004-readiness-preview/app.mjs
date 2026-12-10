@@ -4,30 +4,32 @@ const STAGING='https://ldivswlhtgmznzwhzsoi.supabase.co';
 const el=id=>document.getElementById(id);
 const say=x=>{el('status').textContent=x};
 const forms=['setup','login','mfa'];
-let port=null,approvedEmail='',busy=false,deadline=0,expired=false;
+let port=null,approvedEmail='',approvedOwner='',busy=false,deadline=0,expired=false;
 const show=id=>{for(const x of forms)el(x).hidden=x!==id};
 function disable(on){for(const e of document.querySelectorAll('input,button'))e.disabled=on}
 function clearInputs(){for(const e of document.querySelectorAll('input'))e.value=''}
-export function allowRequest(url,method){
- const u=new URL(url);
- if(u.origin!==STAGING)return false;
- if(method==='POST'&&u.pathname==='/auth/v1/token')return u.searchParams.get('grant_type')==='password';
- if(method==='POST'&&u.pathname==='/auth/v1/logout')return u.searchParams.get('scope')==='local';
- if(method==='GET'&&['/auth/v1/user','/auth/v1/factors'].includes(u.pathname))return true;
- if(method==='POST'&&/^\/auth\/v1\/factors\/[a-f0-9-]{36}\/(challenge|verify)$/i.test(u.pathname))return true;
+export function allowRequest(url,method,owner){
+ let u;try{u=new URL(url)}catch{return false}
+ if(u.origin!==STAGING||u.username||u.password||u.hash)return false;
+ const keys=[...u.searchParams.keys()];
+ if(new Set(keys).size!==keys.length)return false;
+ if(method==='POST'&&u.pathname==='/auth/v1/token')return keys.length===1&&u.searchParams.get('grant_type')==='password';
+ if(method==='POST'&&u.pathname==='/auth/v1/logout')return keys.length===1&&u.searchParams.get('scope')==='local';
+ if(method==='GET'&&['/auth/v1/user','/auth/v1/factors'].includes(u.pathname))return keys.length===0;
+ if(method==='POST'&&/^\/auth\/v1\/factors\/[a-f0-9-]{36}\/(challenge|verify)$/i.test(u.pathname))return keys.length===0;
  if(method==='GET'&&u.pathname==='/rest/v1/personal_configuration'){
-  return u.searchParams.get('select')==='user_id,subcategories_m004'&&/^eq\.[a-f0-9-]{36}$/i.test(u.searchParams.get('user_id')||'')&&[...u.searchParams.keys()].every(k=>['select','user_id'].includes(k));
+  return u.searchParams.get('select')==='user_id,subcategories_m004'&&typeof owner==='string'&&/^[a-f0-9-]{36}$/i.test(owner)&&u.searchParams.get('user_id')==='eq.'+owner&&keys.length===2&&keys.every(k=>['select','user_id'].includes(k));
  }
  return false;
 }
 const scopedFetch=async(input,init={})=>{
  const url=typeof input==='string'||input instanceof URL?String(input):input.url;
  const method=String(init.method||input.method||'GET').toUpperCase();
- if(!allowRequest(url,method)||((expired||Date.now()>=deadline)&&!new URL(url).pathname.endsWith('/logout')))throw Error('Request outside test scope');
+ if(!allowRequest(url,method,approvedOwner)||((expired||Date.now()>=deadline)&&!new URL(url).pathname.endsWith('/logout')))throw Error('Request outside test scope');
  return fetch(input,{...init,redirect:'error',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
 };
 async function finish(message){
- show('');clearInputs();approvedEmail='';let closed=true;
+ show('');clearInputs();approvedEmail='';approvedOwner='';let closed=true;
  if(port){try{const v=await port.close();closed=v.status==='closed'}catch{closed=false}}
  port=null;el('close').hidden=true;
  say(message+(closed?' Local session closed.':' Local logout not confirmed; close this tab and report status only.'));
@@ -39,7 +41,7 @@ if(hostOK&&typeof window.supabase?.createClient==='function'){
  el('setupForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{
   const key=el('publicKey').value.trim(),owner=el('owner').value.trim(),email=el('email').value.trim();
   if(!/^sb_publishable_[A-Za-z0-9_-]{15,}$/.test(key))throw Error('Publishable key only');
-  deadline=Date.now()+600000;
+  deadline=Date.now()+600000;approvedOwner=owner;
   const client=window.supabase.createClient(STAGING,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:scopedFetch}});
   port=createReadiness({enabled:true,projectUrl:STAGING,approvedOwner:owner,approvedEmail:email,client,expiresAt:deadline});
   approvedEmail=email;clearInputs();show('login');el('close').hidden=false;say('Ready for one normal sign-in.');
