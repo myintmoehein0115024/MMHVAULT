@@ -1,0 +1,50 @@
+name: Personal V2.0.112 offline SCRAM activation QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-supabase-cache-candidate']
+    paths: ['.github/workflows/personal-v2112-tls-offline-generator-qa.yml']
+permissions: {}
+jobs:
+  offline-activation:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '9f6c1e40cd0983dd43d46153d1f47694d16a13fa' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Verify exact QA scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=16 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '9f6c1e40cd0983dd43d46153d1f47694d16a13fa'
+          git diff --name-only 3ec9a6fe0f6832729edf7eeb1c8f5f94bdcfe1c3 HEAD | while IFS= read -r file; do
+            case "$file" in
+              qa/personal-v2112-tls-offline-generator.html|qa/personal-v2112-driver-qa/offline-generator.test.mjs|.github/workflows/personal-v2112-tls-offline-generator-qa.yml) ;;
+              *) echo "Unexpected path: $file"; exit 1 ;;
+            esac
+          done
+      - name: Real SCRAM authentication with offline generated synthetic credentials
+        run: |
+          set -euo pipefail
+          read -r version cluster port < <(pg_lsclusters --no-header | awk 'NR==1 {print $1,$2,$3}')
+          sudo pg_ctlcluster "$version" "$cluster" start || pg_isready
+          export MMH_QA_PORT="$port"
+          sqltmp=$(sudo -u postgres mktemp -d)
+          trap 'sudo -u postgres rm -rf "$sqltmp"' EXIT
+          for file in personal-v2112-tls-closed-provision.sql personal-v2112-tls-cleanup.sql; do
+            sudo install -o postgres -g postgres -m 0600 "qa/$file" "$sqltmp/$file"
+          done
+          # LOCAL disposable database only. Do not print generated credentials.
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE ROLE mmh_v2112_lifecycle_executor NOLOGIN NOSUPERUSER CREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; GRANT CREATE ON DATABASE postgres TO mmh_v2112_lifecycle_executor; GRANT pg_signal_backend, pg_read_all_stats TO mmh_v2112_lifecycle_executor"
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c 'SET SESSION AUTHORIZATION mmh_v2112_lifecycle_executor' -f "$sqltmp/personal-v2112-tls-closed-provision.sql"
+          node --check qa/personal-v2112-driver-qa/offline-generator.test.mjs
+          node qa/personal-v2112-driver-qa/offline-generator.test.mjs
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres -c 'SET SESSION AUTHORIZATION mmh_v2112_lifecycle_executor' -f "$sqltmp/personal-v2112-tls-cleanup.sql"
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+          DO $$ BEGIN
+           IF to_regnamespace('mmh_board_v2112_qa') IS NOT NULL OR EXISTS(SELECT FROM pg_roles WHERE rolname IN ('mmh_board_v2112_owner','mmh_board_v2112_read','mmh_board_v2112_refresh','mmh_board_v2112_outsider','mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa')) THEN RAISE EXCEPTION 'cleanup residual'; END IF;
+          END $$;
+          REVOKE CREATE ON DATABASE postgres FROM mmh_v2112_lifecycle_executor;
+          DROP ROLE mmh_v2112_lifecycle_executor;
+          SQL
+          echo "Offline activation and cleanup confirmed. No hosted credentials, connections, provider calls or deployment."
