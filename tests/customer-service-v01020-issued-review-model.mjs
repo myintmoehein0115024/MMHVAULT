@@ -116,7 +116,7 @@ function regression1020(hostFactory,serviceFactory,serverFactory,digestFactory){
  const id=issue("author",1).data?.op;check("server issues ID",!!id&&st(status("author",id))==="issued");check("same nonce second session",issue("author2",1).data?.op===id);
  check("another nonce cannot issue while unresolved",st(issue("author",2))==="pending-exists");check("read still available",list("author2").data.pending[0].op===id);
  check("write quota across sessions",st(call("author2","register",create(id)))==="limited");check("other actor cannot see ID",st(status("other",id))==="unknown");check("other actor cannot close ID",st(close("other",id))==="unknown");
- next();check("unregistered issued ID blocked",st(call("author","request",create(id)))==="admission-expired"||st(status("author",id))==="expired"); // expiry checked separately below
+ next();check("unregistered issued ID blocked",st(call("author","request",create(id)))==="unregistered");check("issued ID expires at deadline",st(status("author",id))==="expired");
  check("expired issuance not replaced",st(issue("author",1))==="expired");check("expired registration denied",st(call("author","register",create(id)))==="admission-expired");
  check("confirmed closure required",st(close("author",id,false))==="confirmation");host.failNext();check("closure rollback",st(close("author",id))==="unavailable"&&db().closureAudit.length===0);check("close expired",st(close("author2",id))==="closed");check("closure limit separate",st(close("author",id))==="closed");check("close quota exhausted",st(close("author",id))==="limited");check("closure audit once",db().closureAudit.length===1);
  check("delayed original nonce no new ID",issue("author",1).data?.op===id&&Object.keys(db().admissions).length===1);
@@ -130,6 +130,20 @@ function regression1020(hostFactory,serviceFactory,serverFactory,digestFactory){
  next();const id3=issue("author",9).data.op;host.rotate("author","author2");check("old session denied",st(status("author",id3))==="denied");check("new epoch discovers issued",list("author2").data.pending[0].op===id3);check("old nonce epoch blocked",st(issue("author2",9))==="epoch-conflict");check("new epoch cannot register old",st(call("author2","register",{...create(id3),id:"next"}))==="epoch-conflict");check("new epoch closes issued",st(close("author2",id3))==="closed");
  const s0=host.snapshot();host=hostFactory(s0);service=serviceFactory(host,digest,gen);api=serverFactory(service,s=>s);check("snapshot keeps closure",st(status("author2",id3))==="closed");check("snapshot keeps review receipt",st(call("reviewer","recover",approved))==="duplicate");
  const before=JSON.stringify([db().admissions,db().articles,db().receipts,db().audit,db().closureAudit]);for(let j=0;j<12;j++)status("author2",id3);check("read quota",st(status("author2",id3))==="limited");check("read leaves business data unchanged",JSON.stringify([db().admissions,db().articles,db().receipts,db().audit,db().closureAudit])===before);check("close independent of read quota",st(close("author2",id3))==="closed");check("no unknown fence created",Object.keys(db().admissions).length===9);check("no payload in admission",!JSON.stringify(db().admissions).includes("Clarify"));
+ // Independent fixture for collision, admission quota rollback and read isolation.
+ let calls=0;const collision="op-"+"c".repeat(32),hf=hostFactory(),sf=serviceFactory(hf,digestFactory(),()=>{calls++;return collision}),af=serverFactory(sf,x=>x),invoke=(sid,p)=>af.handle(sid,p),i=(sid,n)=>invoke(sid,{kind:"issue",nonce:nonce(n),confirm:true}),get=()=>JSON.parse(hf.snapshot());
+ check("first collision fixture issuance",i("author",101).data?.op===collision);
+ check("different actor same nonce cannot acquire colliding ID",st(i("other",101))==="unavailable"&&Object.keys(get().admissions).length===1&&Object.keys(get().issuance).length===1);
+ check("collision consumes write attempt",get().quota["other:write"].count===1);
+ check("same nonce replay avoids RNG",i("author2",101).data?.op===collision&&calls===2);
+ hf.failNext();check("read does not consume business failure injection",st(invoke("author",{kind:"status",op:collision}))==="issued");
+ check("next mutation still fails",st(invoke("author",{kind:"close",op:collision,confirm:true}))==="unavailable"&&get().closureAudit.length===0);
+ check("failed close consumes independent quota",get().quota["author:close"].count===1);
+ check("successful close after failure",st(invoke("author",{kind:"close",op:collision,confirm:true}))==="closed"&&get().closureAudit.length===1);
+ check("closed nonce cannot allocate on replay",i("author",101).data?.op===collision&&calls===2);
+ check("client supplied operation ID on issuance rejected",st(invoke("author",{kind:"issue",nonce:nonce(102),confirm:true,op:collision}))==="invalid");
+ check("invalid nonce shape rejected",st(invoke("author",{kind:"issue",nonce:"not-a-nonce",confirm:true}))==="request");
+ const restart=hostFactory(hf.snapshot());check("quota persists across host restart",JSON.parse(restart.snapshot()).quota["author:write"].count===4);
  return {passed:pass.length,pass,fail};
 }
 export {createFixtureHost,createDraftService,createOperationServer,fixtureDigest,regression1020};
