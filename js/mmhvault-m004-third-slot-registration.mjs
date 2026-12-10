@@ -18,7 +18,7 @@ export function createM004Registration({enabled=false,expiresAt,port,now=Date.no
   if(state!=='closed'||busy||confirmed!==true||!valid()||!admitted())return snapshot();
   busy=true;state='reserving';const e=epoch;
   try{counts.reserve++;attempted=true;const x=await port.reserve({slot});live(e);
-   if(x?.slot!==slot||!id(x.operationId)||x.status!=='reserved'||x.admin!==false||!Number.isSafeInteger(x.revision)||x.revision<1)throw Error('unconfirmed');
+   if(x?.slot!==slot||!id(x.operationId)||x.status!=='reserved'||x.admin!==false||x.revision!==1)throw Error('unconfirmed');
    operation=x.operationId;revision=x.revision;state='reserved';busy=false;return snapshot()
   }catch{return close()}finally{busy=false}
  }
@@ -26,15 +26,15 @@ export function createM004Registration({enabled=false,expiresAt,port,now=Date.no
   if(state!=='reserved'||busy||confirmed!==true)return snapshot();
   if(!valid())return close();busy=true;state='confirming';const e=epoch;
   try{counts.confirm++;const x=await port.confirm({slot,operationId:operation,expectedRevision:revision});live(e);
-   if(!same(x)||x.status!=='created'||!Number.isSafeInteger(x.revision)||x.revision!==revision+1)throw Error('unconfirmed');
+   if(!same(x)||x.status!=='created'||!Number.isSafeInteger(x.revision)||x.revision!==revision+2)throw Error('unconfirmed');
    revision=x.revision;state='created';busy=false;return snapshot()
   }catch{return close()}finally{busy=false}
  }
  async function inspect(confirmed=false){
   if(state!=='created'||busy||confirmed!==true)return snapshot();
   if(!valid())return close();busy=true;const e=epoch;
-  try{counts.inspect++;const x=await port.inspect({slot,operationId:operation});live(e);
-   if(!same(x)||x.status!=='active'||x.revision!==revision||x.ownerBound!==true||x.isolated!==true||x.mfaVerified!==true||x.aal!=='aal2')throw Error('unconfirmed');
+  try{counts.inspect++;const x=await port.inspect({slot,operationId:operation,expectedRevision:revision});live(e);
+   if(!same(x)||x.status!=='active'||x.revision!==revision+1||x.ownerBound!==true||x.isolated!==true||x.mfaVerified!==true||x.aal!=='aal2')throw Error('unconfirmed');
    state='verified';busy=false;return close()
   }catch{return close()}finally{busy=false}
  }
