@@ -94,7 +94,7 @@ BEGIN
 END $$;
 CREATE FUNCTION cs_v065_fixture.read_state(p_actor text,p_epoch integer,p_thread text,p_revision integer,p_seen integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
-DECLARE t cs_v065_fixture.thread%ROWTYPE; pos integer; unread integer; kind text;
+DECLARE t cs_v065_fixture.thread%ROWTYPE; pos integer; unread integer; viewer_kind text;
 BEGIN
  t:=cs_v065_fixture.read_thread(p_actor,p_epoch,p_thread);
  IF t.id IS NULL THEN RETURN jsonb_build_object('status','denied'); END IF;
@@ -106,9 +106,9 @@ BEGIN
   ON CONFLICT(thread_id,actor_id,actor_epoch) DO UPDATE SET last_seq=greatest(rp.last_seq,excluded.last_seq);
  END IF;
  SELECT coalesce(max(last_seq),0) INTO pos FROM cs_v065_fixture.read_position WHERE thread_id=t.id AND actor_id=p_actor AND actor_epoch=p_epoch;
- SELECT a.kind INTO kind FROM cs_v065_fixture.actor a WHERE a.id=p_actor;
+ SELECT a.kind INTO viewer_kind FROM cs_v065_fixture.actor a WHERE a.id=p_actor;
  SELECT count(*) INTO unread FROM cs_v065_fixture.message m JOIN cs_v065_fixture.actor a ON a.id=m.actor_id
- WHERE m.thread_id=t.id AND m.seq>pos AND ((kind='member' AND a.kind='staff') OR (kind='staff' AND a.kind='member'));
+ WHERE m.thread_id=t.id AND m.seq>pos AND ((viewer_kind='member' AND a.kind='staff') OR (viewer_kind='staff' AND a.kind='member'));
  RETURN jsonb_build_object('status','ok','last_seq',pos,'unread',unread,'revision',t.rev);
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA cs_v065_fixture FROM PUBLIC,anon,authenticated,service_role;
