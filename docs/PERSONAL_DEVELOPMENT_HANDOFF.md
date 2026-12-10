@@ -1,5 +1,13 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / authorized free provider inquiries, submission blocked by channel limitations
+
+- Owner explicitly approved free technical inquiries to Cloudflare, CoinXview and Gold API, with no sensitive data, purchase, Token, deployment or production config change. Main readback 50febe9d891888988039a30d3260ee438db84b0f. No provider price API requests, Cloudflare writes, paid services or new credentials.
+- Attempted one anonymized documentation/feature-request issue in official cloudflare/workers-sdk through GitHub connector, concerning Wrangler 4.172.0 strict version-only reconciliation with preserved namespace and active deployment; GitHub returned HTTP 403 Resource not accessible by integration. No issue created, no retry, no issue number. Official manual channel https://github.com/cloudflare/workers-sdk/issues/new/choose or https://github.com/cloudflare/workers-sdk/discussions. Owner may submit sanitized text manually. Do not conflate cf#69 with Wrangler defect.
+- CoinXview official contact https://coinxview.com/vi/lien-he directs to feedback form with optional contact for reply; page inaccessible through web reader; no verified official email or free form-submission tool. No message submitted. Free API public documentation https://coinxview.com/free-crypto-api permits commercial use with linked credit; shared JSON redistribution scope still needs clarification. Owner may manually submit the prepared text without account details.
+- Gold API official FAQ https://gold-api.com/faqs explicitly states commercial app/site use permitted, frontend CORS enabled, real-time free limit 6 requests/s and 30s caching; email support is Premium only. No verified free technical support channel. Do not subscribe, guess email or contact unrelated personal accounts. No message submitted. Standalone public JSON redistribution still not established by FAQ; keep disabled. Older terms/pricing copies differ in rate-limit wording; apply conservative limit. Reconsider gold-only direct-display architecture only with separate review and without weakening existing shared-cache requirement.
+- All three inquiries remain unsent. Prepare owner manual submission for first two; Gold API blocked under zero-fee requirement. Preserve 790 PASS and dormant gates. No claim of support response or activation.
+
 ## Latest checkpoint — 2026-12-10 / provider clarification package, no remote write
 
 - Main readback 50febe9d891888988039a30d3260ee438db84b0f; page candidate unchanged since 790-check PASS. No repeat CI, provider API traffic, Cloudflare write, credential, deployment or fee.
