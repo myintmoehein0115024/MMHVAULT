@@ -1,0 +1,48 @@
+import json,sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+html=Path(sys.argv[1]).read_text()
+checks=[]
+def check(name,condition):
+    assert condition,name
+    checks.append(name)
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+    ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,color_scheme='light')
+    ctx.set_offline(True);page=ctx.new_page();page.clock.install();errors=[];requests=[]
+    page.on('pageerror',lambda e:errors.append(str(e)));page.on('request',lambda r:requests.append(r.url));page.set_content(html)
+    text=lambda s:page.locator(s).inner_text()
+    calls=lambda:page.evaluate('fixture.calls')
+    check('default signed out and aggregate cleared',page.locator('#aggregate').is_hidden() and text('#dayValue')=='')
+    page.click('#admin1');check('AAL1 denied',page.locator('#aggregate').is_hidden() and 'required' in text('#adminStatus'))
+    page.click('#admin2');check('AAL2 fixture aggregate',page.locator('#aggregate').is_visible() and text('#dayValue')=='5 / 6' and text('#monthValue')=='8 / 9')
+    check('remaining calculated',text('#dayRemaining')=='1 remaining' and text('#monthRemaining')=='1 remaining')
+    check('accessible usage values',page.locator('#dayTrack').get_attribute('aria-valuenow')=='5' and page.locator('#monthTrack').get_attribute('aria-valuemax')=='9')
+    check('mobile no horizontal overflow',page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+    check('minimum touch controls',all(x['height']>=44 for x in [page.locator('#summary').bounding_box(),page.locator('#theme').bounding_box()]))
+    page.click('#theme');check('dark theme toggles',page.evaluate("document.documentElement.classList.contains('dark')"))
+    page.click('#member');check('member clears admin values',page.locator('#aggregate').is_hidden() and text('#dayValue')=='' and text('#monthValue')=='')
+    page.click('#adminNav');check('member summary denied',page.locator('#aggregate').is_hidden())
+    page.click('#chatNav');page.click('#check');expect(page.locator('#chatStatus')).to_have_text('Available · request admitted');check('member uses final allowance',calls()==1 and page.evaluate('fixture.day===6 && fixture.month===9'))
+    page.clock.run_for(16000);expect(page.locator('#chatStatus')).to_have_text('Service temporarily paused');check('auto request hits quota and stops',calls()==2 and page.locator('#check').is_disabled())
+    n=calls();page.clock.run_for(55000);check('no auto requests in cooldown',calls()==n and page.locator('#check').is_disabled())
+    page.clock.run_for(6500);check('manual check enabled without automatic call',calls()==n and page.locator('#check').is_enabled())
+    page.click('#check');expect(page.locator('#chatStatus')).to_have_text('Service temporarily paused');check('rejected manual probe reenters cooldown',calls()==n+1 and page.locator('#check').is_disabled())
+    page.click('#admin2');check('admin sees exhausted totals',text('#dayValue')=='6 / 6' and text('#monthValue')=='9 / 9' and 'Limit reached' in text('#adminStatus'))
+    page.click('#advance');check('fixture rollover only',text('#dayValue')=='0 / 6' and text('#monthValue')=='0 / 9' and '2027-01-01' in text('#period'))
+    page.click('#member');check('switch preserves pause',text('#chatStatus')=='Service temporarily paused' and page.locator('#check').is_disabled())
+    n=calls();page.clock.run_for(61000);check('rollover does not auto resume',calls()==n and page.locator('#check').is_enabled())
+    page.click('#check');expect(page.locator('#chatStatus')).to_have_text('Available · request admitted');check('manual recovery after new period',calls()==n+1 and not page.evaluate('paused'))
+    page.evaluate("window.dispatchEvent(new Event('offline'))");n=calls();page.clock.run_for(31000);check('offline stops automatic requests',calls()==n and page.locator('#check').is_disabled())
+    page.evaluate("window.dispatchEvent(new Event('online'))");page.clock.run_for(16000);check('online resumes unpaused polling',calls()==n+1)
+    page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))");n=calls();page.clock.run_for(31000);check('hidden stops polling',calls()==n and page.locator('#check').is_disabled())
+    page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'))");page.clock.run_for(16000);check('visible resumes unpaused polling',calls()==n+1)
+    page.evaluate("window.dispatchEvent(new Event('pagehide'))");n=calls();page.clock.run_for(31000);check('pagehide clears role and timer',calls()==n and text('#identity')=='Signed out')
+    check('AI unconnected explicitly',page.get_by_text('Not connected',exact=True).count()==1)
+    check('no browser requests or errors',not requests and not errors)
+    ctx.close()
+    desk=browser.new_context(viewport={'width':1280,'height':800},color_scheme='light');desk.set_offline(True);q=desk.new_page();q.set_content(html);q.click('#admin2')
+    check('desktop two cards in one row',q.locator('#dayValue').bounding_box()['y']==q.locator('#monthValue').bounding_box()['y'] and q.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+    q.click('#logout');check('signout removes aggregate and progress values',q.locator('#aggregate').is_hidden() and q.locator('#dayValue').inner_text()=='' and q.locator('#dayTrack').get_attribute('aria-valuenow') is None)
+    desk.close();browser.close()
+print(json.dumps({'passed':len(checks),'checks':checks}))
