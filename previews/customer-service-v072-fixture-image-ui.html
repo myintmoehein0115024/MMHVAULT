@@ -611,22 +611,23 @@ if(typeof module!=='undefined')module.exports={createFixtureAdapter,createSnapsh
 </script><script>(()=>{const $=x=>document.getElementById(x),m=createIntegrated(),queue=createSendQueue(m);let c={role:"admin",id:"demo-admin"},id="t1",op=0,pending=null;const fixtureRoles=new Set(["admin","m1","m2","a","b"]);
 let snapshotReady=false,fixtureOffline=false,selectionKey="",tail=Promise.resolve(),visibleCount=20,historyKey="",historyRevision=0,historyTotal=0,historyThread=null;
 const fixtureImage="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAJklEQVR4nGMUUDBgoCVgoqnpoxaMWjBqwagFoxaMWjBqwagFVAMAS7QAkK7bklAAAAAASUVORK5CYII=";
-let attachmentDraft=null;
+let attachmentDraft=null,draftGeneration=0;
 const attachmentKey=t=>JSON.stringify([c?.role,c?.id,c?.sid??null,c?.epoch??null,t?.id,t?.rev]);
 function clearImagePreview(){ $("imageViewer").replaceChildren();$("imageViewer").hidden=true; }
-function clearAttachmentDraft(){attachmentDraft=null;$("attachmentDraft").replaceChildren();$("attachmentDraft").hidden=true;}
+function clearAttachmentDraft(){draftGeneration++;attachmentDraft=null;$("attachmentDraft").replaceChildren();$("attachmentDraft").hidden=true;}
 function currentWritable(){const t=m.list(c).find(x=>x.id===id);return canAct()&&page==="conversations"&&t&&((c?.role==="member"&&t.mode!=="closed")||(c?.role==="staff"&&t.mode==="human"))&&!queue.list(c,id).some(x=>["sending","failed","unknown"].includes(x.state))?t:null;}
 function paintDraft(t){
  $("attachmentDraft").replaceChildren();$("attachmentDraft").hidden=!attachmentDraft;
  if(!attachmentDraft)return;
+ const draft=attachmentDraft,g=++draftGeneration;
  const img=document.createElement("img");img.src=fixtureImage;img.alt="内置模拟图片 32×24";$("attachmentDraft").append(img);
  const label=document.createElement("p");label.textContent=attachmentDraft.failed?"模拟发送失败，请重试或取消":"内置测试图片 · PNG · 95 Bytes";$("attachmentDraft").append(label);
  button($("attachmentDraft"),attachmentDraft.failed?"重试图片发送":"发送模拟图片",()=>{
-  const current=currentWritable();if(!current||attachmentDraft.key!==attachmentKey(current)){clearAttachmentDraft();return;}
+  if(g!==draftGeneration||attachmentDraft!==draft)return;const current=currentWritable();if(!current||draft.key!==attachmentKey(current)){clearAttachmentDraft();return;}
   if($("failSend").checked){$("failSend").checked=false;attachmentDraft.failed=true;paintDraft(current);return;}
   const result=m.sendFixtureImage(c,current.id,current.rev,attachmentDraft.op);if(result.ok)clearAttachmentDraft();report(result);
  });
- button($("attachmentDraft"),"取消图片",()=>clearAttachmentDraft());
+ button($("attachmentDraft"),"取消图片",()=>{if(g===draftGeneration&&attachmentDraft===draft)clearAttachmentDraft()});
 }
 function showImage(t,x){
  const current=m.list(c).find(y=>y.id===t.id);
@@ -641,7 +642,7 @@ const canAct=()=>!chatRole()||snapshotReady;
 function lockTransport(t,locked){
  snapshotReady=!locked;
  for(const name of ["actions","quick","queue","composer","notesPanel","typing"]){const el=$(name);el.inert=locked;el.setAttribute("aria-disabled",String(locked))}
- $("queue").hidden=locked;$("notes").hidden=locked;$("historyMore").disabled=locked;$("attachFixture").disabled=locked||!currentWritable();if(locked){clearImagePreview();$("attachmentDraft").hidden=true;}else{if(attachmentDraft&&attachmentDraft.key===attachmentKey(t))paintDraft(t);else clearAttachmentDraft();}
+ $("queue").hidden=locked;$("notes").hidden=locked;$("historyMore").disabled=locked;$("attachFixture").disabled=locked||!currentWritable();if(locked){draftGeneration++;clearImagePreview();$("attachmentDraft").hidden=true;$("attachmentDraft").replaceChildren();}else{if(attachmentDraft&&attachmentDraft.key===attachmentKey(t))paintDraft(t);else clearAttachmentDraft();}
  if(locked)$("typing").hidden=true;
  else $("typing").hidden=!(c?.role==="member"&&t?.pending);
 }
