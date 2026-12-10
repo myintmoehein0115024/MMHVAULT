@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-11 / hosted R1 test resources removed
+
+- Owner confirmed deletion of exact temporary Secret and test Edge Function. Actual Auth-Staging list readback: 31 functions total, all ACTIVE, diagnostic slug absent; no per-function baseline comparison this turn. Independent read-only database check: schema_absent=true, roles_remaining=0, active_qa_sessions=0. Secret deletion owner-confirmed, not independently observable via connector. No hosted write or invocation this turn.
+- R1 single hosted diagnostic remained HTTP 404; live TLS not verified. Next investigate the request envelope and configuration/time gate using offline fixtures and available redacted metadata; no repeated hosted invocation, new Secret, credential, deployment, provider request or production changes without separate approval. Preserve JWT verification and existing functions. No release.
+
 ## Latest checkpoint — 2026-12-11 / hosted R1 activation committed, diagnostic HTTP 404, database cleanup verified
 
 - Owner explicitly approved exact R1 94b197a and one synthetic invocation with temporary project Secret, two bounded logins and mandatory cleanup. Owner screenshots show activation result one_shot_qa_activation_committed and single test response HTTP 404. TLS NOT proven; do not retry. Screenshot contained sensitive temporary verifier and partial proof; do not reproduce or commit them. Cause not established (request body/Origin/Cookie/path, config availability or time gate). No real provider request in deployed synthetic-only code.
