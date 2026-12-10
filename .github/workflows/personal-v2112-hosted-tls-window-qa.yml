@@ -1,0 +1,60 @@
+name: Personal V2.0.112 hosted TLS deadline fixture QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-supabase-cache-candidate']
+    paths: ['.github/workflows/personal-v2112-hosted-tls-window-qa.yml']
+permissions: {}
+jobs:
+  local-driver:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '503d9ecf11e658a2fb12c0d998aacf6ac60f405a' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify exact disposable QA scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '503d9ecf11e658a2fb12c0d998aacf6ac60f405a'
+          git diff --name-only cdb721919dd259ca25f4bcd1d5635730f404b2a8 HEAD | while IFS= read -r file; do
+            case "$file" in
+              qa/personal-v2112-hosted-tls-window.sql|qa/personal-v2112-driver-qa/window.test.mjs|.github/workflows/personal-v2112-hosted-tls-window-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+      - name: Install frozen driver fixture dependency
+        working-directory: qa/personal-v2112-driver-qa
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=0
+      - name: Actual separate PostgreSQL logins and driver test
+        run: |
+          set -euo pipefail
+          read -r version cluster port < <(pg_lsclusters --no-header | awk 'NR==1 {print $1,$2,$3}')
+          sudo pg_ctlcluster "$version" "$cluster" start || pg_isready
+          db=mmh_v2112_driver_qa
+          sudo -u postgres createdb "$db"
+          sqltmp=$(sudo -u postgres mktemp -d)
+          trap 'sudo -u postgres dropdb --if-exists "$db"; sudo -u postgres psql -X -v ON_ERROR_STOP=1 -c "DROP ROLE IF EXISTS mmh_board_v2112_read_login_qa,mmh_board_v2112_refresh_login_qa,mmh_board_v2112_owner,mmh_board_v2112_refresh,mmh_board_v2112_read,mmh_board_v2112_outsider"; sudo -u postgres rm -rf "$sqltmp"' EXIT
+          for file in personal-v2112-supabase-cache.sql personal-v2112-supabase-runtime-roles-r1.sql personal-v2112-hosted-tls-window.sql; do
+            sudo install -o postgres -g postgres -m 0600 "qa/$file" "$sqltmp/$file"
+          done
+          export MMH_QA_READ_PASSWORD="$(openssl rand -hex 32)"
+          export MMH_QA_REFRESH_PASSWORD="$(openssl rand -hex 32)"
+          export MMH_QA_PORT="$port"
+          # Fixture passwords generated after dependency installation and never printed.
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -d "$db" -v read_pw="$MMH_QA_READ_PASSWORD" -v refresh_pw="$MMH_QA_REFRESH_PASSWORD" <<SQL
+          BEGIN;
+          \i $sqltmp/personal-v2112-supabase-cache.sql
+          \i $sqltmp/personal-v2112-supabase-runtime-roles-r1.sql
+          \i $sqltmp/personal-v2112-hosted-tls-window.sql
+          ALTER ROLE mmh_board_v2112_read_login_qa LOGIN PASSWORD :'read_pw';
+          ALTER ROLE mmh_board_v2112_refresh_login_qa LOGIN PASSWORD :'refresh_pw';
+          REVOKE CONNECT ON DATABASE mmh_v2112_driver_qa FROM PUBLIC;
+          GRANT CONNECT ON DATABASE mmh_v2112_driver_qa TO mmh_board_v2112_read_login_qa,mmh_board_v2112_refresh_login_qa;
+          COMMIT;
+          SQL
+          node qa/personal-v2112-driver-qa/window.test.mjs
+          unset MMH_QA_READ_PASSWORD MMH_QA_REFRESH_PASSWORD
+          echo "Disposable loopback only; no Supabase credentials, provider requests, routes or deployment."
