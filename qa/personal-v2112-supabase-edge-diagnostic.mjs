@@ -28,6 +28,33 @@ async function checkProof(proof,expected){
  let diff=0;for(let i=0;i<digest.length;i++)diff|=digest[i]^parseInt(expected.slice(i*2,i*2+2),16);
  return diff===0;
 }
+// Dashboard may serialize an empty input as "{}". Accept only these exact bytes.
+async function emptyEnvelope(req){
+ if(req.body===null)return true;
+ const declared=req.headers.get('Content-Length');
+ if(declared!==null&&declared!=='2')return false;
+ const encoding=req.headers.get('Content-Encoding');
+ if(encoding!==null&&encoding.toLowerCase()!=='identity')return false;
+ const reader=req.body.getReader();
+ let timer,done=false;
+ const deadline=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1000)});
+ let offset=0;
+ try{
+  while(true){
+   const part=await Promise.race([reader.read(),deadline]);
+   if(part===null)return false;
+   if(part.done){done=true;return offset===2}
+   const b=part.value;
+   if(!(b instanceof Uint8Array)||b.length===0||offset+b.length>2)return false;
+   for(const byte of b){if(byte!==(offset===0?123:125))return false;offset++}
+  }
+ }catch{return false}
+ finally{
+  clearTimeout(timer);
+  if(!done){try{void reader.cancel().catch(()=>{})}catch{}}
+  try{reader.releaseLock()}catch{}
+ }
+}
 const queries=Object.freeze({
  read:new Set(['BEGIN','COMMIT','ROLLBACK','SELECT mmh_board_v2112_qa.read_board() AS value']),
  refresh:new Set(['BEGIN','COMMIT','ROLLBACK','SELECT mmh_board_v2112_qa.claim_source($1) AS value','SELECT mmh_board_v2112_qa.complete_source($1,$2,$3::jsonb) AS value'])
@@ -58,13 +85,13 @@ export function createEdgeDiagnostic({Client,readConfig,projectUrl,clock=Date.no
  return async req=>{
   try{
    const u=new URL(req.url);
-   if(u.protocol!=='https:'||![ '/'+slug,'/functions/v1/'+slug ].includes(u.pathname)||u.search||req.method!=='POST'||req.body!==null||req.headers.has('Origin')||req.headers.has('Cookie'))return deny(404);
+   if(u.protocol!=='https:'||![ '/'+slug,'/functions/v1/'+slug ].includes(u.pathname)||u.search||req.method!=='POST'||req.headers.has('Origin')||req.headers.has('Cookie'))return deny(404);
    const jwt=req.headers.get('Authorization');
    if(typeof jwt!=='string'||!/^Bearer [A-Za-z0-9._-]+$/.test(jwt)||jwt.length>8192)return deny(401);
    const c=parseConfig(readConfig(),projectUrl());
    if(!c||!active(c,clock()))return deny(404);
    if(!await checkProof(req.headers.get('X-MMH-QA-Proof'),c.proofSha256))return deny(403);
-   if(!active(c,clock()))return deny(404);
+   if(!active(c,clock())||!await emptyEnvelope(req)||!active(c,clock()))return deny(404);
    // Only synthetic Gold fixture; no network fetch, FX or Crypto path.
    // DB owner must configure gold cap=1, crypto cap=0 for this test window.
    // The committed row-locked reservation, not per-isolate RAM, bounds source load.
