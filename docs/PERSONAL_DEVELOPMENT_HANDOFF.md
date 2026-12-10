@@ -1,5 +1,11 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-10 / R1 managed non-superuser role compatibility QA PASS
+
+- Candidate 7525a81cb414b1618013aaa152246782f13c0d75 on personal/v2.0.112-supabase-cache-candidate; main readback 50febe9d891888988039a30d3260ee438db84b0f. PostgreSQL 17 role-attributes and GRANT official docs confirm CREATEROLE auto membership has ADMIN TRUE, SET FALSE, INHERIT FALSE, explaining hosted 42501. R1 uses transaction-only SET TRUE/INHERIT FALSE membership of just four new NOLOGIN roles to current executor. Keeps new schema owned by executor, gives isolated owner USAGE/CREATE on this schema only, transfers table/six functions to isolated owner; wrappers and grants unchanged in substance. No database-wide CREATE grant to new roles, no new existing service role membership, no superuser, no existing object modification.
+- Actual GitHub Actions run 48464857129 job 148874167901 SUCCESS. PostgreSQL 16.16 disposable runner executed under real non-superuser CREATEROLE session authorization fixture (rolsuper=false, rolcreaterole=true); 36 ASSERT statements including loop, 8 denied-call probes, rollback cleanup. Scope three new QA files, previous cache and runtime tests preserved. No Supabase call or provider request. Fixture only exists in disposable runner; hosted test must use existing authorized executor, no fifth test role.
+- Next exact R1 approval required before hosted retry including explicit temporary membership of only four new isolated roles to current executor, SET TRUE/INHERIT FALSE, isolated schema grant, one transaction full rollback and independent cleanup. No need to rerun hosted 66 cache assertions; use exact R1 role tests. No extension, real traffic, permanent privilege, public endpoint, deployment or fee. PG17 actual role compatibility remains pending. 
+
 ## Latest checkpoint — 2026-12-10 / approved hosted PG17 cache PASS, role transfer blocked and cleaned
 
 - Owner approved exact 8b17af512fb460b8d786f9f10bb6e410bf21ba81 isolated rollback acceptance. Main readback 50febe9d891888988039a30d3260ee438db84b0f. Supabase connector independently confirmed MMHVAULT-Auth-Staging ACTIVE_HEALTHY and organization Free; preflight actual PG17.11, read-write, non-superuser, CREATEROLE and schema CREATE true, schema absent and 0 colliding roles. No production connection.
