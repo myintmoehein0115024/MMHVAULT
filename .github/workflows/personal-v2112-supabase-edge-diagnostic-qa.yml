@@ -1,0 +1,30 @@
+name: Personal V2.0.112 Edge diagnostic gates QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-supabase-cache-candidate']
+    paths: ['.github/workflows/personal-v2112-supabase-edge-diagnostic-qa.yml']
+permissions: {}
+jobs:
+  isolated-gates:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '858ef9d737672b487196bf5197ba6c7a8e7d4dc5' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Verify exact QA scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '858ef9d737672b487196bf5197ba6c7a8e7d4dc5'
+          git diff --name-only 3bf1edd19be01143c0069519613249507d5bbf50 HEAD | while IFS= read -r file; do
+            case "$file" in
+              qa/personal-v2112-supabase-edge-diagnostic.mjs|qa/personal-v2112-supabase-edge-diagnostic.entry.ts|qa/personal-v2112-supabase-edge-diagnostic.test.mjs|.github/workflows/personal-v2112-supabase-edge-diagnostic-qa.yml) ;;
+              *) echo "Unexpected path: $file"; exit 1 ;;
+            esac
+          done
+      - name: Node simulated HTTP admission and pg connection policy
+        run: |
+          node --check qa/personal-v2112-supabase-edge-diagnostic.mjs
+          node qa/personal-v2112-supabase-edge-diagnostic.test.mjs
+          echo "No Deno deployment, real TLS, Supabase request or provider traffic."
