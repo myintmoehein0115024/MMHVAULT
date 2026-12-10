@@ -1,0 +1,64 @@
+name: Personal V2.0.112 real pg client fixture QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-supabase-cache-candidate']
+    paths: ['.github/workflows/personal-v2112-supabase-driver-qa.yml']
+permissions: {}
+jobs:
+  local-driver:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'dd28f4180b7865722557b358a2215e228a55fdfb' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify exact disposable QA scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = 'dd28f4180b7865722557b358a2215e228a55fdfb'
+          git diff --name-only 016849c77b899e3cf4ebeb730749adc965e0dbf2 HEAD | while IFS= read -r file; do
+            case "$file" in
+              qa/personal-v2112-supabase-pg-driver.mjs|qa/personal-v2112-driver-qa/driver.test.mjs|qa/personal-v2112-driver-qa/package.json|.github/workflows/personal-v2112-supabase-driver-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+      - name: Resolve and lock exact driver fixture dependency
+        working-directory: qa/personal-v2112-driver-qa
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --fetch-retries=0
+          node -e 'const l=require("./package-lock.json"); if(l.packages["node_modules/pg"].version!=="8.17.0")process.exit(1);console.log("MMH_LOCK="+JSON.stringify(l))'
+          npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=0
+      - name: Actual separate PostgreSQL logins and driver test
+        run: |
+          set -euo pipefail
+          read -r version cluster port < <(pg_lsclusters --no-header | awk 'NR==1 {print $1,$2,$3}')
+          sudo pg_ctlcluster "$version" "$cluster" start || pg_isready
+          db=mmh_v2112_driver_qa
+          sudo -u postgres createdb "$db"
+          sqltmp=$(sudo -u postgres mktemp -d)
+          trap 'sudo -u postgres dropdb --if-exists "$db"; sudo -u postgres psql -X -v ON_ERROR_STOP=1 -c "DROP ROLE IF EXISTS mmh_board_v2112_read_login_qa,mmh_board_v2112_refresh_login_qa,mmh_board_v2112_owner,mmh_board_v2112_refresh,mmh_board_v2112_read,mmh_board_v2112_outsider"; sudo -u postgres rm -rf "$sqltmp"' EXIT
+          for file in personal-v2112-supabase-cache.sql personal-v2112-supabase-runtime-roles-r1.sql; do
+            sudo install -o postgres -g postgres -m 0600 "qa/$file" "$sqltmp/$file"
+          done
+          export MMH_QA_READ_PASSWORD="$(openssl rand -hex 32)"
+          export MMH_QA_REFRESH_PASSWORD="$(openssl rand -hex 32)"
+          export MMH_QA_PORT="$port"
+          # Fixture passwords generated after dependency installation and never printed.
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -d "$db" -v read_pw="$MMH_QA_READ_PASSWORD" -v refresh_pw="$MMH_QA_REFRESH_PASSWORD" <<SQL
+          BEGIN;
+          \i $sqltmp/personal-v2112-supabase-cache.sql
+          \i $sqltmp/personal-v2112-supabase-runtime-roles-r1.sql
+          CREATE ROLE mmh_board_v2112_read_login_qa LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'read_pw';
+          CREATE ROLE mmh_board_v2112_refresh_login_qa LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'refresh_pw';
+          GRANT mmh_board_v2112_read TO mmh_board_v2112_read_login_qa WITH INHERIT TRUE, SET FALSE;
+          GRANT mmh_board_v2112_refresh TO mmh_board_v2112_refresh_login_qa WITH INHERIT TRUE, SET FALSE;
+          REVOKE CONNECT ON DATABASE mmh_v2112_driver_qa FROM PUBLIC;
+          GRANT CONNECT ON DATABASE mmh_v2112_driver_qa TO mmh_board_v2112_read_login_qa,mmh_board_v2112_refresh_login_qa;
+          SELECT mmh_board_v2112_qa.set_policy('gold',true,1);
+          COMMIT;
+          SQL
+          node qa/personal-v2112-driver-qa/driver.test.mjs
+          unset MMH_QA_READ_PASSWORD MMH_QA_REFRESH_PASSWORD
+          echo "Disposable loopback only; no Supabase credentials, provider requests, routes or deployment."
