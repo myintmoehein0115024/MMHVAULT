@@ -243,8 +243,12 @@ BEGIN
    OR (SELECT count(*) FROM pg_auth_members m JOIN pg_roles x ON x.oid=m.member WHERE x.rolname=r)<>1
   THEN RAISE EXCEPTION 'isolated role effective privileges failed'; END IF;
  END LOOP;
+END $$;
+SET LOCAL ROLE mmh_board_v2112_owner;
+DO $$ BEGIN
  IF EXISTS(SELECT FROM mmh_board_v2112_qa.slot WHERE enabled OR cap<>0 OR qa_from<>0 OR qa_until<>0 OR quote IS NOT NULL)
  THEN RAISE EXCEPTION 'gate not closed'; END IF;
 END $$;
+RESET ROLE;
 COMMIT;
 SELECT 'closed_provisioning_pass' AS result;
