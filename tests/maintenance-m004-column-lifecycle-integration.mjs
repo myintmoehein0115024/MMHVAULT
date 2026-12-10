@@ -8,6 +8,7 @@ import {createM004ColumnTransport} from '../js/mmhvault-nested-column-transport-
 import {createM004ManagePort} from '../js/mmhvault-nested-manage-port-m004.mjs';
 import {captureM004LedgerAssociation} from '../js/mmhvault-nested-ledger-association-m004.mjs';
 import {reviewNestedLifecycle} from '../js/mmhvault-nested-lifecycle-m004.mjs';
+import {createM004FinancialProjection} from '../js/mmhvault-nested-financial-projection-m004.mjs';
 const A='synthetic-a',B='synthetic-b',ids={type:'type',transaction:'txn',category:'cat'},stamp='2026-12-10T01:00:00.000Z';
 const copy=x=>JSON.parse(JSON.stringify(x));
 function fixture({association=true}={}){
@@ -94,5 +95,49 @@ export async function runM004ColumnLifecycleChecks(){
  const review=readM004Column(result.row,A);
  ck('review cannot auto-acknowledge',await rejects(()=>f.transport.acceptCurrent({expectedStamp:review.stamp,expectedRevision:review.nested.revision})));
  result=await f.transport.acceptCurrent({acknowledge:true,expectedStamp:review.stamp,expectedRevision:review.nested.revision});ck('explicit review not false success',result.status==='reconciled'&&result.operationKind==='association'&&!f.transport.hasPending()&&f.stats.ledgerWrites===1&&f.projection().verified.length===0);
+ return {total:checks.length,passed:checks.filter(x=>x.pass).length,results:checks};
+}
+
+/* Added financial projection acceptance on the SAME synthetic column fixture. */
+export async function runM004FinancialProjectionChecks(){
+ const checks=[];const ck=(name,pass)=>checks.push({name,pass:!!pass});
+ const f=fixture();await f.port.refresh();
+ await f.action('add',{id:'breakfast',name:'Breakfast',parent:null});
+ await f.action('add',{id:'coffee',name:'Coffee',parent:'breakfast'});
+ const captured=captureM004LedgerAssociation({owner:A,row:f.row(),selection:f.select([{id:'breakfast',name:'Breakfast'},{id:'coffee',name:'Coffee'}]),operationId:'financial-projection'});
+ const receipt=f.nativeOnce(captured);
+ const saved=await f.transport.associateConfirmed({captured,receipt});ck('metadata saved once',saved.status==='verified'&&f.stats.ledgerWrites===1);
+ const ledger=(row,amount,account='thb',date='2026-12-03')=>({...row,tx_date:date,from_account:account,to_account:account,from_amount:amount,to_amount:amount});
+ const linked=ledger(f.readLedger(receipt.recordId),100);
+ let rows=[linked,ledger({id:'1',user_id:A,type:'Expense',category:'Dining'},20),ledger({id:'2',user_id:A,type:'Expense',category:'Dining'},2,'usd'),ledger({id:'3',user_id:A,type:'Income',category:'Salary'},1000),ledger({id:'4',user_id:A,type:'Transfer',category:'Dining'},900),ledger({id:'5',user_id:A,type:'Expense',category:'Investment'},900),ledger({id:'6',user_id:A,type:'Expense',category:'Dining'},900,'thb','2026-11-01')];
+ const bounds={start:'2026-12-01',end:'2026-12-31',currency:'THB'};
+ let scope={owner:A,configOwner:A,generation:1,ready:true,pending:false,syntheticOnly:true,isolatedWorkspace:true,realSession:false},current=true,readCount=0,fault='';
+ const rate=c=>c==='THB'?35:c==='USD'?1:null;
+ const accountRate=a=>{if(fault==='scope-change'){scope={...scope,generation:scope.generation+1};fault=''}return a==='usd'?{currency:'USD',perUsd:1}:{currency:'THB',perUsd:35}};
+ const read=()=>{readCount++;return {owner:scope.owner,generation:scope.generation,syntheticOnly:true,row:fault==='foreign-row'?{...f.row(),user_id:B}:f.row(),snapshot:{owner:scope.owner,ready:true,isCurrent:()=>current,currencies:['THB','USD'],rows,accountRate,displayRate:rate,groupOf:r=>r.type==='Income'?'Income':'Expense',isLinkedInvestment:()=>false}}};
+ const projection=createM004FinancialProjection({enabled:true,scope:()=>scope,read});
+ const get=()=>projection.prepare(bounds),near=(a,b)=>Math.abs(a-b)<1e-7;
+ const before=readCount;ck('default disabled never reads',createM004FinancialProjection({scope:()=>scope,read}).prepare(bounds)===null&&readCount===before);
+ let p=get();ck('confirmed column projects exact ledger',p?.status==='ready'&&p.rollup.rows.some(r=>r.id===receipt.recordId&&r.status==='verified'&&r.label==='Dining → Breakfast → Coffee'));
+ ck('canonical totals unchanged',near(p?.rollup.totals.income,1000)&&near(p?.rollup.totals.expense,190)&&near(p?.rollup.totals.net,810));
+ ck('nested amounts not double counted',p?.rollup.nodes.length===2&&p.rollup.nodes.every(n=>near(n.total,100))&&near(p.rollup.categories.find(c=>c.category==='Dining').direct,90));
+ ck('legacy exclusions and FX retained',p?.rollup.rows.length===4&&near(p.rollup.rows.find(r=>r.id==='2').amount,70));
+ await f.port.refresh();await f.action('rename',{id:'coffee',name:'Tea'});await f.action('archive',{id:'breakfast'});p=get();
+ ck('rename and archive retain historical label',p?.rollup.rows.find(r=>r.id===receipt.recordId)?.label.endsWith('Coffee')&&p.rollup.nodes.find(n=>n.ids.at(-1)==='coffee').name==='Tea'&&p.rollup.nodes.every(n=>n.archived));
+ const filtered=rows;rows=rows.filter(r=>r.id!==receipt.recordId);p=get();ck('missing row not fabricated or treated as deletion',p?.status==='ready'&&near(p.rollup.totals.expense,90)&&p.rollup.nodes.every(n=>n.total===0));rows=filtered;
+ const writes=f.stats.writes,ledgerWrites=f.stats.ledgerWrites;
+ scope.pending=true;const prior=readCount;ck('pending blocks projection before read',get()===null&&readCount===prior);scope.pending=false;
+ scope.realSession=true;ck('real session remains excluded',get()===null&&readCount===prior);scope.realSession=false;
+ current=false;ck('stale snapshot denied',get()===null);current=true;
+ fault='foreign-row';ck('foreign config denied',get()===null);fault='';
+ rows=[...filtered,{...linked,user_id:B}];ck('foreign ledger denied',get()===null);rows=filtered;
+ rows=[...filtered,linked];ck('duplicate exact ID denied',get()===null);rows=filtered;
+ rows=filtered.map(r=>r.id===receipt.recordId?{...r,id:Number(r.id)}:r);ck('rounded exact ID hides nested projection',get()===null);rows=filtered;
+ fault='scope-change';ck('generation change during calculation denied',get()===null);fault='';
+ p=get();ck('fresh generation can prepare again',p?.generation===scope.generation&&p.status==='ready');
+ p.rollup.rows[0].label='mutated';ck('returned view detached from source',get()?.rollup.rows[0].label!=='mutated');
+ const original=rows;rows=rows.map(r=>r.id===receipt.recordId?{...r,category:'Other'}:r);p=get();ck('changed canonical category cannot inherit old path',p?.status==='ready'&&p.rollup.rows.find(r=>r.id===receipt.recordId)?.status==='unverified'&&near(p.rollup.totals.expense,190));rows=original;
+ projection.dispose();const finalReads=readCount;ck('disposed never reads',get()===null&&readCount===finalReads);
+ ck('all projection operations read-only',f.stats.writes===writes&&f.stats.ledgerWrites===ledgerWrites);
  return {total:checks.length,passed:checks.filter(x=>x.pass).length,results:checks};
 }
