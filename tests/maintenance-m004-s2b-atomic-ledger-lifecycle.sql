@@ -195,16 +195,21 @@ DECLARE
  intent constant jsonb:='{"ids":{"type":"expense","transaction":"expense","category":"dining"},"canonical":{"type":"Expense","group":"Expense","category":"Dining"},"path":[{"id":"breakfast","name":"Breakfast"}]}';
  old_config constant jsonb:='{"legacy":{"budget":"unchanged","m003":"unchanged"}}';
  blocked boolean;
+ returned_id text;
 BEGIN
  INSERT INTO m004_ledger_receipt_candidate.config_fixture VALUES(a,old_config,'{}',0),(b,old_config,'{}',0);
  -- A01 exact reservation, duplicate request readback and mismatched binding.
  IF m004_ledger_receipt_candidate.reserve(a,op,binding,'fixture-stamp',0,intent)<>'reserved'
- OR m004_ledger_receipt_candidate.reserve(a,op,binding,'fixture-stamp',0,intent)<>'reserved'
- OR m004_ledger_receipt_candidate.reserve(a,op,repeat('b',64),'fixture-stamp',0,intent)<>'operation-conflict'
- THEN RAISE EXCEPTION 'A01 reservation'; END IF;
+ THEN RAISE EXCEPTION 'A01 initial reservation'; END IF;
+ IF m004_ledger_receipt_candidate.reserve(a,op,binding,'fixture-stamp',0,intent)<>'reserved'
+ THEN RAISE EXCEPTION 'A01 duplicate reservation'; END IF;
+ IF m004_ledger_receipt_candidate.reserve(a,op,repeat('b',64),'fixture-stamp',0,intent)<>'operation-conflict'
+ THEN RAISE EXCEPTION 'A01 binding conflict'; END IF;
  -- A02 one claim only.
- IF NOT m004_ledger_receipt_candidate.claim(a,op,binding) OR m004_ledger_receipt_candidate.claim(a,op,binding)
- THEN RAISE EXCEPTION 'A02 claim'; END IF;
+ IF NOT m004_ledger_receipt_candidate.claim(a,op,binding)
+ THEN RAISE EXCEPTION 'A02 initial claim'; END IF;
+ IF m004_ledger_receipt_candidate.claim(a,op,binding)
+ THEN RAISE EXCEPTION 'A02 duplicate claim'; END IF;
  -- A03 wrong owner cannot dispatch.
  blocked:=false;
  BEGIN PERFORM m004_ledger_receipt_candidate.fixture_insert(b,op,binding,9007199254740993);
@@ -219,12 +224,18 @@ BEGIN
  THEN RAISE EXCEPTION 'A04 rollback'; END IF;
  -- A05 independent second synthetic operation; NEVER retry op after uncertain result.
  IF m004_ledger_receipt_candidate.reserve(a,op2,binding,'fixture-stamp',0,intent)<>'reserved'
- OR NOT m004_ledger_receipt_candidate.claim(a,op2,binding)
- THEN RAISE EXCEPTION 'A05 second fixture'; END IF;
+ THEN RAISE EXCEPTION 'A05 second reserve'; END IF;
+ IF NOT m004_ledger_receipt_candidate.claim(a,op2,binding)
+ THEN RAISE EXCEPTION 'A05 second claim'; END IF;
  -- A06 exact positive bigint is transported as text; ledger and receipt agree.
- IF m004_ledger_receipt_candidate.fixture_insert(a,op2,binding,9007199254740995)<>'9007199254740995'
- OR NOT EXISTS(SELECT 1 FROM m004_ledger_receipt_candidate.operations WHERE owner=a AND operation_id=op2 AND state='ledger-confirmed' AND record_id=9007199254740995)
- THEN RAISE EXCEPTION 'A06 exact binding'; END IF;
+ -- Separate volatile write from readback; never depend on boolean evaluation
+ -- ordering or a query snapshot taken before the write function executes.
+ returned_id:=m004_ledger_receipt_candidate.fixture_insert(a,op2,binding,9007199254740995);
+ IF returned_id IS DISTINCT FROM '9007199254740995' THEN RAISE EXCEPTION 'A06 exact returned ID'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM m004_ledger_receipt_candidate.operations WHERE owner=a AND operation_id=op2 AND state='ledger-confirmed' AND revision=3 AND record_id=9007199254740995)
+ THEN RAISE EXCEPTION 'A06 persisted receipt readback'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM m004_ledger_receipt_candidate.ledger_fixture WHERE owner=a AND id=9007199254740995 AND category='Dining')
+ THEN RAISE EXCEPTION 'A06 ledger readback'; END IF;
  -- A07 repeated dispatch cannot insert again.
  blocked:=false;
  BEGIN PERFORM m004_ledger_receipt_candidate.fixture_insert(a,op2,binding,9007199254740997);
@@ -252,7 +263,8 @@ BEGIN
  UPDATE m004_ledger_receipt_candidate.config_fixture SET nested_revision=0 WHERE owner=a;
  -- A11 metadata completion, preserving legacy/M003 data and ledger.
  IF NOT m004_ledger_receipt_candidate.fixture_associate(a,op2,binding)
- OR NOT EXISTS(SELECT 1 FROM m004_ledger_receipt_candidate.operations WHERE owner=a AND operation_id=op2 AND state='association-confirmed')
+ THEN RAISE EXCEPTION 'A11 association mutation'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM m004_ledger_receipt_candidate.operations WHERE owner=a AND operation_id=op2 AND state='association-confirmed')
  OR NOT EXISTS(SELECT 1 FROM m004_ledger_receipt_candidate.config_fixture WHERE owner=a AND nested_revision=1 AND legacy=old_config AND nested->'9007199254740995'=intent)
  OR NOT EXISTS(SELECT 1 FROM m004_ledger_receipt_candidate.config_fixture WHERE owner=b AND nested_revision=0 AND nested='{}' AND legacy=old_config)
  THEN RAISE EXCEPTION 'A11 association'; END IF;
@@ -271,8 +283,9 @@ BEGIN
  blocked:=false;
  BEGIN PERFORM m004_ledger_receipt_candidate.fixture_insert(a,op2,binding,9007199254740997);
  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'No dispatch claim' THEN RAISE; END IF;blocked:=true;END;
+ IF m004_ledger_receipt_candidate.claim(a,op2,binding)
+ THEN RAISE EXCEPTION 'A14 deletion claim reopened'; END IF;
  IF NOT blocked OR EXISTS(SELECT 1 FROM m004_ledger_receipt_candidate.ledger_fixture)
- OR m004_ledger_receipt_candidate.claim(a,op2,binding)
  OR NOT EXISTS(SELECT 1 FROM m004_ledger_receipt_candidate.operations WHERE owner=a AND operation_id=op2 AND state='association-confirmed')
  THEN RAISE EXCEPTION 'A14 deletion replay'; END IF;
  -- A15 closed application grants. No role impersonation or live RLS proof.
