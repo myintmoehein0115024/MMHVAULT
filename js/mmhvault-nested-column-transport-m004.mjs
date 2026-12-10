@@ -3,6 +3,7 @@
  * Server RLS/trigger and schema must be independently verified before activation.
  * Unknown outcomes are never replayed. Pending reviews are owner-scoped in memory. */
 import {readM004Column,prepareM004ColumnChange,verifyM004ColumnReadback} from './mmhvault-nested-config-column-m004.mjs';
+import {prepareM004LedgerAssociation} from './mmhvault-nested-ledger-association-m004.mjs';
 import {changeNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
 const fields='user_id,config,updated_at,subcategories_m004';
 const fail=m=>{throw Error(m)};
@@ -15,9 +16,10 @@ function sameWrittenStamp(actual,expected){
  const m=actual.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}:?\d{2})$/i);
  return !!m&&!/[1-9]/.test((m[1]||'').slice(3))&&Number.isFinite(Date.parse(actual))&&Date.parse(actual)===Date.parse(expected);
 }
-export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now}={}){
+export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,syntheticAssociation=null}={}){
  if(enabled!==true)return Object.freeze({enabled:false});
  if(typeof scope!=='function'||typeof now!=='function'||typeof db?.from!=='function'||typeof db?.auth?.getUser!=='function')fail('Missing existing client');
+ if(syntheticAssociation!==null&&(syntheticAssociation.syntheticOnly!==true||typeof syntheticAssociation.readConfirmed!=='function'))fail('Synthetic association source required');
  let busy=false;const pendingByOwner=new Map();
  function identity(){
   const s=scope();
@@ -43,16 +45,8 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now}=
   if(pendingByOwner.has(s.owner))fail('Resolve previous operation first');
   busy=true;try{await authenticate(s);return await read(s)}finally{busy=false}
  }
- async function manage({expectedStamp,expectedRevision,ids,action}={}){
-  if(busy)fail('Operation in progress');const s=identity();
-  if(pendingByOwner.has(s.owner)||pendingByOwner.size>=8)fail('Resolve previous operation first');
-  busy=true;
-  try{
-   await authenticate(s);const row=await read(s);
-   const current=readM004Column(row,s.owner);
-   if(current.stamp!==expectedStamp||current.nested.revision!==expectedRevision)return {status:'conflict'};
-   const next=changeNestedConfig(current.nested,s.owner,current.graph,ids,action);
-   const prepared=prepareM004ColumnChange({owner:s.owner,row,expectedStamp,expectedRevision,candidate:next});
+ async function writePrepared(s,prepared){
+   const expectedStamp=prepared.expectedStamp,expectedRevision=prepared.expectedRevision;
    const updatedAt=nextStamp(expectedStamp);guard(s);
    let q=db.from('personal_configuration').update({...prepared.patch,updated_at:updatedAt}).eq('user_id',s.owner).eq('updated_at',expectedStamp);
    q=prepared.expectedNull?q.is('subcategories_m004',null):q.eq('subcategories_m004->>revision',String(expectedRevision));
@@ -66,6 +60,38 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now}=
     if(!exact(p,confirmed,s))return {status:'unverified'};
     pendingByOwner.delete(s.owner);return {status:'verified',row:confirmed};
    }catch{return {status:'unverified'}}
+ }
+ function fixtureScope(s){
+  guard(s);const v=scope();
+  if(!syntheticAssociation||v?.syntheticOnly!==true||v.isolatedWorkspace!==true||v.realSession!==false||!s.owner.startsWith('synthetic-'))fail('Association remains synthetic only');
+ }
+ async function associateConfirmed({captured,receipt}={}){
+  if(busy)fail('Operation in progress');const s=identity();fixtureScope(s);
+  if(pendingByOwner.has(s.owner)||pendingByOwner.size>=8)fail('Resolve previous operation first');
+  busy=true;
+  try{
+   await authenticate(s);fixtureScope(s);
+   const request=copy({captured,receipt});
+   if(request.captured?.intent?.owner!==s.owner||request.receipt?.owner!==s.owner||request.receipt?.operationId!==request.captured?.operationId)return {status:'association-unverified',repeatLedger:false};
+   const confirmedLedger=await syntheticAssociation.readConfirmed({owner:s.owner,operationId:request.captured.operationId,recordId:request.receipt.recordId});fixtureScope(s);
+   const row=await read(s);fixtureScope(s);
+   const result=prepareM004LedgerAssociation({owner:s.owner,...request,confirmedLedger,row});
+   if(result.status!=='metadata-candidate')return result;
+   const out=await writePrepared(s,result.prepared);
+   return {...out,repeatLedger:false};
+  }finally{busy=false}
+ }
+ async function manage({expectedStamp,expectedRevision,ids,action}={}){
+  if(busy)fail('Operation in progress');const s=identity();
+  if(pendingByOwner.has(s.owner)||pendingByOwner.size>=8)fail('Resolve previous operation first');
+  busy=true;
+  try{
+   await authenticate(s);const row=await read(s);
+   const current=readM004Column(row,s.owner);
+   if(current.stamp!==expectedStamp||current.nested.revision!==expectedRevision)return {status:'conflict'};
+   const next=changeNestedConfig(current.nested,s.owner,current.graph,ids,action);
+   const prepared=prepareM004ColumnChange({owner:s.owner,row,expectedStamp,expectedRevision,candidate:next});
+   return await writePrepared(s,prepared);
   }finally{busy=false}
  }
  async function recover(){
@@ -96,5 +122,5 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now}=
    pendingByOwner.delete(s.owner);return {status:'reconciled',row};
   }catch{p.review=null;return {status:'unverified'}}finally{busy=false}
  }
- return Object.freeze({enabled:true,load,manage,recover,acceptCurrent,hasPending:ownPending});
+ return Object.freeze({enabled:true,load,manage,associateConfirmed,recover,acceptCurrent,hasPending:ownPending});
 }
