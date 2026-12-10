@@ -38,10 +38,10 @@ DECLARE a cs_v012_chat_fixture.actor%ROWTYPE; c cs_v012_chat_fixture.conversatio
 BEGIN
  a:=cs_v012_chat_fixture.identity(p_session);IF a.id IS NULL THEN RETURN '{"status":"denied"}';END IF;
  IF p IS NULL OR jsonb_typeof(p)<>'object' THEN RETURN '{"status":"invalid"}';END IF;
- IF p_route='list' AND p='{}'::jsonb THEN SELECT coalesce(jsonb_agg(cs_v012_chat_fixture.summary(a,z)),'[]'::jsonb) INTO result FROM (SELECT * FROM cs_v012_chat_fixture.conversation q WHERE cs_v012_chat_fixture.visible(a,q) ORDER BY q.id LIMIT 100) z; RETURN jsonb_build_object('status','ok','cases',result); END IF;
+ IF p_route='list' AND p='{}'::jsonb THEN SELECT coalesce(jsonb_agg(cs_v012_chat_fixture.summary(a,z) ORDER BY z.id),'[]'::jsonb) INTO result FROM cs_v012_chat_fixture.conversation z WHERE z.id IN (SELECT q.id FROM cs_v012_chat_fixture.conversation q WHERE cs_v012_chat_fixture.visible(a,q) ORDER BY q.id LIMIT 100); RETURN jsonb_build_object('status','ok','cases',result); END IF;
  IF p_route='agents' AND p='{}'::jsonb THEN IF a.role='member' THEN RETURN '{"status":"denied"}';END IF;SELECT coalesce(jsonb_agg(jsonb_build_object('actor',z.id,'state',z.presence)),'[]'::jsonb) INTO result FROM cs_v012_chat_fixture.actor z WHERE z.active AND z.role IN('agent','lead');RETURN jsonb_build_object('status','ok','agents',result);END IF;
  IF p_route='audit' AND p='{}'::jsonb THEN IF a.role<>'lead' THEN RETURN '{"status":"denied"}';END IF;SELECT coalesce(jsonb_agg(to_jsonb(z)),'[]'::jsonb) INTO result FROM (SELECT seq,actor,cid,action FROM cs_v012_chat_fixture.audit ORDER BY seq DESC LIMIT 100) z;RETURN jsonb_build_object('status','ok','events',result);END IF;
- IF p_route<>'detail' OR NOT p?'id' OR p- 'id'<>'{}'::jsonb OR jsonb_typeof(p->'id')<>'string' THEN RETURN '{"status":"invalid"}';END IF;
+ IF p_route IS DISTINCT FROM 'detail' OR NOT (p?'id') OR p- 'id'<>'{}'::jsonb OR jsonb_typeof(p->'id')<>'string' THEN RETURN '{"status":"invalid"}';END IF;
  mid:=(p->>'id')::uuid;SELECT * INTO c FROM cs_v012_chat_fixture.conversation z WHERE z.id=mid FOR SHARE;IF NOT FOUND OR NOT cs_v012_chat_fixture.visible(a,c) THEN RETURN '{"status":"not-found"}';END IF;
  SELECT coalesce(jsonb_agg(jsonb_build_object('seq',z.seq,'kind',z.kind,'body',z.body) ORDER BY z.seq),'[]'::jsonb) INTO result FROM cs_v012_chat_fixture.message z WHERE z.cid=c.id;
  result:=cs_v012_chat_fixture.summary(a,c)||jsonb_build_object('status','ok','messages',result,'lastSeq',c.public_seq);
@@ -82,7 +82,7 @@ BEGIN
    INSERT INTO cs_v012_chat_fixture.receipt VALUES(a.id,req,digest,cid,res);RETURN res||'{"replayed":false}'::jsonb;
   END IF;
   IF a.role='member' AND p_route<>'send' THEN RETURN '{"status":"denied"}';END IF;
-  expected:=(p->>'rev')::bigint;IF expected<>CASE WHEN a.role='member' THEN c.public_rev ELSE c.rev END THEN RETURN '{"status":"revision-conflict"}';END IF;
+  expected:=(p->>'rev')::bigint;IF expected<>(CASE WHEN a.role='member' THEN c.public_rev ELSE c.rev END) THEN RETURN '{"status":"revision-conflict"}';END IF;
   IF p_route IN('send','note') THEN
    IF c.state NOT IN('open','human') THEN RETURN '{"status":"closed"}';END IF;
    IF a.role<>'member' AND (c.owner IS DISTINCT FROM a.id OR c.state<>'human') THEN RETURN '{"status":"denied"}';END IF;
@@ -141,6 +141,14 @@ DO $$DECLARE cid uuid;res jsonb;tab text;rr text;BEGIN
  PERFORM cs_v012_chat_fixture.expect(jsonb_array_length(cs_v012_chat_fixture.read('agent','detail',jsonb_build_object('id',cid))->'notes')=1,'assigned note visible');
  PERFORM cs_v012_chat_fixture.expect(cs_v012_chat_fixture.write('a','send',jsonb_build_object('key','req-'||lpad('3',32,'0'),'id',cid,'rev',2,'body','Followup'))->>'status'='saved','member public rev accepts');
  PERFORM cs_v012_chat_fixture.expect(cs_v012_chat_fixture.write('agent','send',jsonb_build_object('key','req-'||lpad('5',32,'0'),'id',cid,'rev',3,'body','Stale'))->>'status'='revision-conflict','staff stale version');
+ -- Inject an audit failure in a subtransaction, then verify no public message/version/receipt survives.
+ BEGIN
+  ALTER TABLE cs_v012_chat_fixture.audit ADD CONSTRAINT reject_reply CHECK(action<>'send') NOT VALID;
+  PERFORM cs_v012_chat_fixture.write('agent','send',jsonb_build_object('key','req-'||lpad('6',32,'0'),'id',cid,'rev',4,'body','Reply'));
+  RAISE EXCEPTION 'audit rejection missing';
+ EXCEPTION WHEN check_violation THEN
+  PERFORM cs_v012_chat_fixture.expect((SELECT count(*) FROM cs_v012_chat_fixture.message)=2 AND (SELECT rev=4 AND public_rev=3 FROM cs_v012_chat_fixture.conversation z WHERE z.id=cid) AND NOT EXISTS(SELECT 1 FROM cs_v012_chat_fixture.receipt z WHERE z.actor='agent' AND z.request_key='req-'||lpad('6',32,'0')),'audit failure atomic rollback');
+ END;
  PERFORM cs_v012_chat_fixture.expect(cs_v012_chat_fixture.write('agent','send',jsonb_build_object('key','req-'||lpad('6',32,'0'),'id',cid,'rev',4,'body','Reply'))->>'status'='saved','staff reply');
  PERFORM cs_v012_chat_fixture.expect(cs_v012_chat_fixture.read('a','detail',jsonb_build_object('id',cid))->>'lastSeq'='3' AND cs_v012_chat_fixture.read('a','detail',jsonb_build_object('id',cid))->>'unread'='1' AND jsonb_array_length(cs_v012_chat_fixture.read('a','detail',jsonb_build_object('id',cid))->'messages')=3,'public sequence and unread');
  PERFORM cs_v012_chat_fixture.expect(cs_v012_chat_fixture.write('a','seen',jsonb_build_object('key','req-'||lpad('4',32,'0'),'id',cid,'seq',4))->>'status'='invalid','future cursor');
