@@ -1,0 +1,7 @@
+# M016 — local Report export resource cleanup
+
+Base main 4c648e12c6f96be0270f42af6e793262d52877d8. M004 remains separate and disabled; no M004 code brought into M016. Candidate 03be3e6f00c1cd1f62de3f7cc9f4c4024e745f0a, blob 7a55024a309750a0d4e18f5803201fb88ba3f166.
+
+Existing download helper could leak object URL or anchor on exception. Candidate checks current report scope immediately before download dispatch, removes temporary anchor in finally, revokes failed URLs immediately, preserves existing delayed revocation for successful downloads with timer-failure fallback. Tracks allocated source canvases before obtaining context and clears them on rendering failure and after local export, without changing encoders, financial calculations, report data, or print frame behavior.
+
+Actual candidate module body executed in adapted V8 harness with mocked DOM, encoders, timer and Canvas: 12/12 assertions passed (CSV successful delayed release, delayed URL revoke, anchor/append/click failure, invalid scope before click, timer failure, PDF/image canvas cleanup, missing context, canvas encoding failure, PDF encoder failure). Readback exact. No native browser file generation, real print, full APP, iPhone Safari/PWA, or deployed cache checked. This is an independent source candidate, not release-ready: propagate cache-version import chain through UI, app-entry, release and app.html before release review. Do not modify production DB/auth/core calculations or other application features. No manual CI, new fees or production publish.
