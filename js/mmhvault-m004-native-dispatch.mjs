@@ -72,9 +72,10 @@ export function createM004NativeDispatch({enabled=false,ports}={}){
    const p=prepared,k=[scope.owner,operationId,p.requestBinding];
    const committedId=await ports.transaction(async tx=>{
     await authorize(tx);
+    // Consistent lock order across reservation, dispatch and association.
+    const c=one(await query(tx,'config',[scope.owner]));
     const r=one(await query(tx,'lock',k.slice(0,2)));
     if(r.owner!==scope.owner||r.operation_id!==operationId||r.request_binding!==p.requestBinding||r.state!=='claiming'||r.revision!=='2'||r.record_id!==null||r.expected_config_stamp!==p.config.stamp||r.expected_nested_revision!==p.nestedRevision||!same(r.intent,p.intent))throw Error('Claim mismatch');
-    const c=one(await query(tx,'config',[scope.owner]));
     // Compare full reviewed source snapshot, not just updated_at; staging
     // metadata showed no noninternal automatic update trigger.
     if(!same(c,p.config))throw Error('Configuration changed');
