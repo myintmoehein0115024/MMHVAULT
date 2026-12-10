@@ -1,0 +1,54 @@
+// Offline synthetic Fetch regression; no hosted credentials or network.
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto});
+import {createEdgeDiagnostic} from '../personal-v2112-supabase-edge-diagnostic.mjs';
+const now=Date.UTC(2026,11,11,1,0),projectRef='a'.repeat(20);
+const url='https://example.invalid/functions/v1/mmh-personal-market-edge-qa-v2112';
+const proof='a'.repeat(64);
+const config={projectRef,start:now-1000,until:now+1000,proofSha256:Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(proof))).toString('hex'),ca:'-----BEGIN CERTIFICATE-----\nU1lOVEhFVElD\n-----END CERTIFICATE-----',readPassword:'b'.repeat(64),refreshPassword:'c'.repeat(64)};
+const auth={Authorization:'Bearer synthetic.fixture','X-MMH-QA-Proof':proof};
+let calls=0,checks=0;
+class NoDatabase{constructor(){calls++;throw Error('offline only')}}
+const make=(over={})=>createEdgeDiagnostic({Client:NoDatabase,readConfig:()=>JSON.stringify(config),projectUrl:()=> 'https://'+projectRef+'.supabase.co',clock:()=>now,...over});
+const test=async(name,expected,delta,init={},over={},target=url)=>{
+ const prev=calls;
+ const response=await make(over)(new Request(target,{method:'POST',headers:auth,...init}));
+ assert.equal(response.status,expected,name);
+ assert.equal(calls-prev,delta,name+' database entry count');
+ assert.equal(await response.text(),'');
+ assert.equal(response.headers.get('Cache-Control'),'no-store');
+ checks++;
+};
+await test('absent body',503,1);
+await test('exact empty object',503,1,{body:'{}'});
+await test('exact empty object with declared length',503,1,{body:'{}',headers:{...auth,'Content-Length':'2','Content-Type':'application/json'}});
+const stream=(chunks)=>new ReadableStream({start(c){for(const x of chunks)c.enqueue(new TextEncoder().encode(x));c.close()}});
+await test('fragmented object',503,1,{body:stream(['{','}']),duplex:'half'});
+for(const body of ['', '[]','null','{ }','{}\n','{"x":1}','{x','}}','{}{}','😀','x'.repeat(16384)])
+ await test('invalid envelope '+body.length,404,0,{body});
+await test('wrong declared length',404,0,{body:'{}',headers:{...auth,'Content-Length':'3'}});
+await test('encoding rejected',404,0,{body:'{}',headers:{...auth,'Content-Encoding':'gzip'}});
+await test('identity encoding',503,1,{body:'{}',headers:{...auth,'Content-Encoding':'identity'}});
+await test('oversize second chunk',404,0,{body:stream(['{}','x']),duplex:'half'});
+await test('missing JWT',401,0,{body:'{}',headers:{'X-MMH-QA-Proof':proof}});
+await test('wrong proof',403,0,{body:'{}',headers:{...auth,'X-MMH-QA-Proof':'d'.repeat(64)}});
+await test('missing config',404,0,{body:'{}'},{readConfig:()=>undefined});
+await test('wrong project',404,0,{body:'{}'},{projectUrl:()=> 'https://wrong.invalid'});
+await test('expired window',404,0,{body:'{}'},{clock:()=>config.until});
+await test('future window',404,0,{body:'{}'},{clock:()=>config.start-1});
+await test('wrong path',404,0,{body:'{}'},{},url+'/extra');
+await test('query string',404,0,{body:'{}'},{},url+'?x=1');
+await test('HTTP rejected',404,0,{body:'{}'},{},url.replace('https:','http:'));
+await test('wrong method',404,0,{method:'GET'});
+await test('origin rejected',404,0,{body:'{}',headers:{...auth,Origin:'https://example.invalid'}});
+await test('cookie rejected',404,0,{body:'{}',headers:{...auth,Cookie:'qa=synthetic'}});
+let canceled=false;
+const stalled=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('{'))},cancel(){canceled=true}});
+const t=Date.now();
+await test('stalled body deadline',404,0,{body:stalled,duplex:'half'});
+assert.ok(canceled);assert.ok(Date.now()-t<3000);
+let time=now;
+const late=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('{'));},pull(c){time=config.until;c.enqueue(new TextEncoder().encode('}'));c.close()}},{highWaterMark:0});
+await test('expiry during body read',404,0,{body:late,duplex:'half'},{clock:()=>time});
+console.log(JSON.stringify({checks,scope:'offline real Fetch request gates; mock database constructor only; no actual network or TLS'}));
