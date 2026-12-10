@@ -55,7 +55,7 @@ RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE aid text; a cs_v041_fixture.actor%ROWTYPE; s cs_v041_fixture.session%ROWTYPE;
 BEGIN
  IF p_digest IS NULL OR octet_length(p_digest)<>32 OR p_ip IS NULL THEN RETURN 'denied'; END IF;
- IF masklen(p_ip)<>CASE family(p_ip) WHEN 4 THEN 32 WHEN 6 THEN 128 ELSE -1 END THEN RETURN 'denied'; END IF;
+ IF masklen(p_ip)<>(CASE family(p_ip) WHEN 4 THEN 32 WHEN 6 THEN 128 ELSE -1 END) THEN RETURN 'denied'; END IF;
  -- Require normalized address input; mapped IPv6 is rejected rather than silently bypassing IPv4 rules.
  IF family(p_ip)=6 AND p_ip <<= '::ffff:0:0/96'::cidr THEN RETURN 'denied'; END IF;
  SELECT actor_id INTO aid FROM cs_v041_fixture.session WHERE digest=p_digest;
