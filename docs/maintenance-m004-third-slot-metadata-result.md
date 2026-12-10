@@ -1,0 +1,7 @@
+# M004 — third-slot metadata review result
+
+Approved commit 6222650fed20fb193db1d983bad1a5a63b5613e7; exact SQL blob 50b957d6b9ce9f5cde25e62abad018524f52c48d. Management metadata confirmed MMHVAULT-Auth-Staging ACTIVE_HEALTHY and organization free. Executed the approved read-only transaction once, with 5-second local statement timeout and terminal ROLLBACK. Connector returned the final SELECT only, without a reported SQL error. No retry.
+
+Observed four function metadata rows: is_new_qa_identity SECURITY DEFINER, no three slot literals; session_allowed SECURITY DEFINER, no three slot literals; service_admin SECURITY DEFINER, Beta literal only; service_member SECURITY INVOKER, Alpha and Beta literals only. No M004 literal in these four definitions. Literal flags are not semantic authorization proof. First three SELECT result sets (relation RLS flags, constraints, policies) were not surfaced. Do not claim those checks passed or that third-slot registration is compatible. Historical source remains distinct from live metadata.
+
+Next: separately approved single SELECT combining the originally scoped metadata result sets as JSON with no account data; review effective policy semantics before designing a new ordinary synthetic identity. No database change, credential or member record access, account creation, deployment, permission expansion, production changes, or added fee. No M004 activation. Main unchanged.
