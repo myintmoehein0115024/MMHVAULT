@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   lifecycle:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '3410abb8c360b88e56e610deaf3bf2f94e52d9cb' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '248008a8e9ea508c198dcda131e33dcff070bd0b' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
@@ -14,9 +14,9 @@ jobs:
         run: |
           set -euo pipefail
           git init -q
-          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git fetch --depth=32 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = '3410abb8c360b88e56e610deaf3bf2f94e52d9cb'
+          test "$(git rev-parse HEAD^)" = '248008a8e9ea508c198dcda131e33dcff070bd0b'
           git diff --name-only 5d19b987e850565ee5d61a44110cdbc2c6f4e82c HEAD | while IFS= read -r file; do
             case "$file" in
               qa/personal-v2112-tls-closed-provision.sql|qa/personal-v2112-tls-cleanup.sql|.github/workflows/personal-v2112-tls-lifecycle-qa.yml) ;;
