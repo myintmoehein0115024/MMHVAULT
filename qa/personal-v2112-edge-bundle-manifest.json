@@ -1,0 +1,26 @@
+{
+  "scope": "synthetic-only; no deployment authorized",
+  "slug": "mmh-personal-market-edge-qa-v2112",
+  "verify_jwt": true,
+  "entrypoint_path": "qa/personal-v2112-supabase-edge-diagnostic.entry.ts",
+  "files": [
+    {
+      "name": "qa/personal-v2112-supabase-edge-diagnostic.entry.ts",
+      "gitBlob": "f312ba2b5ab968b8365a2ec9a1473133364b3636"
+    },
+    {
+      "name": "qa/personal-v2112-supabase-edge-diagnostic.mjs",
+      "gitBlob": "404a235a78c28bc0eaece5f2dece277286f6faa1"
+    },
+    {
+      "name": "qa/personal-v2112-supabase-private-runtime.mjs",
+      "gitBlob": "2408c73a2638652acfe22c22030022838a27ccf9"
+    },
+    {
+      "name": "landing-assets/public-market-board-v2112.mjs",
+      "gitBlob": "414408e18196778031ab8ba5b5415f4065492cb6"
+    }
+  ],
+  "deno": "2.9.8",
+  "pg": "8.17.0"
+}
