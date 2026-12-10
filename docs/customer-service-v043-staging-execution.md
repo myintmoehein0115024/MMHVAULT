@@ -1,0 +1,10 @@
+# V0.4.3 — Auth-Staging execution record
+Date: 2026-12-10.
+Approved commit deaaf5fd56695281c11b21d7ca14412e5b7d1662; SQL blob e1078b7722140c5f0879b9c492850c16fe80a186.
+Target MMHVAULT-Auth-Staging, PostgreSQL 17.11.
+Preflight: [{"server_version":"17.11","fixture_absent":true,"prior_fixture_absent":true,"message_fixture_absent":true,"prior_diag_absent":true,"prior_rpc_absent":true}].
+Executed exact approved SQL once: three isolated tables, three SECURITY INVOKER functions, 36 numbered assertions, explicit ROLLBACK. Returned [{"fixture_schema_removed":true}] without error. Batch completion evidence, not individual test logs.
+Independent postflight: [{"schema_removed":true,"remaining_relations":0,"remaining_functions":0,"prior_fixture_absent":true,"message_fixture_absent":true,"prior_diag_absent":true,"prior_rpc_absent":true}].
+Edge Function list: 31 before/after, diagnostic probe absent, no name or version difference; one metadata discrepancy for mmh-n10-staging-username-escrow-cd-20261104, version 36 both times, updated_at 1793768034918 before and 1793770808549 after; cause unverified. Only read-only function listing performed, no deploy/update/delete. Do not claim byte-identical functions or metadata.
+Coverage: synthetic password proof, credential epoch/revision, IP digest binding, attempt reservation and three-attempt cap, one outstanding attempt, used nonce and late-response replay, reset invalidation, one-time challenge consumption, session admission, expiry rejection, RLS flags and no application-role execution. Real password/MFA verification, trusted IP provenance, actual concurrent requests, three-session cap boundary, cross-challenge authenticator replay, durable cleanup policy, real endpoints and credential lifecycle remain unverified.
+No actual accounts, provider calls, production access, existing auth changes, paid resources or release. Main observed 50febe9d891888988039a30d3260ee438db84b0f; no main writes. Next: consolidate remaining admission edge cases and real adapter readiness, without repeating passed scope.
