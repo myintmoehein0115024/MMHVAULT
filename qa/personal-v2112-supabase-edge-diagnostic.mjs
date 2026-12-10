@@ -52,6 +52,7 @@ function connector(Client,kind,c,clock){
   }catch{try{await close()}catch{}throw Error('database unavailable')}
  };
 }
+/** @param {{Client?: Function, readConfig?: () => string|undefined, projectUrl?: () => string|undefined, clock?: () => number}} [deps] */
 export function createEdgeDiagnostic({Client,readConfig,projectUrl,clock=Date.now}={}){
  if(typeof Client!=='function'||typeof readConfig!=='function'||typeof clock!=='function')throw Error('explicit dependencies required');
  return async req=>{
