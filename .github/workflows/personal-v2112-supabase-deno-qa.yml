@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   deno-bundle:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'acc204d7df3ebbcd532e076565f6932fb75fd065' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '8596eab8b2af39e2208189a35b9b16019ea995d4' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -16,10 +16,10 @@ jobs:
           git init -q
           git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = 'acc204d7df3ebbcd532e076565f6932fb75fd065'
+          test "$(git rev-parse HEAD^)" = '8596eab8b2af39e2208189a35b9b16019ea995d4'
           git diff --name-only 158fe78fb05e9064376c2dfc721f2f0acd7ef985 HEAD | while IFS= read -r file; do
             case "$file" in
-              qa/personal-v2112-edge-bundle-manifest.json|qa/personal-v2112-supabase-edge-diagnostic.mjs|.github/workflows/personal-v2112-supabase-deno-qa.yml) ;;
+              qa/personal-v2112-edge-bundle-manifest.json|qa/personal-v2112-edge-deno.lock|qa/personal-v2112-supabase-edge-diagnostic.mjs|.github/workflows/personal-v2112-supabase-deno-qa.yml) ;;
               *) echo "Unexpected path: $file"; exit 1 ;;
             esac
           done
@@ -41,9 +41,10 @@ jobs:
           unzip -q "$tmp/deno.zip" -d "$tmp"
           "$tmp/deno" --version
           export DENO_DIR="$tmp/cache"
-          "$tmp/deno" check --no-config --lock="$tmp/deno.lock" qa/personal-v2112-supabase-edge-diagnostic.entry.ts
+          cp qa/personal-v2112-edge-deno.lock "$tmp/deno.lock"
+          "$tmp/deno" check --no-config --frozen --lock="$tmp/deno.lock" qa/personal-v2112-supabase-edge-diagnostic.entry.ts
           node -e 'const l=JSON.parse(require("fs").readFileSync(process.argv[1])); console.log("MMH_DENO_LOCK="+JSON.stringify(l))' "$tmp/deno.lock"
-          # No network/env permissions for smoke execution; missing config must reject before any client construction.
+          # pg reads process defaults on import. Empty inherited environment, synthetic USER/HOME only; no network, file, subprocess permissions.
           cat > "$PWD/qa/.mmh-deno-smoke.mjs" <<'JS'
           import pg from 'npm:pg@8.17.0';
           import {createEdgeDiagnostic} from './personal-v2112-supabase-edge-diagnostic.mjs';
@@ -53,5 +54,5 @@ jobs:
           if(r.status!==404||await r.text()!=='')throw Error('default gate not closed');
           console.log('Deno actual module import and closed-config request PASS; no DB connection, no provider requests');
           JS
-          "$tmp/deno" run --no-config --cached-only --frozen --lock="$tmp/deno.lock" qa/.mmh-deno-smoke.mjs
+          env -i DENO_DIR="$tmp/cache" USER=synthetic_qa HOME="$tmp" "$tmp/deno" run --no-prompt --allow-env --deny-net --no-config --cached-only --frozen --lock="$tmp/deno.lock" qa/.mmh-deno-smoke.mjs
           rm qa/.mmh-deno-smoke.mjs
