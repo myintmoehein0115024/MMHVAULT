@@ -6,7 +6,7 @@
 <label for="config">仅粘贴到已批准的临时 Secret：MMH_V2112_EDGE_QA_CONFIG</label><textarea readonly id="config" autocomplete="off" spellcheck="false"></textarea>
 <label for="sql">仅粘贴到 Auth-Staging SQL Editor（校验值，不含明文密码）</label><textarea readonly id="sql" autocomplete="off" spellcheck="false"></textarea>
 <label for="proof">仅用于批准的一次测试请求：X-MMH-QA-Proof</label><textarea readonly id="proof" autocomplete="off" spellcheck="false"></textarea>
-<p>生成后不自动延长窗口。过期或失败时按已批准的清理流程撤销登录、清除 Secret、删除测试函数。关闭页面并清除剪贴板。</p>
+<p>必须在显示的开始 UTC 时间到达后才提交 SQL；提前提交将被拒绝。生成后不自动延长窗口。过期或失败时按已批准的清理流程撤销登录、清除 Secret、删除测试函数。关闭页面并清除剪贴板。</p>
 <script>
 // Offline QA generator. No fetch, storage, clipboard, logging or external dependency.
 const projectRef='ldivswlhtgmznzwhzsoi';
@@ -43,9 +43,9 @@ function activation(start,until,readV,refreshV){
  'DO $$ DECLARE n bigint; g mmh_board_v2112_qa.slot%ROWTYPE; BEGIN',
  " SELECT * INTO STRICT g FROM mmh_board_v2112_qa.slot WHERE kind='gold' FOR UPDATE;",
  " n:=floor(extract(epoch FROM clock_timestamp())*1000)::bigint;",
- ' IF n<'+start+'-180000 OR n>='+until+'-30000 OR g.enabled OR g.cap<>0 OR g.qa_from<>0 OR g.qa_until<>0 OR g.used<>0 OR g.ticket<>0 OR g.pending OR g.quote IS NOT NULL',
+ ' IF n<'+start+' OR n>='+until+'-30000 OR g.enabled OR g.cap<>0 OR g.qa_from<>0 OR g.qa_until<>0 OR g.used<>0 OR g.ticket<>0 OR g.pending OR g.quote IS NOT NULL',
  " OR EXISTS(SELECT FROM mmh_board_v2112_qa.slot WHERE kind='crypto' AND (enabled OR cap<>0 OR qa_from<>0 OR qa_until<>0 OR used<>0 OR ticket<>0 OR pending OR quote IS NOT NULL))",
- " THEN RAISE EXCEPTION 'QA window expired or already activated'; END IF;",
+ " THEN RAISE EXCEPTION 'QA window not started, expired or already activated'; END IF;",
  " UPDATE mmh_board_v2112_qa.slot SET enabled=true,cap=1,qa_from="+start+',qa_until='+until+" WHERE kind='gold';",
  'END $$;',
  'RESET ROLE;',
@@ -75,7 +75,7 @@ el('clear').addEventListener('click',clear);
 window.addEventListener('pagehide',clear);
 el('make').addEventListener('click',async()=>{
  if(generated)return;el('make').disabled=true;const e=++epoch;
- try{if(!globalThis.crypto?.subtle)throw Error('WebCrypto unavailable');const x=await generate(el('ca').value);if(e!==epoch)return;generated=true;el('config').value=JSON.stringify(x.config);el('sql').value=x.sql;el('proof').value=x.proof;el('status').textContent='开始 UTC '+new Date(x.config.start).toISOString()+' / 结束 UTC '+new Date(x.config.until).toISOString()+'。请勿截图。';timer=setTimeout(clear,Math.max(0,x.config.until-Date.now()));}
+ try{if(!globalThis.crypto?.subtle)throw Error('WebCrypto unavailable');const x=await generate(el('ca').value);if(e!==epoch)return;generated=true;el('config').value=JSON.stringify(x.config);el('sql').value=x.sql;el('proof').value=x.proof;el('status').textContent='开始 UTC '+new Date(x.config.start).toISOString()+' / 结束 UTC '+new Date(x.config.until).toISOString()+'。开始时间到达前不要提交 SQL。请勿截图。';timer=setTimeout(clear,Math.max(0,x.config.until-Date.now()));}
  catch{if(e===epoch){el('status').textContent='生成失败：检查官方 CA 格式、浏览器 WebCrypto 或 UTC 日期边界。';el('make').disabled=false}}
 });
 </script></body></html>
