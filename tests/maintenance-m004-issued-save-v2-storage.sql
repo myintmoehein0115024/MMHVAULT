@@ -21,7 +21,7 @@ CREATE TABLE m004_save_v2_candidate.admissions(
  expires_at timestamptz NOT NULL,
  used_seq bigint, used_operation uuid,
  PRIMARY KEY(owner,admission_id), UNIQUE(owner,used_seq),
- CHECK((used_seq IS NULL AND used_operation IS NULL) OR (used_seq>0 AND used_operation IS NOT NULL))
+ CHECK((used_seq IS NULL AND used_operation IS NULL) OR (used_seq IS NOT NULL AND used_seq>0 AND used_operation IS NOT NULL))
 );
 CREATE TABLE m004_save_v2_candidate.operations(
  owner uuid NOT NULL REFERENCES m004_save_v2_candidate.owner_gate(owner) ON DELETE CASCADE,
