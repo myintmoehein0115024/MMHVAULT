@@ -1,0 +1,44 @@
+name: Personal V2.0.112 private runtime boundaries QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-supabase-cache-candidate']
+    paths: ['.github/workflows/personal-v2112-supabase-runtime-qa.yml']
+permissions: {}
+jobs:
+  private-runtime:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '9b0589e03b18ace74c52ae18341e342bc2c399f0' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Verify exact private QA scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '9b0589e03b18ace74c52ae18341e342bc2c399f0'
+          git diff --name-only 08f57a4f873079ce964e56e0919b00aa73b02718 HEAD | while IFS= read -r file; do
+            case "$file" in
+              qa/personal-v2112-supabase-runtime-roles.sql|qa/personal-v2112-supabase-runtime-roles.test.sql|qa/personal-v2112-supabase-private-runtime.mjs|qa/personal-v2112-supabase-private-runtime.test.mjs|.github/workflows/personal-v2112-supabase-runtime-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+      - name: Node mock transport tests
+        run: |
+          node --check qa/personal-v2112-supabase-private-runtime.mjs
+          node qa/personal-v2112-supabase-private-runtime.test.mjs
+      - name: Real disposable PostgreSQL role and clock tests
+        run: |
+          set -euo pipefail
+          read -r version cluster < <(pg_lsclusters --no-header | awk 'NR==1 {print $1,$2}')
+          sudo pg_ctlcluster "$version" "$cluster" start || pg_isready
+          db=mmh_v2112_runtime_qa
+          sudo -u postgres createdb "$db"
+          sqltmp=$(sudo -u postgres mktemp -d)
+          trap 'sudo -u postgres dropdb --if-exists "$db"; sudo -u postgres rm -rf "$sqltmp"' EXIT
+          for file in personal-v2112-supabase-cache.sql personal-v2112-supabase-runtime-roles.sql personal-v2112-supabase-runtime-roles.test.sql; do
+            sudo install -o postgres -g postgres -m 0600 "qa/$file" "$sqltmp/$file"
+          done
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d "$db" -Atc 'SELECT version()'
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d "$db" -f "$sqltmp/personal-v2112-supabase-runtime-roles.test.sql"
+          echo "No Supabase connection, live provider requests, credentials or deployment."
