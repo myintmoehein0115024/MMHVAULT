@@ -1,0 +1,57 @@
+name: Personal V2.0.112 isolated Deno bundle preflight (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-supabase-cache-candidate']
+    paths: ['.github/workflows/personal-v2112-supabase-deno-qa.yml']
+permissions: {}
+jobs:
+  deno-bundle:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '1d294d2eaf07130a8e95a239561e3d5079dc5932' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify exact bundle manifest
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '1d294d2eaf07130a8e95a239561e3d5079dc5932'
+          git diff --name-only 158fe78fb05e9064376c2dfc721f2f0acd7ef985 HEAD | while IFS= read -r file; do
+            case "$file" in
+              qa/personal-v2112-edge-bundle-manifest.json|.github/workflows/personal-v2112-supabase-deno-qa.yml) ;;
+              *) echo "Unexpected path: $file"; exit 1 ;;
+            esac
+          done
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(fs.readFileSync('qa/personal-v2112-edge-bundle-manifest.json'));
+          if(!m.verify_jwt||m.files.length!==4)throw Error('invalid manifest');
+          for(const f of m.files)if(execFileSync('git',['hash-object',f.name],{encoding:'utf8'}).trim()!==f.gitBlob)throw Error('blob mismatch');
+          console.log('Verified all four exact bundle blobs');
+          JS
+      - name: Pinned Deno binary and dependency resolution
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          curl --fail --silent --show-error --location --max-time 60 https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip -o "$tmp/deno.zip"
+          echo "e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609  $tmp/deno.zip" | sha256sum -c -
+          unzip -q "$tmp/deno.zip" -d "$tmp"
+          "$tmp/deno" --version
+          export DENO_DIR="$tmp/cache"
+          "$tmp/deno" check --no-config --lock="$tmp/deno.lock" qa/personal-v2112-supabase-edge-diagnostic.entry.ts
+          node -e 'const l=JSON.parse(require("fs").readFileSync(process.argv[1])); console.log("MMH_DENO_LOCK="+JSON.stringify(l))' "$tmp/deno.lock"
+          # No network/env permissions for smoke execution; missing config must reject before any client construction.
+          cat > "$PWD/qa/.mmh-deno-smoke.mjs" <<'JS'
+          import pg from 'npm:pg@8.17.0';
+          import {createEdgeDiagnostic} from './personal-v2112-supabase-edge-diagnostic.mjs';
+          if(typeof pg.Client!=='function')throw Error('pg.Client not loaded');
+          const handler=createEdgeDiagnostic({Client:pg.Client,readConfig:()=>undefined,projectUrl:()=>undefined});
+          const r=await handler(new Request('https://example.invalid/functions/v1/mmh-personal-market-edge-qa-v2112',{method:'POST',headers:{Authorization:'Bearer synthetic.fixture'}}));
+          if(r.status!==404||await r.text()!=='')throw Error('default gate not closed');
+          console.log('Deno actual module import and closed-config request PASS; no DB connection, no provider requests');
+          JS
+          "$tmp/deno" run --no-config --cached-only --frozen --lock="$tmp/deno.lock" qa/.mmh-deno-smoke.mjs
+          rm qa/.mmh-deno-smoke.mjs
