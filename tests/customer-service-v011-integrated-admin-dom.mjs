@@ -1,0 +1,45 @@
+async function simulateIntegrated(html){
+ // Minimal event/tree/shadow simulation. Not browser layout or HTML parser verification.
+ const pass=[],fail=[],events={};class E{
+  constructor(tag){this.tagName=tag;this.children=[];this.parent=null;this.events={};this.attrs={};this._value="";this._text="";this.hidden=false;this.disabled=false;this.checked=false;this.readOnly=false;this.className="";this.classList={contains:k=>this.className.split(/\s+/).includes(k),toggle:(k,b)=>{const c=new Set(this.className.split(/\s+/).filter(Boolean));const next=b===undefined?!c.has(k):b;if(next)c.add(k);else c.delete(k);this.className=[...c].join(" ");return next},remove:k=>{this.classList.toggle(k,false)}}}
+  get value(){return this._value}set value(x){this._value=String(x)}
+  get textContent(){return this._text+this.children.map(c=>c.textContent).join(" ")}set textContent(x){this._text=String(x);this.children=[]}
+  append(...xs){for(const x of xs){x.parent=this;this.children.push(x);if(this.tagName==="select"&&this.children.length===1)this.value=x.value||x.textContent}}
+  replaceChildren(...xs){for(const x of this.children)x.parent=null;this.children=[];this._text="";if(this.tagName==="select")this.value="";this.append(...xs)}
+  addEventListener(k,f){(this.events[k]??=[]).push(f)}
+  setAttribute(k,v){this.attrs[k]=String(v)}
+  emit(k){if(k==="click"&&this.disabled)return;const e={target:this,preventDefault(){this.prevented=true}};for(let n=this;n;n=n.parent)for(const fn of n.events[k]??[])fn(e);return e}
+  click(){this.emit("click")}
+  attachShadow(){this.shadowRoot=new E("shadow");return this.shadowRoot}
+  getElementById(id){return find(this,n=>n.id===id)}
+  cloneNode(deep){const n=new E(this.tagName);for(const k of ["id","className","value","hidden","disabled","checked","readOnly","_text"])n[k]=this[k];n.attrs={...this.attrs};if(deep)n.append(...this.children.map(c=>c.cloneNode(true)));return n}
+ }
+ function find(n,p){if(p(n))return n;for(const c of n.children){const x=find(c,p);if(x)return x}return null}
+ function parseKnown(markup){const root=new E("fragment");for(const m of markup.matchAll(/<([a-z][a-z0-9]*)\b([^>]*\bid="([^"]+)"[^>]*)>/g)){const n=new E(m[1]);n.id=m[3];n.hidden=/\bhidden\b/.test(m[2]);n.disabled=/\bdisabled\b/.test(m[2]);root.append(n)}
+ for(const m of markup.matchAll(/<select\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)){const n=root.getElementById(m[1]);n.replaceChildren(...[...m[2].matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map(x=>{const o=new E("option");o.value=x[1];o.textContent=x[2];return o}))}return root}
+ const cut=html.indexOf('<template id="kbTemplate">'),end=html.indexOf("</template>"),root=parseKnown(html.slice(0,cut)),template=new E("template");template.id="kbTemplate";template.content=parseKnown(html.slice(cut,end));root.append(template);
+ const document={getElementById:id=>root.getElementById(id),createElement:t=>new E(t),documentElement:new E("html")},window={addEventListener:(k,f)=>events[k]=f},matchMedia=()=>({matches:false});
+ new Function("document","window","matchMedia",html.slice(html.indexOf("<script>")+8,html.indexOf("</script>")))(document,window,matchMedia);
+ const $=id=>document.getElementById(id),K=id=>$("kbHost").shadowRoot.getElementById(id),check=(n,v)=>{try{if((typeof v==="function"?v():v)!==true)throw Error("false");pass.push(n)}catch(e){fail.push({n,error:e.message})}},btn=(root,text)=>find(root,n=>n.tagName==="button"&&n.textContent===text),go=x=>btn($("nav"),x).click(),role=v=>{$("identity").value=v;$("identity").emit("change")},set=(n,v,k="input")=>{n.value=v;n.emit(k)},tick=()=>K("advanceWindow").click(),confirm=()=>{K("confirm").checked=true;K("confirm").emit("change")},act=async id=>{K(id).click();for(let i=0;i<8;i++)await Promise.resolve()},choose=id=>K("items").children.find(x=>x.tagName==="button"&&x.textContent.startsWith(id+" ·")).click(),body=(answer)=>{for(const l of ["en","zh","my"]){set(K("title-"+l),"Title "+l);set(K("answer-"+l),answer+" "+l)}},count=id=>Number(K(id).textContent),phase=()=>K("operationState").textContent;
+ check("signed out hides knowledge",()=>$("kbHost").hidden&&btn($("nav"),"Knowledge Base").disabled);
+ role("agent");go("Knowledge Base");check("agent author workspace",()=>!$("kbHost").hidden&&!K("workspace").hidden&&K("role").value==="author");
+ K("newArticle").click();set(K("articleId"),"integrated-demo");body("Initial");go("Live Chat");check("dirty knowledge blocks navigation",()=>!$("kbHost").hidden&&K("dirtyNotice").hidden===false);role("lead");check("dirty knowledge blocks role switch",()=>$("identity").value==="agent"&&K("role").value==="author");
+ confirm();await act("save");check("three-language save",()=>phase()==="Saved"&&count("draftCount")===1);
+ go("Live Chat");check("clean draft allows navigation",()=>$("kbHost").hidden&&$("crumb").textContent==="Admin / Live Chat");go("Knowledge Base");check("same identity retains saved draft",()=>count("draftCount")===1&&!$("kbHost").hidden);
+ tick();choose("integrated-demo");confirm();await act("submit");check("submit for review",()=>phase()==="Saved"&&count("reviewCount")===1);
+ role("lead");check("role switch clears old knowledge",()=>$("kbHost").hidden&&K("answer-en").value==="");go("Knowledge Base");check("lead reviewer role",()=>K("role").value==="reviewer"&&count("reviewCount")===1&&K("newArticle").disabled);choose("integrated-demo");set(K("reason"),"Clarify");confirm();await act("return");check("review return",()=>phase()==="Saved"&&count("draftCount")===1&&K("rounds").textContent.includes("Clarify"));
+ role("agent");go("Knowledge Base");tick();choose("integrated-demo");body("Updated");confirm();await act("save");check("revision edit",()=>phase()==="Saved"&&K("versionLabel").textContent.includes("Revision 4")&&!K("compare").hidden);tick();confirm();await act("submit");check("second submit",()=>count("reviewCount")===1);
+ role("lead");go("Knowledge Base");tick();choose("integrated-demo");set(K("reason"),"Reviewed");confirm();await act("approve");check("approved not published two rounds",()=>phase()==="Saved"&&count("approvedCount")===1&&K("rounds").textContent.includes("Clarify")&&K("rounds").textContent.includes("Reviewed"));
+ go("Security & Audit");btn($("content"),"Open knowledge audit").click();check("audit link opens same embedded workspace",()=>!$("kbHost").hidden&&!K("auditPanel").hidden&&K("audit").textContent.includes("integrated-demo"));
+ go("Live Chat");check("main chat still available",()=>$("kbHost").hidden);const selectChat=id=>find($("content"),n=>n.tagName==="button"&&n.textContent.startsWith(id+" ·")).click();
+ selectChat("CS-001");const target=find($("content"),n=>n.attrs["aria-label"]==="Assign agent");set(target,"agent","change");btn($("content"),"Assign").click();check("supervisor assigns agent",()=>!!find($("content"),n=>n.textContent.includes("CS-001 · In progress · agent · Human"))&&!$("replyInput"));
+ role("agent");go("Live Chat");selectChat("CS-001");set($("replyInput"),"Demo response");btn($("content"),"Send demo reply").click();check("assigned agent reply",()=>$("content").textContent.includes("Demo response"));set($("noteInput"),"Internal only");btn($("content"),"Add internal note").click();check("internal note added",()=>$("content").textContent.includes("Internal only"));btn($("content"),"Resolve").click();check("resolved read only",()=>!$("replyInput")&&$("content").textContent.includes("Resolved"));
+ role("lead");go("Conversations");selectChat("CS-001");btn($("content"),"Close conversation").click();check("supervisor closes resolved",()=>$("content").textContent.includes("Closed")&&!$("replyInput"));
+ go("Support Agents");const a=find($("content"),n=>n.attrs["aria-label"]==="Demo agent status");set(a,"Offline","change");check("supervisor manages presence",()=>find($("content"),n=>n.attrs["aria-label"]==="Demo agent status").value==="Offline");
+ go("Security & Audit");check("audit metadata assignment and closure",()=>$("content").textContent.includes("Assigned to agent")&&$("content").textContent.includes("Conversation closed")&&!$("content").textContent.includes("Internal only"));
+ role("agent");go("Knowledge Base");tick();K("newArticle").click();set(K("articleId"),"held-draft");body("Sensitive demo");confirm();set(K("issuanceMode"),"hold","change");await act("save");check("unresolved issue locks outer navigation",()=>phase()==="Issuing");go("Overview");check("unresolved stays in KB",()=>!$("kbHost").hidden);
+ $("logout").click();check("signout clears both workspaces",()=>$("kbHost").hidden&&K("answer-en").value===""&&K("operationRef").textContent===""&&btn($("nav"),"Live Chat").disabled);
+ role("agent");go("Knowledge Base");check("pending discovered after re-login",()=>phase()==="Unknown"&&K("operationRef").textContent.startsWith("op-"));K("confirmClose").checked=true;K("confirmClose").emit("change");await act("closeOperation");await act("releaseResponse");check("late callback cannot save",()=>phase()==="Closed"&&count("draftCount")===0&&count("approvedCount")===1);
+ return {passed:pass.length,pass,fail}
+}
+export {simulateIntegrated};
