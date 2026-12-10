@@ -6,7 +6,7 @@ SET LOCAL statement_timeout='30s';
 CREATE SCHEMA cs_v043_fixture;
 REVOKE ALL ON SCHEMA cs_v043_fixture FROM PUBLIC,anon,authenticated,service_role;
 CREATE TABLE cs_v043_fixture.staff(id text PRIMARY KEY,enabled boolean NOT NULL,epoch integer NOT NULL CHECK(epoch>0),revision integer NOT NULL CHECK(revision>0),reset_pending boolean NOT NULL DEFAULT false);
-CREATE TABLE cs_v043_fixture.challenge(digest bytea PRIMARY KEY CHECK(octet_length(digest)=32),staff_id text NOT NULL REFERENCES cs_v043_fixture.staff,epoch integer NOT NULL,revision integer NOT NULL,ip_key bytea NOT NULL CHECK(octet_length(ip_key)=32),expires timestamptz NOT NULL,attempts integer NOT NULL DEFAULT 0 CHECK(attempts BETWEEN 0 AND 3),consumed boolean NOT NULL DEFAULT false,attempt_nonce bytea CHECK(attempt_nonce IS NULL OR octet_length(attempt_nonce)=32));
+CREATE TABLE cs_v043_fixture.challenge(digest bytea PRIMARY KEY CHECK(octet_length(digest)=32),staff_id text NOT NULL REFERENCES cs_v043_fixture.staff,epoch integer NOT NULL,revision integer NOT NULL,ip_key bytea NOT NULL CHECK(octet_length(ip_key)=32),expires timestamptz NOT NULL,attempts integer NOT NULL DEFAULT 0 CHECK(attempts BETWEEN 0 AND 3),consumed boolean NOT NULL DEFAULT false,attempt_nonce bytea CHECK(attempt_nonce IS NULL OR octet_length(attempt_nonce)=32),used_nonces bytea[] NOT NULL DEFAULT ARRAY[]::bytea[] CHECK(cardinality(used_nonces)<=3));
 CREATE TABLE cs_v043_fixture.session(digest bytea PRIMARY KEY CHECK(octet_length(digest)=32),staff_id text NOT NULL REFERENCES cs_v043_fixture.staff,epoch integer NOT NULL,revision integer NOT NULL,expires timestamptz NOT NULL,revoked boolean NOT NULL DEFAULT false);
 ALTER TABLE cs_v043_fixture.staff ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cs_v043_fixture.challenge ENABLE ROW LEVEL SECURITY;
@@ -40,8 +40,8 @@ BEGIN
  SELECT * INTO a FROM cs_v043_fixture.staff WHERE id=aid FOR UPDATE;
  IF NOT FOUND OR NOT a.enabled OR a.reset_pending THEN RETURN false; END IF;
  SELECT * INTO c FROM cs_v043_fixture.challenge WHERE digest=p_digest AND staff_id=a.id FOR UPDATE;
- IF NOT FOUND OR c.consumed OR c.attempt_nonce IS NOT NULL OR c.attempts>=3 OR c.expires<=clock_timestamp() OR c.ip_key<>p_ip OR c.epoch<>a.epoch OR c.revision<>a.revision THEN RETURN false; END IF;
- UPDATE cs_v043_fixture.challenge SET attempts=attempts+1,attempt_nonce=p_nonce WHERE digest=p_digest;
+ IF NOT FOUND OR c.consumed OR c.attempt_nonce IS NOT NULL OR c.attempts>=3 OR p_nonce=ANY(c.used_nonces) OR c.expires<=clock_timestamp() OR c.ip_key<>p_ip OR c.epoch<>a.epoch OR c.revision<>a.revision THEN RETURN false; END IF;
+ UPDATE cs_v043_fixture.challenge SET attempts=attempts+1,attempt_nonce=p_nonce,used_nonces=array_append(used_nonces,p_nonce) WHERE digest=p_digest;
  RETURN true;
 END $$;
 -- The MFA result is synthetic; live provider proof and authenticator replay controls are unresolved.
@@ -70,7 +70,7 @@ BEGIN
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA cs_v043_fixture FROM PUBLIC,anon,authenticated,service_role;
 DO $test$
-DECLARE x bytea:=sha256(convert_to('fixture-x','UTF8')); y bytea:=sha256(convert_to('fixture-y','UTF8')); z bytea:=sha256(convert_to('fixture-z','UTF8')); w bytea:=sha256(convert_to('fixture-w','UTF8')); i bytea:=sha256(convert_to('fixture-ip-a','UTF8')); j bytea:=sha256(convert_to('fixture-ip-b','UTF8')); n bytea:=sha256(convert_to('fixture-attempt-a','UTF8')); m bytea:=sha256(convert_to('fixture-attempt-b','UTF8')); s bytea:=sha256(convert_to('fixture-session-a','UTF8'));
+DECLARE x bytea:=sha256(convert_to('fixture-x','UTF8')); y bytea:=sha256(convert_to('fixture-y','UTF8')); z bytea:=sha256(convert_to('fixture-z','UTF8')); w bytea:=sha256(convert_to('fixture-w','UTF8')); i bytea:=sha256(convert_to('fixture-ip-a','UTF8')); j bytea:=sha256(convert_to('fixture-ip-b','UTF8')); n bytea:=sha256(convert_to('fixture-attempt-a','UTF8')); m bytea:=sha256(convert_to('fixture-attempt-b','UTF8')); s bytea:=sha256(convert_to('fixture-session-a','UTF8')); o bytea:=sha256(convert_to('fixture-attempt-c','UTF8'));
 BEGIN
  INSERT INTO cs_v043_fixture.staff VALUES('s1',true,1,1,false),('s2',true,1,1,false);
  IF cs_v043_fixture.issue('s1',1,1,false,x,i) IS DISTINCT FROM false THEN RAISE EXCEPTION 'T01'; END IF;
@@ -88,8 +88,10 @@ BEGIN
  IF (SELECT attempts FROM cs_v043_fixture.challenge WHERE digest=x)<>1 THEN RAISE EXCEPTION 'T13'; END IF;
  IF cs_v043_fixture.reserve_attempt(x,i,m) IS DISTINCT FROM true THEN RAISE EXCEPTION 'T14'; END IF;
  IF cs_v043_fixture.finish(x,i,m,false,s) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'T15'; END IF;
- IF cs_v043_fixture.reserve_attempt(x,i,n) IS DISTINCT FROM true THEN RAISE EXCEPTION 'T16'; END IF;
- IF cs_v043_fixture.finish(x,i,n,NULL,s) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'T17'; END IF;
+ IF cs_v043_fixture.reserve_attempt(x,i,n) IS DISTINCT FROM false THEN RAISE EXCEPTION 'T34'; END IF;
+ IF cs_v043_fixture.reserve_attempt(x,i,o) IS DISTINCT FROM true THEN RAISE EXCEPTION 'T16'; END IF;
+ IF cs_v043_fixture.finish(x,i,n,true,s) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'T35'; END IF;
+ IF cs_v043_fixture.finish(x,i,o,NULL,s) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'T17'; END IF;
  IF cs_v043_fixture.reserve_attempt(x,i,m) IS DISTINCT FROM false THEN RAISE EXCEPTION 'T18'; END IF;
  IF EXISTS(SELECT 1 FROM cs_v043_fixture.session) THEN RAISE EXCEPTION 'T19'; END IF;
  IF cs_v043_fixture.issue('s1',1,1,true,y,i) IS DISTINCT FROM true THEN RAISE EXCEPTION 'T20'; END IF;
@@ -109,6 +111,7 @@ BEGIN
  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname='cs_v043_fixture' AND c.relkind='r' AND c.relrowsecurity)<>3 THEN RAISE EXCEPTION 'T31'; END IF;
  IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace WHERE ns.nspname='cs_v043_fixture' AND p.prosecdef) THEN RAISE EXCEPTION 'T32'; END IF;
  IF has_schema_privilege('anon','cs_v043_fixture','USAGE') OR has_schema_privilege('authenticated','cs_v043_fixture','USAGE') OR has_schema_privilege('service_role','cs_v043_fixture','USAGE') THEN RAISE EXCEPTION 'T33'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace WHERE ns.nspname='cs_v043_fixture' AND (has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('authenticated',p.oid,'EXECUTE') OR has_function_privilege('service_role',p.oid,'EXECUTE'))) THEN RAISE EXCEPTION 'T36'; END IF;
 END $test$;
 ROLLBACK;
 SELECT to_regnamespace('cs_v043_fixture') IS NULL AS fixture_schema_removed;
