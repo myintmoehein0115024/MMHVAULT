@@ -1,0 +1,41 @@
+name: Personal V2.0.112 page reconciliation QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-shared-display-page-integration']
+    paths: ['.github/workflows/personal-v2112-page-reconciliation-qa.yml']
+permissions: {}
+jobs:
+  isolated-browser:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'd4b277537e3cb05ac792ef687b909a9912a48178' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Verify exact baseline and scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=12 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = 'd4b277537e3cb05ac792ef687b909a9912a48178'
+          test "$(git rev-parse HEAD:app.html)" = "$(git rev-parse 50febe9d891888988039a30d3260ee438db84b0f:app.html)"
+          git diff --name-only 50febe9d891888988039a30d3260ee438db84b0f HEAD | while IFS= read -r file; do
+            case "$file" in
+              index.html|js/mmhvault-market-workspace-v2.js|js/mmhvault-shared-market-display-v2112.mjs|landing-assets/public-market-board-v2112.mjs|landing-assets/public-market-board-client-v2112.mjs|landing-assets/public-market-board-service-v2112.mjs|qa/personal-v2112-board-withdrawal.test.mjs|qa/personal-v2112-landing-board-browser.test.mjs|qa/personal-v2112-shared-market-browser.test.mjs|.github/workflows/personal-v2112-page-reconciliation-qa.yml) ;;
+              *) echo "Unexpected changed path: $file"; exit 1 ;;
+            esac
+          done
+          grep -F 'const BOARD_DISPLAY_V2112_ENABLED=false;' js/mmhvault-market-workspace-v2.js
+          grep -F 'const BOARD_LANDING_V2112_ENABLED=false;' landing-assets/public-market-board-client-v2112.mjs
+          grep -F 'export const BOARD_DISPLAY_ENDPOINT_V2112=null;' landing-assets/public-market-board-v2112.mjs
+      - name: Install isolated browser dependency
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund --fetch-retries=0 playwright-core@1.56.1
+      - name: Run synthetic data and browser tests
+        run: |
+          set -euo pipefail
+          export QA_CHROME="$(command -v google-chrome || command -v chromium)"
+          export QA_MAIN_APP="$PWD/app.html"
+          test -n "$QA_CHROME"
+          node --check js/mmhvault-market-workspace-v2.js
+          node qa/personal-v2112-board-withdrawal.test.mjs
+          node qa/personal-v2112-landing-board-browser.test.mjs
+          node qa/personal-v2112-shared-market-browser.test.mjs
