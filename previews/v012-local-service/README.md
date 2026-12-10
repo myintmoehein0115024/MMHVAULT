@@ -1,0 +1,11 @@
+# MMHVAULT V0.12 local service candidate
+
+Local development fixture only. Do not deploy this demo, expose it to the network, or use real member information. Identity selection is intentionally synthetic and not real authentication. All previous repository candidates are separate and preserved.
+
+- `service.py`: SQLite-backed message service, local loopback only; synthetic cookie sessions, strict route shapes, member/staff projections, assignment, note isolation, monotonic read markers, idempotency receipts and atomic audit.
+- `support.html`: candidate member and staff chat client with manual refresh, explicit exact-request retry on unknown outcome and session clearing. No AI or external service.
+- `app-entry.html`: independent candidate support link; not a patch to production APP.
+- `test_service.py`: actual local HTTP integration and persistence test, starts and stops its own fixture server; temporary DB removed.
+- `test_browser.py`: browser acceptance harness; attempted but direct localhost navigation blocked by environment browser policy. Not passed. Requires Playwright and Chromium in an authorized test environment; not a request for the user to install anything.
+
+Test fixture uses Python standard library and separate SQLite connections. No service stays running after tests. Browser clients refresh explicitly, not realtime sockets. In-process lock serializes authorization/revocation/dispatch; same-revision race is a test of application admission, not simultaneous PostgreSQL transactions. Receipt replay requires current case access. The chat record limit is 500 messages per conversation, list and audit history are prototype-scale, no durable production session storage, retention/deletion or real quota protection. Global message sequence/revision can reveal gaps but not internal note payload; production member projection needs a separate public sequence/revision policy. Real auth/MFA, RLS, actual role grants, cloud PostgreSQL, full integrated V0.11 UI service adapter, official V2 logo, actual device/Safari/PWA, attachments, AI and notifications remain pending. The local demo identity endpoint must never be used in a deployed service. No production configuration changed.
