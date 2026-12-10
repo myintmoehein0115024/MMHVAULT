@@ -6,7 +6,7 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
  if(port?.enabled!==true)return Object.freeze({refresh:()=>{},capture:()=>({status:'disabled'}),dispose:()=>{}});
  if(!host?.ownerDocument||typeof readRoot!=='function'||typeof port.view!=='function')throw Error('Selection host unavailable');
  const d=host.ownerDocument,el=(tag,text)=>{const n=d.createElement(tag);if(text!==undefined)n.textContent=text;return n};
- let active=true,epoch=0,ticket=null,rootKey='',ids=[];
+ let active=true,epoch=0,ticket=null,rootKey='',ids=[],rendered=null;
  function inspect(){
   const v=port.view(),s=v.snapshot,r=readRoot(),k=key(r);
   if(!active||!v.editable||!s||!Number.isSafeInteger(s.ticket)||!k){ticket=null;rootKey='';ids=[];return null}
@@ -24,10 +24,11 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
   return {s,root,levels,selected};
  }
  function render(){
-  if(!active)return;const e=++epoch;host.replaceChildren();
+  if(!active)return;const e=++epoch;rendered=null;host.replaceChildren();
   let data;try{data=inspect()}catch{data=null}
   if(!data){host.append(el('p','Subcategories unavailable. Reload configuration.'));return}
   const oldTicket=ticket,oldRoot=rootKey,oldIds=JSON.stringify(ids);
+  rendered={ticket:oldTicket,root:oldRoot,ids:oldIds};
   data.levels.forEach((level,i)=>{
    const label=el('label'),select=el('select'),blank=el('option','None');blank.value='';select.append(blank);
    for(const n of level.options){const o=el('option',n.name);o.value=n.id;select.append(o)}
@@ -44,11 +45,10 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
  }
  function capture(){
   if(!active)return {status:'unavailable'};
-  const oldTicket=ticket,oldRoot=rootKey,oldIds=JSON.stringify(ids);
-  let x;try{x=inspect()}catch{return {status:'unavailable'}}
-  if(!x||oldTicket!==ticket||oldRoot!==rootKey||oldIds!==JSON.stringify(ids))return {status:'review-required'};
+  let x;try{x=inspect()}catch{rendered=null;return {status:'unavailable'}}
+  if(!x||!rendered||rendered.ticket!==ticket||rendered.root!==rootKey||rendered.ids!==JSON.stringify(ids)){rendered=null;return {status:'review-required'}};
   return {status:'selection-only',ticket,revision:x.s.revision,stamp:x.s.stamp,ids:{...x.root.ids},path:x.selected.map(n=>({id:n.id,name:n.name}))};
  }
  render();
- return Object.freeze({refresh:render,capture,dispose(){active=false;epoch++;ids=[];host.replaceChildren()}});
+ return Object.freeze({refresh:render,capture,dispose(){active=false;epoch++;ids=[];rendered=null;host.replaceChildren()}});
 }
