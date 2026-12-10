@@ -15,7 +15,7 @@ CREATE TEMP TABLE m004_config_compat_fixture(
    AND jsonb_typeof(subcategories_m004->'revision')='number'
    AND jsonb_typeof(subcategories_m004->'roots')='array'
    AND jsonb_typeof(subcategories_m004->'links')='array'
- ))
+ ) IS TRUE)
 ) ON COMMIT DROP;
 DO $fixture$
 DECLARE
@@ -65,6 +65,11 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM m004_config_compat_fixture WHERE user_id=a AND config=old_edit AND subcategories_m004=s2) THEN RAISE EXCEPTION 'readback mismatch'; END IF;
  -- 10. Other fixture owner is unchanged.
  IF NOT EXISTS(SELECT 1 FROM m004_config_compat_fixture WHERE user_id=b AND config=original AND subcategories_m004 IS NULL AND updated_at=t0) THEN RAISE EXCEPTION 'other row changed'; END IF;
+ -- 11. JSON null owner must not pass SQL three-valued CHECK logic.
+ BEGIN
+  UPDATE m004_config_compat_fixture SET subcategories_m004=jsonb_set(s2,'{owner}','null'::jsonb) WHERE user_id=a;
+  RAISE EXCEPTION 'null owner accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
 END $fixture$;
-SELECT 'ten synthetic column compatibility assertions passed' AS result;
+SELECT 'eleven synthetic column compatibility assertions passed' AS result;
 ROLLBACK;
