@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   disposable-postgres:
-    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '31a1682209b8480b2cf5df33390f9a3277dbd191' && github.event.forced == false && github.run_attempt == 1
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '3344737b3c6d8aa2c8b6ceb29c631c109b4a395f' && github.event.forced == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
@@ -16,7 +16,7 @@ jobs:
           git init -q
           git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = '31a1682209b8480b2cf5df33390f9a3277dbd191'
+          test "$(git rev-parse HEAD^)" = '3344737b3c6d8aa2c8b6ceb29c631c109b4a395f'
           git diff --name-only bef87e6231e02b00e1ff500ec5f2ffe9364c5d7d HEAD | while IFS= read -r file; do
             case "$file" in
               qa/personal-v2112-supabase-cache.sql|qa/personal-v2112-supabase-cache.test.sql|.github/workflows/personal-v2112-supabase-cache-qa.yml) ;;
@@ -31,11 +31,14 @@ jobs:
           db=mmh_v2112_cache_qa
           sudo -u postgres createdb "$db"
           tmp=$(mktemp -d)
-          trap 'sudo -u postgres dropdb --if-exists "$db"; rm -rf "$tmp"' EXIT
+          sqltmp=$(sudo -u postgres mktemp -d)
+          trap 'sudo -u postgres dropdb --if-exists "$db"; sudo -u postgres rm -rf "$sqltmp"; rm -rf "$tmp"' EXIT
+          sudo install -o postgres -g postgres -m 0600 qa/personal-v2112-supabase-cache.sql "$sqltmp/personal-v2112-supabase-cache.sql"
+          sudo install -o postgres -g postgres -m 0600 qa/personal-v2112-supabase-cache.test.sql "$sqltmp/personal-v2112-supabase-cache.test.sql"
           psqlqa() { sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d "$db" "$@"; }
           psqlqa -Atc 'SELECT version()'
-          psqlqa -f "$PWD/qa/personal-v2112-supabase-cache.test.sql"
-          psqlqa -f "$PWD/qa/personal-v2112-supabase-cache.sql"
+          psqlqa -f "$sqltmp/personal-v2112-supabase-cache.test.sql"
+          psqlqa -f "$sqltmp/personal-v2112-supabase-cache.sql"
           psqlqa -qAtc "SELECT mmh_board_v2112_qa.set_policy('gold',true,2)"
           # Independent local DB sessions; each transaction must commit.
           psqlqa -qAtc "BEGIN; SELECT mmh_board_v2112_qa.reserve('gold',1800000000000); SELECT pg_sleep(1); COMMIT" > "$tmp/first" &
