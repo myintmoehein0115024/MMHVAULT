@@ -1,5 +1,11 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-11 / R1 HTTP 404 log diagnosis
+
+- Read-only Auth-Staging logs filtered to exact QA slug and 2026-12-10T21:59–22:04Z: exactly one matching function_edge_logs row at 22:00:17.718Z, POST, expected path, anon JWT role, execution ID present, request Content-Length=2, response status=404 and Content-Length=0, duration 1696ms. No credential, IP, header values containing secrets or full raw request logged in handoff. Log reports function version 2; earlier deployment readback version 1, reason not established, exact runtime source at invocation not independently proven.
+- Exact candidate file blob 790bb578a4590279550158b42c69e21f8dbd50a1 rejects any non-null Request.body before DB I/O. Local Node Fetch semantics verified five cases: absent body is null, empty string, empty JSON object, null JSON and empty JSON array are non-null. Two-byte body is strong evidence for rejection at this gate; actual body bytes unavailable, `{}` is hypothesis only, other gate failures not excluded. Do not declare hosted TLS passed. Dashboard implementation search did not establish exact shipped source.
+- NEXT: prepare separately reviewed synthetic-only R2 transport compatibility candidate (no body or strictly exact two-byte empty JSON object, no arbitrary fields, bounded read and deadline; preserve JWT, proof, exact path, origin/cookie restrictions, no provider calls). Alternatively preserve strict no-body gate using independently verified request transport. No new cloud objects/credentials/invocation, no production change, no release, no fees. Prior cleanup verified; no rerun under R1 authorization.
+
 ## Latest checkpoint — 2026-12-11 / hosted R1 test resources removed
 
 - Owner confirmed deletion of exact temporary Secret and test Edge Function. Actual Auth-Staging list readback: 31 functions total, all ACTIVE, diagnostic slug absent; no per-function baseline comparison this turn. Independent read-only database check: schema_absent=true, roles_remaining=0, active_qa_sessions=0. Secret deletion owner-confirmed, not independently observable via connector. No hosted write or invocation this turn.
