@@ -268,7 +268,13 @@ BEGIN
  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'fixture rollback' THEN RAISE;END IF;blocked:=true;END;
  IF NOT blocked OR (SELECT admission_seq FROM m004_admission_window_qa.owner_gate WHERE owner=a)<>base+2 OR EXISTS(SELECT 1 FROM m004_admission_window_qa.read_command(a,c3,base+2,h)) THEN RAISE EXCEPTION 'C08';END IF;
  -- C09 claim state is evidence only, not a permission to replay.
- IF NOT m004_admission_window_qa.claim(a,s,o,h) OR NOT EXISTS(SELECT 1 FROM m004_admission_window_qa.read_command(a,c1,base,h) WHERE state='claiming' AND revision='2') OR m004_admission_window_qa.claim(a,s,o,h) THEN RAISE EXCEPTION 'C09';END IF;
+ -- R1: volatile mutation and STABLE read must use separate SQL statements.
+ blocked:=m004_admission_window_qa.claim(a,s,o,h);
+ IF blocked IS DISTINCT FROM true THEN RAISE EXCEPTION 'C09 initial claim';END IF;
+ IF NOT EXISTS(SELECT 1 FROM m004_admission_window_qa.read_command(a,c1,base,h) WHERE state='claiming' AND revision='2' AND issued_seq=s::text AND operation_id=o) THEN RAISE EXCEPTION 'C09 original readback';END IF;
+ blocked:=m004_admission_window_qa.claim(a,s,o,h);
+ IF blocked IS DISTINCT FROM false THEN RAISE EXCEPTION 'C09 duplicate claim';END IF;
+ IF NOT EXISTS(SELECT 1 FROM m004_admission_window_qa.read_command(a,c1,base,h) WHERE state='claiming' AND revision='2' AND issued_seq=s::text AND operation_id=o) THEN RAISE EXCEPTION 'C09 duplicate state protection';END IF;
  -- C10 terminal state recovery; original ledger ID is still separately verified.
  PERFORM m004_admission_window_qa.record_ledger(a,s,o,h,(base+10)::text);
  PERFORM m004_admission_window_qa.confirm_association(a,s,o,h,(base+10)::text);
