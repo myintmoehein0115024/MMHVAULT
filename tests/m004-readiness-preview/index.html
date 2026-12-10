@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>MMHVAULT M004 · Isolated readiness</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./vendor/supabase.js" defer></script>
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<main>
+<header><span class="tag">AUTH-STAGING ONLY · READ ONLY</span><h1>M004 readiness</h1><p>Verify one designated original QA account, its existing MFA and the closed Subcategory field. No financial data or database writes.</p></header>
+<section id="setup" hidden>
+<h2>Private operator setup</h2>
+<p>Use only the approved synthetic A account. Obtain the publishable key and account identifiers directly from the verified Auth-Staging dashboard. Do not enter real member credentials.</p>
+<form id="setupForm" autocomplete="off">
+<label>Staging publishable key<input id="publicKey" required autocomplete="off" spellcheck="false" placeholder="sb_publishable_…"></label>
+<label>Approved synthetic account UID<input id="owner" required autocomplete="off" spellcheck="false"></label>
+<label>Approved synthetic account email<input id="email" type="email" required autocomplete="off" spellcheck="false"></label>
+<button type="submit">Confirm test scope</button>
+</form>
+</section>
+<section id="login" hidden>
+<h2>Existing account sign-in</h2>
+<form id="loginForm" autocomplete="off">
+<label>Test account password<input id="password" type="password" required autocomplete="off"></label>
+<button type="submit">Sign in once</button>
+</form>
+</section>
+<section id="mfa" hidden>
+<h2>Existing authenticator</h2>
+<form id="mfaForm" autocomplete="off">
+<label>Six-digit TOTP<input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off"></label>
+<button type="submit">Verify and read once</button>
+</form>
+</section>
+<section><h2>Readiness status</h2><p id="status" role="status" aria-live="polite">Closed. Checking reviewed preview configuration.</p><button id="close" type="button" hidden>End test and sign out locally</button></section>
+<footer>Do not share passwords, recovery keys, MFA codes, or account identifiers. Close the test when finished.</footer>
+</main>
+</body>
+</html>
