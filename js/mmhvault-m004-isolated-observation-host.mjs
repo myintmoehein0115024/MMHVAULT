@@ -6,10 +6,10 @@ export function createM004ObservationHost({enabled=false,expiresAt,port,now=Date
   const valid=()=>enabled===true&&Number.isFinite(expiresAt)&&Number.isFinite(now())&&now()<expiresAt&&expiresAt-now()<=30*60*1000;
   const snapshot=()=>Object.freeze({stage,busy,counts:Object.freeze({...counts}),cleanupUnconfirmed:opened&&stage!=='complete'});
   const wipe=()=>{owner=session=token=factor=challenge=null};
-  const stop=()=>{epoch++;wipe();stage='stopped';busy=false;return snapshot()};
+  const stop=()=>{if(stage==='complete')return snapshot();epoch++;wipe();stage='stopped';busy=false;try{port?.stop?.()}catch{}return snapshot()};
   const assert=(x)=>{if(!x)throw Error('closed')};
   const live=e=>assert(e===epoch&&valid());
-  const usable=()=>port?.isolated===true&&['loginBeta','verifiedFactor','challenge','verify','observe'].every(k=>typeof port[k]==='function');
+  const usable=()=>port?.isolated===true&&['loginBeta','verifiedFactor','challenge','verify','observe','stop'].every(k=>typeof port[k]==='function');
   const bind=x=>{assert(x?.slot==='qa_v2_beta'&&uuid(x.owner)&&uuid(x.session)&&typeof x.accessToken==='string'&&x.accessToken.length>0&&x.accessToken.length<16000);};
   async function login(confirmed=false){
     if(stage!=='closed'||busy||confirmed!==true||!valid()||!usable())return snapshot();
