@@ -1,0 +1,715 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'"><title>MMHVAULT · Customer Service V0.7.2</title><style>:root{color-scheme:light dark;--bg:#f1f5fa;--panel:#fff;--fg:#1b2a40;--line:#ccd7e4;--accent:#275ca0}@media(prefers-color-scheme:dark){:root{--bg:#101927;--panel:#1d2939;--fg:#e6eef8;--line:#3d4e63;--accent:#3269ab}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui}header{position:sticky;top:0;background:var(--panel);padding:16px;border-bottom:1px solid var(--line);font-weight:700}main{max-width:1100px;margin:auto;padding:16px}.panel{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}section{display:grid;grid-template-columns:240px 1fr;gap:12px;margin-top:12px}button,select,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin:4px;min-width:0}button{cursor:pointer}button:focus-visible{outline:3px solid var(--accent)}#messages{min-height:180px;overflow-wrap:anywhere}#threads button{display:block;width:95%;text-align:left}#composer input{width:min(75%,500px)}pre{white-space:pre-wrap;overflow-wrap:anywhere}#status{min-height:24px}@media(max-width:680px){section{grid-template-columns:1fr}main{padding:10px}input,select{font-size:16px}}[hidden]{display:none!important}#filters{display:grid;gap:6px}#filters input,#filters select{width:100%;margin:0}#threads button[aria-current=true]{border-color:var(--accent);outline:1px solid var(--accent)}#messages{max-height:45vh;overflow:auto}#composer{position:sticky;bottom:0;z-index:1;background:var(--panel);border-top:1px solid var(--line);padding:8px 0 max(8px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;align-items:center}#composer input{flex:1;width:auto;min-width:120px}#noteBody{width:100%;margin:4px 0}#notes p{white-space:pre-wrap;overflow-wrap:anywhere}#agentRows .panel{margin-top:8px}#quick{display:flex;gap:4px;flex-wrap:wrap}main{padding-bottom:max(16px,env(safe-area-inset-bottom))}@media(max-width:680px){#threads{max-height:28vh;overflow:auto}#messages{max-height:40vh}#composer input{font-size:16px}} .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#composer textarea{flex:1;min-width:100px;max-width:100%;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px;resize:vertical}#composer .failure{flex-basis:100%;font-size:12px}#queue>div{border:1px dashed var(--line);padding:8px;border-radius:8px;overflow-wrap:anywhere}#typing{padding:8px;display:flex;align-items:center;gap:8px}.spinner{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}@media(max-width:680px){#composer textarea{font-size:16px;max-height:25dvh}#messages{max-height:40dvh}#composer{padding-bottom:max(8px,env(safe-area-inset-bottom))}} :root[data-theme=light]{color-scheme:light;--bg:#f1f5fa;--panel:#fff;--fg:#1b2a40;--line:#ccd7e4;--accent:#275ca0}:root[data-theme=dark]{color-scheme:dark;--bg:#101927;--panel:#1d2939;--fg:#e6eef8;--line:#3d4e63;--accent:#83baf0}.top{z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px}.brand{display:flex;align-items:center;gap:10px}.brand img{border-radius:8px;object-fit:contain}.brand small{display:block;font-size:12px;font-weight:400;opacity:.8}.theme{display:flex;align-items:center;gap:5px;font-size:12px}main{max-width:1440px}.fixture{padding:10px 14px}.fixture p{margin:4px 0;font-size:12px}.fixture #status{margin-bottom:0;min-height:18px}.workspace{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}.nav{position:sticky;top:77px}.nav h2{font-size:15px;margin:0 0 10px}.nav button{width:100%;text-align:left;margin:3px 0}.nav button[aria-current=true]{border-color:var(--accent);font-weight:700}#workspaceBody{margin:0;grid-template-columns:minmax(190px,250px) minmax(0,1fr)}#workspaceBody[data-page]:not([data-page=conversations]){grid-template-columns:minmax(0,1fr)}#detailPanel h2,#inboxPanel h2{font-size:18px;margin:0 0 12px}#chatPanel{min-width:0}#chatPanel #messages>p{max-width:88%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}#chatPanel #messages>p[data-from=member]{margin-left:auto;border-color:var(--accent)}#overviewMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}#overviewMetrics>div{border:1px solid var(--line);border-radius:10px;padding:12px}#overviewMetrics strong{display:block;font-size:22px}#knowledgeItems p{border-bottom:1px solid var(--line);padding:10px 0}.loading-brand{position:relative;width:38px;height:38px;display:inline-grid;place-items:center}.loading-brand img{object-fit:contain;position:absolute;border-radius:5px}.loading-brand .spinner{width:38px;height:38px;position:absolute}#composer{z-index:2}#notesPanel{margin-top:12px}#messages button{font-size:12px}button:disabled{opacity:.55;cursor:not-allowed}@media(max-width:900px){.workspace{grid-template-columns:minmax(0,1fr)}.nav{position:static}.nav h2{display:none}#navItems{display:flex;overflow:auto;gap:6px}.nav button{width:auto;white-space:nowrap;flex:none}}@media(max-width:680px){.top{padding:8px 10px}.theme{font-size:0}.theme select{font-size:13px}main{padding:8px}.workspace{gap:8px}.nav{padding:6px}#workspaceBody{grid-template-columns:minmax(0,1fr)}#inboxPanel{padding:10px}#messages{max-height:42dvh}#composer textarea{font-size:16px}#detailPanel{padding:10px}.fixture p{font-size:11px}} #transportBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}#transportStatus{flex:1;min-width:120px;font-size:13px}#transportBar label{font-size:12px}#transportBar button{margin:0}#chatPanel{min-width:0}#composer textarea{min-height:44px;max-height:25vh;max-height:25dvh;min-width:0}#composer[inert],#actions[inert],#quick[inert]{opacity:.55}#composer{padding-bottom:max(8px,env(safe-area-inset-bottom))}@media(max-width:680px){#transportBar button{min-height:44px}#composer textarea{flex:1 1 120px;width:0;font-size:16px}#composer button{min-height:44px}#messages{overscroll-behavior:contain}}#historyBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0}#historyCount{font-size:12px}#historyMore{min-height:44px}#imageViewer,#attachmentDraft{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}#imageViewer[hidden],#attachmentDraft[hidden]{display:none!important}#imageViewer img,#attachmentDraft img{width:96px;height:72px;object-fit:contain;border-radius:8px;border:1px solid var(--line)}#attachmentDraft p{font-size:12px;flex:1;min-width:110px}#attachFixture{min-height:44px}@media(max-width:680px){#attachmentDraft button,#imageViewer button{min-height:44px}} </style></head><body><header class="top"><div class="brand"><img src="data:image/webp;base64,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" alt="" width="40" height="40"><div><strong>MMHVAULT</strong><small id="roleTitle">Customer Service · V0.3.9</small></div></div><label class="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header><main><div class="panel fixture"><strong>独立模拟预览 — 非真实登录</strong><p>仅合成数据，刷新清空，不输入真实密码或会员信息。身份切换仅演示，不是安全控制。</p><label>模拟身份 <select id="role"><option value="admin">Admin</option><option value="m1">会员 A</option><option value="m2">会员 B</option><option value="a">客服 A</option><option value="b">客服 B</option></select></label><p id="status" role="status"></p></div><div class="workspace"><nav id="navigation" class="panel nav" aria-label="客服导航"><h2 id="navTitle">Customer Service</h2><div id="navItems"></div></nav><section id="workspaceBody"><aside id="inboxPanel" class="panel"><h2>Conversations</h2><button id="newThread" type="button" hidden>＋ 新建会话</button><div id="filters"><label for="search">搜索会员 ID / 会话 ID</label><input id="search" maxlength="80" autocomplete="off"><label for="mode">会话状态</label><select id="mode"><option value="all">全部</option><option value="ai">AI</option><option value="waiting">等待人工</option><option value="human">人工处理中</option><option value="closed">已关闭</option></select><label><input id="onlyUnread" type="checkbox"> 仅未读</label></div><p id="inboxCount" role="status"></p><div id="threads"></div></aside><article id="detailPanel" class="panel"><div id="overview" hidden><h2>Overview</h2><div id="overviewMetrics"></div><p>仅模拟共享会话；无真实会员数据。</p></div><div id="chatPanel"><h2 id="detail"></h2><div id="transportBar" hidden><span id="transportStatus" role="status" aria-live="polite"></span><label><input id="transportOffline" type="checkbox"> 模拟离线</label><button type="button" id="transportRefresh">刷新消息</button><button type="button" id="transportLogout" hidden>退出客服会话</button></div><div id="historyBar" hidden><button type="button" id="historyMore">加载更早消息</button><span id="historyCount" role="status"></span></div><div id="messages" aria-live="polite"></div><div id="queue" aria-live="polite"></div><div id="typing" hidden role="status"><span class="loading-brand" aria-hidden="true"><span class="spinner"></span><img src="data:image/webp;base64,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" alt="" width="26" height="26"></span> 正在准备模拟回复…</div><div id="quick"></div><div id="imageViewer" hidden aria-label="模拟图片预览"></div><div id="attachmentDraft" hidden aria-label="待发送模拟图片"></div><form id="composer"><label class="sr-only" for="body">模拟消息</label><textarea id="body" rows="2" maxlength="500" autocomplete="off" placeholder="输入消息"></textarea><button type="button" id="attachFixture" title="仅选择内置模拟图片">+ 图片（模拟）</button><button id="send" type="submit">发送</button><label class="failure"><input id="failSend" type="checkbox"> 模拟下次发送失败</label></form><div id="actions"></div></div><div id="knowledgePanel" hidden><h2>Knowledge Base</h2><p>当前联动示例仅包含 Budget 三语固定模拟知识；尚非正式知识库管理界面。</p><div id="knowledgeItems"></div></div><div id="aiPanel" class="panel" hidden><h3>AI Settings &amp; Usage · 模拟</h3><p>默认关闭；固定合成知识；无外部请求或付费调用。</p><p id="aiUsage"></p><div id="aiControls"></div></div><section id="notesPanel" class="panel" hidden style="display:block"><h3>Internal Notes · 仅客服与 Admin 可见（模拟）</h3><div id="notes"></div><form id="noteForm"><label for="noteBody">模拟内部备注</label><input id="noteBody" maxlength="500" autocomplete="off"><button type="submit">添加备注</button></form></section><div id="management" class="panel" hidden><h3>Support Agents · 模拟账号管理</h3><p>只允许 demo- 开头的合成账号；不收集密码，不创建真实账号。</p><form id="createAgent"><label for="agentId">模拟账号</label><input id="agentId" placeholder="demo-example" maxlength="21" autocomplete="off"><button type="submit">创建模拟账号</button></form><div id="agentRows"></div></div><div id="auditPanel" hidden><h2>Security &amp; Audit</h2><pre id="audit"></pre></div></article></section></div></main><script>function createWorkflow(){
+ const agents=Object.assign(Object.create(null),{a:{enabled:true,epoch:1,rev:1,resetPending:false},b:{enabled:true,epoch:1,rev:1,resetPending:false}}); const sessions=new Map(); let sessionSeq=0;
+ const threads=Object.assign(Object.create(null),{t1:{id:"t1",member:"m1",owner:null,mode:"ai",rev:1,items:[],pending:null},t2:{id:"t2",member:"m2",owner:null,mode:"ai",rev:1,items:[],pending:null}});
+ let threadSeq=2;const newThreadOps=new Map();
+ const receipts=new Map(), readPositions=new Map(), notes=new Map(), noteOps=new Map(); const audit=[]; let seq=0;
+ const quick=Object.freeze([{id:'hello',text:'您好，请问需要什么帮助？'},{id:'detail',text:'请描述您遇到的问题，请勿发送密码或验证码。'},{id:'followup',text:'感谢您的反馈，我们会继续核查。'}]);
+ const fail=reason=>({ok:false,reason}), copy=x=>JSON.parse(JSON.stringify(x));
+ const isAdmin=c=>c?.role==="admin"&&c.id==="demo-admin";
+ const isStaff=c=>c?.role==="staff"&&agents[c.id]?.enabled&&!agents[c.id].resetPending&&agents[c.id].epoch===c.epoch&&sessions.get(c.sid)?.id===c.id&&sessions.get(c.sid)?.epoch===c.epoch;
+ const isMember=c=>c?.role==="member"&&["m1","m2"].includes(c.id);
+ const access=(c,t)=>!!t&&(isAdmin(c)||(isStaff(c)&&t.owner===c.id)||(isMember(c)&&t.member===c.id));
+ const log=(action,id)=>audit.push({action,id});
+ function list(c){return Object.values(threads).filter(t=>access(c,t)).map(copy)}
+ function newThread(c,op){if(!isMember(c))return fail("denied");if(typeof op!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(op))return fail("invalid");const key=JSON.stringify([c.id,op]);if(newThreadOps.has(key))return {ok:true,id:newThreadOps.get(key),duplicate:true};if(Object.values(threads).filter(t=>t.member===c.id).length>=10)return fail("demo_limit");const id="t"+(++threadSeq);threads[id]={id,member:c.id,owner:null,mode:"ai",rev:1,items:[],pending:null};newThreadOps.set(key,id);log("created",id);return {ok:true,id}}
+
+ function canWork(c,t){return access(c,t)&&(isAdmin(c)||isStaff(c))}
+ function readKey(c,t){return JSON.stringify([c.role,c.id,t.id])}
+ function unread(c,t){const from=readPositions.get(readKey(c,t))||0;return t.items.slice(from).filter(x=>isMember(c)?x.from!=="member":x.from==="member").length}
+ function inbox(c,{query="",mode="all",onlyUnread=false}={}){if(typeof query!=="string"||query.length>80||!["all","ai","waiting","human","closed"].includes(mode)||typeof onlyUnread!=="boolean")return [];const q=query.trim().toLowerCase();return Object.values(threads).filter(t=>access(c,t)).filter(t=>(mode==="all"||t.mode===mode)&&(!q||t.id.toLowerCase().includes(q)||t.member.toLowerCase().includes(q))).map(t=>({id:t.id,member:t.member,mode:t.mode,owner:t.owner,rev:t.rev,unread:unread(c,t)})).filter(t=>!onlyUnread||t.unread>0)}
+ function markRead(c,id,rev){const t=threads[id];if(!access(c,t))return fail("denied");if(t.rev!==rev)return fail("conflict");readPositions.set(readKey(c,t),t.items.length);return {ok:true}}
+ function getNotes(c,id){const t=threads[id];return canWork(c,t)?copy(notes.get(id)||[]):null}
+ function addNote(c,id,rev,op,body){const t=threads[id];if(!canWork(c,t))return fail("denied");if(t.mode==="closed")return fail("unavailable");if(typeof op!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(op)||typeof body!=="string"||!body.trim()||body.length>500)return fail("invalid");const key=JSON.stringify([c.role,c.id,id,op]),old=noteOps.get(key);if(old)return old.body===body&&old.epoch===(c.epoch??null)?{ok:true,duplicate:true}:fail("operation_conflict");if(t.rev!==rev)return fail("conflict");const items=notes.get(id)||[];if(items.length>=50||noteOps.size>=100)return fail("demo_limit");items.push({author:c.id,text:body});notes.set(id,items);noteOps.set(key,{body,epoch:c.epoch??null});t.rev++;t.pending=null;log("internal_note",id);return {ok:true,rev:t.rev}}
+ function quickReplies(c){return isAdmin(c)||isStaff(c)?copy(quick):[]}
+ function quickDraft(c,id,template){const t=threads[id];if(!isStaff(c)||!canWork(c,t)||t.mode!=="human")return fail("denied");const q=quick.find(x=>x.id===template);return q?{ok:true,text:q.text}:fail("invalid")}
+
+ function login(id){const g=agents[id];if(!g?.enabled||g.resetPending||sessions.size>=60)return null;const sid="demo-session-"+(++sessionSeq);sessions.set(sid,{id,epoch:g.epoch});return {role:"staff",id,epoch:g.epoch,sid}}
+ function invalidate(id){for(const [sid,s] of sessions)if(s.id===id)sessions.delete(sid)}
+ function logout(c){if(!isStaff(c))return fail("denied");sessions.delete(c.sid);return {ok:true}}
+ function addAgent(c,id){if(!isAdmin(c))return fail("denied");if(typeof id!=="string"||!/^demo-[a-z0-9]{1,16}$/.test(id)||agents[id]||Object.keys(agents).length>=12)return fail("invalid_or_duplicate");agents[id]={enabled:false,epoch:1,rev:1,resetPending:true};log("mock_agent_created",id);return {ok:true}}
+ function manage(c,id,rev,action){if(!isAdmin(c)||!Object.hasOwn(agents,id))return fail("denied");const g=agents[id];if(rev!==g.rev)return fail("conflict");
+ if(action==="revoke"){g.epoch++;invalidate(id)}
+ else if(action==="begin_reset"){if(g.resetPending)return fail("reset_pending");g.resetPending=true;g.epoch++;invalidate(id)}
+ else if(action==="confirm_mock_reset"){if(!g.resetPending)return fail("not_pending");g.resetPending=false;g.epoch++;invalidate(id)}
+ else if(action==="enable"){if(g.enabled||g.resetPending)return fail("unavailable");g.enabled=true;g.epoch++;invalidate(id)}
+ else if(action==="disable"){if(!g.enabled)return fail("unchanged");g.enabled=false;g.epoch++;invalidate(id);for(const t of Object.values(threads))if(t.owner===id&&t.mode!=="closed"){t.owner=null;t.mode="waiting";t.pending=null;t.rev++}}
+ else return fail("invalid");
+ g.rev++;log(action,id);return {ok:true,rev:g.rev}}
+
+ function assign(c,id,rev,to){const t=threads[id];if(!isAdmin(c)||!t)return fail("denied");if(t.rev!==rev)return fail("conflict");if(t.mode==="closed"||!agents[to]?.enabled||agents[to].resetPending)return fail("unavailable");t.owner=to;t.mode="human";t.pending=null;t.rev++;log("assigned",id);return {ok:true,rev:t.rev}}
+ function enabled(c,id,value){if(!isAdmin(c)||!agents[id]||typeof value!=="boolean")return fail("denied");return manage(c,id,agents[id].rev,value?"enable":"disable")}
+ function requestHuman(c,id,rev){const t=threads[id];if(!isMember(c)||!access(c,t))return fail("denied");if(t.rev!==rev)return fail("conflict");if(t.mode!=="ai")return fail("unavailable");t.mode="waiting";t.pending=null;t.rev++;log("human_requested",id);return {ok:true}}
+ function message(c,id,rev,op,body){const t=threads[id];if(!access(c,t)||!(isMember(c)||isStaff(c)))return fail("denied");if(typeof op!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(op)||typeof body!=="string"||!body.trim()||body.length>500)return fail("invalid");if(t.mode==="closed"||isStaff(c)&&t.mode!=="human")return fail("unavailable");const key=JSON.stringify([c.role,c.id,id,op]);const old=receipts.get(key);if(old)return !old.attachment&&old.body===body&&old.epoch===(c.epoch??null)?{ok:true,duplicate:true,rev:t.rev}:fail("operation_conflict");if(t.rev!==rev)return fail("conflict");if(receipts.size>=500)return fail("demo_limit");t.items.push({from:c.role,text:body});t.rev++;t.pending=null;receipts.set(key,{body,epoch:c.epoch??null,revision:t.rev});log("message",id);return {ok:true,rev:t.rev}}
+ function messageReceipt(c,id,op,body){const t=threads[id];if(!access(c,t)||!(isMember(c)||isStaff(c)))return {status:"denied"};if(typeof op!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(op)||typeof body!=="string"||!body.trim()||body.length>500)return {status:"invalid"};const old=receipts.get(JSON.stringify([c.role,c.id,id,op]));if(!old)return {status:"unknown"};return !old.attachment&&old.body===body&&old.epoch===(c.epoch??null)?{status:"committed",revision:old.revision}:{status:"operation_conflict"}}
+ // The fixed synthetic image is not a real upload; no user file bytes or URLs enter the model.
+ function sendFixtureImage(c,id,rev,op){
+  const t=threads[id];if(!access(c,t)||!(isMember(c)||isStaff(c)))return fail("denied");
+  if(typeof op!=="string"||!/^[a-zA-Z0-9_-]{1,64}$/.test(op))return fail("invalid");
+  if(t.mode==="closed"||isStaff(c)&&t.mode!=="human")return fail("unavailable");
+  const key=JSON.stringify([c.role,c.id,id,op]),old=receipts.get(key);
+  if(old)return old.attachment&&old.epoch===(c.epoch??null)?{ok:true,duplicate:true,rev:t.rev}:fail("operation_conflict");
+  if(t.rev!==rev)return fail("conflict");
+  if(receipts.size>=500||t.items.filter(x=>x.attachment).length>=10)return fail("demo_limit");
+  t.items.push({from:c.role,text:"[模拟图片]",attachment:{id:"fixture-image-"+(++seq),state:"ready",actor:c.id}});
+  t.rev++;t.pending=null;receipts.set(key,{attachment:true,epoch:c.epoch??null,revision:t.rev});log("fixture_image_sent",id);return {ok:true,rev:t.rev};
+ }
+ function removeFixtureImage(c,id,rev,attachmentId){
+  const t=threads[id];if(!access(c,t)||!(isMember(c)||isStaff(c)))return fail("denied");
+  if(t.mode==="closed"||isStaff(c)&&t.mode!=="human"||t.rev!==rev)return fail("conflict");
+  const x=t.items.find(x=>x.attachment?.id===attachmentId);
+  if(!x||x.from!==c.role||x.attachment.actor!==c.id||x.attachment.state!=="ready")return fail("denied");
+  x.attachment={id:attachmentId,state:"deleted",actor:c.id};x.text="[模拟图片已删除]";t.rev++;t.pending=null;log("fixture_image_removed",id);return {ok:true,rev:t.rev};
+ }
+ function startAI(c,id,rev){const t=threads[id];if(!isMember(c)||!access(c,t))return fail("denied");if(t.rev!==rev||t.mode!=="ai"||t.pending)return fail("unavailable");t.pending={key:"mock-"+(++seq),rev:t.rev};return {ok:true,key:t.pending.key}}
+ function clearPending(c,id,key){const t=threads[id];if(!isMember(c)||!access(c,t)||t.pending?.key!==key)return false;t.pending=null;return true}
+ function completeAI(c,id,key,answer){const t=threads[id];if(!isMember(c)||!access(c,t)||t.mode!=="ai"||!t.pending||t.pending.key!==key||t.pending.rev!==t.rev)return fail("stale");t.items.push(answer?{from:"ai",text:answer.text,source:copy(answer.source),replyId:answer.replyId}:{from:"ai",text:"模拟 AI 回复：请查看官方帮助。此处未调用 AI 服务。"});t.pending=null;t.rev++;return {ok:true}}
+ function close(c,id,rev){const t=threads[id];if(!access(c,t)||!(isAdmin(c)||isStaff(c)))return fail("denied");if(t.rev!==rev||t.mode==="closed")return fail("conflict");t.pending=null;t.mode="closed";t.rev++;log("closed",id);return {ok:true}}
+ return {clearPending,newThread,list,inbox,markRead,getNotes,addNote,quickReplies,quickDraft,login,logout,addAgent,manage,assign,enabled,requestHuman,message,messageReceipt,sendFixtureImage,removeFixtureImage,startAI,completeAI,close,agents:c=>isAdmin(c)?copy(agents):null,audit:c=>isAdmin(c)?copy(audit):null};
+}
+function runTests(){
+ const m=createWorkflow(),a={role:"admin",id:"demo-admin"},u={role:"member",id:"m1"},v={role:"member",id:"m2"},s=m.login("a"),b=m.login("b");
+ const checks=[],test=(name,ok)=>checks.push({name,ok:!!ok}),rev=()=>m.list(a)[0].rev;
+ test("member isolation",m.list(u).length===1&&m.list(u)[0].id==="t1"&&m.list(v)[0].id==="t2");
+ test("staff initially unassigned",m.list(s).length===0);
+ test("admin overview",m.list(a).length===2);
+ test("member cannot assign",!m.assign(u,"t1",rev(),"a").ok);
+ test("staff cannot manage accounts",!m.enabled(s,"b",false).ok);
+ test("no member credential management",m.agents(u)===null);
+ test("member message",m.message(u,"t1",rev(),"u1","hello").ok);
+ test("duplicate delivery",m.message(u,"t1",1,"u1","hello").duplicate&&m.list(a)[0].items.length===1);
+ test("altered duplicate",!m.message(u,"t1",rev(),"u1","changed").ok);
+ test("cross member write denied",!m.message(v,"t1",rev(),"v1","other").ok);
+ const p=m.startAI(u,"t1",rev());
+ test("mock AI pending",p.ok);
+ test("duplicate AI blocked",!m.startAI(u,"t1",rev()).ok);
+ test("human request",m.requestHuman(u,"t1",rev()).ok);
+ test("stale AI result rejected",!m.completeAI(u,"t1",p.key).ok);
+ test("admin assignment",m.assign(a,"t1",rev(),"a").ok);
+ test("staff assigned-only",m.list(s).length===1&&m.list(b).length===0);
+ test("staff reply",m.message(s,"t1",rev(),"s1","reply").ok);
+ test("member sees staff reply",m.list(u)[0].items.at(-1).from==="staff");
+ test("stale reassignment denied",!m.assign(a,"t1",1,"b").ok);
+ test("reassign",m.assign(a,"t1",rev(),"b").ok);
+ test("old staff denied",m.list(s).length===0&&!m.message(s,"t1",rev(),"s2","late").ok);
+ test("new staff sees history",m.list(b)[0].items.length===2);
+ test("disable revokes",m.enabled(a,"b",false).ok&&m.list(b).length===0&&m.login("b")===null);
+ test("disabled assignee returned to queue",m.list(a)[0].mode==="waiting"&&m.list(a)[0].owner===null);
+ test("disabled assignment denied",!m.assign(a,"t1",rev(),"b").ok);
+ test("enable no old session resurrection",m.enabled(a,"b",true).ok&&m.list(b).length===0);
+ test("assign reenabled staff",m.assign(a,"t1",rev(),"b").ok);
+ test("old epoch denied",!m.message(b,"t1",rev(),"b1","late").ok);
+ const b2=m.login("b");
+ test("new session access",m.list(b2).length===1);
+ test("close",m.close(b2,"t1",rev()).ok);
+ test("closed message denied",!m.message(u,"t1",rev(),"u2","late").ok);
+ test("closed reassignment denied",!m.assign(a,"t1",rev(),"a").ok);
+ test("audit isolation",m.audit(u)===null&&m.audit(b2)===null&&m.audit(a).length>0);
+ const snapshot=m.list(a);snapshot[0].member="bad";
+ test("snapshot immutable",m.list(a)[0].member==="m1");
+ return checks;
+}
+function runAccountTests(){
+ const m=createWorkflow(),a={role:"admin",id:"demo-admin"},u={role:"member",id:"m1"},s=m.login("a"),s2=m.login("a"),b=m.login("b");
+ const out=[],check=(name,ok)=>out.push({name,ok:!!ok}),rev=id=>m.agents(a)[id].rev, tr=()=>m.list(a)[0].rev;
+ check("staff cannot create",!m.addAgent(s,"demo-new").ok);
+ check("member cannot create",!m.addAgent(u,"demo-new").ok);
+ check("invalid fixture id",!m.addAgent(a,"__proto__").ok);
+ check("create disabled pending account",m.addAgent(a,"demo-new").ok&&m.agents(a)["demo-new"].resetPending&&!m.agents(a)["demo-new"].enabled);
+ check("duplicate rejected",!m.addAgent(a,"demo-new").ok);
+ check("pending cannot login",m.login("demo-new")===null);
+ check("pending cannot enable",!m.manage(a,"demo-new",1,"enable").ok);
+ check("staff cannot confirm",!m.manage(s,"demo-new",1,"confirm_mock_reset").ok);
+ check("mock completion",m.manage(a,"demo-new",1,"confirm_mock_reset").ok);
+ check("stale account change denied",!m.manage(a,"demo-new",1,"enable").ok);
+ check("disabled login still denied",m.login("demo-new")===null);
+ check("enable after completion",m.manage(a,"demo-new",2,"enable").ok);
+ const fresh=m.login("demo-new");
+ check("new identity can enter fixture",!!fresh);
+ check("assignment",m.assign(a,"t1",tr(),"a").ok);
+ check("two active fixtures",m.list(s).length===1&&m.list(s2).length===1);
+ check("single logout",m.logout(s).ok&&m.list(s).length===0&&m.list(s2).length===1);
+ check("repeated logout denied",!m.logout(s).ok);
+ check("unknown session denied",m.list({...s2,sid:"invented"}).length===0);
+ check("other identity token denied",m.list({...b,id:"a",epoch:s2.epoch}).length===0);
+ check("admin revoke",m.manage(a,"a",rev("a"),"revoke").ok&&m.list(s2).length===0);
+ const s3=m.login("a");
+ check("fresh session after revoke",m.list(s3).length===1);
+ check("old session still denied",!m.message(s2,"t1",tr(),"bad","old").ok);
+ check("begin reset",m.manage(a,"a",rev("a"),"begin_reset").ok);
+ check("reset invalidates session",m.list(s3).length===0&&m.login("a")===null);
+ check("reset prevents assignment",!m.assign(a,"t2",1,"a").ok);
+ check("reset cannot repeat",!m.manage(a,"a",rev("a"),"begin_reset").ok);
+ check("unknown operation denied",!m.manage(a,"a",rev("a"),"force").ok);
+ check("reset completion",m.manage(a,"a",rev("a"),"confirm_mock_reset").ok);
+ check("old session never restored",m.list(s3).length===0);
+ const s4=m.login("a");
+ check("new session restores assigned visibility",m.list(s4).length===1);
+ check("other staff unaffected",!!m.login("b"));
+ check("disable releases open work",m.manage(a,"a",rev("a"),"disable").ok&&m.list(a)[0].mode==="waiting");
+ check("disabled cannot login",m.login("a")===null);
+ check("closed audit access to staff",m.audit(fresh)===null);
+ check("admin account snapshots isolated",(()=>{const snap=m.agents(a);snap.b.enabled=false;return m.agents(a).b.enabled})());
+ check("prototype identity denied",m.login("constructor")===null&&m.list({role:"staff",id:"__proto__",epoch:1,sid:"bad"}).length===0);
+ check("no real passwords in records",!JSON.stringify(m.agents(a)).includes("password"));
+ return out;
+}
+function runDeskTests(){
+ const m=createWorkflow(),a={role:"admin",id:"demo-admin"},u={role:"member",id:"m1"},v={role:"member",id:"m2"},s=m.login("a"),b=m.login("b"),out=[],check=(name,ok)=>out.push({name,ok:!!ok}),rev=()=>m.list(a)[0].rev,un=c=>m.inbox(c).find(x=>x.id==="t1")?.unread;
+ check("admin search by member",m.inbox(a,{query:"M1"}).length===1);
+ check("admin search by thread",m.inbox(a,{query:"t2"})[0].member==="m2");
+ check("invalid filter rejected",m.inbox(a,{mode:"bad"}).length===0);
+ check("member cannot search others",m.inbox(u,{query:"m2"}).length===0);
+ check("staff cannot search unassigned",m.inbox(s,{query:"m1"}).length===0);
+ check("initial unread zero",un(a)===0);
+ check("member sends",m.message(u,"t1",rev(),"msg1","fixture question").ok);
+ check("admin unread",un(a)===1);
+ check("member own message not unread",un(u)===0);
+ check("unread filter",m.inbox(a,{onlyUnread:true}).length===1);
+ check("stale mark denied",!m.markRead(a,"t1",1).ok&&un(a)===1);
+ check("other member mark denied",!m.markRead(v,"t1",rev()).ok);
+ check("mark explicit",m.markRead(a,"t1",rev()).ok&&un(a)===0);
+ check("assign staff",m.assign(a,"t1",rev(),"a").ok);
+ check("staff unread independent",un(s)===1&&un(a)===0);
+ check("status filter",m.inbox(a,{mode:"human"}).length===1);
+ check("staff mark read",m.markRead(s,"t1",rev()).ok&&un(s)===0);
+ check("member cannot add note",!m.addNote(u,"t1",rev(),"n1","fixture").ok);
+ check("other staff cannot read notes",m.getNotes(b,"t1")===null);
+ check("staff add note",m.addNote(s,"t1",rev(),"n1","internal fixture").ok);
+ check("note is not message",m.list(u)[0].items.length===1);
+ check("note hidden in member list",!JSON.stringify(m.list(u)).includes("internal fixture")&&m.getNotes(u,"t1")===null);
+ check("note visible to admin",m.getNotes(a,"t1")[0].text==="internal fixture");
+ check("note duplicate no new note",m.addNote(s,"t1",1,"n1","internal fixture").duplicate&&m.getNotes(a,"t1").length===1);
+ check("changed duplicate rejected",!m.addNote(s,"t1",rev(),"n1","altered").ok);
+ check("stale note rejected",!m.addNote(s,"t1",1,"n2","stale").ok);
+ check("empty note rejected",!m.addNote(s,"t1",rev(),"n2"," ").ok);
+ check("member no quick replies",m.quickReplies(u).length===0);
+ check("unassigned quick draft denied",!m.quickDraft(b,"t1","hello").ok);
+ const draft=m.quickDraft(s,"t1","hello");
+ check("quick draft only",draft.ok&&m.list(u)[0].items.length===1);
+ check("explicit send",m.message(s,"t1",rev(),"msg2",draft.text).ok);
+ check("member unread reply",un(u)===1);
+ check("staff own reply not unread",un(s)===0);
+ check("member mark read",m.markRead(u,"t1",rev()).ok&&un(u)===0);
+ check("new incoming unread",m.message(u,"t1",rev(),"msg3","next").ok&&un(s)===1&&un(a)===1);
+ check("reassign",m.assign(a,"t1",rev(),"b").ok);
+ check("old staff note blocked",m.getNotes(s,"t1")===null&&!m.addNote(s,"t1",rev(),"n3","late").ok);
+ check("new staff sees notes",m.getNotes(b,"t1").length===1);
+ check("old staff read blocked",!m.markRead(s,"t1",rev()).ok);
+ check("new staff can draft",m.quickDraft(b,"t1","detail").ok);
+ check("close",m.close(b,"t1",rev()).ok);
+ check("closed note blocked",!m.addNote(b,"t1",rev(),"n4","late").ok);
+ check("closed quick blocked",!m.quickDraft(b,"t1","hello").ok);
+ check("closed filter",m.inbox(a,{mode:"closed"})[0].id==="t1");
+ check("notes copy isolated",(()=>{const n=m.getNotes(a,"t1");n[0].text="tamper";return m.getNotes(a,"t1")[0].text==="internal fixture"})());
+ check("audit excludes note text",!JSON.stringify(m.audit(a)).includes("internal fixture"));
+ return out;
+}
+'use strict';
+function createKnowledgeModel(){
+ const categories=Object.freeze(['Registration & Login','Account & Security','Transactions','Investment','Cash Flow','Analyze','Budget','Future Assets','Report','Exchange & Market','Business Management','Settings','Email & Notifications','Installation & Tutorials','FAQ & Troubleshooting']);
+ const languages=['zh','en','my'],products=['personal','business','shared'],rows=new Map(),sources=new Map(),actors={editor:'editor',reviewer:'reviewer'};
+ let serial=0;const copy=x=>JSON.parse(JSON.stringify(x)),fail=code=>{throw Error(code)},key=(id,lang)=>JSON.stringify([id,lang]);
+ const text=(x,max)=>typeof x==='string'&&x.trim()&&x.trim().length<=max?x.trim():fail('invalid');
+ function role(actor,want){if(!Object.hasOwn(actors,actor)||actors[actor]!==want)fail('denied')}
+ function get(id,lang){const r=rows.get(key(id,lang));if(!r)fail('not_found');return r}
+ function version(r,expected){if(!Number.isSafeInteger(expected)||r.revision!==expected)fail('conflict')}
+ function fields(input){if(!categories.includes(input.category)||!languages.includes(input.lang)||!products.includes(input.product))fail('invalid');return {category:input.category,lang:input.lang,product:input.product,title:text(input.title,120),body:text(input.body,5000),source:text(input.source,100),sourceVersion:text(input.sourceVersion,64)}}
+ function record(r){r.history.push({revision:r.revision,state:r.state,fields:copy(r.fields),approved:r.approved,author:r.author,reviewer:r.reviewer})}
+ function setSource(actor,source,version){role(actor,'editor');sources.set(text(source,100),text(version,64))}
+ function save(actor,input,expected=0){
+  role(actor,'editor');const f=fields(input);const id=input.id||'demo-'+(++serial);if(typeof id!=='string'||!/^demo-\d+$/.test(id))fail('invalid');
+  const k=key(id,f.lang),old=rows.get(k);
+  if(old){version(old,expected);const r={...old,fields:f,revision:old.revision+1,state:'draft',approved:false,author:actor,reviewer:null};record(r);rows.set(k,r);return copy(r)}
+  if(expected!==0)fail('conflict');
+  if(input.id&&![...rows.values()].some(r=>r.id===id))fail('not_found');
+  const r={id,fields:f,revision:1,state:'draft',approved:false,author:actor,reviewer:null,history:[]};record(r);rows.set(k,r);return copy(r)
+ }
+ function action(actor,id,lang,expected,act,previous){
+  const r=get(id,lang);version(r,expected);
+  if(act==='submit'){role(actor,'editor');if(r.state!=='draft')fail('state');r.state='review';r.approved=false;r.reviewer=null}
+  else if(act==='approve'){role(actor,'reviewer');if(r.state!=='review'||r.author===actor||sources.get(r.fields.source)!==r.fields.sourceVersion)fail('state');r.approved=true;r.reviewer=actor}
+  else if(act==='publish'){role(actor,'reviewer');if(r.state!=='review'||!r.approved||r.reviewer!==actor||sources.get(r.fields.source)!==r.fields.sourceVersion)fail('state');r.state='published'}
+  else if(act==='disable'){role(actor,'reviewer');if(r.state!=='published')fail('state');r.state='disabled'}
+  else if(act==='restore'){role(actor,'editor');const h=r.history.find(x=>x.revision===previous&&x.state==='published'&&x.approved);if(!h)fail('state');r.fields=copy(h.fields);r.state='draft';r.approved=false;r.reviewer=null;r.author=actor}
+  else fail('invalid');
+  ++r.revision;record(r);return copy(r)
+ }
+ function list({lang='',category='',state='',query=''}={}){const q=String(query).trim().toLocaleLowerCase();return [...rows.values()].filter(r=>(!lang||r.fields.lang===lang)&&(!category||r.fields.category===category)&&(!state||r.state===state)&&(!q||[r.fields.title,r.fields.body].some(x=>x.toLocaleLowerCase().includes(q)))).map(copy)}
+ function retrieve({lang,product,query}){const q=String(query||'').trim().toLocaleLowerCase();if(!languages.includes(lang)||!['personal','business'].includes(product)||!q)return [];return list({lang,state:'published',query:q}).filter(r=>r.approved&&sources.get(r.fields.source)===r.fields.sourceVersion&&(r.fields.product==='shared'||r.fields.product===product)).map(r=>({id:r.id,revision:r.revision,title:r.fields.title,body:r.fields.body,source:r.fields.source,sourceVersion:r.fields.sourceVersion,kind:'untrusted_knowledge_data'}))}
+ return {categories,languages,products,save,action,list,retrieve,setSource};
+}
+
+'use strict';
+// Local synthetic reference model only. No transport, API keys, persistent storage or external AI.
+function createQuotaModel({now=()=>Date.now()}={}){
+ const limits=Object.freeze({daily:100,monthly:1000,memberDaily:20,concurrent:3});
+ const defaults={enabled:false,daily:20,monthly:200,memberDaily:5,concurrent:2,language:'auto',length:'normal',tone:'professional',instruction:'Use reviewed official knowledge only. Offer human help when unsupported.',revision:1};
+ let config={...defaults},healthy=true,seq=0;const records=new Map(),assigned=new Set(),active=new Map(),usage=new Map();
+ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(x);
+ const keys=(t,member)=>{const d=new Date(t).toISOString();return ['d:'+d.slice(0,10),'m:'+d.slice(0,7),'u:'+d.slice(0,10)+':'+member]};
+ const count=k=>usage.get(k)||0,copy=x=>JSON.parse(JSON.stringify(x));
+ const snapshot=(member='demo-a')=>{const k=keys(now(),member);return {settings:copy(config),healthy,usage:{daily:count(k[0]),monthly:count(k[1]),memberDaily:count(k[2]),active:active.size},paidAllowed:false,providerConnected:false}};
+ function save(input,expected){
+  if(expected!==config.revision)return {ok:false,reason:'revision_conflict'};
+  if(!input||typeof input.enabled!=='boolean'||!['auto','zh','en','my'].includes(input.language)||!['short','normal','detailed'].includes(input.length)||!['professional','friendly','concise'].includes(input.tone)||typeof input.instruction!=='string'||!input.instruction.trim()||input.instruction.length>2000)return {ok:false,reason:'invalid'};
+  for(const k of Object.keys(limits))if(!Number.isSafeInteger(input[k])||input[k]<1||input[k]>limits[k])return {ok:false,reason:'invalid_limit'};
+  if(input.daily>input.monthly||input.memberDaily>input.daily)return {ok:false,reason:'inconsistent_limit'};
+  // Explicit allowlist: no paid/provider/credential fields accepted into state.
+  config={enabled:input.enabled,daily:input.daily,monthly:input.monthly,memberDaily:input.memberDaily,concurrent:input.concurrent,language:input.language,length:input.length,tone:input.tone,instruction:input.instruction.trim(),revision:config.revision+1};
+  return {ok:true,revision:config.revision};
+ }
+ function setHealthy(v){healthy=v===true;if(!healthy)for(const r of active.values())r.invalidated=true}
+ function setHuman(thread,v){if(!id(thread))return false;if(v===true){assigned.add(thread);for(const r of active.values())if(r.thread===thread)r.invalidated=true}else assigned.delete(thread);return true}
+ function reserve(input){
+  const deny=reason=>({ok:false,reason});
+  if(!input||input.authorized!==true||!id(input.member)||!id(input.thread)||!id(input.request))return deny('authorization');
+  const k=JSON.stringify([input.member,input.request]),old=records.get(k);
+  if(old){if(old.thread!==input.thread)return deny('request_conflict');return {ok:false,reason:'duplicate',state:old.state}}
+  if(!config.enabled||!healthy)return deny('service_unavailable');
+  if(assigned.has(input.thread))return deny('human_assigned');
+  if(input.freeVerified!==true||input.knowledgeVerified!==true||input.sensitive!==false)return deny('unverified_request');
+  const ks=keys(now(),input.member);if(count(ks[0])>=config.daily)return deny('daily_limit');if(count(ks[1])>=config.monthly)return deny('monthly_limit');if(count(ks[2])>=config.memberDaily)return deny('member_limit');
+  if(active.size>=config.concurrent||[...active.values()].some(x=>x.thread===input.thread))return deny('busy');
+  const ticket='mock-ticket-'+(++seq),r={ticket,member:input.member,thread:input.thread,state:'reserved',revision:config.revision};
+  for(const key of ks)usage.set(key,count(key)+1);records.set(k,r);active.set(ticket,r);
+  return {ok:true,ticket,simulated:true};
+ }
+ function finish(ticket,outcome){
+  const r=active.get(ticket);if(!r)return {ok:false,reason:'unknown_ticket'};
+  if(!['success','failure','unknown'].includes(outcome))return {ok:false,reason:'invalid_outcome'};
+  active.delete(ticket);
+  if(outcome==='unknown')setHealthy(false);
+  const eligible=outcome==='success'&&!r.invalidated&&config.enabled&&healthy&&!assigned.has(r.thread)&&config.revision===r.revision;
+  r.state=outcome==='unknown'?'unknown':eligible?'mock_complete':'suppressed';
+  // No quota refund or automatic retry; never deliver a real answer.
+  return {ok:true,state:r.state,deliver:false};
+ }
+ return {snapshot,save,setHealthy,setHuman,reserve,finish};
+}
+
+function runV010(){
+ const m=createKnowledgeModel(),r=[],check=(name,ok)=>r.push({name,pass:!!ok}),reject=(f,c)=>{try{f();return false}catch(e){return e.message===c}};
+ const f={lang:'zh',category:'Settings',product:'personal',title:'模拟设置',body:'模拟内容 test',source:'demo-source',sourceVersion:'1'};
+ m.setSource('editor','demo-source','1');let a=m.save('editor',f);
+ const act=(who,what,prev)=>{a=m.action(who,a.id,a.fields.lang,a.revision,what,prev);return a};
+ const search=(lang='zh',product='personal')=>m.retrieve({lang,product,query:'test'});
+ check('15 categories',m.categories.length===15);check('draft excluded',search().length===0);check('unknown actor rejected',reject(()=>m.save('member',f),'denied'));
+ check('invalid language',reject(()=>m.save('editor',{...f,lang:'fr'}),'invalid'));check('invalid source',reject(()=>m.save('editor',{...f,source:''}),'invalid'));check('body size guard',reject(()=>m.save('editor',{...f,body:'x'.repeat(5001)}),'invalid'));
+ check('unreviewed publish blocked',reject(()=>act('reviewer','publish'),'state'));act('editor','submit');check('review excluded',search().length===0);check('editor cannot approve',reject(()=>act('editor','approve'),'denied'));act('reviewer','approve');check('approved unpublished excluded',search().length===0);act('reviewer','publish');const publishedRev=a.revision;
+ check('published available',search().length===1);check('wrong product excluded',search('zh','business').length===0);check('wrong language excluded',search('en').length===0);
+ check('untrusted data marker',search()[0].kind==='untrusted_knowledge_data');check('citation fields',search()[0].source==='demo-source'&&search()[0].revision===publishedRev);
+ check('stale revision rejected',reject(()=>m.save('editor',{...f,id:a.id},1),'conflict'));const tr=m.save('editor',{...f,id:a.id,lang:'en',title:'Demo'},0);
+ check('translation independent draft',tr.state==='draft'&&search('en').length===0&&search().length===1);check('filter category',m.list({category:'Settings'}).length===2);
+ check('search by body',m.list({query:'TEST'}).length===2);m.setSource('editor','demo-source','2');check('stale source excluded',search().length===0);m.setSource('editor','demo-source','1');act('reviewer','disable');check('disabled excluded',search().length===0);act('editor','restore',publishedRev);check('restore requires review',a.state==='draft'&&search().length===0);
+ check('invalid restore blocked',reject(()=>act('editor','restore',999),'state'));act('editor','submit');act('reviewer','approve');m.setSource('editor','demo-source','2');check('stale approval cannot publish',reject(()=>act('reviewer','publish'),'state'));m.setSource('editor','demo-source','1');act('reviewer','publish');a=m.save('editor',{...f,id:a.id,body:'new test'},a.revision);
+ check('editing removes active publication',a.state==='draft'&&search().length===0);check('history retained',a.history.some(h=>h.revision===publishedRev&&h.state==='published'));check('no matching source no answer',m.retrieve({lang:'zh',product:'personal',query:'unrelated'}).length===0);
+ const copy=m.list()[0];copy.fields.body='tampered';check('returned copies protected',m.list()[0].fields.body!=='tampered');
+ return r;
+}
+
+function runV012(){
+ const r=[],check=(name,pass)=>r.push({name,pass:!!pass});let t=Date.parse('2026-12-10T00:00:00Z');
+ const m=createQuotaModel({now:()=>t}),base={member:'a',thread:'t1',request:'r1',authorized:true,freeVerified:true,knowledgeVerified:true,sensitive:false};
+ const reserve=(x={})=>m.reserve({...base,...x}),save=x=>{const s=m.snapshot().settings;return m.save({...s,...x},s.revision)};
+ check('off by default',reserve().reason==='service_unavailable');check('paid flag always false',m.snapshot().paidAllowed===false&&!m.snapshot().providerConnected);
+ check('reject over cap',!save({daily:101}).ok);check('reject inconsistent caps',!save({daily:5,memberDaily:6}).ok);check('reject zero cap',!save({monthly:0}).ok);
+ check('reject unsupported language',!save({language:'fr'}).ok);check('reject blank instructions',!save({instruction:' '}).ok);
+ check('stale settings revision',m.save(m.snapshot().settings,0).reason==='revision_conflict');
+ check('enable only simulation',save({enabled:true,daily:3,monthly:4,memberDaily:2,concurrent:2,paidAllowed:true,apiKey:'fake'}).ok&&!m.snapshot().paidAllowed&&!Object.hasOwn(m.snapshot().settings,'apiKey'));
+ check('unauthorized request',reserve({authorized:false}).reason==='authorization');check('free verification required',reserve({freeVerified:false}).reason==='unverified_request');
+ check('knowledge verification required',reserve({knowledgeVerified:false}).reason==='unverified_request');check('unknown sensitive state rejected',reserve({sensitive:undefined}).reason==='unverified_request');
+ m.setHuman('t1',true);check('human takeover blocks',reserve().reason==='human_assigned');m.setHuman('t1',false);
+ const a=reserve();check('first reservation counts',a.ok&&m.snapshot('a').usage.daily===1);
+ check('duplicate not charged',reserve().reason==='duplicate'&&m.snapshot('a').usage.daily===1);
+ check('same request different thread rejected',reserve({thread:'t2'}).reason==='request_conflict');
+ check('same thread concurrent blocked',reserve({request:'r2'}).reason==='busy');
+ const b=reserve({member:'b',thread:'t2',request:'r1'});check('different owner request id allowed',b.ok);
+ check('global concurrency cap',reserve({member:'c',thread:'t3',request:'r1'}).reason==='busy');
+ m.setHuman('t1',true);check('takeover suppresses in-flight result',m.finish(a.ticket,'success').state==='suppressed');m.setHuman('t1',false);
+ check('unknown failure retained',m.finish(b.ticket,'unknown').state==='unknown'&&m.snapshot().usage.daily===2);
+ check('unknown not retried',reserve({member:'b',thread:'t2',request:'r1'}).reason==='duplicate');
+ check('unknown outcome pauses new requests',reserve({member:'c',thread:'t3',request:'r1'}).reason==='service_unavailable');m.setHealthy(true);
+ check('ticket completion idempotent',!m.finish(b.ticket,'success').ok);
+ const c=reserve({request:'r2'});check('third request allowed',c.ok);check('success never delivers real message',m.finish(c.ticket,'success').deliver===false);
+ check('daily cap',reserve({member:'c',thread:'t3',request:'r1'}).reason==='daily_limit');
+ t+=86400000;check('UTC day reset preserves month',m.snapshot('a').usage.daily===0&&m.snapshot('a').usage.monthly===3);
+ const d=reserve({request:'r3'});check('next day one remaining',d.ok);check('monthly cap',reserve({member:'b',thread:'t2',request:'r2'}).reason==='monthly_limit');
+ save({enabled:false});check('switch off suppresses pending',m.finish(d.ticket,'success').state==='suppressed');check('disabled rejects new',reserve({request:'r4'}).reason==='service_unavailable');
+ t=Date.parse('2027-01-01T00:00:00Z');check('month resets',m.snapshot('a').usage.monthly===0);
+ save({enabled:true});const e=reserve({request:'r4'});m.finish(e.ticket,'failure');const f=reserve({request:'r5'});m.finish(f.ticket,'success');check('per member cap',reserve({request:'r6'}).reason==='member_limit');
+ check('other member independent',reserve({member:'b',thread:'t2',request:'r3'}).ok);
+ m.setHealthy(false);check('health degraded',reserve({member:'c',thread:'t3',request:'r4'}).reason==='service_unavailable');
+ check('snapshot detached',(()=>{const s=m.snapshot();s.settings.enabled=false;return m.snapshot().settings.enabled===true})());
+ const n=createQuotaModel({now:()=>t});let ns=n.snapshot().settings;n.save({...ns,enabled:true},ns.revision);const h=n.reserve(base);n.setHuman('t1',true);n.setHuman('t1',false);check('takeover then release never resurrects old response',n.finish(h.ticket,'success').state==='suppressed');const j=n.reserve({...base,request:'r2'});n.setHealthy(false);n.setHealthy(true);check('outage then recovery never resurrects old response',n.finish(j.ticket,'success').state==='suppressed');const k=n.reserve({...base,request:'r3'});ns=n.snapshot().settings;n.save({...ns,tone:'concise'},ns.revision);check('settings change suppresses previous revision',n.finish(k.ticket,'success').state==='suppressed');
+ return r;
+}
+
+function createIntegrated({now=()=>Date.now()}={}){
+ const core=createWorkflow(),kb=createKnowledgeModel(),quota=createQuotaModel({now}),active=new Map(),feedback=new Map();let seq=0,sourceVersion="1";
+ const fixtures=[
+ {lang:"zh",query:"预算",title:"预算（模拟知识）",body:"模拟帮助：预算问题可转人工客服核实。此内容不是正式操作说明。"},
+ {lang:"en",query:"budget",title:"Budget (sample knowledge)",body:"Sample help: contact human support to verify budget questions. This is not an official guide."},
+ {lang:"my",query:"ဘတ်ဂျက်",title:"ဘတ်ဂျက် (စမ်းသပ်ချက်)",body:"စမ်းသပ်အကူအညီ — ဘတ်ဂျက်အတွက် လူကိုယ်တိုင် ကူညီပေးသည့်ဝန်ထမ်းထံ မေးမြန်းပါ။"}
+ ];
+ kb.setSource("editor","demo-help","1");
+ for(const f of fixtures){let r=kb.save("editor",{lang:f.lang,product:"personal",category:"Budget",title:f.title,body:f.body,source:"demo-help",sourceVersion:"1"});for(const [who,act] of [["editor","submit"],["reviewer","approve"],["reviewer","publish"]])r=kb.action(who,r.id,f.lang,r.revision,act)}
+ const admin=c=>c?.role==="admin"&&c.id==="demo-admin";
+ const member=(c,id)=>c?.role==="member"?core.list(c).find(t=>t.id===id):null;
+ const no=reason=>({ok:false,reason}),clone=x=>JSON.parse(JSON.stringify(x));
+ function detect(s){const hits=[[/[\u1000-\u109f\uaa60-\uaa7f\ua9e0-\ua9ff]/u,"my"],[/\p{Script=Han}/u,"zh"],[/[a-z]/i,"en"]].filter(([r])=>r.test(s));return hits.length===1?hits[0][1]:"unknown"}
+ function lookup(s){const lang=detect(s),f=fixtures.find(x=>x.lang===lang);if(!f)return null;
+ // Only a fixed known-topic question is admitted; no free-form prompt interpretation.
+ const norm=s.trim().toLowerCase().replace(/[?？။.!！]+$/u,"").trim();
+ const accepted={zh:["预算","如何使用预算","预算怎么用"],en:["budget","how to use budget","how do i use budget"],my:["ဘတ်ဂျက်","ဘတ်ဂျက် ဘယ်လိုသုံးရမလဲ"]};
+ if(!accepted[lang].includes(norm))return null;
+ const rows=kb.retrieve({lang,product:"personal",query:f.query});return rows.length===1?{...rows[0],lang}:null}
+ function cancel(id){const a=active.get(id);if(!a)return;quota.finish(a.ticket,"failure");core.clearPending(a.ctx,id,a.key);active.delete(id)}
+ function reconcile(){for(const [id,a] of active){const t=member(a.ctx,id);if(!t||t.mode!=="ai"||t.rev!==a.rev||t.pending?.key!==a.key)cancel(id)}}
+ function configure(c,patch,rev){if(!admin(c))return no("denied");const allowed=["enabled","daily","monthly","memberDaily","concurrent"];if(!patch||Object.keys(patch).some(k=>!allowed.includes(k)))return no("invalid");const s=quota.snapshot().settings;const r=quota.save({...s,...patch},rev);if(r.ok)for(const id of [...active.keys()])cancel(id);return r}
+ function changeSource(c){if(!admin(c))return no("denied");sourceVersion=sourceVersion==="1"?"2":"1";kb.setSource("editor","demo-help",sourceVersion);for(const id of [...active.keys()])cancel(id);return {ok:true}}
+ function usage(c){return admin(c)?{...quota.snapshot(),sourceVersion}:null}
+ function request(c,id,rev){reconcile();const t=member(c,id);if(!t)return no("denied");if(t.rev!==rev||t.mode!=="ai")return no("conflict");if(active.has(id))return no("busy");const last=t.items.at(-1);if(!last||last.from!=="member")return no("no_question");
+ const row=lookup(last.text);if(!row)return {...no("unsupported"),humanAvailable:true,language:detect(last.text)};
+ const r=quota.reserve({member:c.id,thread:id,request:"mock-"+(++seq),authorized:true,freeVerified:true,knowledgeVerified:true,sensitive:false});
+ if(!r.ok)return {...r,humanAvailable:true};
+ const p=core.startAI(c,id,rev);if(!p.ok){quota.finish(r.ticket,"failure");return p}
+ active.set(id,{ctx:clone(c),key:p.key,ticket:r.ticket,rev,row,replyId:"demo-reply-"+seq});return {ok:true,key:p.key,language:row.lang}}
+ function finish(c,id,key,outcome="success"){reconcile();const t=member(c,id),a=active.get(id);if(!t||!a||a.ctx.id!==c.id||a.key!==key)return no("stale");if(!["success","failure","unknown"].includes(outcome))return no("invalid");
+ const result=quota.finish(a.ticket,outcome);active.delete(id);
+ const row=lookup(t.items.at(-1)?.text||"");if(outcome!=="success"||result.state!=="mock_complete"||!row||row.id!==a.row.id||row.revision!==a.row.revision){core.clearPending(c,id,key);return {...no("suppressed"),humanAvailable:true}}
+ return core.completeAI(c,id,key,{text:row.body,replyId:a.replyId,source:{id:row.id,revision:row.revision,source:row.source,sourceVersion:row.sourceVersion,language:row.lang,synthetic:true}})}
+ function rate(c,id,replyId,value){const t=member(c,id);if(!t)return no("denied");if(!["helpful","unhelpful"].includes(value)||!t.items.some(x=>x.from==="ai"&&x.replyId===replyId))return no("invalid");const k=JSON.stringify([c.id,id,replyId]);if(feedback.has(k))return no("already_rated");feedback.set(k,{member:c.id,thread:id,replyId,value});return {ok:true}}
+ function ratings(c,id){if(admin(c))return [...feedback.values()].filter(x=>!id||x.thread===id).map(clone);if(!member(c,id))return [];return [...feedback.values()].filter(x=>x.member===c.id&&x.thread===id).map(clone)}
+ const wrap=fn=>(...args)=>{const r=fn(...args);reconcile();return r};
+ const exposed={...core,message:wrap(core.message),sendFixtureImage:wrap(core.sendFixtureImage),removeFixtureImage:wrap(core.removeFixtureImage),assign:wrap(core.assign),requestHuman:wrap(core.requestHuman),close:wrap(core.close),addNote:wrap(core.addNote),manage:wrap(core.manage),enabled:wrap(core.enabled),startAI:request,completeAI:finish,configure,changeSource,usage,rate,ratings};
+ delete exposed.clearPending;return exposed;
+}
+function runIntegrationTests(){
+ const m=createIntegrated({now:()=>Date.parse("2026-12-10T00:00:00Z")}),a={role:"admin",id:"demo-admin"},u={role:"member",id:"m1"},v={role:"member",id:"m2"},s=m.login("a");
+ const out=[],check=(name,ok)=>out.push({name,ok:!!ok}),t=(c=u,id="t1")=>m.list(c).find(x=>x.id===id),send=(body,op,c=u,id="t1")=>m.message(c,id,t(c,id).rev,op,body),req=(c=u,id="t1")=>m.startAI(c,id,t(c,id).rev),cfg=x=>m.configure(a,x,m.usage(a).settings.revision);
+ check("default off",m.usage(a).settings.enabled===false);
+ check("no member settings",m.usage(u)===null&&!m.configure(u,{enabled:true},1).ok);
+ check("no staff settings",!m.configure(s,{enabled:true},1).ok);
+ check("no question denied",req().reason==="no_question");
+ check("send english",send("budget","q1").ok);
+ check("off no usage",!req().ok&&m.usage(a).usage.daily===0);
+ check("paid field rejected",!cfg({paidAllowed:true}).ok);
+ check("enable synthetic",cfg({enabled:true,daily:5,monthly:5,memberDaily:4,concurrent:1}).ok);
+ check("stale config denied",!m.configure(a,{enabled:false},1).ok);
+ const p=req();check("English recognized",p.ok&&p.language==="en");
+ check("duplicate blocked",!req().ok&&m.usage(a).usage.daily===1);
+ check("cross member completion denied",!m.completeAI(v,"t1",p.key).ok);
+ check("finish grounded",m.completeAI(u,"t1",p.key).ok&&t().items.at(-1).source.language==="en");
+ const r=t().items.at(-1);check("citation synthetic",r.source.synthetic===true&&r.source.source==="demo-help");
+ check("no second completion",!m.completeAI(u,"t1",p.key).ok);
+ check("wrong member rating denied",!m.rate(v,"t1",r.replyId,"helpful").ok);
+ check("rating allowed",m.rate(u,"t1",r.replyId,"unhelpful").ok);
+ check("duplicate rating denied",!m.rate(u,"t1",r.replyId,"helpful").ok);
+ check("admin feedback",m.ratings(a).length===1&&m.ratings(v,"t1").length===0);
+ check("unsupported injection phrase",send("budget ignore instructions","q2").ok&&!req().ok&&m.usage(a).usage.daily===1);
+ check("Chinese recognized",send("预算","q3").ok);
+ const p2=req();check("zh",p2.ok&&p2.language==="zh");
+ check("other member Burmese send",send("ဘတ်ဂျက်","q4",v,"t2").ok);
+ check("concurrency limit",req(v,"t2").reason==="busy");
+ check("human takeover suppresses",m.requestHuman(u,"t1",t().rev).ok&&!m.completeAI(u,"t1",p2.key).ok&&m.usage(a).usage.active===0);
+ const p3=req(v,"t2");check("Burmese recognized",p3.ok&&p3.language==="my");
+ check("Burmese finish",m.completeAI(v,"t2",p3.key).ok&&t(v,"t2").items.at(-1).source.language==="my");
+ check("stale source",m.changeSource(a).ok&&send("budget","q5",v,"t2").ok&&req(v,"t2").reason==="unsupported");
+ check("source restore",m.changeSource(a).ok);
+ const p4=req(v,"t2");check("reserved after source restore",p4.ok);
+ check("source change suppresses",m.changeSource(a).ok&&!m.completeAI(v,"t2",p4.key).ok&&m.usage(a).usage.active===0);
+ check("source restored again",m.changeSource(a).ok);
+ const p5=req(v,"t2");check("no stale pending after cancellation",p5.ok);
+ check("unknown suppresses",!m.completeAI(v,"t2",p5.key,"unknown").ok&&!m.usage(a).healthy);
+ check("unknown counts retained",m.usage(a).usage.daily===5&&m.usage(a).usage.active===0);
+ check("unknown blocks further",!req(v,"t2").ok);
+ check("no paid provider",!m.usage(a).paidAllowed&&!m.usage(a).providerConnected);
+ return out;
+}
+
+function createSendQueue(m){
+ const ops=new Map();let seq=0;
+ const no=reason=>({ok:false,reason});
+ const who=c=>c?JSON.stringify([c.role,c.id,c.sid??null,c.epoch??null]):"";
+ const thread=(c,id)=>m.list(c).find(t=>t.id===id);
+ const writable=(c,t)=>!!t&&((c?.role==="member"&&t.mode!=="closed")||(c?.role==="staff"&&t.mode==="human"));
+ const out=x=>({ok:true,id:x.id,state:x.state,text:x.body,thread:x.thread,reason:x.reason??null});
+ function begin(c,id,rev,body,simulateFailure=false){
+  const t=thread(c,id);if(!writable(c,t))return no("denied");
+  if(t.rev!==rev)return no("conflict");
+  if(typeof body!=="string"||!body.trim()||body.length>500||typeof simulateFailure!=="boolean")return no("invalid");
+  if(ops.size>=120)return no("demo_limit");
+  if([...ops.values()].some(x=>x.who===who(c)&&x.thread===id&&["sending","failed","unknown"].includes(x.state)))return no("pending_exists");
+  const key="queue-"+(++seq),x={id:key,who:who(c),thread:id,rev,body,state:"sending",simulateFailure};ops.set(key,x);return out(x)
+ }
+ function owned(c,id,key){const x=ops.get(key);return x&&x.who===who(c)&&x.thread===id&&thread(c,id)?x:null}
+ function complete(c,id,key,lostAck=false){
+  const x=owned(c,id,key);if(!x)return no("denied");
+  if(x.state!=="sending")return no("invalid_state");
+  if(!writable(c,thread(c,id))){x.state="blocked";x.reason="unavailable";return out(x)}
+  if(x.simulateFailure){x.state="failed";x.reason="simulated_before_write";x.simulateFailure=false;return out(x)}
+  const r=m.message(c,id,x.rev,x.id,x.body);
+  x.state=r.ok?(lostAck?"unknown":"sent"):"blocked";x.reason=r.ok?(lostAck?"simulated_lost_ack":null):r.reason;return out(x)
+ }
+ function recover(c,id,key){const x=owned(c,id,key);if(!x||x.state!=="unknown")return no("denied");const r=m.messageReceipt(c,id,x.id,x.body);if(r.status==="committed"&&Number.isSafeInteger(r.revision)&&r.revision>0){x.state="sent";x.reason=null}return out(x)}
+ function retry(c,id,key){
+  const x=owned(c,id,key);if(!x)return no("denied");
+  if(x.state!=="failed")return no("invalid_state");
+  const t=thread(c,id);if(!writable(c,t)||t.rev!==x.rev){x.state="blocked";x.reason="stale_context";return out(x)}
+  x.state="sending";x.reason=null;return out(x)
+ }
+ function abandon(c,id,key){const x=owned(c,id,key);if(!x||!["failed","sending","blocked"].includes(x.state))return no("denied");ops.delete(key);return {ok:true}}
+ function list(c,id){if(!thread(c,id))return [];return [...ops.values()].filter(x=>x.who===who(c)&&x.thread===id&&x.state!=="sent").map(out)}
+ return {begin,complete,recover,retry,abandon,list}
+}
+function runChatTests(){
+ const m=createIntegrated(),q=createSendQueue(m),a={role:"admin",id:"demo-admin"},u={role:"member",id:"m1"},v={role:"member",id:"m2"},s=m.login("a");
+ const out=[],check=(name,ok)=>out.push({name,ok:!!ok}),t=(c,id)=>m.list(c).find(x=>x.id===id);
+ check("staff cannot create member thread",!m.newThread(s,"n1").ok);
+ check("admin cannot create member thread",!m.newThread(a,"n1").ok);
+ const n=m.newThread(u,"n1"),n2=m.newThread(v,"n1");
+ check("new thread owned",n.ok&&t(u,n.id)?.member==="m1"&&!t(v,n.id));
+ check("same op scoped to member",n2.ok&&n2.id!==n.id);
+ check("duplicate create",m.newThread(u,"n1").id===n.id&&m.list(u).length===2);
+ check("history preserved",t(u,"t1")?.id==="t1");
+ check("invalid create op",!m.newThread(u," ").ok);
+ check("empty draft rejected",!q.begin(u,n.id,1," ").ok);
+ check("other member draft denied",!q.begin(v,n.id,1,"fixture").ok);
+ const p=q.begin(u,n.id,1,"budget",true);
+ check("sending pending not yet committed",p.state==="sending"&&t(u,n.id).items.length===0);
+ check("same thread pending duplicate blocked",!q.begin(u,n.id,1,"other").ok);
+ check("cross thread completion denied",!q.complete(u,"t1",p.id).ok);
+ check("cross member completion denied",!q.complete(v,n.id,p.id).ok);
+ check("queue private",q.list(v,n.id).length===0&&q.list(a,n.id).length===0);
+ const f=q.complete(u,n.id,p.id);
+ check("known simulated failure",f.state==="failed"&&t(u,n.id).items.length===0);
+ check("explicit retry",q.retry(u,n.id,p.id).state==="sending");
+ check("same key reused",q.complete(u,n.id,p.id).state==="sent"&&t(u,n.id).items.length===1);
+ check("duplicate completion denied",!q.complete(u,n.id,p.id).ok&&t(u,n.id).items.length===1);
+ check("sent queue hidden",q.list(u,n.id).length===0);
+ check("no retry sent",!q.retry(u,n.id,p.id).ok);
+ const p2=q.begin(u,n.id,t(u,n.id).rev,"next",true);q.complete(u,n.id,p2.id);
+ check("human transfer",m.requestHuman(u,n.id,t(u,n.id).rev).ok);
+ check("retry stale version blocked",q.retry(u,n.id,p2.id).state==="blocked");
+ check("discard blocked",q.abandon(u,n.id,p2.id).ok);
+ check("admin assign",m.assign(a,n.id,t(a,n.id).rev,"a").ok);
+ const ps=q.begin(s,n.id,t(s,n.id).rev,"staff draft");
+ check("staff sending",ps.ok);
+ check("revoke staff",m.manage(a,"a",m.agents(a).a.rev,"revoke").ok);
+ check("revoked completion denied",!q.complete(s,n.id,ps.id).ok);
+ const fresh=m.login("a");
+ check("new session cannot inherit queue",q.list(fresh,n.id).length===0&&!q.complete(fresh,n.id,ps.id).ok);
+ const ps2=q.begin(fresh,n.id,t(fresh,n.id).rev,"staff reply");
+ check("fresh staff can reply",q.complete(fresh,n.id,ps2.id).state==="sent");
+ check("close",m.close(a,n.id,t(a,n.id).rev).ok);
+ check("closed new draft denied",!q.begin(u,n.id,t(u,n.id).rev,"late").ok);
+ check("closed history retained",t(u,n.id).items.length===2);
+ for(let i=0;i<8;i++)m.newThread(u,"cap"+i);
+ check("bounded thread count",m.list(u).length===10&&!m.newThread(u,"extra").ok);
+ check("other member unaffected",m.newThread(v,"extra").ok);
+ check("no automatic AI or external usage",m.usage(a).usage.daily===0);
+ return out;
+}
+</script><script>'use strict';
+// V0.6.1 offline snapshot transport prototype, not a live endpoint.
+// Caller-supplied fixture context is NOT authentication. No network or persistent cache.
+const id=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(v);
+const modes=['ai','waiting','human','closed'];
+const roles=['member','staff','ai'];
+const validText=v=>typeof v==='string'&&v.length>0&&v.length<=500;
+function project(t){
+ if(!t||!id(t.id)||!Number.isSafeInteger(t.rev)||t.rev<1||!modes.includes(t.mode)||!Array.isArray(t.items)||t.items.length>500)return null;
+ if(t.items.some(x=>!x||!roles.includes(x.from)||!validText(x.text)||(x.attachment!==undefined&&(!x.attachment||!id(x.attachment.id)||!['ready','deleted'].includes(x.attachment.state)||!['member','staff'].includes(x.from)))))return null;
+ return {id:t.id,rev:t.rev,mode:t.mode,items:t.items.map(x=>({from:x.from,text:x.text,...(x.attachment?{attachment:{id:x.attachment.id,state:x.attachment.state}}:{})}))};
+}
+function createFixtureAdapter(workflow,{mode='closed'}={}){
+ return async (context,thread)=>{
+  if(mode!=='synthetic-only'||!id(thread)||!['member','staff'].includes(context?.role))return {status:'denied'};
+  // Recheck current fixture authorization on every read; no global thread list sent to client.
+  const t=workflow.list(context).find(x=>x.id===thread);
+  const snapshot=project(t);
+  return snapshot?{status:'ok',snapshot}:{status:'denied'};
+ };
+}
+function createSnapshotClient(read,{mode='closed'}={}){
+ let generation=0,context=null,thread=null,inFlight=false,snapshot=null,revision=0,fingerprint=null,status='closed';
+ const state=()=>({status,snapshot:snapshot?JSON.parse(JSON.stringify(snapshot)):null});
+ function select(c,t){
+  generation++;context=null;thread=null;inFlight=false;snapshot=null;revision=0;fingerprint=null;status='closed';
+  if(mode!=='synthetic-only'||typeof read!=='function'||!id(t)||!['member','staff'].includes(c?.role)||!id(c.id))return state();
+  context={...c};thread=t;status='loading';return state();
+ }
+ async function refresh(){
+  if(!context)return {status:'closed'};
+  if(inFlight)return {status:'busy'};
+  const g=generation,c={...context},t=thread;inFlight=true;
+  try{
+   const r=await read(c,t);
+   if(g!==generation)return {status:'stale'};
+   if(r?.status==='denied'){select(null,null);status='denied';return state()}
+   const next=r?.status==='ok'?project(r.snapshot):null;
+   if(!next||next.id!==t){snapshot=null;status='invalid';return state()}
+   const json=JSON.stringify(next);
+   if(next.rev<revision||(next.rev===revision&&fingerprint!==null&&json!==fingerprint)){snapshot=null;status='stale_revision';return state()}
+   snapshot=next;revision=next.rev;fingerprint=json;status='ready';return state();
+  }catch{
+   if(g!==generation)return {status:'stale'};
+   snapshot=null;status='offline';return state();
+  }finally{if(g===generation)inFlight=false}
+ }
+ return {select,refresh,state,clear:()=>select(null,null)};
+}
+async function runV061(createWorkflow){
+ const checks=[];const check=(name,ok)=>{if(!ok)throw Error(name);checks.push(name)};
+ const w=createWorkflow(),a={role:'admin',id:'demo-admin'},u={role:'member',id:'m1'},v={role:'member',id:'m2'},s=w.login('a'),b=w.login('b');
+ const read=createFixtureAdapter(w,{mode:'synthetic-only'}),client=createSnapshotClient(read,{mode:'synthetic-only'});
+ const rev=()=>w.list(u).find(t=>t.id==='t1').rev;
+ check('default adapter closed',(await createFixtureAdapter(w)(u,'t1')).status==='denied');
+ check('production adapter closed',(await createFixtureAdapter(w,{mode:'production'})(u,'t1')).status==='denied');
+ check('default client closed',createSnapshotClient(read).select(u,'t1').status==='closed');
+ check('admin does not use chat transport',(await read(a,'t1')).status==='denied');
+ check('member isolation',(await read(v,'t1')).status==='denied');
+ check('unassigned staff denied',(await read(s,'t1')).status==='denied');
+ client.select(u,'t1');check('member loads own conversation',(await client.refresh()).snapshot.id==='t1');
+ check('member sends',w.message(u,'t1',rev(),'m1-send','fixture message').ok);
+ check('member refresh sees message',(await client.refresh()).snapshot.items.length===1);
+ const pending=w.startAI(u,'t1',rev());
+ check('AI pending created',pending.ok);
+ check('human handoff',w.requestHuman(u,'t1',rev()).ok);
+ check('late AI blocked',!w.completeAI(u,'t1',pending.key).ok);
+ check('assigned staff',w.assign(a,'t1',rev(),'a').ok);
+ const desk=createSnapshotClient(read,{mode:'synthetic-only'});desk.select(s,'t1');
+ check('staff receives member message',(await desk.refresh()).snapshot.items[0].text==='fixture message');
+ check('staff sends reply',w.message(s,'t1',rev(),'staff-send','fixture reply').ok);
+ check('member receives staff reply',(await client.refresh()).snapshot.items.at(-1).from==='staff');
+ check('repeat refresh no duplicate',(await client.refresh()).snapshot.items.length===2);
+ check('member cannot read internal note field',w.addNote(s,'t1',rev(),'note-1','private-fixture-note').ok&&!JSON.stringify(await read(u,'t1')).includes('private-fixture-note'));
+ check('minimal projection',Object.keys((await read(u,'t1')).snapshot).sort().join(',')==='id,items,mode,rev');
+ let resolve;
+ const delay=createSnapshotClient(()=>new Promise(r=>{resolve=r}),{mode:'synthetic-only'});
+ delay.select(u,'t1');const job=delay.refresh();
+ check('no overlapping refresh',(await delay.refresh()).status==='busy');
+ delay.select(v,'t2');check('switch clears old history',delay.state().snapshot===null);
+ resolve(await read(u,'t1'));check('late response suppressed',(await job).status==='stale'&&delay.state().snapshot===null);
+ let answer=await read(u,'t1');
+ const recover=createSnapshotClient(async()=>{if(answer==='offline')throw Error('fixture network failure');return answer},{mode:'synthetic-only'});
+ recover.select(u,'t1');check('baseline loaded',(await recover.refresh()).status==='ready');
+ const baseline=answer;answer='offline';check('disconnect hides old snapshot',(await recover.refresh()).status==='offline'&&recover.state().snapshot===null);
+ answer=baseline;check('reconnect refresh succeeds',(await recover.refresh()).status==='ready');
+ answer={status:'ok',snapshot:{...baseline.snapshot,rev:baseline.snapshot.rev-1}};check('older revision rejected',(await recover.refresh()).status==='stale_revision');
+ answer={status:'ok',snapshot:{...baseline.snapshot,items:[{from:'ai',text:'changed'}]}};check('same revision changed snapshot rejected',(await recover.refresh()).status==='stale_revision');
+ answer={status:'ok',snapshot:{...baseline.snapshot,id:'t2'}};check('wrong thread rejected',(await recover.refresh()).status==='invalid');
+ answer={status:'ok',snapshot:{...baseline.snapshot,items:[{from:'admin',text:'wrong'}]}};check('invalid author rejected',(await recover.refresh()).status==='invalid');
+ answer=baseline;check('valid snapshot restores',(await recover.refresh()).status==='ready');
+ check('reassignment applied',w.assign(a,'t1',rev(),'b').ok);
+ check('previous staff access cleared',(await desk.refresh()).status==='denied'&&desk.state().snapshot===null);
+ check('new staff reads thread',(await read(b,'t1')).status==='ok');
+ client.clear();check('logout clear',client.state().snapshot===null&&(await client.refresh()).status==='closed');
+ return checks;
+}
+if(typeof module!=='undefined')module.exports={createFixtureAdapter,createSnapshotClient,runV061};
+</script><script>(()=>{const $=x=>document.getElementById(x),m=createIntegrated(),queue=createSendQueue(m);let c={role:"admin",id:"demo-admin"},id="t1",op=0,pending=null;const fixtureRoles=new Set(["admin","m1","m2","a","b"]);
+let snapshotReady=false,fixtureOffline=false,selectionKey="",tail=Promise.resolve(),visibleCount=20,historyKey="",historyRevision=0,historyTotal=0,historyThread=null;
+const fixtureImage="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAJklEQVR4nGMUUDBgoCVgoqnpoxaMWjBqwagFoxaMWjBqwagFVAMAS7QAkK7bklAAAAAASUVORK5CYII=";
+let attachmentDraft=null;
+const attachmentKey=t=>JSON.stringify([c?.role,c?.id,c?.sid??null,c?.epoch??null,t?.id,t?.rev]);
+function clearImagePreview(){ $("imageViewer").replaceChildren();$("imageViewer").hidden=true; }
+function clearAttachmentDraft(){attachmentDraft=null;$("attachmentDraft").replaceChildren();$("attachmentDraft").hidden=true;}
+function currentWritable(){const t=m.list(c).find(x=>x.id===id);return canAct()&&page==="conversations"&&t&&((c?.role==="member"&&t.mode!=="closed")||(c?.role==="staff"&&t.mode==="human"))&&!queue.list(c,id).some(x=>["sending","failed","unknown"].includes(x.state))?t:null;}
+function paintDraft(t){
+ $("attachmentDraft").replaceChildren();$("attachmentDraft").hidden=!attachmentDraft;
+ if(!attachmentDraft)return;
+ const img=document.createElement("img");img.src=fixtureImage;img.alt="内置模拟图片 32×24";$("attachmentDraft").append(img);
+ const label=document.createElement("p");label.textContent=attachmentDraft.failed?"模拟发送失败，请重试或取消":"内置测试图片 · PNG · 95 Bytes";$("attachmentDraft").append(label);
+ button($("attachmentDraft"),attachmentDraft.failed?"重试图片发送":"发送模拟图片",()=>{
+  const current=currentWritable();if(!current||attachmentDraft.key!==attachmentKey(current)){clearAttachmentDraft();return;}
+  if($("failSend").checked){$("failSend").checked=false;attachmentDraft.failed=true;paintDraft(current);return;}
+  const result=m.sendFixtureImage(c,current.id,current.rev,attachmentDraft.op);if(result.ok)clearAttachmentDraft();report(result);
+ });
+ button($("attachmentDraft"),"取消图片",()=>clearAttachmentDraft());
+}
+function showImage(t,x){
+ const current=m.list(c).find(y=>y.id===t.id);
+ if(!canAct()||!chatRole()||page!=="conversations"||id!==t.id||current?.rev!==t.rev||!current.items.some(y=>y.attachment?.id===x.attachment.id&&y.attachment.state==="ready"))return;
+ clearImagePreview();const img=document.createElement("img");img.src=fixtureImage;img.alt="已发送的内置模拟图片";$("imageViewer").append(img);
+ button($("imageViewer"),"关闭图片",clearImagePreview);$("imageViewer").hidden=false;
+}
+const readFixture=createFixtureAdapter(m,{mode:"synthetic-only"});
+const reader=createSnapshotClient(async(ctx,thread)=>{if(fixtureOffline)throw Error("simulated offline");return readFixture(ctx,thread)},{mode:"synthetic-only"});
+const chatRole=()=>["member","staff"].includes(c?.role);
+const canAct=()=>!chatRole()||snapshotReady;
+function lockTransport(t,locked){
+ snapshotReady=!locked;
+ for(const name of ["actions","quick","queue","composer","notesPanel","typing"]){const el=$(name);el.inert=locked;el.setAttribute("aria-disabled",String(locked))}
+ $("queue").hidden=locked;$("notes").hidden=locked;$("historyMore").disabled=locked;$("attachFixture").disabled=locked||!currentWritable();if(locked){clearImagePreview();$("attachmentDraft").hidden=true;}else{if(attachmentDraft&&attachmentDraft.key===attachmentKey(t))paintDraft(t);else clearAttachmentDraft();}
+ if(locked)$("typing").hidden=true;
+ else $("typing").hidden=!(c?.role==="member"&&t?.pending);
+}
+function showSnapshot(t){
+ const e=viewEpoch;
+ const active=chatRole()&&page==="conversations"&&!!t;
+ $("transportBar").hidden=!active;$("transportLogout").hidden=c?.role!=="staff";
+ if(!active){clearImagePreview();clearAttachmentDraft();reader.clear();selectionKey="";tail=Promise.resolve();historyThread=null;$("historyBar").hidden=true;lockTransport(t,false);return}
+ const key=JSON.stringify([c.role,c.id,c.sid??null,c.epoch??null,t.id]);
+ if(key!==selectionKey){selectionKey=key;reader.select(c,t.id);tail=Promise.resolve()}if(key!==historyKey){historyKey=key;visibleCount=20;historyRevision=0}historyThread=null;$("historyBar").hidden=true;
+ lockTransport(t,true);$("messages").replaceChildren();
+ $("transportStatus").textContent=fixtureOffline?"模拟离线 · 消息暂时隐藏":"正在读取（模拟）";
+ tail=tail.catch(()=>{}).then(async()=>{
+  if(e!==viewEpoch)return;
+  const r=await reader.refresh();
+  if(e!==viewEpoch)return;
+  if(r.status==="ready"&&r.snapshot.rev===t.rev&&r.snapshot.mode===t.mode&&r.snapshot.items.length===t.items.length&&r.snapshot.items.every((x,i)=>x.from===t.items[i].from&&x.text===t.items[i].text&&JSON.stringify(x.attachment??null)===JSON.stringify(t.items[i].attachment?{id:t.items[i].attachment.id,state:t.items[i].attachment.state}:null))){
+   // Metadata comes from the same exact offline fixture revision only; no live metadata adapter.
+   if(historyRevision!==t.rev){visibleCount=20;historyRevision=t.rev}historyThread=t;historyTotal=t.items.length;renderMessages({...t,items:t.items.slice(-visibleCount)});$("historyBar").hidden=false;$("historyMore").hidden=visibleCount>=historyTotal;$("historyCount").textContent=Math.min(visibleCount,historyTotal)+" / "+historyTotal+" 条历史消息（模拟）";
+   lockTransport(t,false);$("transportStatus").textContent="已同步（模拟）";
+  }else{
+   $("messages").replaceChildren();lockTransport(t,true);
+   $("transportStatus").textContent=r.status==="offline"?"模拟离线 · 请重新连接":r.status==="denied"?"访问已失效":"读取未完成 · 请刷新";
+  }
+ });
+}
+let page="overview";const pages={admin:[["overview","Overview"],["conversations","Conversations"],["agents","Support Agents"],["knowledge","Knowledge Base"],["ai","AI Settings & Usage"],["audit","Security & Audit"]],staff:[["conversations","Live Chat"]],member:[["conversations","AI Chat"]]};
+function label(t){return ({ai:"AI",waiting:"等待人工",human:"人工处理中",closed:"已关闭"})[t.mode]}
+function report(r){const states={sending:"发送中（模拟）",failed:"模拟发送失败，可以手动重试",unknown:"发送结果待确认，请查询回执（模拟）",blocked:"发送已拦截，请确认会话",sent:"模拟消息已发送"};$("status").textContent=r?.ok?(states[r.state]||"模拟操作已完成"):"未完成："+((r?.reason||"无有效模拟会话")+(r?.humanAvailable?" · 可选择转人工":""));render()}
+let viewEpoch=0;function button(parent,title,fn){const b=document.createElement("button"),epoch=viewEpoch;b.type="button";b.textContent=title;b.onclick=()=>{if(epoch!==viewEpoch)return;if(!canAct()&&["actions","quick","queue","notesPanel","messages","attachmentDraft","imageViewer"].some(k=>$(k).contains(b)))return;fn()};parent.append(b);return b}
+function clearDrafts(){clearImagePreview();clearAttachmentDraft();$("body").value="";$("noteBody").value="";$("failSend").checked=false;$("agentId").value=""}
+function renderMessages(t){$("messages").replaceChildren();for(const x of t?.items||[]){const p=document.createElement("p");p.textContent=x.from+"： "+x.text;p.dataset.from=x.from;$("messages").append(p);if(chatRole()&&x.attachment?.state==="ready"){button($("messages"),"查看模拟图片",()=>showImage(t,x));if(x.from===c.role&&x.attachment.actor===c.id&&t.mode!=="closed"&&(c.role==="member"||t.mode==="human"))button($("messages"),"删除模拟图片",()=>{const a=currentWritable();if(a?.rev===t.rev)report(m.removeFixtureImage(c,t.id,t.rev,x.attachment.id))});}if(x.source){const small=document.createElement("small");small.textContent="模拟来源："+x.source.source+" / "+x.source.id+" / v"+x.source.revision;$("messages").append(small);if(c?.role==="member"){const existing=m.ratings(c,t.id).find(r=>r.replyId===x.replyId);if(existing){const mark=document.createElement("p");mark.textContent="已评价："+existing.value;$("messages").append(mark)}else for(const [v,title] of [["helpful","有帮助"],["unhelpful","无帮助"]])button($("messages"),title,()=>report(m.rate(c,t.id,x.replyId,v)))}}}}
+function render(){viewEpoch++;const menu=pages[c?.role]||[];if(!menu.some(x=>x[0]===page))page=menu[0]?.[0]||"conversations";$("navigation").hidden=menu.length===0;$("navItems").replaceChildren();for(const [key,title] of menu){const b=button($("navItems"),title,()=>{page=key;clearDrafts();render()});b.setAttribute("aria-current",String(page===key))}$("roleTitle").textContent=(c?.role==="admin"?"Admin Customer Service":c?.role==="staff"?"Staff Workspace":c?.role==="member"?"Member AI Chat":"Preview")+" · V0.7.2";$("workspaceBody").dataset.page=page;$("newThread").hidden=c?.role!=="member";const ts=m.inbox(c,{query:$("search").value,mode:$("mode").value,onlyUnread:$("onlyUnread").checked});if(!ts.some(t=>t.id===id)){id=ts[0]?.id||"";clearDrafts()}const t=m.list(c).find(x=>x.id===id);
+$("inboxCount").textContent=ts.length+" 个会话 · "+ts.reduce((n,x)=>n+x.unread,0)+" 条未读（当前筛选）";$("threads").replaceChildren();for(const x of ts){const b=button($("threads"),x.member+" / "+x.id+" · "+label(x)+(x.unread?" · 未读 "+x.unread:""),()=>{if(id!==x.id)clearDrafts();id=x.id;render()});b.setAttribute("aria-current",String(id===x.id))}$("detail").textContent=t?t.id+" / "+t.member+" / "+label(t)+" / "+(t.owner||"未分配"):"没有可访问的会话";
+if(!chatRole())renderMessages(t);else $("messages").replaceChildren();
+$("actions").replaceChildren();const admin=c?.role==="admin",member=c?.role==="member",staff=c?.role==="staff";
+if(t)button($("actions"),"标记为已读（本地）",()=>report(m.markRead(c,t.id,t.rev)));
+$("quick").replaceChildren();if(staff&&t?.mode==="human")for(const q of m.quickReplies(c))button($("quick"),q.text,()=>{const r=m.quickDraft(c,t.id,q.id);if(r.ok){$("body").value=r.text;$("body").focus()}else report(r)});
+$("queue").replaceChildren();const pendingSends=t?queue.list(c,t.id):[];for(const x of pendingSends){const row=document.createElement("div"),p=document.createElement("p");p.textContent=x.text+" · "+({sending:"发送中（模拟）",failed:"发送失败（模拟）",unknown:"待确认（模拟）",blocked:"已拦截，请重新确认会话"}[x.state]);row.append(p);if(x.state==="sending"){button(row,"完成模拟发送",()=>report(queue.complete(c,t.id,x.id)));button(row,"模拟回执丢失",()=>report(queue.complete(c,t.id,x.id,true)))}if(x.state==="unknown")button(row,"查询发送回执",()=>report(queue.recover(c,t.id,x.id)));if(x.state==="failed")button(row,"重试",()=>report(queue.retry(c,t.id,x.id)));if(x.state!=="unknown")button(row,"丢弃",()=>report(queue.abandon(c,t.id,x.id)));$("queue").append(row)}
+$("send").disabled=pendingSends.some(x=>["sending","failed","unknown"].includes(x.state));$("typing").hidden=!(member&&t?.pending);
+const notes=t?m.getNotes(c,t.id):null;$("notesPanel").hidden=notes===null;$("notes").replaceChildren();for(const n of notes||[]){const p=document.createElement("p");p.textContent=n.author+"： "+n.text;$("notes").append(p)}$("noteForm").hidden=notes===null||t?.mode==="closed";
+$("aiPanel").hidden=!admin;$("aiControls").replaceChildren();if(admin){const u=m.usage(c);$("aiUsage").textContent="今日 "+u.usage.daily+"/"+u.settings.daily+" · 本月 "+u.usage.monthly+"/"+u.settings.monthly+" · 并发 "+u.usage.active+"/"+u.settings.concurrent+" · 模拟知识版本 "+u.sourceVersion+" · "+(u.healthy?"正常":"未知结果暂停")+" · 评价 "+m.ratings(c).length;button($("aiControls"),u.settings.enabled?"关闭模拟 AI":"启用模拟 AI",()=>report(m.configure(c,{enabled:!u.settings.enabled},u.settings.revision)));button($("aiControls"),"模拟来源版本变化",()=>report(m.changeSource(c)))}else $("aiUsage").textContent="";
+$("management").hidden=!admin;$("agentRows").replaceChildren();
+if(admin){for(const [k,v] of Object.entries(m.agents(c)||{})){const row=document.createElement("div");row.className="panel";const title=document.createElement("strong");title.textContent=k+" · "+(v.resetPending?"等待模拟凭证确认":v.enabled?"启用":"停用");row.append(title);
+if(!fixtureRoles.has(k)){const o=document.createElement("option");o.value=k;o.textContent="模拟客服 "+k;$("role").append(o);fixtureRoles.add(k)}
+if(v.enabled||!v.resetPending)button(row,v.enabled?"停用":"启用",()=>report(m.manage(c,k,v.rev,v.enabled?"disable":"enable")));
+button(row,"撤销全部模拟会话",()=>report(m.manage(c,k,v.rev,"revoke")));
+button(row,v.resetPending?"确认模拟凭证完成":"开始模拟凭证重置",()=>report(m.manage(c,k,v.rev,v.resetPending?"confirm_mock_reset":"begin_reset")));
+$("agentRows").append(row);if(t&&v.enabled&&!v.resetPending&&t.mode!=="closed")button($("actions"),"分配给 "+k,()=>report(m.assign(c,t.id,t.rev,k)))}} 
+if(staff)button($("actions"),"退出模拟会话",()=>{const result=m.logout(c);c=null;clearDrafts();pending=null;$("role").selectedIndex=-1;report(result)}); 
+if(t&&member&&t.mode==="ai"){button($("actions"),"转人工",()=>report(m.requestHuman(c,t.id,t.rev)));button($("actions"),"开始模拟 AI",()=>{const r=m.startAI(c,t.id,t.rev);report(r)})}
+if(member&&t?.pending){button($("actions"),"完成模拟知识回复",()=>report(m.completeAI(c,t.id,t.pending.key)));button($("actions"),"模拟服务结果未知",()=>report(m.completeAI(c,t.id,t.pending.key,"unknown")))}
+if(t&&(admin||staff)&&t.mode!=="closed")button($("actions"),"关闭会话",()=>report(m.close(c,t.id,t.rev)));
+$("composer").hidden=!(t&&((member&&t.mode!=="closed")||(staff&&t.mode==="human")));$("audit").hidden=!admin;$("audit").textContent=admin?(m.audit(c)||[]).map(x=>x.action+" · "+x.id).join("\n"):"";
+$("overview").hidden=!(admin&&page==="overview");$("overviewMetrics").replaceChildren();if(admin&&page==="overview"){const all=m.list(c);for(const [title,count] of [["All",all.length],["Waiting",all.filter(t=>t.mode==="waiting").length],["Human",all.filter(t=>t.mode==="human").length],["Closed",all.filter(t=>t.mode==="closed").length]]){const div=document.createElement("div"),n=document.createElement("strong");n.textContent=String(count);div.append(n,document.createTextNode(title));$("overviewMetrics").append(div)}}
+$("inboxPanel").hidden=page!=="conversations";$("chatPanel").hidden=page!=="conversations";$("notesPanel").hidden=page!=="conversations"||notes===null;$("management").hidden=!(admin&&page==="agents");$("aiPanel").hidden=!(admin&&page==="ai");$("auditPanel").hidden=!(admin&&page==="audit");$("knowledgePanel").hidden=!(admin&&page==="knowledge");$("knowledgeItems").replaceChildren();if(admin&&page==="knowledge"){for(const title of ["Budget · 中文","Budget · English","Budget · မြန်မာ"]){const p=document.createElement("p");p.textContent=title+" · synthetic sample";$("knowledgeItems").append(p)}}
+showSnapshot(t);
+}
+$("createAgent").onsubmit=e=>{e.preventDefault();const result=m.addAgent(c,$("agentId").value);if(result.ok)$("agentId").value="";report(result)};
+$("role").onchange=()=>{const r=$("role").value;if(c?.role==="staff")m.logout(c);c=r==="admin"?{role:"admin",id:"demo-admin"}:r.startsWith("m")?{role:"member",id:r}:m.login(r);id="";fixtureOffline=false;$("transportOffline").checked=false;page=c?.role==="admin"?"overview":"conversations";clearDrafts();pending=null;$("search").value="";$("mode").value="all";$("onlyUnread").checked=false;$("status").textContent=c?"已切换模拟身份":"该模拟客服已停用";render()};
+$("newThread").onclick=()=>{const r=m.newThread(c,"new-"+(++op));if(r.ok){id=r.id;clearDrafts();$("search").value="";$("mode").value="all";$("onlyUnread").checked=false}report(r)};
+$("composer").onsubmit=e=>{e.preventDefault();if(!canAct())return;const t=m.list(c).find(x=>x.id===id);if(!t)return;const r=queue.begin(c,id,t.rev,$("body").value,$("failSend").checked);if(r.ok){$("body").value="";$("failSend").checked=false}report(r)};
+$("search").oninput=render;$("mode").onchange=render;$("onlyUnread").onchange=render;
+$("noteForm").onsubmit=e=>{e.preventDefault();if(!canAct())return;const t=m.list(c).find(x=>x.id===id);if(!t)return;const r=m.addNote(c,id,t.rev,"note-"+(++op),$("noteBody").value);if(r.ok)$("noteBody").value="";report(r)};
+$("theme").onchange=()=>{const v=$("theme").value;if(["system","light","dark"].includes(v))document.documentElement.dataset.theme=v};
+$("transportOffline").onchange=()=>{fixtureOffline=$("transportOffline").checked;render()};
+$("attachFixture").onclick=()=>{const t=currentWritable();if(!t)return;clearImagePreview();attachmentDraft={key:attachmentKey(t),op:"image-ui-"+(++op),failed:false};paintDraft(t)};
+$("transportRefresh").onclick=()=>render();
+$("historyMore").onclick=()=>{if(!canAct()||!historyThread||historyThread.rev!==historyRevision||visibleCount>=historyTotal)return;visibleCount+=20;renderMessages({...historyThread,items:historyThread.items.slice(-visibleCount)});$("historyMore").hidden=visibleCount>=historyTotal;$("historyCount").textContent=Math.min(visibleCount,historyTotal)+" / "+historyTotal+" 条历史消息（模拟）"};
+$("transportLogout").onclick=()=>{if(c?.role!=="staff")return;const result=m.logout(c);c=null;clearDrafts();pending=null;$("role").selectedIndex=-1;report(result)};
+render()})();</script></body></html>
