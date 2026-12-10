@@ -9,12 +9,12 @@ const key=x=>JSON.stringify([x.type,x.transaction,x.category]);
 export function createM004ManagePort({enabled=false,transport,scope}={}){
  if(enabled!==true)return Object.freeze({enabled:false});
  if(transport?.enabled!==true||typeof scope!=='function'||!['load','manage','recover','acceptCurrent','hasPending'].every(k=>typeof transport[k]==='function'))fail();
- let identity=null,current=null,review=null,status='unloaded',busy=false,epoch=0,reason='';
+ let identity=null,current=null,review=null,status='unloaded',busy=false,epoch=0,ticket=0,reason='';
  function sync(){
   const s=scope();
   const next=s?.ready&&!s.conflict&&typeof s.owner==='string'&&s.owner&&s.configOwner===s.owner&&Number.isSafeInteger(s.generation)&&s.generation>=0?{owner:s.owner,generation:s.generation}:null;
   if(!next||!identity||next.owner!==identity.owner||next.generation!==identity.generation){
-   current=null;review=null;reason='';identity=next;epoch++;
+   current=null;review=null;reason='';identity=next;epoch++;ticket++;
    status=next?(transport.hasPending()?'pending':'unloaded'):'unavailable';
   }
   return next;
@@ -31,10 +31,10 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
  function view(){
   const s=sync();const c=review||current;
   const pending=!!s&&transport.hasPending();
-  return {status,busy,pending,reason,editable:!!s&&!busy&&!pending&&!!current&&['ready','verified','reconciled'].includes(status),snapshot:c?{stamp:c.stamp,revision:c.nested.revision,roots:roots(c,s.owner)}:null};
+  return {status,busy,pending,reason,editable:!!s&&!busy&&!pending&&!!current&&['ready','verified','reconciled'].includes(status),snapshot:c?{ticket,stamp:c.stamp,revision:c.nested.revision,roots:roots(c,s.owner)}:null};
  }
  async function run(fn){
-  const s=sync();if(!s||busy)fail();const e=epoch;busy=true;
+  const s=sync();if(!s||busy)fail();const e=epoch;busy=true;ticket++;
   try{await fn(s,e)}catch{
    try{guard(s,e);current=null;review=null;reason='';status=transport.hasPending()?'pending':'unavailable'}catch{}
   }finally{busy=false}
@@ -45,8 +45,8 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
   if(transport.hasPending()){current=null;review=null;status='pending';return}
   const row=await transport.load();put(row,s,e,'ready')
  })}
- async function change({ids,action,expectedStamp,expectedRevision}={}){
-  const v=view();if(!v.editable||expectedStamp!==v.snapshot.stamp||expectedRevision!==v.snapshot.revision||!ids||!v.snapshot.roots.some(r=>key(r.ids)===key(ids)))fail();
+ async function change({ids,action,expectedStamp,expectedRevision,expectedTicket}={}){
+  const v=view();if(!v.editable||expectedTicket!==v.snapshot.ticket||expectedStamp!==v.snapshot.stamp||expectedRevision!==v.snapshot.revision||!ids||!v.snapshot.roots.some(r=>key(r.ids)===key(ids)))fail();
   // Capture the requested action before any asynchronous work.
   const request=copy({ids,action,expectedStamp,expectedRevision});
   return run(async(s,e)=>{
@@ -63,8 +63,8 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
   if(result?.status==='review-required'){review=readM004Column(result.row,s.owner);reason=result.reason;status='review-required'}
   else status='pending';
  })}
- async function acceptReviewed({acknowledge=false,expectedStamp,expectedRevision}={}){
-  const v=view();if(acknowledge!==true||v.status!=='review-required'||!review||expectedStamp!==review.stamp||expectedRevision!==review.nested.revision)fail();
+ async function acceptReviewed({acknowledge=false,expectedStamp,expectedRevision,expectedTicket}={}){
+  const v=view();if(acknowledge!==true||expectedTicket!==v.snapshot?.ticket||v.status!=='review-required'||!review||expectedStamp!==review.stamp||expectedRevision!==review.nested.revision)fail();
   return run(async(s,e)=>{
    const result=await transport.acceptCurrent({acknowledge,expectedStamp,expectedRevision});guard(s,e);
    if(result?.status==='reconciled'){put(result.row,s,e,'reconciled');return}
