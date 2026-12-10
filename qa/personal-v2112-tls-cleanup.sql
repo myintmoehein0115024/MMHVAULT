@@ -18,8 +18,29 @@ UPDATE mmh_board_v2112_qa.slot SET enabled=false,cap=0,qa_from=0,qa_until=0,quot
 RESET ROLE;
 COMMIT;
 -- Disablement committed before signaling exact temporary role sessions.
-SELECT count(*) AS terminated FROM pg_stat_activity
-WHERE usename IN ('mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa') AND pid<>pg_backend_pid() AND pg_terminate_backend(pid,5000);
+DO $$
+DECLARE s record; stopped integer:=0;
+BEGIN
+ PERFORM pg_stat_clear_snapshot();
+ FOR s IN SELECT pid,usesysid,backend_start FROM pg_stat_activity
+  WHERE usename IN ('mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa')
+  AND backend_type='client backend' AND pid<>pg_backend_pid()
+ LOOP
+  -- Keep signaling out of WHERE clauses: SQL predicate order is not guaranteed.
+  PERFORM pg_stat_clear_snapshot();
+  IF EXISTS(SELECT FROM pg_stat_activity a JOIN pg_roles r ON r.oid=a.usesysid
+   WHERE a.pid=s.pid AND a.usesysid=s.usesysid AND a.backend_start=s.backend_start
+   AND a.backend_type='client backend' AND a.pid<>pg_backend_pid()
+   AND r.rolname IN ('mmh_board_v2112_read_login_qa','mmh_board_v2112_refresh_login_qa')
+   AND NOT (r.rolsuper OR r.rolcanlogin)) THEN
+   IF NOT pg_terminate_backend(s.pid,5000) THEN
+    RAISE EXCEPTION 'QA session termination not confirmed; roles remain disabled';
+   END IF;
+   stopped:=stopped+1;
+  END IF;
+ END LOOP;
+ RAISE NOTICE 'Exact QA sessions terminated: %',stopped;
+END $$;
 BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='30s';
