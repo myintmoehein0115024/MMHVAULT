@@ -35,6 +35,9 @@ function login(kind,password,query){
  const r=spawnSync('psql',[...common,'-h','127.0.0.1','-p',process.env.MMH_QA_PORT,'-U','mmh_board_v2112_'+kind+'_login_qa','-c',query],{env:{...process.env,PGPASSWORD:password,PGCONNECT_TIMEOUT:'3'},encoding:'utf8',timeout:10000});
  return {status:r.status,output:r.stdout?.trim()??''};
 }
+const early=await generate(pem,Date.now()+60000);
+eq(admin(early.sql).status!==0,true);
+eq(login('read',early.config.readPassword,'SELECT 1').status!==0,true);
 const stale=await generate(pem,epoch-720000);
 eq(admin(stale.sql).status!==0,true);
 eq(login('read',config.readPassword,'SELECT 1').status!==0,true);
