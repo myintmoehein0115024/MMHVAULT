@@ -24,20 +24,22 @@ export function createM004ColumnNativeHost({enabled=false,document:doc,port,scop
   try{m.manager?.dispose()}finally{try{m.entry?.dispose()}finally{m.manageSlot.remove();m.entrySlot.remove()}}
  }
  function dispose(){disposed=true;try{detach()}finally{releaseForm()}}
+ function fixtureForm(){const f=doc.getElementById('txForm');return f?.ownerDocument===doc&&f.isConnected&&f.getAttribute('data-m004-fixture-only')==='true'?f:null}
  function anchors(){
-  const form=doc.getElementById('txForm'),category=doc.getElementById('txCategory'),panel=doc.getElementById('mmhManagerCategoriesPanelV445'),anchor=category?.closest('label');
+  const form=fixtureForm(),category=doc.getElementById('txCategory'),panel=doc.getElementById('mmhManagerCategoriesPanelV445'),anchor=category?.closest('label');
   // Explicit fixture-only marker; not a production activation switch.
   if(!form||!category||!anchor||!panel||form.getAttribute('data-m004-fixture-only')!=='true'||!form.contains(category)||!form.contains(anchor)||panel.closest('form')||!anchor.parentNode||[form,category,anchor,panel].some(n=>n.ownerDocument!==doc||!n.isConnected))return null;
   return {form,category,anchor,panel};
  }
- function present(m){return !disposed&&mounted===m&&same(context(),m.scope)&&m.entrySlot.isConnected&&m.manageSlot.isConnected}
+ function present(m){const a=anchors();return !disposed&&mounted===m&&same(context(),m.scope)&&a?.form===m.form&&a.anchor===m.anchor&&a.panel===m.panel&&m.entrySlot.isConnected&&m.manageSlot.isConnected}
  function sync(){
   if(disposed)return false;
   try{
+   const f=fixtureForm();
+   if(f)guardForm(f);else releaseForm();
    const s=context(),a=anchors();
    // In a fixture, block native form writes even while identity is unavailable
    // or view slots cannot mount. Never attach to an ordinary production form.
-   if(a)guardForm(a.form);else releaseForm();
    if(!s||!a){detach();return false}
    if(mounted&&(!same(mounted.scope,s)||mounted.form!==a.form||mounted.anchor!==a.anchor||mounted.panel!==a.panel||!mounted.entrySlot.isConnected||!mounted.manageSlot.isConnected))detach();
    if(mounted){mounted.manager.refresh();mounted.entry.refresh();return true}
