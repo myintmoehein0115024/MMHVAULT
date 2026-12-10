@@ -70,6 +70,19 @@ function createV066({mode='closed',now=()=>1000}={}){
   if(fail)return {status:'failed'}; // Discard copy, preserve pending job and deny access.
   target.state='deleted';target.owner=null;next.jobs.find(x=>x.thread===thread).state='done';data=next;return {status:'deleted'};
  }
+ // Fixture-only cleanup of inaccessible incomplete uploads; ready attachments are retained.
+ function fixtureSweep(){
+  if(mode!=='synthetic-only')return deny();
+  const next=clone(data),expired=new Set();
+  for(const u of next.uploads){
+   const t=own(next.threads,u.thread),a=own(next.actors,u.actor);
+   // Pending deletion is handled by purge, including any fixture retention hold.
+   if(t?.state!=='active')continue;
+   if(u.state==='rejected'||(['reserved','quarantine'].includes(u.state)&&(u.expires<=now()||u.revision!==t.revision||!a||a.epoch!==u.epoch)))expired.add(u.id);
+  }
+  next.uploads=next.uploads.filter(u=>!expired.has(u.id));next.objects=next.objects.filter(o=>!expired.has(o.id));data=next;
+  return {status:'ok',removed:expired.size};
+ }
  function fixtureChange(thread,owner){if(mode!=='synthetic-only'||!own(data.threads,thread)||!own(data.actors,owner))return false;data.threads[thread].owner=owner;data.threads[thread].revision++;return true}
  function fixtureHold(thread,hold){if(mode!=='synthetic-only'||!own(data.threads,thread))return false;data.threads[thread].hold=hold;return true}
  function fixtureRevoke(who){if(mode!=='synthetic-only'||!own(data.actors,who))return false;data.actors[who].epoch++;return true}
@@ -77,7 +90,7 @@ function createV066({mode='closed',now=()=>1000}={}){
   if(mode!=='synthetic-only'||!own(data.threads,thread))return null;
   const t=data.threads[thread];return {state:t.state,messages:t.messages.length,notes:t.notes.length,receipts:t.receipts.length,positions:Object.keys(t.positions).length,uploads:data.uploads.filter(u=>u.thread===thread).length,objects:data.objects.filter(o=>o.thread===thread).length,jobs:data.jobs.filter(j=>j.thread===thread).map(j=>j.state),tombstones:data.tombstones.filter(x=>x.thread===thread).length};
  }
- return {read,send,reserve,upload,attachment,requestDelete,fixtureScan,fixturePurge,fixtureChange,fixtureHold,fixtureRevoke,fixtureInspect};
+ return {read,send,reserve,upload,attachment,requestDelete,fixtureScan,fixturePurge,fixtureSweep,fixtureChange,fixtureHold,fixtureRevoke,fixtureInspect};
 }
 function runV066(){
  const checks=[],check=(n,v)=>{if(!v)throw Error(n);checks.push(n)};
@@ -133,6 +146,21 @@ function runV066(){
  check('other member data untouched',f.read(v,'t2').messages[0]==='synthetic other message');
  check('old epoch rejected',f.fixtureRevoke('m1')&&f.requestDelete(m,'t1',{revision:2,operation:'del',confirmed:true}).status==='denied');
  check('new epoch cannot reuse old deletion receipt',f.requestDelete({...m,epoch:2},'t1',{revision:2,operation:'del',confirmed:true}).status==='conflict');
+ const g=createV066({mode:'synthetic-only',now:()=>time});
+ const keep=g.reserve(m,'t1',1,meta);g.upload(m,'t1',keep.id,meta);g.fixtureScan(keep.id,'clean');
+ const expired=g.reserve(m,'t1',1,meta);g.upload(m,'t1',expired.id,meta);
+ const reserved=g.reserve(m,'t1',1,meta);time+=301;
+ check('sweep removes expired reserved and quarantine records',g.fixtureSweep().removed===2&&g.fixtureInspect('t1').uploads===1&&g.fixtureInspect('t1').objects===1);
+ check('sweep preserves ready attachment',g.attachment(m,'t1',keep.id).status==='ok');
+ check('sweep blocks late expired upload',g.upload(m,'t1',reserved.id,meta).status==='denied');
+ check('sweep idempotent',g.fixtureSweep().removed===0);
+ const stale=g.reserve(m,'t1',1,meta);g.upload(m,'t1',stale.id,meta);g.fixtureChange('t1','s2');
+ check('sweep removes revision-invalid object',g.fixtureSweep().removed===1&&g.fixtureScan(stale.id,'clean').status==='denied');
+ const revoked=g.reserve(m,'t1',2,meta);g.upload(m,'t1',revoked.id,meta);g.fixtureRevoke('m1');
+ check('sweep removes old epoch upload',g.fixtureSweep().removed===1&&g.fixtureInspect('t1').objects===1);
+ const fresh={...m,epoch:2},held=g.reserve(fresh,'t1',2,meta);g.upload(fresh,'t1',held.id,meta);g.fixtureHold('t1',true);g.requestDelete(fresh,'t1',{revision:2,operation:'hold',confirmed:true});time+=301;
+ check('sweep respects pending deletion hold',g.fixtureSweep().removed===0&&g.fixtureInspect('t1').objects===2&&g.fixturePurge('t1').status==='held');
+ check('sweep closed by default',createV066().fixtureSweep().status==='denied');
  return checks;
 }
 if(typeof module!=='undefined')module.exports={createV066,runV066};
