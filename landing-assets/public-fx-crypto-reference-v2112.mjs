@@ -53,17 +53,27 @@ export function mergeReferenceRows(codes,previous,incoming,now,maxAge){
  }
  return {rows,retained};
 }
+// Group only quotes with identical source dates/timestamps; never imply missing rows are current.
+export function referenceTimeText(codes,rows,fx,lang,now){
+ const groups=new Map(),maxAge=fx?5*DAY:COIN_AGE;
+ for(const code of codes){const q=rows[code];if(!q||!positive(q.price)||!Number.isFinite(q.at)||q.at>now||now-q.at>=maxAge)continue;
+  const key=fx?q.date:q.at;if(fx&&dateOnly(key,now)!==q.at)continue;
+  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(code);}
+ if(!groups.size)return '—';
+ return [...groups].map(([key,group])=>((fx&&group.length===codes.length)?'':group.join('/')+' ')+(fx?key:new Date(key).toLocaleString(lang))).join(' · ');
+}
 const COPY={
- en:{daily:'Daily reference · dates shown below',price:'Public USD reference · update times shown below',missing:'Reference unavailable or expired',loading:'Loading public reference…',cached:'Saved reference included',pending:'Other assets and changes not connected'},
- zh:{daily:'每日参考汇率 · 下方显示数据日期',price:'美元公开参考价 · 下方显示更新时间',missing:'参考报价不可用或已过期',loading:'正在获取公开参考报价…',cached:'含缓存参考价',pending:'其他资产及涨跌幅尚未接入'},
- my:{daily:'နေ့စဉ် ရည်ညွှန်းငွေလဲနှုန်း · ရက်စွဲများ အောက်တွင်',price:'USD ရည်ညွှန်းဈေး · အပ်ဒိတ်ချိန် အောက်တွင်',missing:'ရည်ညွှန်းဈေး မရရှိနိုင်ပါ သို့မဟုတ် သက်တမ်းကုန်နေပါသည်',loading:'အများသုံး ရည်ညွှန်းဈေး ရယူနေပါသည်…',cached:'သိမ်းဆည်းထားသော ရည်ညွှန်းဈေး ပါဝင်သည်',pending:'အခြားပိုင်ဆိုင်မှုများနှင့် ပြောင်းလဲမှု မချိတ်ဆက်ရသေးပါ'}
+ en:{daily:'Daily reference',price:'Public USD reference',fxTime:'FX date',coinTime:'Crypto updated',missing:'Reference unavailable or expired',loading:'Loading public reference…',cached:'Saved reference included',pending:'Other assets and changes not connected'},
+ zh:{daily:'每日参考汇率',price:'美元公开参考价',fxTime:'汇率日期',coinTime:'加密货币更新',missing:'参考报价不可用或已过期',loading:'正在获取公开参考报价…',cached:'含缓存参考价',pending:'其他资产及涨跌幅尚未接入'},
+ my:{daily:'နေ့စဉ် ရည်ညွှန်းငွေလဲနှုန်း',price:'USD ရည်ညွှန်းဈေး',fxTime:'ငွေလဲနှုန်း ရက်စွဲ',coinTime:'ခရစ်ပတို အပ်ဒိတ်ချိန်',missing:'ရည်ညွှန်းဈေး မရရှိနိုင်ပါ သို့မဟုတ် သက်တမ်းကုန်နေပါသည်',loading:'အများသုံး ရည်ညွှန်းဈေး ရယူနေပါသည်…',cached:'သိမ်းဆည်းထားသော ရည်ညွှန်းဈေး ပါဝင်သည်',pending:'အခြားပိုင်ဆိုင်မှုများနှင့် ပြောင်းလဲမှု မချိတ်ဆက်ရသေးပါ'}
 };
 function mount(kind){
  const fx=kind==='fx',card=document.getElementById('landing-market-'+kind);if(!card)return;
  const codes=fx?FX_CODES:COIN_CODES,status=card.querySelector('[data-lm-reference-status]');
+ const summary=document.querySelector('[data-lm-source-time="'+kind+'"]');
  if(!status)return;
- const entries=codes.map(code=>({code,price:card.querySelector('[data-lm-quote="'+code+'"]'),date:card.querySelector('[data-lm-reference-time="'+code+'"]')}));
- if(entries.some(e=>!e.price||!e.date))return;
+ const entries=codes.map(code=>({code,price:card.querySelector('[data-lm-quote="'+code+'"]'),legacyDate:card.querySelector('[data-lm-reference-time="'+code+'"]')}));
+ if(entries.some(e=>!e.price||(!summary&&!e.legacyDate)))return;
  let rows=Object.create(null),visible=false,busy=false,next=0,saved=false,hydrated=false;
  const interval=fx?FX_INTERVAL:COIN_INTERVAL,key='mmhvault.landing.public.reference.v2112.'+kind;
  const fetcher=(...args)=>fetch(...args);
@@ -74,8 +84,10 @@ function mount(kind){
   for(const e of entries){
    const row=rows[e.code],q=validRow(row,now)?row:null;if(q)count++;
    e.price.textContent=q?fmt.format(q.price):'—';
-   e.date.textContent=q?(fx?q.date:new Date(q.at).toLocaleString(lang)):'—';
+   if(e.legacyDate)e.legacyDate.textContent=q?(fx?q.date:new Date(q.at).toLocaleString(lang)):'—';
+
   }
+  if(summary){const time=referenceTimeText(codes,rows,fx,lang,now);summary.textContent=(fx?t.fxTime:t.coinTime)+': '+time;summary.dataset.lmTimeState=time==='—'?'missing':'valid';}
   status.textContent=(count?(saved?t.cached+' · ':'')+(fx?t.daily:t.price):busy?t.loading:t.missing)+(fx?'':' · '+t.pending);
  }
  function restore(now){

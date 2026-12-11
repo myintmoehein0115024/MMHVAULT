@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {FX_CODES,COIN_CODES,FX_URL,DAY,COIN_AGE,validateFx,validateCoin,coinURL,readJson,mergeReferenceRows} from './public-fx-crypto-reference-v2112.mjs';
+import {FX_CODES,COIN_CODES,FX_URL,DAY,COIN_AGE,validateFx,validateCoin,coinURL,readJson,mergeReferenceRows,referenceTimeText} from './public-fx-crypto-reference-v2112.mjs';
 const now=Date.UTC(2026,11,12,6),date='2026-12-11',stamp=new Date(now-1000).toISOString();
 let checks=0;
 const test=(name,fn)=>{fn();checks++};
@@ -32,4 +32,10 @@ test('expired cached quote disappears',()=>assert.equal(mergeReferenceRows(COIN_
 test('invalid and future quotes do not replace valid',()=>{for(const q of [{price:0,at:now},{price:200,at:now+1}])assert.equal(mergeReferenceRows(COIN_CODES,{BTC:oldQuote},{BTC:q},now,COIN_AGE).rows.BTC,oldQuote)});
 test('unknown symbol remains excluded',()=>assert.equal(mergeReferenceRows(COIN_CODES,{}, {SOL:freshQuote},now,COIN_AGE).rows.SOL,undefined));
 test('equal timestamp correction accepted',()=>{const m=mergeReferenceRows(COIN_CODES,{BTC:oldQuote},{BTC:{price:101,at:oldQuote.at}},now,COIN_AGE);assert.equal(m.rows.BTC.price,101);assert.equal(m.retained,false)});
+test('common FX date shown once',()=>assert.equal(referenceTimeText(FX_CODES,fx,true,'en',now),date));
+test('partial FX date identifies available codes',()=>assert.equal(referenceTimeText(FX_CODES,{THB:fx.THB},true,'en',now),'THB '+date));
+test('different FX dates remain separate',()=>{const previous='2026-12-10',mixed={...fx,THB:{price:1,at:Date.parse(previous+'T00:00:00Z'),date:previous}};assert.equal(referenceTimeText(FX_CODES,mixed,true,'en',now),'THB '+previous+' · CNY/SGD/JPY/MYR/EUR/GBP '+date)});
+test('equal crypto timestamps grouped',()=>assert.equal(referenceTimeText(COIN_CODES,{BTC:oldQuote,ETH:oldQuote},false,'en',now),'BTC/ETH '+new Date(oldQuote.at).toLocaleString('en')));
+test('different crypto timestamps remain separate',()=>assert.equal(referenceTimeText(COIN_CODES,{BTC:oldQuote,ETH:freshQuote},false,'en',now),'BTC '+new Date(oldQuote.at).toLocaleString('en')+' · ETH '+new Date(freshQuote.at).toLocaleString('en')));
+test('expired or future timestamps not shown',()=>assert.equal(referenceTimeText(COIN_CODES,{BTC:{price:100,at:now-COIN_AGE},ETH:{price:100,at:now+1}},false,'en',now),'—'));
 console.log(JSON.stringify({checks,scope:'offline synthetic reference quotes and intercepted fetch; no live requests'}));
