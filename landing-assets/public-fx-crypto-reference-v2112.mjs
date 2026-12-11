@@ -22,6 +22,31 @@ export function validateFx(raw,now=Date.now()){
  for(const code of duplicates)delete out[code];
  return out;
 }
+// Offline candidate only. Not called by mount or by any production request.
+export function fxDailyChanges(history,current,now=Date.now()){
+ const out=Object.create(null);
+ if(!Array.isArray(history)||history.length>100||!current||!Number.isFinite(now))return out;
+ for(const code of FX_CODES){
+  const q=current[code];
+  if(!q||!positive(q.price)||dateOnly(q.date,now)!==q.at)continue;
+  const dated=new Map();
+  for(const row of history){
+   if(!row||row.quote!==code||typeof row.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(row.date))continue;
+   const at=Date.parse(row.date+'T00:00:00Z');
+   if(!Number.isFinite(at)||new Date(at).toISOString().slice(0,10)!==row.date||at>q.at||q.at-at>7*DAY)continue;
+   if(dated.has(at)){dated.set(at,null);continue;}
+   dated.set(at,row.base==='USD'&&positive(row.rate)?row:null);
+  }
+  const latest=dated.get(q.at);
+  if(!latest||latest.rate!==q.price)continue;
+  const prevAt=[...dated.keys()].filter(at=>at<q.at).sort((a,b)=>b-a)[0],prev=dated.get(prevAt);
+  if(!prev)continue;
+  const percent=(q.price/prev.rate-1)*100;
+  if(!Number.isFinite(percent))continue;
+  out[code]={percent,date:q.date,previousDate:prev.date,price:q.price,previousPrice:prev.rate};
+ }
+ return out;
+}
 export function coinURL(code){return COIN_CODES.includes(code)?GOLD_ORIGIN+code:null;}
 export function validateCoin(raw,code,now=Date.now()){
  if(!COIN_CODES.includes(code)||!raw||raw.symbol!==code||(raw.currency!==undefined&&raw.currency!=='USD')||!positive(raw.price)||typeof raw.updatedAt!=='string'||!/(Z|[+-]\d{2}:\d{2})$/.test(raw.updatedAt))return null;
