@@ -157,9 +157,30 @@ function verifyGold(event,head,baseSha){
  return mode;
 }
 
+// Public reference candidate: exact reviewed base, scope and bytes.
+const refBase='d91c72314afb5314794a4581b26b778d7f1c8225',refBranch='personal/v2.0.112-landing-reference-release';
+const refPaths=["index.html","landing-assets/public-fx-crypto-reference-v2112.mjs","landing-assets/public-fx-crypto-reference-v2112.test.mjs","landing-assets/public-fx-crypto-reference-v2112.browser.cjs","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","docs/PERSONAL_DEVELOPMENT_HANDOFF.md"];
+const refBlobs={"index.html":"64de4a94658bfffb1783da13a5a0cb9764dfb58c","landing-assets/public-fx-crypto-reference-v2112.mjs":"12e5fb7fd9d389ee3514348b50eff0f3e85b3684","landing-assets/public-fx-crypto-reference-v2112.test.mjs":"e77fa81d0c8df89c8eb2a8c4d2e7b17ff18cf95b","landing-assets/public-fx-crypto-reference-v2112.browser.cjs":"9575cdb5601960b1ef84e92a3437486ff78a5151"};
+function refScope(event,head,baseSha,paths){
+ assert.equal(event,'pull_request');assert.equal(head,refBranch);assert.equal(baseSha,refBase,'Reference base advanced: re-review required');
+ assert.deepEqual([...paths].sort(),[...refPaths].sort(),'Reference release scope mismatch');return 'personal-v2112-reference';
+}
+assert.equal(refScope('pull_request',refBranch,refBase,refPaths),'personal-v2112-reference');
+for(const path of ['app.html','admin.html','business-v2/index.html','login.html','sw.js','landing-assets/public-gold-reuse-v2112.mjs','production.sql','.github/workflows/deploy.yml'])assert.throws(()=>refScope('pull_request',refBranch,refBase,[...refPaths,path]));
+assert.throws(()=>refScope('pull_request',refBranch,'0'.repeat(40),refPaths));
+assert.throws(()=>refScope('pull_request',refBranch,refBase,refPaths.slice(1)));
+function verifyReference(event,head,baseSha){
+ git('merge-base','--is-ancestor',refBase,'HEAD');
+ const paths=git('diff','--no-renames','--name-only','-z',refBase,'HEAD').toString('utf8').split('\0').filter(Boolean);
+ const mode=refScope(event,head,baseSha,paths);
+ for(const [path,expected] of Object.entries(refBlobs))assert.equal(blob(fs.readFileSync(path)),expected,'Reference reviewed blob changed: '+path);
+ return mode;
+}
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(event==='pull_request'&&head===refBranch)return verifyReference(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===goldBranch)return verifyGold(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing112UiBranch)return verifyLanding112Ui(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing111Branch)return verifyLanding111(event,head,process.env.MMH_GATE_BASE||'');
