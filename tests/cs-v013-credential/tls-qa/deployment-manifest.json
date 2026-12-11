@@ -1,0 +1,68 @@
+{
+  "candidateOnly": true,
+  "project": "MMHVAULT-Auth-Staging",
+  "name": "mmh-cs-v013-tls-qa",
+  "verify_jwt": true,
+  "entrypoint": "edge-entry.ts",
+  "driver": "npm:pg@8.17.0",
+  "files": [
+    {
+      "name": "probe.mjs",
+      "gitBlob": "ecf5194db4ef051fae74e3111ab28c2e1f49e494"
+    },
+    {
+      "name": "admission.mjs",
+      "gitBlob": "6e866d9bdc3ec73ce69e85fe4fee88de32abf394"
+    },
+    {
+      "name": "edge-entry.ts",
+      "gitBlob": "6fd7082b0bb80f5275727c01cda35e53ddceeff8"
+    },
+    {
+      "name": "deno.lock",
+      "gitBlob": "7aba9f24fcde19fcae29fb29d131ed89bc7a0165"
+    },
+    {
+      "name": "admission-setup.sql",
+      "gitBlob": "0cb5df28d5ca255bea9f8e73d47424f52ba55aab"
+    },
+    {
+      "name": "admission-cleanup.sql",
+      "gitBlob": "b736e278ff15a3940586164383f69bf089418a4d"
+    },
+    {
+      "name": "setup.sql",
+      "gitBlob": "00bd51669c54ce17e04197d48af85f9913a47e2a"
+    },
+    {
+      "name": "cleanup.sql",
+      "gitBlob": "f9dfc8abde784d720e1edd8d7e62e4237b01e616"
+    }
+  ],
+  "deployFiles": [
+    "edge-entry.ts",
+    "admission.mjs",
+    "probe.mjs",
+    "deno.lock"
+  ],
+  "evidence": {
+    "nodeVersion": "22.16.0",
+    "exactEntrySyntaxCheck": "passed",
+    "actualDenoBuild": "not run: Deno unavailable",
+    "dependencyLock": "exact prior reviewed repository blob",
+    "existingEdgeFunctions": 33,
+    "diagnosticAlreadyExists": false,
+    "remainingFreeInvocationQuota": "unverified"
+  },
+  "limitations": [
+    "No SQL execution or deployment in this step",
+    "Lock presence does not prove platform build uses frozen lock",
+    "No actual TLS/driver login, runtime RLS or concurrency evidence",
+    "New-object grants to authenticated require explicit approval",
+    "No ticket or actual identity, password or secret provisioned"
+  ],
+  "documentation": [
+    "https://supabase.com/docs/guides/functions/auth-headers",
+    "https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys"
+  ]
+}
