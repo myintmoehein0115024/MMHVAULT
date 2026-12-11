@@ -37,7 +37,7 @@ function createLegacyTextWriter({enabled=false,reviewedIsolation=false,transacti
    // transaction must return only after durable commit; failed/unknown commit returns no success.
    return await transaction(async tx=>{
     const a=await tx.lockAuthorizedAssignment({session:input.session,ipKey:input.ipKey,threadId:p.threadId});
-    if(a?.ok!==true||!uuid(a.staffId)||!uuid(a.memberId)||!uuid(a.feedbackId)||a.threadId!==p.threadId||a.mode!=='human'||!positive(a.epoch)||a.epoch===0||!positive(a.revision)||!Number.isSafeInteger(a.now)||a.now<0)return fail('denied');
+    if(a?.ok!==true||!uuid(a.staffId)||!uuid(a.memberId)||!uuid(a.feedbackId)||a.threadId!==p.threadId||a.mode!=='human'||a.supportRecord!==true||typeof a.title!=='string'||!a.title.startsWith('[SUPPORT]')||!['new','working','resolved'].includes(a.status)||!positive(a.epoch)||a.epoch===0||!positive(a.revision)||!Number.isSafeInteger(a.now)||a.now<0)return fail('denied');
     // Receipt scoped to assigned thread, employee, epoch, operation and exact input.
     const existing=await tx.findReceipt({threadId:p.threadId,staffId:a.staffId,epoch:a.epoch,operationId:p.operationId});
     if(existing){
@@ -47,9 +47,11 @@ function createLegacyTextWriter({enabled=false,reviewedIsolation=false,transacti
     if(a.revision!==p.expectedRevision)return fail('conflict');
     const next=appendLegacyReply({raw:a.reply,updatedAt:a.updatedAt,text:p.text,now:a.now});
     if(!next.ok)return fail(next.code==='capacity'?'limited':'conflict');
-    // Adapter must perform revision-checked write + receipt + audit atomically.
+    // Preserve the current Admin transition: resolved -> working; otherwise retain status.
+    // Adapter must use the same verified member-facing notification semantics as the current RPC,
+    // and perform revision-checked write + receipt + audit atomically. No synthetic read receipt.
     // Any mismatch must THROW, not return a failure that commits a partial write.
-    const v=await tx.appendAndRecord({threadId:p.threadId,feedbackId:a.feedbackId,memberId:a.memberId,staffId:a.staffId,epoch:a.epoch,expectedRevision:p.expectedRevision,operationId:p.operationId,text:p.text,payload:next.payload,now:a.now});
+    const v=await tx.appendAndRecord({threadId:p.threadId,feedbackId:a.feedbackId,memberId:a.memberId,staffId:a.staffId,epoch:a.epoch,expectedRevision:p.expectedRevision,operationId:p.operationId,text:p.text,payload:next.payload,expectedStatus:a.status,nextStatus:a.status==='resolved'?'working':a.status,now:a.now});
     if(v?.ok!==true||!uuid(v.messageId)||v.revision!==p.expectedRevision+1)throw Error('uncertain_write');
     return {ok:true,threadId:p.threadId,operationId:p.operationId,messageId:v.messageId,revision:v.revision};
    });
@@ -72,13 +74,14 @@ async function regressionLegacyWriter(){
  const ids=Array.from({length:5},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'));
  const [threadId,staffId,memberId,feedbackId,messageId]=ids,op='00000000-0000-4000-8000-000000000009';
  const input={action:'send',session:'s'.repeat(40),ipKey:'fixture-ip',params:{threadId,operationId:op,expectedRevision:1,text:'new'}};
- let a={ok:true,threadId,staffId,memberId,feedbackId,mode:'human',epoch:1,revision:1,now,reply:'old',updatedAt:ts},receipt=null,writes=0,txs=0,failCommit=false;
- const transaction=async fn=>{txs++;const v=await fn({lockAuthorizedAssignment:async()=>a,findReceipt:async()=>receipt,appendAndRecord:async x=>{writes++;receipt={...x,messageId,revision:2};a={...a,revision:2,reply:x.payload};return {ok:true,messageId,revision:2}}});if(failCommit)throw Error('lost commit');return v};
+ let a={ok:true,threadId,staffId,memberId,feedbackId,mode:'human',supportRecord:true,title:'[SUPPORT] Demo',status:'resolved',epoch:1,revision:1,now,reply:'old',updatedAt:ts},receipt=null,writes=0,txs=0,failCommit=false;
+ const transaction=async fn=>{txs++;const v=await fn({lockAuthorizedAssignment:async()=>a,findReceipt:async()=>receipt,appendAndRecord:async x=>{writes++;receipt={...x,messageId,revision:2};a={...a,revision:2,reply:x.payload,status:x.nextStatus};return {ok:true,messageId,revision:2}}});if(failCommit)throw Error('lost commit');return v};
  const write=createLegacyTextWriter({enabled:true,reviewedIsolation:true,transaction});
  ok('default closed',(await createLegacyTextWriter()(input)).code==='unavailable'&&txs===0);
  a={...a,mode:'waiting'};ok('human assignment required',(await write(input)).code==='denied'&&writes===0);a={...a,mode:'human'};
+ a={...a,title:'Ordinary feedback'};ok('ordinary feedback excluded',(await write(input)).code==='denied'&&writes===0);a={...a,title:'[SUPPORT] Demo',supportRecord:false};ok('verified support classification required',(await write(input)).code==='denied'&&writes===0);a={...a,supportRecord:true,status:'unknown'};ok('unknown status closed',(await write(input)).code==='denied'&&writes===0);a={...a,status:'resolved'};
  ok('revision mismatch',(await write({...input,params:{...input.params,expectedRevision:0}})).code==='conflict'&&writes===0);
- const first=await write(input);ok('send uses compatible format',first.ok&&writes===1&&a.reply.startsWith(PREFIX));
+ const first=await write(input);ok('send uses compatible format',first.ok&&writes===1&&a.reply.startsWith(PREFIX));ok('resolved status reopens as working',a.status==='working'&&receipt.expectedStatus==='resolved'&&receipt.nextStatus==='working');
  ok('receipt readback no duplicate write',(await write(input)).messageId===messageId&&writes===1);
  ok('changed body conflicts',(await write({...input,params:{...input.params,text:'changed'}})).code==='conflict'&&writes===1);
  a={...a,mode:'closed'};ok('replay requires current authorization',(await write(input)).code==='denied');a={...a,mode:'human'};
