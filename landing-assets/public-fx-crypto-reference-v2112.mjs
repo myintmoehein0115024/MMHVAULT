@@ -64,7 +64,7 @@ function mount(kind){
  if(!status)return;
  const entries=codes.map(code=>({code,price:card.querySelector('[data-lm-quote="'+code+'"]'),date:card.querySelector('[data-lm-reference-time="'+code+'"]')}));
  if(entries.some(e=>!e.price||!e.date))return;
- let rows=Object.create(null),visible=false,busy=false,next=0,saved=false;
+ let rows=Object.create(null),visible=false,busy=false,next=0,saved=false,hydrated=false;
  const interval=fx?FX_INTERVAL:COIN_INTERVAL,key='mmhvault.landing.public.reference.v2112.'+kind;
  const fetcher=(...args)=>fetch(...args);
  function validRow(row,now){return row&&positive(row.price)&&Number.isFinite(row.at)&&row.at<=now&&now-row.at<(fx?5*DAY:COIN_AGE);}
@@ -80,7 +80,7 @@ function mount(kind){
  }
  function restore(now){
   try{const packet=JSON.parse(sessionStorage.getItem(key)||'null');
-   if(!packet||!Number.isFinite(packet.fetchedAt)||packet.fetchedAt>now||now-packet.fetchedAt>=interval)return false;
+   if(!packet||!Number.isFinite(packet.fetchedAt)||packet.fetchedAt>now||packet.fetchedAt<0)return false;
    const restored=fx?validateFx(packet.raw,now):Object.fromEntries(codes.map(c=>[c,validateCoin(packet.raw?.[c],c,now)]).filter(([,q])=>q));
    if(!Object.keys(restored).length)return false;
    rows=restored;saved=true;next=packet.fetchedAt+interval;return true;
@@ -88,13 +88,13 @@ function mount(kind){
  }
  async function refresh(){
   paint();if(!visible||document.hidden||busy||Date.now()<next)return;
-  const now=Date.now();if(restore(now)){paint();return;}
+  const now=Date.now();if(!hydrated){hydrated=true;restore(now);paint();if(now<next)return;}
   next=now+interval;busy=true;paint();
   try{
-   let raw,valid;
-   if(fx){raw=await readJson(FX_URL,fetcher);valid=validateFx(raw);}
-   else{raw=Object.create(null);valid=Object.create(null);
-    for(const code of codes){if(document.hidden||!visible)break;const response=await readJson(coinURL(code),fetcher);const q=validateCoin(response,code);if(q){raw[code]={symbol:code,currency:'USD',price:q.price,updatedAt:new Date(q.at).toISOString()};valid[code]=q;}}
+   let valid;
+   if(fx){valid=validateFx(await readJson(FX_URL,fetcher));}
+   else{valid=Object.create(null);
+    for(const code of codes){if(document.hidden||!visible)break;const response=await readJson(coinURL(code),fetcher);const q=validateCoin(response,code);if(q)valid[code]=q;}
    }
    // Keep only validated public fields, never persist raw upstream payload.
    const merged=mergeReferenceRows(codes,rows,valid,Date.now(),fx?5*DAY:COIN_AGE);
