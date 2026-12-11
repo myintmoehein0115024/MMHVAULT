@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {FX_CODES,COIN_CODES,FX_URL,DAY,COIN_AGE,validateFx,validateCoin,coinURL,readJson,mergeReferenceRows,referenceTimeText,fxDailyChanges} from './public-fx-crypto-reference-v2112.mjs';
+import {FX_CODES,COIN_CODES,FX_URL,DAY,COIN_AGE,validateFx,validateCoin,coinURL,readJson,mergeReferenceRows,referenceTimeText,fxDailyChanges,fxHistoryURL,fxHistoryPairs} from './public-fx-crypto-reference-v2112.mjs';
 const now=Date.UTC(2026,11,12,6),date='2026-12-11',stamp=new Date(now-1000).toISOString();
 let checks=0;
 const test=(name,fn)=>{fn();checks++};
@@ -55,4 +55,14 @@ test('expired current quote suppressed',()=>assert.equal(fxDailyChanges(history,
 test('future history ignored',()=>assert.equal(fxDailyChanges([...history,{...rows[0],date:'2026-12-13',rate:5}],fx,now).THB.previousDate,prevDate));
 test('unknown assets excluded',()=>assert.deepEqual(Object.keys(fxDailyChanges(history,{...fx,MMK:fx.THB},now)),FX_CODES));
 test('oversized history rejected',()=>assert.equal(Object.keys(fxDailyChanges(Array(101).fill(rows[0]),fx,now)).length,0));
+const historyURL=fxHistoryURL(fx,now);
+test('bounded canonical historical range',()=>assert.equal(historyURL,FX_URL+'&from=2026-12-04&to=2026-12-11'));
+test('no valid quote no historical URL',()=>assert.equal(fxHistoryURL({},now),null));
+test('future and expired quote no historical URL',()=>assert.equal(fxHistoryURL(fx,now+5*DAY),null));
+test('only validated comparison pairs cached',()=>{const changes=fxDailyChanges(history,fx,now),pairs=fxHistoryPairs(changes);assert.equal(pairs.length,14);assert.deepEqual(fxDailyChanges(pairs,fx,now),changes)});
+let historyCalls=0;
+const historicalResponse=await readJson(historyURL,async(url,opts)=>{historyCalls++;assert.equal(url,historyURL);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');return response(history)},fx,now);
+test('canonical historical response',()=>assert.deepEqual(historicalResponse,history));
+for(const u of [historyURL+'&extra=1',historyURL.replace('2026-12-04','2026-01-01'),historyURL.replace('api.frankfurter.dev','example.invalid'),historyURL.replace('base=USD','base=EUR')]){const result=await readJson(u,async()=>{historyCalls++;return response(history)},fx,now);test('invalid history endpoint rejected '+u,()=>assert.equal(result,null))}
+test('exact historical request count',()=>assert.equal(historyCalls,1));
 console.log(JSON.stringify({checks,scope:'offline synthetic reference quotes and intercepted fetch; no live requests'}));
