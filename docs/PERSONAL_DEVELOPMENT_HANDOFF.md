@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-12 / Reference resilience CI candidate
+
+- Latest main 47019ae unchanged at initial check. Branch personal/v2.0.112-landing-reference-resilience: hydrate valid cache even when refresh is due, retain still-valid rows during failed/partial responses, preserve actual quote timestamps and expiry; remove redundant intermediate payload. Runtime 9a1adc3, browser fixture 5f19ec6 adds overdue session cache with FX failure, BTC correction and ETH failure, validates stored original dates/timestamps. Existing tests retained. Exact module and offline test source executed with mocked Response/AbortController/TextDecoder/assert APIs: 42 test cases, 52 assertions passed (JS harness, not native Node or browser). Added exact six-path and six-blob gate, prior gate modes retained; workflow only extends exact branch Ubuntu 24.04 runner selection, reuses existing three read-only CI jobs. No new services, real provider calls, production changes or fees. Next: draft PR and verify actual CI jobs, recheck main and request exact candidate release approval if all pass. Physical iPhone, production provider availability and global dedup remain unverified.
+
 ## Latest checkpoint — 2026-12-12 / Landing Reference R1 published merge and resilience candidate
 
 - Owner's approved Reference R1 3c451df merged PR #246, merge 56d4511, CI run 48893415382 success. Owner previously confirmed four online display checks; independent website access unavailable in this turn. Main 47019ae includes only three subsequent Business paths, no Landing changes. 
