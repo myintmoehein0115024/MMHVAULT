@@ -1,0 +1,27 @@
+import {createCredentialCodec,validCredentialRecord} from './credential-codec.mjs';
+import assert from 'node:assert/strict';
+import {performance} from 'node:perf_hooks';
+const checks=[];function check(name,v){assert.ok(v,name);checks.push(name)}
+const password='MMHVAULT public test value only',subject='fixture-staff',revision=1;
+let seq=0,allow=true,live=true,consumed=0;const permits=new Set();
+const cfg={enabled:true,consumePermit:async b=>{if(!allow||permits.has(b.permit))return false;permits.add(b.permit);consumed++;return true},revalidate:async()=>live};
+const c=createCredentialCodec(cfg),args=(p=password,extra={})=>({subject,revision,password:p,permit:'fixture-'+(++seq),...extra});
+const t=performance.now();check('default closed',(await createCredentialCodec().derive(args())).code==='closed');
+check('missing adapter closed',(await createCredentialCodec({enabled:true,consumePermit:cfg.consumePermit}).derive(args())).code==='closed');
+check('short password rejected before KDF',(await c.derive(args('short'))).code==='invalid'&&consumed===0);
+check('oversize rejected before KDF',(await c.derive(args('界'.repeat(100)))).code==='invalid'&&consumed===0);
+allow=false;check('reservation denied',(await c.derive(args())).code==='denied'&&consumed===0);allow=true;
+const first=args(),x=await c.derive(first);check('native scrypt record',x.ok&&validCredentialRecord(x.record));
+check('one-use permit replay',(await c.derive(first)).code==='denied');
+const y=await c.derive(args());check('fresh salt and distinct digest',y.ok&&x.record.salt!==y.record.salt&&x.record.digest!==y.record.digest);
+check('correct password',(await c.verify(args(password,{record:x.record}))).ok);
+check('wrong password',(await c.verify(args(password+'-wrong',{record:x.record}))).code==='denied');
+check('unknown account dummy KDF',(await c.verify(args(password,{record:null}))).code==='denied');
+check('old revision denied',(await c.verify(args(password,{revision:2,record:x.record}))).code==='denied');
+check('malformed format rejected',!validCredentialRecord({...x.record,algorithm:'weak'})&&!validCredentialRecord({...x.record,salt:x.record.salt+'='})&&!validCredentialRecord({...x.record,password}));
+live=false;check('authority revoked after KDF',(await c.derive(args())).code==='denied');live=true;
+const p=c.verify(args(password,{record:x.record}));check('local parallel guard',(await c.verify(args(password,{record:x.record}))).code==='busy');check('inflight succeeds',(await p).ok);
+check('verify response excludes record',JSON.stringify(await c.verify(args(password,{record:x.record})))==='{"ok":true}');
+const mutable={...x.record};const snap=createCredentialCodec({...cfg,revalidate:async()=>{mutable.digest=y.record.digest;return true}});
+check('verification uses captured record snapshot',(await snap.verify(args(password,{record:mutable}))).ok);
+console.log(JSON.stringify({passed:checks.length,checks,elapsedMs:Math.round(performance.now()-t),syntheticOnly:true}));
