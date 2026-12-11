@@ -15,11 +15,11 @@ ALTER TABLE cs_v013_chat_integration.mfa_factor ADD COLUMN enrollment_until time
  ADD CONSTRAINT active_factor_not_pending CHECK(NOT active OR enrollment_until IS NULL);
 -- Stage a new independently generated factor; replacing an active factor is forbidden
 -- until an explicit revoke. Existing factor generation cannot be reused.
-CREATE FUNCTION cs_v013_chat_integration.stage_mfa(p_admin uuid,p_staff uuid,p_epoch integer,p_factor uuid,p_key_version integer,p_ciphertext bytea,p_nonce bytea,p_tag bytea)
+CREATE FUNCTION cs_v013_chat_integration.stage_mfa(p_admin uuid,p_staff uuid,p_epoch integer,p_factor uuid,p_version integer,p_key_version integer,p_ciphertext bytea,p_nonce bytea,p_tag bytea)
 RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE s cs_v013_chat_integration.staff%ROWTYPE; f cs_v013_chat_integration.mfa_factor%ROWTYPE; v integer;
 BEGIN
- IF p_admin IS NULL OR p_staff IS NULL OR p_epoch IS NULL OR p_factor IS NULL OR p_key_version IS NULL OR p_key_version<1 OR p_ciphertext IS NULL OR octet_length(p_ciphertext)<>20 OR p_nonce IS NULL OR octet_length(p_nonce)<>12 OR p_tag IS NULL OR octet_length(p_tag)<>16 THEN RETURN 'invalid'; END IF;
+ IF p_admin IS NULL OR p_staff IS NULL OR p_epoch IS NULL OR p_factor IS NULL OR p_version IS NULL OR p_version<1 OR p_key_version IS NULL OR p_key_version<1 OR p_ciphertext IS NULL OR octet_length(p_ciphertext)<>20 OR p_nonce IS NULL OR octet_length(p_nonce)<>12 OR p_tag IS NULL OR octet_length(p_tag)<>16 THEN RETURN 'invalid'; END IF;
  PERFORM 1 FROM cs_v013_chat_integration.control WHERE singleton AND enabled FOR SHARE;
  IF NOT FOUND THEN RETURN 'denied'; END IF;
  PERFORM 1 FROM cs_v013_chat_integration.gate WHERE singleton FOR UPDATE;
@@ -32,6 +32,7 @@ BEGIN
   IF f.active OR f.factor_id=p_factor OR f.version>=2147483646 OR (f.key_version=p_key_version AND f.nonce=p_nonce) THEN RETURN 'conflict'; END IF;
   v:=f.version+1;
  ELSE v:=1; END IF;
+ IF p_version IS DISTINCT FROM v THEN RETURN 'conflict'; END IF;
  IF EXISTS(SELECT 1 FROM cs_v013_chat_integration.mfa_factor WHERE factor_id=p_factor OR (key_version=p_key_version AND nonce=p_nonce)) THEN RETURN 'conflict'; END IF;
  INSERT INTO cs_v013_chat_integration.mfa_factor(staff_id,factor_id,version,key_version,ciphertext,nonce,tag,active,last_step,last_claim,enrollment_until)
  VALUES(s.id,p_factor,v,p_key_version,p_ciphertext,p_nonce,p_tag,false,-1,NULL,clock_timestamp()+interval '10 minutes')
@@ -101,7 +102,7 @@ BEGIN
  INSERT INTO cs_v013_chat_integration.audit(staff_id,actor,action,epoch,revision) VALUES(s.id,p_admin,'mfa-revoke',s.epoch+1,s.credential_revision);
  RETURN 'revoked-disabled';
 END $$;
-REVOKE ALL ON FUNCTION cs_v013_chat_integration.stage_mfa(uuid,uuid,integer,uuid,integer,bytea,bytea,bytea),cs_v013_chat_integration.load_mfa_enrollment(uuid,uuid,integer,uuid),cs_v013_chat_integration.confirm_mfa_enrollment(uuid,uuid,integer,uuid,integer,bigint),cs_v013_chat_integration.revoke_mfa(uuid,uuid,integer,uuid) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION cs_v013_chat_integration.stage_mfa(uuid,uuid,integer,uuid,integer,integer,bytea,bytea,bytea),cs_v013_chat_integration.load_mfa_enrollment(uuid,uuid,integer,uuid),cs_v013_chat_integration.confirm_mfa_enrollment(uuid,uuid,integer,uuid,integer,bigint),cs_v013_chat_integration.revoke_mfa(uuid,uuid,integer,uuid) FROM PUBLIC,anon,authenticated,service_role;
 CREATE OR REPLACE FUNCTION cs_v013_chat_integration.manage(p_admin uuid,p_staff uuid,p_epoch integer,p_action text,p_account text)
 RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE s cs_v013_chat_integration.staff%ROWTYPE;
