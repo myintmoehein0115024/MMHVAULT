@@ -77,7 +77,7 @@ BEGIN
   IF NOT FOUND OR NOT cs_v012_chat_fixture.visible(a,c) THEN RETURN '{"status":"not-found"}';END IF;
   IF p_route='seen' THEN
    seen_seq:=(p->>'seq')::bigint;IF seen_seq<0 OR seen_seq>c.public_seq THEN RETURN '{"status":"invalid"}';END IF;
-   INSERT INTO cs_v012_chat_fixture.seen AS z VALUES(a.id,cid,seen_seq) ON CONFLICT(actor,cid) DO UPDATE SET seq=greatest(z.seq,EXCLUDED.seq);
+   INSERT INTO cs_v012_chat_fixture.seen AS z VALUES(a.id,cid,seen_seq) ON CONFLICT ON CONSTRAINT seen_pkey DO UPDATE SET seq=greatest(z.seq,EXCLUDED.seq);
    res:=jsonb_build_object('status','saved','id',cid,'rev',CASE WHEN a.role='member' THEN c.public_rev ELSE c.rev END);
    INSERT INTO cs_v012_chat_fixture.receipt VALUES(a.id,req,digest,cid,res);RETURN res||'{"replayed":false}'::jsonb;
   END IF;
