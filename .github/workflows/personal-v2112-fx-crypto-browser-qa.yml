@@ -1,0 +1,40 @@
+name: Personal V2.0.112 public reference browser QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-fx-crypto-reference']
+    paths: ['.github/workflows/personal-v2112-fx-crypto-browser-qa.yml']
+permissions: {}
+jobs:
+  browser:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '9048070871d94355ff93894c663c1cdae5f66f4c' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - name: Verify exact isolated scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '9048070871d94355ff93894c663c1cdae5f66f4c'
+          git diff --name-only 6c6cb070358c379de8dc75bf044175c7e00c9e35 HEAD | while IFS= read -r file; do
+            case "$file" in
+              landing-assets/public-fx-crypto-reference-v2112.browser.cjs|.github/workflows/personal-v2112-fx-crypto-browser-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+          node --check landing-assets/public-fx-crypto-reference-v2112.browser.cjs
+          node landing-assets/public-fx-crypto-reference-v2112.test.mjs
+          node landing-assets/public-gold-reuse-v2112.test.mjs
+      - name: Install isolated browser
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Combined browser fixture (intercept all network)
+        env:
+          MMH_SETTINGS_BROWSER: ${{ matrix.engine }}
+        run: node landing-assets/public-fx-crypto-reference-v2112.browser.cjs
