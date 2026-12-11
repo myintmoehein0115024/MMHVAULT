@@ -14,10 +14,11 @@ function download(win,bytes,mime,filename,stillCurrent){
 }
 function releasePage(canvas){try{canvas.width=0}catch{}try{canvas.height=0}catch{}}
 function releasePages(pages){for(const canvas of pages)releasePage(canvas)}
-function renderPages(doc,model,logo){
- const pages=[];let canvas,ctx,y;const left=54,width=1082,bottom=1615;
+function renderPages(doc,model,logo,{onPage,stillCurrent=()=>true}={}){
+ const pages=[];let canvas,ctx,y,pageCount=0;
+ const finish=()=>{if(!canvas)return;if(onPage){const completed=canvas;canvas=null;try{if(!stillCurrent())throw Error('Session changed');onPage(completed,pageCount)}finally{releasePage(completed)}}};const left=54,width=1082,bottom=1615;
  const tones={income:'#087659',expense:'#b23950',net:'#345caa',savings:'#087659'};
- const next=()=>{if(pages.length>=100)throw new RangeError('Report exceeds 100 pages; shorten the range');canvas=doc.createElement('canvas');canvas.width=1190;canvas.height=1684;pages.push(canvas);ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');ctx.fillStyle='#fff';ctx.fillRect(0,0,1190,1684);ctx.fillStyle='#1c2531';ctx.fillRect(0,0,1190,114);ctx.drawImage(logo,54,24,64,64);ctx.fillStyle='#edf0f6';ctx.font='bold 30px sans-serif';ctx.fillText('MMHVAULT · Cash Flow',136,52);ctx.font='20px sans-serif';ctx.fillText(model.scope.start+' – '+model.scope.end+' · '+model.scope.currency,136,83);ctx.fillText(String(pages.length),1080,55);y=140};
+ const next=()=>{if(pageCount>=100)throw new RangeError('Report exceeds 100 pages; shorten the range');if(!stillCurrent())throw Error('Session changed');finish();canvas=doc.createElement('canvas');pageCount++;if(!onPage)pages.push(canvas);canvas.width=1190;canvas.height=1684;ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');ctx.fillStyle='#fff';ctx.fillRect(0,0,1190,1684);ctx.fillStyle='#1c2531';ctx.fillRect(0,0,1190,114);ctx.drawImage(logo,54,24,64,64);ctx.fillStyle='#edf0f6';ctx.font='bold 30px sans-serif';ctx.fillText('MMHVAULT · Cash Flow',136,52);ctx.font='20px sans-serif';ctx.fillText(model.scope.start+' – '+model.scope.end+' · '+model.scope.currency,136,83);ctx.fillText(String(pageCount),1080,55);y=140};
  try{next();
  const wrap=(value,w)=>{const lines=[];let line='';for(const ch of String(value??'—')){if(line&&ctx.measureText(line+ch).width>w){lines.push(line);line=ch}else line+=ch}if(line||!lines.length)lines.push(line);return lines};
  const font=(bold=false)=>{ctx.font=(bold?'bold ':'')+'20px sans-serif'};
@@ -40,14 +41,10 @@ function renderPages(doc,model,logo){
   if(y+40+header.h+(rows[0]?.h||0)>bottom)next();heading(section.name);paintRow(header,0);
   rows.forEach((row,i)=>{if(row.h+header.h+85>bottom-140)throw new RangeError('Report row too long');if(y+row.h>bottom){next();heading(section.name);paintRow(header,0)}paintRow(row,i)});y+=15;
  }
- return pages;
- }catch(error){releasePages(pages);throw error}
+ finish();return pages;
+ }catch(error){if(onPage&&canvas)releasePage(canvas);releasePages(pages);throw error}
 }
 const bytes=(win,c,type)=>{const s=c.toDataURL(type,.93).split(',')[1];if(!s)throw Error('Canvas export unavailable');return Uint8Array.from(win.atob(s),c=>c.charCodeAt(0))};
-function encodePage(win,canvas,type,stillCurrent){
- try{if(!stillCurrent())throw Error('Session changed');return bytes(win,canvas,type)}
- finally{releasePage(canvas)}
-}
 function printPages(win,pages,stillCurrent){
  if(!stillCurrent())throw Error('Session changed');
  const frame=win.document.createElement('iframe'),copies=[];let printed=false;
@@ -76,10 +73,22 @@ export async function exportLocal(win,model,format,stillCurrent){
  if(format==='csv'){download(win,csv(model),'text/csv;charset=utf-8',name+'.csv',stillCurrent);return}
  if(format==='xlsx'){download(win,xlsx(model),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',name+'.xlsx',stillCurrent);return}
  if(!['pdf','image','print'].includes(format))throw Error('Unknown export');
- const logo=new win.Image();logo.src=reportLogo;await logo.decode();if(!stillCurrent())throw Error('Session changed');const pages=renderPages(win.document,model,logo);
+ const logo=new win.Image();logo.src=reportLogo;await logo.decode();if(!stillCurrent())throw Error('Session changed');if(format==='pdf'||format==='image'){
+  const encoded=[];
+  try{
+   renderPages(win.document,model,logo,{stillCurrent,onPage:(c,index)=>{
+    if(format==='pdf')encoded.push({jpeg:bytes(win,c,'image/jpeg'),width:c.width,height:c.height});
+    else encoded.push(['page-'+index+'.png',bytes(win,c,'image/png')]);
+   }});
+   if(!stillCurrent())throw Error('Session changed');
+   if(format==='pdf')download(win,pdf(encoded),'application/pdf',name+'.pdf',stillCurrent);
+   else if(encoded.length===1)download(win,encoded[0][1],'image/png',name+'.png',stillCurrent);
+   else download(win,zip(encoded),'application/zip',name+'-images.zip',stillCurrent);
+  }finally{encoded.length=0}
+  return;
+ }
+ const pages=renderPages(win.document,model,logo,{stillCurrent});
  try{if(!stillCurrent())throw Error('Session changed');
- if(format==='pdf'){download(win,pdf(pages.map(c=>{const width=c.width,height=c.height;return {jpeg:encodePage(win,c,'image/jpeg',stillCurrent),width,height}})),'application/pdf',name+'.pdf',stillCurrent);return}
- if(format==='image'){if(pages.length===1){download(win,encodePage(win,pages[0],'image/png',stillCurrent),'image/png',name+'.png',stillCurrent);return}download(win,zip(pages.map((c,i)=>['page-'+(i+1)+'.png',encodePage(win,c,'image/png',stillCurrent)])),'application/zip',name+'-images.zip',stillCurrent);return}
  printPages(win,pages,stillCurrent);
  }finally{releasePages(pages)}
 }
