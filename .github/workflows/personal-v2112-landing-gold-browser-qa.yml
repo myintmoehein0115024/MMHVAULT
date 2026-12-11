@@ -1,0 +1,33 @@
+name: Personal V2.0.112 Landing gold Chromium QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-market-reuse']
+    paths: ['.github/workflows/personal-v2112-landing-gold-browser-qa.yml']
+permissions: {}
+jobs:
+  browser:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '4fa2a00b96bdaa20de4ee1d7cdbb697b5acff30f' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify exact isolated scope
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '4fa2a00b96bdaa20de4ee1d7cdbb697b5acff30f'
+          git diff --name-only 431648b12278fe7314794390a3d0aaee2c108af5 HEAD | while IFS= read -r file; do
+            case "$file" in
+              landing-assets/public-gold-reuse-v2112.browser.cjs|.github/workflows/personal-v2112-landing-gold-browser-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+          node --check landing-assets/public-gold-reuse-v2112.browser.cjs
+          node landing-assets/public-gold-reuse-v2112.test.mjs
+      - name: Install isolated Chromium
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          npx playwright install chromium
+      - name: Browser fixture (intercept all network)
+        run: node landing-assets/public-gold-reuse-v2112.browser.cjs
