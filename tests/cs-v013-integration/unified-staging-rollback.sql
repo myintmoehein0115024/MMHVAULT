@@ -445,7 +445,9 @@ BEGIN
  IF cs_v013_chat_integration.session_ok(session_digest,ip) IS DISTINCT FROM true THEN RAISE EXCEPTION 'I26 allow'; END IF;
  IF cs_v013_chat_integration.manage(a,s,3,'reset',NULL) IS DISTINCT FROM 'saved' THEN RAISE EXCEPTION 'I27 reset'; END IF;
  IF cs_v013_chat_integration.session_ok(session_digest,ip) IS DISTINCT FROM false THEN RAISE EXCEPTION 'I28 stale epoch'; END IF;
- IF cs_v013_chat_integration.revoke_tokens(NULL,session_digest) IS DISTINCT FROM true OR NOT EXISTS(SELECT 1 FROM cs_v013_chat_integration.session WHERE digest=session_digest AND revoked) THEN RAISE EXCEPTION 'I29 logout'; END IF;
+ -- I29: execute mutation first; verify persisted fixture state in a subsequent statement.
+ IF cs_v013_chat_integration.revoke_tokens(NULL,session_digest) IS DISTINCT FROM true THEN RAISE EXCEPTION 'I29 logout return'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM cs_v013_chat_integration.session WHERE digest=session_digest AND revoked) THEN RAISE EXCEPTION 'I29 logout readback'; END IF;
  FOR i IN 1..5 LOOP IF cs_v013_chat_integration.reserve_login('password',ip_key,account_key) IS DISTINCT FROM true THEN RAISE EXCEPTION 'I30 rate accepted'; END IF; END LOOP;
  IF cs_v013_chat_integration.reserve_login('password',ip_key,account_key) IS DISTINCT FROM false THEN RAISE EXCEPTION 'I31 rate denied'; END IF;
  UPDATE cs_v013_chat_integration.control SET enabled=false WHERE singleton;
