@@ -47,6 +47,8 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
   if(!active)return {status:'unavailable'};
   let x;try{x=inspect()}catch{rendered=null;return {status:'unavailable'}}
   if(!x||!rendered||rendered.ticket!==ticket||rendered.root!==rootKey||rendered.ids!==JSON.stringify(ids)){rendered=null;return {status:'review-required'}};
+  // Consume this rendered selection once; a fresh render is required for another capture.
+  rendered=null;
   return {status:'selection-only',ticket,revision:x.s.revision,stamp:x.s.stamp,ids:{...x.root.ids},path:x.selected.map(n=>({id:n.id,name:n.name}))};
  }
  render();
