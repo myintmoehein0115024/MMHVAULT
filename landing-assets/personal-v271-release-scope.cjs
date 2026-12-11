@@ -177,9 +177,32 @@ function verifyReference(event,head,baseSha){
  return mode;
 }
 
+// Reference resilience: exact candidate-only scope, previous gates unchanged.
+const resilienceBase='53b3da963d083c9d8f993af47dabeadea2edae94',resilienceBranch='personal/v2.0.112-landing-reference-resilience-r1';
+const resiliencePaths=["landing-assets/public-fx-crypto-reference-v2112.mjs","landing-assets/public-fx-crypto-reference-v2112.test.mjs","landing-assets/public-fx-crypto-reference-v2112.browser.cjs","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","docs/PERSONAL_DEVELOPMENT_HANDOFF.md"];
+const resilienceBlobs={"landing-assets/public-fx-crypto-reference-v2112.mjs":"d36911fec3fbfe412288415e64f63afe2d7f2103","landing-assets/public-fx-crypto-reference-v2112.test.mjs":"b36f5f00a45e8fd024d38474c71a210fff5febfc","landing-assets/public-fx-crypto-reference-v2112.browser.cjs":"90716655974ef1fb1633787b0ba3f2e73c1f94c0","index.html":"64de4a94658bfffb1783da13a5a0cb9764dfb58c","landing-assets/public-gold-reuse-v2112.mjs":"7838f28b1fc6636bfc3d3a00920831e7aa894d84","landing-assets/public-gold-reuse-v2112.test.mjs":"232fb607f153cb51dffe3c597a71cffe1669b466"};
+function resilienceScope(event,head,baseSha,paths){
+ assert.equal(event,'pull_request');assert.equal(head,resilienceBranch);assert.equal(baseSha,resilienceBase,'Resilience base advanced: re-review required');
+ assert.deepEqual([...paths].sort(),[...resiliencePaths].sort(),'Resilience release scope mismatch');return 'personal-v2112-reference';
+}
+assert.equal(resilienceScope('pull_request',resilienceBranch,resilienceBase,resiliencePaths),'personal-v2112-reference');
+for(const path of ['index.html','app.html','admin.html','business-v2/index.html','login.html','sw.js','landing-assets/public-gold-reuse-v2112.mjs','production.sql','.github/workflows/deploy.yml'])assert.throws(()=>resilienceScope('pull_request',resilienceBranch,resilienceBase,[...resiliencePaths,path]));
+assert.throws(()=>resilienceScope('pull_request',resilienceBranch,'0'.repeat(40),resiliencePaths));
+assert.throws(()=>resilienceScope('push',resilienceBranch,resilienceBase,resiliencePaths));
+assert.throws(()=>resilienceScope('pull_request','other',resilienceBase,resiliencePaths));
+assert.throws(()=>resilienceScope('pull_request',resilienceBranch,resilienceBase,resiliencePaths.slice(1)));
+function verifyResilience(event,head,baseSha){
+ git('merge-base','--is-ancestor',resilienceBase,'HEAD');
+ const paths=git('diff','--no-renames','--name-only','-z',resilienceBase,'HEAD').toString('utf8').split('\0').filter(Boolean);
+ const mode=resilienceScope(event,head,baseSha,paths);
+ for(const [path,expected] of Object.entries(resilienceBlobs))assert.equal(blob(fs.readFileSync(path)),expected,'Resilience reviewed blob changed: '+path);
+ return mode;
+}
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(event==='pull_request'&&head===resilienceBranch)return verifyResilience(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===refBranch)return verifyReference(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===goldBranch)return verifyGold(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing112UiBranch)return verifyLanding112Ui(event,head,process.env.MMH_GATE_BASE||'');
