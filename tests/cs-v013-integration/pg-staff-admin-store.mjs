@@ -50,6 +50,13 @@ function createPgStaffAdminStore({enabled=false,fixtureOnly=false,reviewedIsolat
   if(!factor(x))fail();
   return tx(c=>state(c,"SELECT "+schema+".revoke_mfa($1::uuid,$2::uuid,$3::integer,$4::uuid) AS state",[x.adminId,x.staffId,x.epoch,x.factorId],['revoked-disabled','denied','state']));
  }
- return Object.freeze({manage,stage,load,confirm,revoke});
+ async function replaceIpRules(x){
+  if(!binding(x)||typeof x.allowUnlisted!=='boolean'||!Array.isArray(x.rules)||x.rules.length>32)fail();
+  for(const v of x.rules)if(!v||Object.keys(v).sort().join(',')!=='effect,network'||!['allow','deny'].includes(v.effect)||typeof v.network!=='string'||v.network.length>49||!/^[0-9a-fA-F:.]+\/[0-9]{1,3}$/.test(v.network))fail();
+  if(x.allowUnlisted!==!x.rules.some(v=>v.effect==='allow'))fail();
+  const payload=JSON.stringify(x.rules);if(payload.length>4096)fail();
+  return tx(c=>state(c,"SELECT "+schema+".replace_staff_ip_rules($1::uuid,$2::uuid,$3::integer,$4::jsonb,$5::boolean) AS state",[x.adminId,x.staffId,x.epoch,payload,x.allowUnlisted],['saved','unchanged','denied','invalid','conflict','mode_conflict']));
+ }
+ return Object.freeze({manage,stage,load,confirm,revoke,replaceIpRules});
 }
 export {createPgStaffAdminStore};
