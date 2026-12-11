@@ -1,0 +1,37 @@
+name: Personal V2.0.112 public gold reuse QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-market-reuse']
+    paths: ['.github/workflows/personal-v2112-landing-gold-reuse-qa.yml']
+permissions: {}
+jobs:
+  offline:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'e6efc080de4cbf96c5bf0d707d0bf8492f33f014' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Exact Landing scope and offline synthetic quote tests
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = 'e6efc080de4cbf96c5bf0d707d0bf8492f33f014'
+          git diff --name-only ba625fdcf4b8665821d4e2518d6377bea8447214 HEAD | while IFS= read -r file; do
+            case "$file" in
+              index.html|landing-assets/public-gold-reuse-v2112.mjs|landing-assets/public-gold-reuse-v2112.test.mjs|.github/workflows/personal-v2112-landing-gold-reuse-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+          node --check landing-assets/public-gold-reuse-v2112.mjs
+          node landing-assets/public-gold-reuse-v2112.test.mjs
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html=fs.readFileSync('index.html','utf8');
+          assert.equal(html.split('src="/landing-assets/public-gold-reuse-v2112.mjs"').length,2);
+          assert.equal(html.split('data-lm-gold-status').length,2);
+          assert.equal(html.split('data-lm-quote="XAU"').length,2);
+          assert.equal((html.match(/data-lm-weight="[012]"/g)||[]).length,3);
+          console.log('Landing wiring and scope PASS; no API requests, deployment or database access');
+          JS
