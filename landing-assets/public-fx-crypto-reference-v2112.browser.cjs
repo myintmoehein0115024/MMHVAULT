@@ -47,6 +47,11 @@ let cases=0;
    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/',{waitUntil:'load'});
    for(const kind of ['fx','crypto','gold']){
     await page.locator('#landing-market-'+kind).scrollIntoViewIfNeeded();
+    if(mode!=='cache'){
+     const names=kind==='fx'?['fx']:kind==='crypto'?['BTC','ETH']:['XAU'];
+     for(let i=0;i<100&&!names.every(n=>calls[n]===1);i++)await page.waitForTimeout(50);
+     assert.ok(names.every(n=>calls[n]===1),JSON.stringify({kind,mode,calls}));
+    }
     const sel=kind==='gold'?'[data-lm-gold-status]':'[data-lm-reference-status]';
     await page.waitForFunction(({kind,sel,mode})=>{const t=document.querySelector('#landing-market-'+kind+' '+sel)?.textContent||'';return mode==='failure'||mode==='expired'?/unavailable/.test(t):mode==='cache'?/Saved reference/.test(t):/updated|Daily reference|Public USD reference/.test(t)},{kind,sel,mode});
     if(kind==='crypto'&&mode!=='cache')await page.waitForFunction(()=>!document.querySelector('#landing-market-crypto [data-lm-reference-status]').textContent.includes('Loading'));
