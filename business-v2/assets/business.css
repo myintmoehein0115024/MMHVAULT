@@ -261,3 +261,44 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 @media(max-width:680px){#business-v21 .bd-table .bm-button{min-height:44px}#business-v21 .bd-entry-footer .bm-button{min-height:44px}}
 #business-v21 .bd-entry-content{scrollbar-gutter:stable}
 #business-v21 .bd-entry-content .bd-control{scroll-margin-block:12px 76px}
+
+/* Business Finance 31 candidate: compact operating overview, independent order counts. */
+#business-v21 .bd-dashboard-grid{margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#business-v21 .bd-dashboard-grid .bm-kpi{min-width:0;gap:5px;overflow-wrap:anywhere}
+#business-v21 .bd-dashboard-grid .bm-kpi strong{font-variant-numeric:tabular-nums;font-size:clamp(16px,2vw,22px)}
+#business-v21 .bd-dashboard-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+#business-v21 .bd-dashboard-link{min-width:0;min-height:44px;text-align:start;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#business-v21 .bd-dashboard-directory>summary{cursor:pointer;font-weight:650;min-height:32px;overflow-wrap:anywhere}
+#business-v21 .bd-dashboard-directory>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+#business-v21 .bd-dashboard-directory[open]>summary{margin-bottom:10px}
+@media(max-width:800px){#business-v21 .bd-dashboard-links{grid-template-columns:repeat(2,minmax(0,1fr))}#business-v21 .bd-dashboard-directory>summary{min-height:44px}}
+@media(max-width:420px){#business-v21 .bd-dashboard-grid{grid-template-columns:1fr}#business-v21 .bd-dashboard-grid .bm-kpi{display:flex;align-items:center;justify-content:space-between}}
+
+/* Finance 31 QA2 — report presentation only; all figures remain expanded and printable. */
+#business-v21 .bd-report-jump{margin:14px 0;min-width:0}
+#business-v21 .bd-report-jump>p{font-weight:600;margin:0 0 6px}
+#business-v21 .bd-report-jump-links{display:flex;flex-wrap:wrap;gap:6px}
+#business-v21 .bd-report-jump-link{min-width:0;min-height:36px;white-space:normal;text-align:start;overflow-wrap:anywhere}
+#business-v21 .bd-report-section{min-width:0;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+#business-v21 .bd-report-section>.bd-report-heading{margin:0 0 10px;font-size:15px;scroll-margin-block-start:92px;overflow-wrap:anywhere}
+#business-v21 .bd-report-section>.bd-report-heading:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+#business-v21 .bd-report-scroll-hint{display:none}
+@media(max-width:800px){#business-v21 .bd-report-section{padding:9px;margin:10px 0}#business-v21 .bd-report-jump-link{min-height:44px}#business-v21 .bd-report-scroll-hint{display:block;font-size:12px;margin:4px 0 7px}}
+@media print{#business-v21 .bd-report-jump,#business-v21 .bd-report-scroll-hint{display:none!important}#business-v21 .bd-report-section{padding:0!important;margin:10px 0!important;border:0!important;break-inside:auto!important}#business-v21 .bd-report-section>.bd-report-heading{break-after:avoid}}
+
+/* Finance 31 QA3 — narrow-screen wide tables; keep all original cells and native scroll. */
+#business-v21 .bd-mobile-table-hint{display:none}
+@media screen and (max-width:800px){
+ #business-v21 .bd-table-wrap[data-wide-table="true"]{isolation:isolate;max-width:100%;min-width:0;overflow-x:auto}
+ #business-v21 .bd-table-wrap[data-sticky-first="true"]{scroll-padding-inline-start:min(34vw,144px)}
+ #business-v21 .bd-table-wrap[data-wide-table="true"]>.bd-mobile-table-hint{display:block;position:sticky;inset-inline-start:0;width:fit-content;max-width:100%;margin:0;padding:7px 10px;color:var(--muted);background:var(--surface);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+ #business-v21 .bd-report-section .bd-table-wrap>.bd-mobile-table-hint{display:none}
+ #business-v21 .bd-table-wrap[data-wide-table="true"] .bd-table th{white-space:normal;min-width:76px;max-width:160px;overflow-wrap:anywhere;line-height:1.45}
+ #business-v21 .bd-table-wrap[data-sticky-first="true"] .bd-table :is(th,td):first-child:not([colspan]){position:sticky;inset-inline-start:0;z-index:1;min-width:min(24vw,104px);max-width:min(34vw,144px);white-space:normal;overflow-wrap:anywhere;background:var(--surface);box-shadow:1px 0 0 var(--border)}
+ #business-v21 .bd-table-wrap[data-sticky-first="true"] .bd-table th:first-child{background:var(--surface-raised)}
+ #business-v21 .bd-table-wrap[data-sticky-first="true"] .bd-table tbody tr:focus-within td:first-child{background:var(--surface-raised)}
+ #business-v21 .bd-table-wrap .bd-table .bm-button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
+@media screen and (max-width:800px) and (hover:hover){#business-v21 .bd-table-wrap[data-sticky-first="true"] .bd-table tbody tr:hover td:first-child{background:var(--surface-raised)}}
+@media screen and (max-width:800px) and (forced-colors:active){#business-v21 .bd-table-wrap[data-sticky-first="true"] .bd-table :is(th,td):first-child:not([colspan]){border-inline-end:1px solid CanvasText}}
+@media print{#business-v21 .bd-mobile-table-hint{display:none!important}}

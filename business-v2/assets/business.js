@@ -273,7 +273,14 @@ function renderDemoTable(d,L,headers,data){
  thead.append(tr);t.append(thead);const tb=make('tbody');
  if(!data.length){const r=make('tr'),c=make('td','bm-muted bd-table-empty',L.empty);c.colSpan=headers.length;r.append(c);tb.append(r);}
  for(const cells of data){const r=make('tr');for(let i=0;i<cells.length;i++){const v=cells[i],scalar=typeof v==='string'||typeof v==='number',td=make('td',numeric[i]?'bd-numeric':scalar?'bd-table-text':'bd-table-action');if(scalar)td.textContent=String(v);else td.append(v);r.append(td);}tb.append(r);}
- t.append(tb);wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',headers.join(' / '));wrap.append(t);return wrap;
+ t.append(tb);wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',headers.join(' / '));
+ if(headers.length>=6){
+  const lang=L===dictionary.zh?'zh':L===dictionary.my?'my':'en',hint=reportLayoutText[lang][1];
+  wrap.dataset.wideTable='true';wrap.setAttribute('aria-description',hint);
+  if(!numeric[0]&&data.length&&data.every(row=>typeof row[0]==='string'&&row[0]!==''&&row[0]!=='—'))wrap.dataset.stickyFirst='true';
+  const note=make('p','bd-mobile-table-hint',hint);note.setAttribute('aria-hidden','true');wrap.append(note);
+ }
+ wrap.append(t);return wrap;
 }
 function filterInventoryRows(records,query,entitiesFor){
  const terms=String(query??'').normalize('NFC').toLowerCase().trim().split(/\s+/u).filter(Boolean);
@@ -547,6 +554,33 @@ function render(root,route,lang,refresh){
  renderPage(root,route,lang,redraw);
  mountEntryDialogs(root,route,lang,()=>redraw(),entry=>{activeEntry=entry;});
 }
+const reportLayoutText={en:['Report sections','Scroll the table horizontally to see all columns.'],zh:['报表分区','横向滑动表格可查看全部列。'],my:['အစီရင်ခံစာ အပိုင်းများ','ဇယားကော်လံအားလုံး ကြည့်ရန် ဘေးတိုက်ရွှေ့ပါ။']};
+function organizeFinanceReport(target,route,lang,L,node,button){
+ const words=reportLayoutText[lang]||reportLayoutText.en;
+ // Add a heading to the first existing table, without changing any values.
+ if(route==='rLedger'||route==='rTrading'){
+  const first=Array.from(target.children).find(e=>e.className==='bd-table-wrap');
+  if(first)target.insertBefore(node('h2','bd-report-heading',route==='rLedger'?L.periodTotals:L.tradeSummary),first);
+ }
+ const children=Array.from(target.children),headings=children.filter(e=>e.tagName==='H2'&&e.className==='bd-report-heading');
+ const sections=route==='rSummary'?headings.slice(1):headings;
+ if(!sections.length)return;
+ const nav=node('nav','bd-report-jump'),links=node('div','bd-report-jump-links');nav.setAttribute('aria-label',words[0]);nav.append(node('p','bm-muted',words[0]),links);target.insertBefore(nav,sections[0]);
+ for(const [i,heading] of sections.entries()){
+  const group=node('section','bd-report-section'),id='bd-report-section-'+route+'-'+i;
+  heading.id=id;heading.tabIndex=-1;group.id=id+'-group';group.setAttribute('aria-labelledby',id);target.insertBefore(group,heading);
+  const start=children.indexOf(heading),end=i+1<sections.length?children.indexOf(sections[i+1]):children.length;
+  group.append(...children.slice(start,end));
+  for(const wrap of group.querySelectorAll('.bd-table-wrap')){
+   const firstRow=wrap.querySelectorAll('tr')[0];
+   if(firstRow&&firstRow.children.length>=6){
+    const hint=node('p','bm-muted bd-report-scroll-hint',words[1]);
+    wrap.parentNode.insertBefore(hint,wrap);
+   }
+  }
+  const jump=button(heading.textContent,()=>{heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});},'bm-button bd-report-jump-link');jump.setAttribute('aria-controls',group.id);links.append(jump);
+ }
+}
 function renderPage(root,route,lang,refresh){
  if(commerceRoutes.has(route)){renderCommerce(root,route,lang,refresh);return;}
  const d=root.ownerDocument,L=dictionary[lang]||dictionary.en,i=lang==='zh'?1:lang==='my'?2:0;const isExpense=['expenses','expenseCategories','expenseSubCategories','rExpenses'].includes(route),kind=isExpense?'expense':'income',filters=allFilters[kind],categoryLabel=isExpense?L.expenseCategory:L.category,totalLabel=isExpense?L.expenses:L.receipts;
@@ -556,9 +590,14 @@ function renderPage(root,route,lang,refresh){
  const head=node('div','bd-head');head.append(node('span','bd-demo',L.demo),button(L.reset,()=>{if(window.confirm(L.resetConfirm)){ledger.reset();stockDemo.reset();allFilters=freshFilters();voucherId='';refresh();}}));panel.append(head);
  const summary=ledger.summary(),kpis=node('div','bm-kpis bd-kpis'),isReport=['rIncome','rExpenses','rTransfers'].includes(route),range=allFilters.reports[route]||{from:'2026-12-01',to:'2026-12-31'},inRange=r=>r.date>=range.from&&r.date<=range.to;
  for(const [key,v] of [['opening',summary.opening],['receipts',summary.receipts],['expenses',summary.expenses],['net',summary.net],['adjustmentNet',summary.adjustmentIn-summary.adjustmentOut],['balance',summary.balance]]){const card=node('div','bm-kpi');const cls=key==='expenses'||v<0?'bd-negative':key==='receipts'||key==='net'?'bd-positive':'';card.append(node('span','bm-muted',L[key]),node('strong',cls,money(v)));kpis.append(card);}
- if(isReport)panel.append(node('p','bm-muted bd-ledger-label',L.wholeLedger));panel.append(kpis);
+ if(isReport||route==='dashboard'||route==='rSummary'||route==='rLedger'||route==='rTrading')panel.append(node('p','bm-muted bd-ledger-label',L.wholeLedger));panel.append(kpis);
  panel.append(node('p','bm-muted bd-hint',L.cashBalanceHint));
- if(route==='dashboard'){root.append(panel);return;}
+ if(route==='dashboard'){
+  const orderPanel=node('section','bm-panel bd-dashboard-orders'),orders=stockDemo.orders(),orderGrid=node('div','bm-kpis bd-dashboard-grid');
+  orderPanel.append(node('h2','',L.orderSummary),node('p','bm-muted bd-hint',L.directoryOrderHint));
+  for(const state of ['pending','completed','cancelled']){const card=node('div','bm-kpi');card.append(node('span','bm-muted',L[state+'Order']),node('strong','',String(orders.filter(o=>o.status===state).length)));orderGrid.append(card);}
+  orderPanel.append(orderGrid);root.append(panel,orderPanel);return;
+ }
  const accounts=ledger.accounts(),cats=ledger.categories(kind),rows=ledger.records(kind).filter(r=>!isReport||inRange(r)),subs=ledger.subcategories(),name=(xs,id)=>xs.find(x=>x.id===id)?.name[i]||'—',subName=r=>r.subcategory?name(subs,r.subcategory):L.none;
  const status=node('p','bd-feedback');status.setAttribute('role','status');
  const note=message=>{status.textContent=message;};
@@ -611,9 +650,11 @@ function renderPage(root,route,lang,refresh){
  body.append(table([L.account,L.periodOpening,L.cashIn,L.cashOut,L.periodNet,L.periodClosing],results.map(({a,opening,period,net,closing})=>[a.name[i],money(opening),money(period.reduce((n,r)=>n+Math.max(0,r.delta),0)),money(period.reduce((n,r)=>n+Math.max(0,-r.delta),0)),money(net),money(closing)])));
  for(const {a,opening,period} of results){let running=opening;body.append(node('h2','bd-report-heading',a.name[i]),table(['ID',L.date,L.cashMovement,L.cashDelta,L.movementBalance],period.map(r=>{running+=r.delta;return [r.id,r.date,kindLabel(r),money(r.delta),money(running)];})));}
  }
+ organizeFinanceReport(body,route,lang,L,node,button);
  }else if(route==='rSummary'){
  const moves=stockDemo.records(),orders=stockDemo.orders(),stock=stockDemo.stock(),items=stockDemo.items(),units=stockDemo.dirRecords('uom'),gross=kinds=>moves.filter(r=>kinds.includes(r.kind)).reduce((n,r)=>n+r.amount,0),sales=gross(['retail','wholesale']),purchases=gross(['purchase']),salesReturned=gross(['saleReturn']),purchasesReturned=gross(['purchaseReturn']);
  panel.append(node('h2','bd-report-heading',L.summaryTitle),node('p','bm-muted bd-hint',L.summaryHint),node('h2','bd-report-heading',L.cashSummary),table([L.account,L.opening,L.receipts,L.expenses,L.adjustmentIn,L.adjustmentOut,L.transferIn,L.transferOut,L.balance],accounts.map(a=>{const b=ledger.accountSummary(a.id);return [a.name[i],money(b.opening),money(b.receipts),money(b.expenses),money(b.adjustmentIn),money(b.adjustmentOut),money(b.transferIn),money(b.transferOut),money(b.balance)];})),node('h2','bd-report-heading',L.tradeSummary),table([L.cashMovement,L.amount],[[L.saleGross,money(sales)],[L.saleReturnGross,money(salesReturned)],[L.netSaleGross,money(sales-salesReturned)],[L.purchaseGross,money(purchases)],[L.purchaseReturnGross,money(purchasesReturned)],[L.netPurchaseGross,money(purchases-purchasesReturned)]]),node('h2','bd-report-heading',L.orderSummary),table([L.movementType,L.orderStatus,L.orderCount,L.gross],['purchase','retail','wholesale'].flatMap(kind=>['pending','completed','cancelled'].map(state=>{const os=orders.filter(o=>o.kind===kind&&o.status===state);return [L[kind],L[state+'Order'],String(os.length),money(os.reduce((n,o)=>n+o.amount,0))];}))),node('h2','bd-report-heading',L.stockSummary),table([L.item,L.uom,L.stockQty],items.map(p=>[p.name[i],name(units,p.uom),String(stock.filter(r=>r.item===p.id).reduce((n,r)=>n+r.quantity,0))])));
+ organizeFinanceReport(panel,route,lang,L,node,button);
  }else if(route==='printTransaction'){
  const records=ledger.accountTransactions(),kindLabel=r=>L[({income:'cashIncome',expense:'cashExpense',transferIn:'transferIn',transferOut:'transferOut',adjustmentIn:'adjustmentIn',adjustmentOut:'adjustmentOut'})[r.kind]],key=r=>r.id+'/'+r.account+'/'+r.kind;
  panel.append(node('p','bm-muted bd-hint',L.transactionPrintHint));
@@ -706,6 +747,7 @@ function renderPage(root,route,lang,refresh){
  function showRows(){const q=filters.query.trim().toLowerCase();const filtered=ledger.records(kind).filter(r=>(!filters.category||r.category===filters.category)&&[r.id,r.date,name(accounts,r.account),name(cats,r.category),...(isExpense?[subName(r)]:[])].some(v=>v.toLowerCase().includes(q)));tableHost.replaceChildren(table(['ID',L.date,L.account,categoryLabel,...(isExpense?[L.subcategory]:[]),L.amount,L.actions],filtered.map(r=>[r.id,r.date,name(accounts,r.account),name(cats,r.category),...(isExpense?[subName(r)]:[]),money(r.amount),actions(button(L.edit,()=>beginRecord(r)),button(L.remove,()=>{if(window.confirm(isExpense?L.removeExpense:L.removeConfirm)&&ledger.remove(r.id,kind))refresh();},'bm-button bd-remove'))])));}
  search.addEventListener('input',()=>{filters.query=search.value;showRows();});filter.addEventListener('change',()=>{filters.category=filter.value;showRows();});controls.append(field(L.filter,search),field(categoryLabel,filter));showRows();panel.append(node('p','bm-muted bd-hint',L.recordEditHint),edit.indicator,form,status,controls,tableHost);
  }
+ if(isReport)organizeFinanceReport(reportBody,route,lang,L,node,button);
  root.append(panel);
 }
 const api=Object.freeze({has:id=>supported.has(id),count:()=>supported.size,render,label:lang=>(dictionary[lang]||dictionary.en).ready,notice:lang=>(dictionary[lang]||dictionary.en).intro,createLedger,createStockDemo,parseAmount,money});
@@ -759,9 +801,16 @@ function renderGuide(){
  function step(delta){const index=guideIndex+delta;if(index<0||index>=guideSteps.length)return;guideIndex=index;draw();if((delta<0&&prev.disabled)||(delta>0&&next.disabled))heading.focus?.({preventScroll:true});}
  draw();return section;
 }
+const dashboardText={en:['Quick access','All modules','Workspace status'],zh:['常用功能','全部模块','工作区状态'],my:['အမြန်ဝင်ရန်','ကဏ္ဍအားလုံး','လုပ်ငန်းနေရာ အခြေအနေ']};
+const dashboardQuickRoutes=['accounts','saleOrders','purchaseOrders','items','customerPayments','supplierPayments','rStock','rSummary'];
+let dashboardDirectoryOpen=false;
+function renderDashboardLinks(){
+ const words=dashboardText[lang]||dashboardText.en,quick=el('section','bm-panel bd-dashboard-quick'),grid=el('div','bd-dashboard-links');
+ quick.append(el('h2','',words[0]));for(const id of dashboardQuickRoutes){if(!routes.has(id)||!demo?.has(id))continue;grid.append(button(title(routes.get(id).item),()=>go(id),'bm-button bd-dashboard-link'));}quick.append(grid);return quick;
+}
 function render(){const info=routes.get(active),root=$('bm-content');root.replaceChildren();$('bm-title').textContent=title(info.item);$('bm-breadcrumb').textContent=[title(info.group),...(info.parent?[title(info.parent)]:[])].join(' / ');$('bm-notice').textContent=demo?demo.notice(lang):t('notice');$('bm-mobile').setAttribute('aria-label',t('menu'));$('bm-mobile-close').setAttribute('aria-label',t('closeMenu'));$('bm-collapse').setAttribute('aria-label',t(collapsed?'expand':'collapse'));
- if(active==='dashboard'){if(demo)demo.render(root,active,lang,render);root.append(renderGuide());const section=el('section','bm-panel');section.append(el('h2','',t('title')),el('p','bm-muted',t('intro')));const grid=el('div','bm-kpis');for(const [label,value] of [['progress',String(routes.size)],['available',String(demo?[...routes.keys()].filter(id=>id!=='contact'&&(id==='dashboard'||demo.has(id))).length:0)],['next','0']]){const c=el('div','bm-kpi');c.append(el('span','bm-muted',t(label)),el('strong','',value));grid.append(c);}section.append(grid);root.append(section);
- const modules=el('section','bm-panel');modules.append(el('h2','',t('all')));const list=el('div','bm-modules');for(const g of groups){const block=el('div','bm-module');block.append(el('h3','',title(g)));const items=g[4].flatMap(n=>n[5]||[n]);for(const n of items){const row=button(title(n),()=>go(n[0]),'bm-module-row');row.append(el('small','bm-muted',routeStatus(n[0])));block.append(row);}list.append(block);}modules.append(list);root.append(modules);
+ if(active==='dashboard'){if(demo)demo.render(root,active,lang,render);root.append(renderDashboardLinks(),renderGuide());const section=el('details','bm-panel bd-dashboard-directory');section.append(el('summary','', (dashboardText[lang]||dashboardText.en)[2]),el('p','bm-muted',t('intro')));const grid=el('div','bm-kpis');for(const [label,value] of [['progress',String(routes.size)],['available',String(demo?[...routes.keys()].filter(id=>id!=='contact'&&(id==='dashboard'||demo.has(id))).length:0)],['next','0']]){const c=el('div','bm-kpi');c.append(el('span','bm-muted',t(label)),el('strong','',value));grid.append(c);}section.append(grid);root.append(section);
+ const modules=el('details','bm-panel bd-dashboard-directory');modules.open=dashboardDirectoryOpen;modules.addEventListener('toggle',()=>{dashboardDirectoryOpen=modules.open;});modules.append(el('summary','',t('all')));const list=el('div','bm-modules');for(const g of groups){const block=el('div','bm-module');block.append(el('h3','',title(g)));const items=g[4].flatMap(n=>n[5]||[n]);for(const n of items){const row=button(title(n),()=>go(n[0]),'bm-module-row');row.append(el('small','bm-muted',routeStatus(n[0])));block.append(row);}list.append(block);}modules.append(list);root.append(modules);
  }else if(demo?.has(active)){demo.render(root,active,lang,render);}else{const panel=el('section','bm-panel bm-placeholder');panel.append(el('span','bm-status',t('pending')),el('h2','',title(info.item)),el('p','bm-muted',t('placeholder')),button(t('back'),()=>go('dashboard'),'bm-button'));root.append(panel);}
  const old=el('a','bm-concept',t('concept'));old.href='#concept';root.append(old);
 }
