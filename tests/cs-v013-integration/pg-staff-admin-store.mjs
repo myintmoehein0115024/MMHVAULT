@@ -1,4 +1,4 @@
-// Server-only isolated Admin store candidate. Dedicated admin worker is NOT installed.
+// Server-only isolated Admin store candidate. Dedicated admin worker is installed NOLOGIN; real runtime remains disabled.
 // Never use postgres, service_role or an existing Admin/member connection as a substitute.
 // Caller supplies a verified live Admin principal; these functions are not HTTP routes.
 const role='cs_v013_admin_worker',schema='cs_v013_chat_integration';
@@ -57,6 +57,13 @@ function createPgStaffAdminStore({enabled=false,fixtureOnly=false,reviewedIsolat
   const payload=JSON.stringify(x.rules);if(payload.length>4096)fail();
   return tx(c=>state(c,"SELECT "+schema+".replace_staff_ip_rules($1::uuid,$2::uuid,$3::integer,$4::jsonb,$5::boolean) AS state",[x.adminId,x.staffId,x.epoch,payload,x.allowUnlisted],['saved','unchanged','denied','invalid','conflict','mode_conflict']));
  }
- return Object.freeze({manage,stage,load,confirm,revoke,replaceIpRules});
+ async function admit(x){
+  if(!x||!uuid(x.adminId)||!uuid(x.staffId)||!['create','set_password','reset','enable','disable','revoke','stage','confirm','replace_ip_rules'].includes(x.action))return false;
+  try{return await tx(async c=>{
+   const row=await one(c,"SELECT "+schema+".reserve_admin_action($1::uuid,$2::uuid,$3::text) AS ok",[x.adminId,x.staffId,x.action]);
+   if(typeof row.ok!=='boolean')fail();return row.ok;
+  })===true}catch{return false}
+ }
+ return Object.freeze({manage,stage,load,confirm,revoke,replaceIpRules,admit});
 }
 export {createPgStaffAdminStore};
