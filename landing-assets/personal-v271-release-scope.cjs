@@ -137,9 +137,30 @@ assert.throws(()=>verifyLanding112UiScope('pull_request',landing112UiBranch,'0'.
 assert.throws(()=>verifyLanding112UiScope('push',landing112UiBranch,landing112UiBase,landing112UiPaths));
 assert.throws(()=>verifyLanding112UiScope('pull_request',landing112UiBranch,landing112UiBase,landing112UiPaths.slice(1)));
 
+// Gold-only V2.0.112 candidate: exact base, scope and reviewed runtime/test blobs.
+const goldBase='981bb4b18b4958800982ee7c80f4c7194e5192d4',goldBranch='personal/v2.0.112-landing-gold-release-r1';
+const goldPaths=["index.html","landing-assets/public-gold-reuse-v2112.mjs","landing-assets/public-gold-reuse-v2112.test.mjs","landing-assets/public-gold-reuse-v2112.browser.cjs","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","docs/PERSONAL_DEVELOPMENT_HANDOFF.md"];
+const goldBlobs={"index.html":"58d75ca271d33ba7913cd11ecb42c5625adeac4c","landing-assets/public-gold-reuse-v2112.mjs":"7838f28b1fc6636bfc3d3a00920831e7aa894d84","landing-assets/public-gold-reuse-v2112.test.mjs":"232fb607f153cb51dffe3c597a71cffe1669b466","landing-assets/public-gold-reuse-v2112.browser.cjs":"bb46f6108ff8a53e88d52e07812925bf0d8336b9"};
+function goldScope(event,head,baseSha,paths){
+ assert.equal(event,'pull_request');assert.equal(head,goldBranch);assert.equal(baseSha,goldBase,'Gold base advanced: re-review required');
+ assert.deepEqual([...paths].sort(),[...goldPaths].sort(),'Gold release scope mismatch');return 'personal-v2112-gold';
+}
+assert.equal(goldScope('pull_request',goldBranch,goldBase,goldPaths),'personal-v2112-gold');
+for(const path of ['app.html','admin.html','business-v2/index.html','login.html','sw.js','landing-assets/public-fx-reuse-v2112.mjs','production.sql','.github/workflows/deploy.yml'])assert.throws(()=>goldScope('pull_request',goldBranch,goldBase,[...goldPaths,path]));
+assert.throws(()=>goldScope('pull_request',goldBranch,'0'.repeat(40),goldPaths));
+assert.throws(()=>goldScope('pull_request',goldBranch,goldBase,goldPaths.slice(1)));
+function verifyGold(event,head,baseSha){
+ git('merge-base','--is-ancestor',goldBase,'HEAD');
+ const paths=git('diff','--no-renames','--name-only','-z',goldBase,'HEAD').toString('utf8').split('\0').filter(Boolean);
+ const mode=goldScope(event,head,baseSha,paths);
+ for(const [path,expected] of Object.entries(goldBlobs))assert.equal(blob(fs.readFileSync(path)),expected,'Gold reviewed blob changed: '+path);
+ return mode;
+}
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(event==='pull_request'&&head===goldBranch)return verifyGold(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing112UiBranch)return verifyLanding112Ui(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing111Branch)return verifyLanding111(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===landing110Branch)return verifyLanding110(event,head,process.env.MMH_GATE_BASE||'');
