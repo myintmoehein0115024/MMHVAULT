@@ -22,7 +22,7 @@ export function mountM004ManageView({host,port,newId}={}){
   host.replaceChildren();
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
   const snap=v.snapshot;
-  if(lastTicket!==snap?.ticket){rootKey='';nodeId='';lastTicket=snap?.ticket??null;localError=false}
+  if(lastTicket!==v.viewTicket){rootKey='';nodeId='';lastTicket=v.viewTicket??null;localError=false}
   const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':messages[v.status]||messages.unavailable);status.setAttribute('role','status');host.append(el('h4','Subcategories'),status);
   const valid=()=>active&&version===renderId&&!running&&!v.busy;
   const button=(label,fn,disabled=false)=>{
@@ -31,7 +31,7 @@ export function mountM004ManageView({host,port,newId}={}){
     if(n.disabled||!valid())return;
     // Old DOM must not act after a session or snapshot transition.
     let now;try{now=port.view()}catch{render();return}
-    if(now.snapshot?.ticket!==snap?.ticket||now.status!==v.status||now.busy){render();return}
+    if(!Number.isSafeInteger(v.viewTicket)||now.viewTicket!==v.viewTicket||now.snapshot?.ticket!==snap?.ticket||now.status!==v.status||now.busy){render();return}
     running=true;localError=false;
     try{const task=fn();render();await task}catch{if(active)localError=true}
     finally{running=false;if(active)render()}
