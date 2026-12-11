@@ -1814,5 +1814,29 @@ html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-m
 #dashboard#dashboard #adminChatView :is(#cs002QuickToggle,#cs001DetailToggle)[aria-expanded=true]{background:var(--av2-raised,#223345)!important;outline:1px solid var(--av2-accent,#65a9e5)!important;color:var(--av2-accent,#65a9e5)!important}
 @media(max-width:900px){#dashboard#dashboard #adminChatView #cs002QuickPanel:not([hidden]){position:absolute;inset:0 0 0 auto;z-index:3;width:min(300px,100%)!important;max-width:100%!important;box-shadow:-8px 0 24px #0003}#dashboard#dashboard #adminChatView .cs001-chat-body{isolation:isolate}}
 </style>
+<style id="mmh-customer-service-v012-ui-only">
+/* Existing authenticated member chat only. No new routes, requests or JS. */
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-shell-v1517{min-width:0}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView :is(.admin-chat-member-list-v1517,.admin-chat-thread-v1517,#cs002QuickItems){overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--av2-border) transparent}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-thread-v1517{min-width:0;overflow-x:hidden;padding:14px!important;gap:12px}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-bubble-v1517{max-width:min(86%,680px);min-width:0;overflow-wrap:anywhere;border-radius:12px!important;padding:10px 12px!important}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-row-v1517.member .admin-chat-bubble-v1517{background:var(--av2-raised)!important;color:var(--av2-text)!important;border:1px solid var(--av2-border)!important;border-bottom-left-radius:4px!important}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-row-v1517.admin .admin-chat-bubble-v1517{background:color-mix(in srgb,var(--av2-accent) 16%,var(--av2-surface))!important;color:var(--av2-text)!important;border:1px solid var(--av2-border)!important;border-bottom-right-radius:4px!important}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-bubble-v1517 p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55!important}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-bubble-v1517 img{max-width:100%;height:auto;object-fit:contain}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-bubble-v1517 .cs001-message-meta{flex-wrap:wrap;white-space:normal;line-height:1.3}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-reply-v1517{padding:8px 12px 12px!important;background:var(--av2-surface)!important;border-top:1px solid var(--av2-border)!important}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-reply-v1517 textarea{border:1px solid var(--av2-border)!important;background:var(--av2-raised)!important;border-radius:9px!important;padding:10px!important;margin:6px 0 0!important;box-sizing:border-box}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-compose-v1518{border-bottom:0!important;gap:8px!important}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView :is(#acReplyResultV1517,#acMessageV1517){overflow-wrap:anywhere;white-space:normal}
+html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView :is(button,input,textarea,select):focus-visible{outline:2px solid var(--av2-accent)!important;outline-offset:1px}
+@media(max-width:700px){
+ html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-thread-v1517{padding:10px!important;gap:9px}
+ html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-bubble-v1517{max-width:92%;padding:9px 10px!important}
+ html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-reply-v1517 textarea{font-size:16px!important}
+ html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-compose-v1518 :is(.cs001-icon){min-width:36px!important;min-height:36px!important}
+ html body.mmh-admin-v2-ui-only #dashboard#dashboard #adminChatView .admin-chat-compose-v1518 .admin-chat-tools-v1518{flex-wrap:wrap!important}
+}
+</style>
 </body>
 </html>
