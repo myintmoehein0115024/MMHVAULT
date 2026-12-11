@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-12 / Landing Reference R1 published merge and resilience candidate
+
+- Owner's approved Reference R1 3c451df merged PR #246, merge 56d4511, CI run 48893415382 success. Owner previously confirmed four online display checks; independent website access unavailable in this turn. Main 47019ae includes only three subsequent Business paths, no Landing changes. 
+- New Personal branch personal/v2.0.112-landing-reference-resilience from 47019ae, runtime commit 7c55e9f, test commit 168643a21c0ae39e6595380fcddb519cc8069d4a. Retain valid previous reference rows through transient or partial failures, preserve original quote timestamps, never replace newer with older, expire normally, mark retained references. Exact extracted helper executed in JS harness: 12 assertions passed; seven new Node tests added but full Node/browser CI not executed yet. Existing provider endpoints, request limits and allowlists unchanged. Gold API official documentation confirms BTC and ETH only among current crypto rows; BNB/SOL/XRP/DOGE and change figures remain unavailable pending suitable public-display rights and compatible sources. No new provider requests, production changes, fees or formal release. Next: execute full offline and existing browser fixtures, add transient refresh fixture, review scoped gate before release approval. No PR yet.
+
 ## Latest checkpoint — Reference R1 after Business Finance 33
 
 - Owner approved exact cf3cf0249ac47151ff524eed02b81560faec1f8a, CI 48892650397 all three gates success. Last pre-merge guard blocked because main advanced to a7224cbec7aad8f5b032eb79924df77673b1797c (Business Finance 33, two Business-only paths). PR #244 returned to draft; no merge executed. R1 branch personal/v2.0.112-landing-reference-release-r1 from latest main preserves exact four approved UI/runtime/test blobs, changes only gate base/branch, workflow branch selection and handoff. Maintain seven-file scope and all previous limitations. Re-run existing gates; renewed owner approval of exact R1 candidate required. No real provider request, deployment, production changes or fees.
