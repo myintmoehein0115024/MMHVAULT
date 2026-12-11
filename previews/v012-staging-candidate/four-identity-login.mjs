@@ -1,8 +1,8 @@
-function createLoginController({enabled=false,auth,approved=[],allowNewStaffMfa=false,now=()=>Date.now()/1000}={}){
+function createLoginController({enabled=false,auth,signInProtected,approved=[],allowNewStaffMfa=false,now=()=>Date.now()/1000}={}){
  const names=["qa_v2_alpha","qa_v2_beta","qa_support_agent","qa_support_lead"];
  const email=name=>name+"@v2-qa.mmhvault.invalid";
  const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
- const valid=enabled===true&&Array.isArray(approved)&&approved.length===4&&names.every(n=>approved.some(a=>a?.name===n&&uuid(a.userId)))&&new Set(approved.map(a=>a.userId.toLowerCase())).size===4&&auth&&typeof auth.signInWithPassword==="function"&&typeof auth.getClaims==="function"&&typeof auth.getUser==="function"&&typeof auth.getSession==="function"&&typeof auth.signOut==="function"&&typeof auth.mfa?.listFactors==="function"&&typeof auth.mfa?.challengeAndVerify==="function";
+ const valid=enabled===true&&Array.isArray(approved)&&approved.length===4&&names.every(n=>approved.some(a=>a?.name===n&&uuid(a.userId)))&&new Set(approved.map(a=>a.userId.toLowerCase())).size===4&&auth&&typeof signInProtected==="function"&&typeof auth.getClaims==="function"&&typeof auth.getUser==="function"&&typeof auth.getSession==="function"&&typeof auth.signOut==="function"&&typeof auth.mfa?.listFactors==="function"&&typeof auth.mfa?.challengeAndVerify==="function";
  const map=new Map(valid?approved.map(a=>[a.name,a.userId]):[]);
  let name=null,phase=valid?"signed-out":"disabled",factor=null,qr=null,busy=false,stopped=false,ready=null;
  const view=()=>({phase,name,factor:factor?true:false,qr,ready:phase==="ready",busy,canEnroll:phase==="enrollment-required"&&allowNewStaffMfa&&name?.startsWith("qa_support_")});
@@ -26,7 +26,8 @@ function createLoginController({enabled=false,auth,approved=[],allowNewStaffMfa=
   if(!["signed-out","failed"].includes(phase)||!map.has(selected)||typeof password!=="string"||!password||password.length>1024||typeof captchaToken!=="string"||!captchaToken)return view();
   return run(async()=>{
    name=selected;phase="signing-in";
-   const r=await auth.signInWithPassword({email:email(name),password,options:{captchaToken}});if(r?.error)deny();
+   // Host must use the approved protected login gateway (including existing CAPTCHA and per-identity limits). No direct Auth password endpoint fallback.
+   const r=await signInProtected({name,email:email(name),password,captchaToken});if(r?.error)deny();
    const c=await session();
    if(c.aal==="aal2"){ready=c;phase="ready";return}
    const list=await auth.mfa.listFactors();if(list?.error||!Array.isArray(list?.data?.all)||!Array.isArray(list?.data?.totp))deny();
@@ -62,8 +63,8 @@ function createLoginController({enabled=false,auth,approved=[],allowNewStaffMfa=
 async function regression(C){
  const pass=[],check=(n,v)=>{if(!v)throw Error(n);pass.push(n)},names=["qa_v2_alpha","qa_v2_beta","qa_support_agent","qa_support_lead"],ids=names.map((name,i)=>({name,userId:`0000000${i+1}-1111-4111-8111-111111111111`})),sid="aaaaaaaa-1111-4111-8111-111111111111",fid="bbbbbbbb-1111-4111-8111-111111111111";let calls=[],selected=0,aal="aal1",wrong=false,expired=false,existing=true,unverified=false,bad=false,logoutError=false;
  const auth={signInWithPassword:async x=>{calls.push("login");selected=names.indexOf(x.email.split("@")[0]);aal="aal1";return bad?{error:{message:"private"}}:{}},getSession:async()=>({data:{session:{access_token:"synthetic"}}}),getClaims:async()=>({data:{claims:{sub:ids[wrong?(selected+1)%4:selected].userId,session_id:sid,aal,role:"authenticated",exp:expired?1:2000}}}),getUser:async()=>({data:{user:{id:ids[selected].userId,email:names[selected]+"@v2-qa.mmhvault.invalid"}}}),signOut:async()=>{calls.push("logout");return logoutError?{error:{}}:{}},mfa:{listFactors:async()=>({data:{all:existing||unverified?[{id:fid,status:unverified?"unverified":"verified"}]:[],totp:existing?[{id:fid,status:"verified"}]:[]}}),enroll:async()=>{calls.push("enroll");return {data:{id:fid,totp:{qr_code:"data:image/svg+xml;utf-8,%3Csvg%3E%3C/svg%3E"}}}},challengeAndVerify:async()=>{calls.push("verify");aal="aal2";return {}}}};
- const config={enabled:true,approved:ids,auth,now:()=>1000};const disabled=C({auth,approved:ids});await disabled.login(names[0],"fixture","captcha");check("default off no auth calls",disabled.view().phase==="disabled"&&calls.length===0);
- check("duplicate bindings rejected",C({...config,approved:ids.map(x=>({...x,userId:ids[0].userId}))}).view().phase==="disabled");
+ const config={enabled:true,approved:ids,auth,signInProtected:x=>auth.signInWithPassword(x),now:()=>1000};const disabled=C({auth,approved:ids});await disabled.login(names[0],"fixture","captcha");check("default off no auth calls",disabled.view().phase==="disabled"&&calls.length===0);
+ check("missing protected host rejected",C({...config,signInProtected:undefined}).view().phase==="disabled");check("duplicate bindings rejected",C({...config,approved:ids.map(x=>({...x,userId:ids[0].userId}))}).view().phase==="disabled");
  const x=C(config);await x.login("other","fixture","captcha");check("unknown name rejected",calls.length===0);await x.login(names[0],"fixture","");check("captcha required",calls.length===0);
  await x.login(names[0],"fixture","captcha");check("existing MFA challenge",x.view().phase==="challenge"&&!x.view().ready);check("binding absent before MFA",await x.binding()===null);await x.verify("bad");check("invalid code local rejection",!calls.includes("verify"));await x.verify("123456");check("AAL2 ready",x.view().ready&&(await x.binding()).userId===ids[0].userId);await x.logout();check("logout clears binding",await x.binding()===null&&x.view().phase==="signed-out");
  wrong=true;await x.login(names[1],"fixture","captcha");check("wrong subject blocked",x.view().phase==="failed");wrong=false;expired=true;await x.login(names[1],"fixture","captcha");check("expired claim blocked",x.view().phase==="failed");expired=false;
