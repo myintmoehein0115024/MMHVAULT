@@ -27,7 +27,7 @@ $$;
 -- All mutation paths lock control -> gate (if needed) -> staff -> pending/session.
 CREATE FUNCTION cs_v013_chat_integration.issue_pending(p_staff uuid,p_permit text,p_ip inet,p_digest bytea)
 RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
-DECLARE s cs_v013_chat_integration.staff%ROWTYPE; v cs_v013_chat_integration.permit%ROWTYPE; t timestamptz;
+DECLARE s cs_v013_chat_integration.staff%ROWTYPE; v record; t timestamptz;
 BEGIN
  IF p_digest IS NULL OR octet_length(p_digest)<>32 THEN RETURN false; END IF;
  PERFORM 1 FROM cs_v013_chat_integration.control WHERE singleton AND enabled FOR SHARE;
@@ -36,7 +36,7 @@ BEGIN
  IF NOT FOUND THEN RETURN false; END IF;
  SELECT * INTO s FROM cs_v013_chat_integration.staff WHERE id=p_staff FOR UPDATE;
  IF NOT FOUND OR NOT s.enabled OR s.reset_pending OR NOT cs_v013_chat_integration.ip_allowed(s.id,p_ip) THEN RETURN false; END IF;
- SELECT * INTO v FROM cs_v013_chat_integration.permit WHERE id=p_permit AND staff_id=s.id AND actor=s.id FOR UPDATE;
+ SELECT id,kind,state,epoch,revision,completed_at,login_consumed_at INTO v FROM cs_v013_chat_integration.permit WHERE id=p_permit AND staff_id=s.id AND actor=s.id FOR UPDATE;
  IF NOT FOUND THEN RETURN false; END IF;
  t:=clock_timestamp();
  IF v.kind<>'verify' OR v.state<>'done' OR v.epoch<>s.epoch OR v.revision<>s.credential_revision OR v.completed_at IS NULL OR v.completed_at>t OR v.completed_at<=t-interval '30 seconds' OR v.login_consumed_at IS NOT NULL THEN RETURN false; END IF;
