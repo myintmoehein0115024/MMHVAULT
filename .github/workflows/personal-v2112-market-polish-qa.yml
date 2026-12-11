@@ -1,0 +1,40 @@
+name: Personal V2.0.112 market polish QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-market-polish']
+    paths: ['.github/workflows/personal-v2112-market-polish-qa.yml']
+permissions: {}
+jobs:
+  browser:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '96b624e2600e01e03a4ac450290a8c39cdf1d1b3' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - name: Verify UI-only scope and existing quote logic
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=6 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '96b624e2600e01e03a4ac450290a8c39cdf1d1b3'
+          git diff --name-only 47019aeaf26f1b45337082d7cefcf11f8129f14a HEAD | while IFS= read -r file; do
+            case "$file" in
+              index.html|landing-assets/personal-v2112-market-polish.browser.cjs|.github/workflows/personal-v2112-market-polish-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+          node --check landing-assets/personal-v2112-market-polish.browser.cjs
+          node landing-assets/public-fx-crypto-reference-v2112.test.mjs
+          node landing-assets/public-gold-reuse-v2112.test.mjs
+      - name: Install isolated browser
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Layout and quote regression fixture
+        env:
+          MMH_SETTINGS_BROWSER: ${{ matrix.engine }}
+        run: node landing-assets/personal-v2112-market-polish.browser.cjs
