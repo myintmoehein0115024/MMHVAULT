@@ -77,8 +77,17 @@ function createStaffBrowserClient({enabled=false,fetcher,makeId}={}){
   // A committed receipt is not a member read receipt. Reload history explicitly.
   return {ok:true,messageId:d.messageId};
  })}
+ async function read(messageId){return exclusive(async()=>{
+  if(stage!=='authenticated'||!selected||!id(messageId)||!messages.some(m=>m.id===messageId&&m.sender==='member'))return fail('invalid');
+  const threadId=selected,r=await request('read',{threadId,messageId});
+  if(!r.ok)return r;
+  if(r.data.threadId!==threadId||r.data.messageId!==messageId||r.data.read!==true)return fail('invalid_response');
+  const m=messages.find(m=>m.id===messageId);if(!m||selected!==threadId)return fail('stale');
+  m.read=true;const t=threads.find(t=>t.id===threadId);if(t)t.unread=Math.max(0,t.unread-1);
+  return {ok:true};
+ })}
  // Uncertain sends are deliberately blocked until a fresh authenticated session
  // and explicit operator reconciliation; refreshing the list cannot replay them.
- return Object.freeze({login,mfa,status,logout,list,history,send,snapshot,invalidate});
+ return Object.freeze({login,mfa,status,logout,list,history,send,read,snapshot,invalidate});
 }
 export {createStaffBrowserClient};
