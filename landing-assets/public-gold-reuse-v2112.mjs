@@ -44,7 +44,7 @@ function mount(){
   price.textContent=q?format(q.price):'—';
   for(const node of weights){const value=q?[q.gram,q.price,q.kyattha][Number(node.dataset.lmWeight)]:null;node.textContent=value==null?'—':format(value);}
   status.textContent=q?(q.cached?t.cached:t.ready)+(summary?'':' · '+new Date(q.at).toLocaleString(lang||'en')):(busy?t.loading:t.missing);
-  if(summary)summary.textContent=t.time+': '+(q?new Date(q.at).toLocaleString(lang||'en'):'—');
+  if(summary){summary.textContent=t.time+': '+(q?new Date(q.at).toLocaleString(lang||'en'):'—');summary.dataset.lmTimeState=q?'valid':'missing';}
  }
  async function refresh(){
   paint();if(!visible||document.hidden||busy||Date.now()<next)return;
