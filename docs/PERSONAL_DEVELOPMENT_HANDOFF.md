@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — FX/public reference combined browser QA started
+
+- Latest main d91c72314afb5314794a4581b26b778d7f1c8225, compared with branch base 9f35a1d: only three Business-specific paths advanced. Do not modify them. Earlier offline CI 48891023606 passed 35 reference and 27 Gold checks. Added isolated dual-engine fixture covering four widths, three languages, two themes, cache/expired/partial/failure, source labels and blank unavailable changes, with all network intercepted or blocked. Exact browser candidate 9e2c38bc075110658084eff17e7ed50760e105bc, CI 48891384744 latest jobs [{"id":150358540582,"name":"browser (chromium)","status":"in_progress","conclusion":null},{"id":150358541150,"name":"browser (webkit)","status":"in_progress","conclusion":null}]. No real provider requests. Official Frankfurter v2 docs confirm flat array response and default blended commercial use; Gold API FAQ confirms BTC and ETH free website use. Live response/CORS still unverified. Next read actual browser job logs, fix fixture/runtime issues if needed, prepare current-main candidate only after necessary validation. No release, database/config, APP/Admin/Business change or new fees.
+
 ## Latest checkpoint — 2026-12-12 / Gold R1 online owner acceptance; FX and public asset reference candidate
 
 - Gold R1 merged main 9f35a1d03c2cb1b7a958234388f899dce8e43571, PR #242, CI 48888234557 all three jobs passed. Owner confirmed all three formal web acceptance checks: actual price, three weight conversions and quote timestamp. No independent live provider test by assistant. Preserve released Gold module and APP/Exchange/Admin/Business.
