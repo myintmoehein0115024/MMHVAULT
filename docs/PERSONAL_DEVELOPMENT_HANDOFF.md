@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-12 / Gold PR #240 all three gates PASS; owner approval required
+
+- Exact candidate ad647f376d9005784184f2058abc6a3b463f4e20 on personal/v2.0.112-landing-gold-release; main 240b648ae1d5cef20ea237acb9c504ac166e1c5e, behind 0, exact seven paths rechecked. Actual PR run 48885559523 completed SUCCESS: static job 150338298619 (27 offline quote checks), Chromium job 150338298982 (27 real browser fixture cases), macOS WebKit job 150338299015 (27 real browser fixture cases); synthetic quotes, external network intercepted/blocked. No production, Business, Admin, APP, FX/Crypto or retired TLS runtime changes; no live provider request, no fees, no merge. PR #240 remains unmerged. Previous runner compatibility fix confirmed. Next: obtain explicit approval for exact candidate Gold public reference release (not UI-only; enables existing public XAU provider on Landing), accepting live CORS/production headers/device and global request dedup limitations; recheck latest main and PR before merge, preserve other projects, verify deployed site afterward. No new credentials or database changes.
+
 ## Latest checkpoint — 2026-12-12 / Gold PR #240 static and Chromium gates PASS; WebKit queued
 
 - Readback main 240b648ae1d5cef20ea237acb9c504ac166e1c5e and exact release head ad647f376d9005784184f2058abc6a3b463f4e20 unchanged. Actual PR run 48885559523: static job 150338298619 SUCCESS, Chromium job 150338298982 SUCCESS; logs verify 27 actual Chromium fixture cases with all external requests intercepted/blocked. Ubuntu 24.04 runner fix successful. macOS WebKit job 150338299015 remains QUEUED (no test result). No new test run or retry initiated. Do not approve/merge before reviewing remaining gate. No real provider request, publication, production modification or fee. Next: retrieve pending WebKit result, then final exact candidate review and release approval. Previous limitations unchanged.
