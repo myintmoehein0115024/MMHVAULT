@@ -45,7 +45,7 @@ function createStaffBrowserClient({enabled=false,fetcher,makeId}={}){
   if(e!==epoch||!r.ok||r.data.stage!=='authenticated'){invalidate();return fail(r.code||'invalid_response')}
   stage='authenticated';return {ok:true};
  })}
- async function logout(){if(!ready)return fail('closed');invalidate();const e=epoch;const r=await request('logout',{});return e===epoch&&r.ok&&r.data.ok===true?{ok:true}:fail(r.code||'logout_uncertain')}
+ async function logout(){return exclusive(async()=>{invalidate();const e=epoch;const r=await request('logout',{});return e===epoch&&r.ok&&r.data.ok===true?{ok:true}:fail(r.code||'logout_uncertain')})}
  const validThread=t=>id(t?.id)&&typeof t.uid==='string'&&t.uid.length<=40&&typeof t.nickname==='string'&&t.nickname.length<=100&&int(t.revision)&&int(t.unread);
  const validMessage=m=>id(m?.id)&&['member','staff'].includes(m.sender)&&typeof m.text==='string'&&m.text.length<=2000&&int(m.createdAt)&&typeof m.read==='boolean';
  async function list({more=false}={}){return exclusive(async()=>{
