@@ -1,0 +1,40 @@
+name: Personal V2.0.112 public reference candidate QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-fx-crypto-reference']
+    paths: ['.github/workflows/personal-v2112-fx-crypto-reference-qa.yml']
+permissions: {}
+jobs:
+  offline:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == 'a8a0f703c03eeafd567bb2d8937f69fa7365fdcd' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify exact scope and public reference tests
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = 'a8a0f703c03eeafd567bb2d8937f69fa7365fdcd'
+          git diff --name-only 9f35a1d03c2cb1b7a958234388f899dce8e43571 HEAD | while IFS= read -r file; do
+            case "$file" in
+              index.html|landing-assets/public-fx-crypto-reference-v2112.mjs|landing-assets/public-fx-crypto-reference-v2112.test.mjs|.github/workflows/personal-v2112-fx-crypto-reference-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+          node --check landing-assets/public-fx-crypto-reference-v2112.mjs
+          node landing-assets/public-fx-crypto-reference-v2112.test.mjs
+          node landing-assets/public-gold-reuse-v2112.test.mjs
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html=fs.readFileSync('index.html','utf8');
+          assert.equal((html.match(/data-lm-reference-time="/g)||[]).length,9);
+          assert.equal((html.match(/data-lm-reference-status aria-live="polite"/g)||[]).length,2);
+          assert.ok(html.includes('BTC / USD')&&html.includes('ETH / USD'));
+          assert.ok(!/\bMMK\b/.test(html));
+          assert.equal(html.split('src="/landing-assets/public-gold-reuse-v2112.mjs"').length,2);
+          assert.equal(html.split('src="/landing-assets/public-fx-crypto-reference-v2112.mjs"').length,2);
+          console.log('Landing reference UI wiring PASS, Gold module retained');
+          JS
