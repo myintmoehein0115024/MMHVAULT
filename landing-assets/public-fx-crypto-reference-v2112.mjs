@@ -71,9 +71,9 @@ function mount(kind){
  const fx=kind==='fx',card=document.getElementById('landing-market-'+kind);if(!card)return;
  const codes=fx?FX_CODES:COIN_CODES,status=card.querySelector('[data-lm-reference-status]');
  const summary=document.querySelector('[data-lm-source-time="'+kind+'"]');
- if(!status||!summary)return;
- const entries=codes.map(code=>({code,price:card.querySelector('[data-lm-quote="'+code+'"]')}));
- if(entries.some(e=>!e.price))return;
+ if(!status)return;
+ const entries=codes.map(code=>({code,price:card.querySelector('[data-lm-quote="'+code+'"]'),legacyDate:card.querySelector('[data-lm-reference-time="'+code+'"]')}));
+ if(entries.some(e=>!e.price||(!summary&&!e.legacyDate)))return;
  let rows=Object.create(null),visible=false,busy=false,next=0,saved=false,hydrated=false;
  const interval=fx?FX_INTERVAL:COIN_INTERVAL,key='mmhvault.landing.public.reference.v2112.'+kind;
  const fetcher=(...args)=>fetch(...args);
@@ -84,9 +84,10 @@ function mount(kind){
   for(const e of entries){
    const row=rows[e.code],q=validRow(row,now)?row:null;if(q)count++;
    e.price.textContent=q?fmt.format(q.price):'—';
+   if(e.legacyDate)e.legacyDate.textContent=q?(fx?q.date:new Date(q.at).toLocaleString(lang)):'—';
 
   }
-  summary.textContent=(fx?t.fxTime:t.coinTime)+': '+referenceTimeText(codes,rows,fx,lang,now);
+  if(summary)summary.textContent=(fx?t.fxTime:t.coinTime)+': '+referenceTimeText(codes,rows,fx,lang,now);
   status.textContent=(count?(saved?t.cached+' · ':'')+(fx?t.daily:t.price):busy?t.loading:t.missing)+(fx?'':' · '+t.pending);
  }
  function restore(now){
