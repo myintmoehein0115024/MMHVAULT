@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {FX_CODES,COIN_CODES,FX_URL,DAY,COIN_AGE,validateFx,validateCoin,coinURL,readJson,mergeReferenceRows,referenceTimeText} from './public-fx-crypto-reference-v2112.mjs';
+import {FX_CODES,COIN_CODES,FX_URL,DAY,COIN_AGE,validateFx,validateCoin,coinURL,readJson,mergeReferenceRows,referenceTimeText,fxDailyChanges} from './public-fx-crypto-reference-v2112.mjs';
 const now=Date.UTC(2026,11,12,6),date='2026-12-11',stamp=new Date(now-1000).toISOString();
 let checks=0;
 const test=(name,fn)=>{fn();checks++};
@@ -38,4 +38,21 @@ test('different FX dates remain separate',()=>{const previous='2026-12-10',mixed
 test('equal crypto timestamps grouped',()=>assert.equal(referenceTimeText(COIN_CODES,{BTC:oldQuote,ETH:oldQuote},false,'en',now),'BTC/ETH '+new Date(oldQuote.at).toLocaleString('en')));
 test('different crypto timestamps remain separate',()=>assert.equal(referenceTimeText(COIN_CODES,{BTC:oldQuote,ETH:freshQuote},false,'en',now),'BTC '+new Date(oldQuote.at).toLocaleString('en')+' · ETH '+new Date(freshQuote.at).toLocaleString('en')));
 test('expired or future timestamps not shown',()=>assert.equal(referenceTimeText(COIN_CODES,{BTC:{price:100,at:now-COIN_AGE},ETH:{price:100,at:now+1}},false,'en',now),'—'));
+const prevDate='2026-12-10',prevRows=rows.map(r=>({...r,date:prevDate,rate:r.rate/1.01}));
+const history=[...prevRows,...rows];
+test('seven same-source daily reference changes',()=>{const changes=fxDailyChanges(history,fx,now);assert.deepEqual(Object.keys(changes),FX_CODES);for(const c of FX_CODES){assert.equal(Math.round(changes[c].percent*100),100);assert.equal(changes[c].previousDate,prevDate);assert.equal(changes[c].date,date)}});
+test('negative reference change',()=>{const prev={...prevRows[0],rate:2};assert.equal(Math.round(fxDailyChanges([prev,rows[0]],fx,now).THB.percent*100),-3830)});
+test('zero reference change is valid',()=>assert.equal(fxDailyChanges([{...rows[0],date:prevDate},rows[0]],fx,now).THB.percent,0));
+test('calendar gap uses prior published date',()=>assert.equal(fxDailyChanges([{...prevRows[0],date:'2026-12-07'},rows[0]],fx,now).THB.previousDate,'2026-12-07'));
+test('missing history never fabricates zero',()=>assert.equal(fxDailyChanges(rows,fx,now).THB,undefined));
+test('history revision mismatch hides change',()=>assert.equal(fxDailyChanges([prevRows[0],{...rows[0],rate:2}],fx,now).THB,undefined));
+test('duplicate current date suppresses only affected pair',()=>{const changes=fxDailyChanges([...history,rows[0]],fx,now);assert.equal(changes.THB,undefined);assert.equal(Object.keys(changes).length,6)});
+test('duplicate previous date suppressed',()=>assert.equal(fxDailyChanges([...history,prevRows[0]],fx,now).THB,undefined));
+test('invalid most recent previous observation does not skip to older data',()=>assert.equal(fxDailyChanges([rows[0],{...prevRows[0],rate:0},{...prevRows[0],date:'2026-12-09'}],fx,now).THB,undefined));
+test('wrong base suppressed',()=>assert.equal(fxDailyChanges([rows[0],{...prevRows[0],base:'EUR'}],fx,now).THB,undefined));
+test('outdated previous observation suppressed',()=>assert.equal(fxDailyChanges([rows[0],{...prevRows[0],date:'2026-12-03'}],fx,now).THB,undefined));
+test('expired current quote suppressed',()=>assert.equal(fxDailyChanges(history,fx,now+5*DAY).THB,undefined));
+test('future history ignored',()=>assert.equal(fxDailyChanges([...history,{...rows[0],date:'2026-12-13',rate:5}],fx,now).THB.previousDate,prevDate));
+test('unknown assets excluded',()=>assert.deepEqual(Object.keys(fxDailyChanges(history,{...fx,MMK:fx.THB},now)),FX_CODES));
+test('oversized history rejected',()=>assert.equal(Object.keys(fxDailyChanges(Array(101).fill(rows[0]),fx,now)).length,0));
 console.log(JSON.stringify({checks,scope:'offline synthetic reference quotes and intercepted fetch; no live requests'}));
