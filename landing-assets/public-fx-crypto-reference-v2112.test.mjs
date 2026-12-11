@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {FX_CODES,COIN_CODES,FX_URL,DAY,COIN_AGE,validateFx,validateCoin,coinURL,readJson} from './public-fx-crypto-reference-v2112.mjs';
+import {FX_CODES,COIN_CODES,FX_URL,DAY,COIN_AGE,validateFx,validateCoin,coinURL,readJson,mergeReferenceRows} from './public-fx-crypto-reference-v2112.mjs';
 const now=Date.UTC(2026,11,12,6),date='2026-12-11',stamp=new Date(now-1000).toISOString();
 let checks=0;
 const test=(name,fn)=>{fn();checks++};
@@ -24,4 +24,12 @@ test('mocked public response',()=>assert.deepEqual(r,rows));
 const bad=await readJson('https://example.invalid/',async()=>{calls++;return response(rows)});
 test('endpoint allowlist',()=>{assert.equal(bad,null);assert.equal(calls,1)});
 for(const [name,fetcher] of Object.entries({status:async()=>new Response('',{status:503}),mime:async()=>new Response('bad'),malformed:async()=>new Response('{',{headers:{'content-type':'application/json'}}),large:async()=>response({data:'x'.repeat(40000)}),failure:async()=>{throw Error('offline')}})){const v=await readJson(FX_URL,fetcher);test(name,()=>assert.equal(v,null));}
+const oldQuote={price:100,at:now-2000},freshQuote={price:200,at:now-1000};
+test('temporary failure retains valid quote',()=>{const m=mergeReferenceRows(COIN_CODES,{BTC:oldQuote},{},now,COIN_AGE);assert.equal(m.rows.BTC,oldQuote);assert.equal(m.retained,true)});
+test('partial response preserves other valid quote',()=>{const m=mergeReferenceRows(COIN_CODES,{BTC:oldQuote,ETH:oldQuote},{BTC:freshQuote},now,COIN_AGE);assert.equal(m.rows.BTC,freshQuote);assert.equal(m.rows.ETH,oldQuote);assert.equal(m.retained,true)});
+test('older quote cannot replace newer',()=>assert.equal(mergeReferenceRows(COIN_CODES,{BTC:freshQuote},{BTC:oldQuote},now,COIN_AGE).rows.BTC,freshQuote));
+test('expired cached quote disappears',()=>assert.equal(mergeReferenceRows(COIN_CODES,{BTC:{price:100,at:now-COIN_AGE}},{},now,COIN_AGE).rows.BTC,undefined));
+test('invalid and future quotes do not replace valid',()=>{for(const q of [{price:0,at:now},{price:200,at:now+1}])assert.equal(mergeReferenceRows(COIN_CODES,{BTC:oldQuote},{BTC:q},now,COIN_AGE).rows.BTC,oldQuote)});
+test('unknown symbol remains excluded',()=>assert.equal(mergeReferenceRows(COIN_CODES,{}, {SOL:freshQuote},now,COIN_AGE).rows.SOL,undefined));
+test('equal timestamp correction accepted',()=>{const m=mergeReferenceRows(COIN_CODES,{BTC:oldQuote},{BTC:{price:101,at:oldQuote.at}},now,COIN_AGE);assert.equal(m.rows.BTC.price,101);assert.equal(m.retained,false)});
 console.log(JSON.stringify({checks,scope:'offline synthetic reference quotes and intercepted fetch; no live requests'}));
