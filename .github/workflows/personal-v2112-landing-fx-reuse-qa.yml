@@ -1,0 +1,30 @@
+name: Personal V2.0.112 FX candidate offline QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/v2.0.112-landing-market-reuse']
+    paths: ['.github/workflows/personal-v2112-landing-fx-reuse-qa.yml']
+permissions: {}
+jobs:
+  offline:
+    if: github.repository == 'myintmoehein0115024/MMHVAULT' && github.event.repository.private == false && github.event.before == '4390fa09169e8a96d398b624dba7aad2390c7e1e' && github.event.forced == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Validate exact scope and synthetic FX projection
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --depth=8 https://github.com/myintmoehein0115024/MMHVAULT.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = '4390fa09169e8a96d398b624dba7aad2390c7e1e'
+          git diff --name-only 26d8ac3cdf1cfd5eb5f275efb56e80f86018b453 HEAD | while IFS= read -r file; do
+            case "$file" in
+              landing-assets/public-fx-reuse-v2112.mjs|landing-assets/public-fx-reuse-v2112.test.mjs|.github/workflows/personal-v2112-landing-fx-reuse-qa.yml) ;;
+              *) echo "Unexpected file: $file"; exit 1 ;;
+            esac
+          done
+          node --check landing-assets/public-fx-reuse-v2112.mjs
+          node landing-assets/public-fx-reuse-v2112.test.mjs
+          node landing-assets/public-gold-reuse-v2112.test.mjs
+          if grep -q 'public-fx-reuse-v2112.mjs' index.html; then echo 'FX must remain inactive'; exit 1; fi
+          echo 'FX candidate inactive; existing Gold regression retained; no hosted calls'
