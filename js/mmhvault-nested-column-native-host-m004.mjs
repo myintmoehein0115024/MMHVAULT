@@ -12,7 +12,7 @@ export function createM004ColumnNativeHost({enabled=false,document:doc,port,scop
  let mounted=null,disposed=false,guardedForm=null;
  const context=()=>{
   const s=scope();
-  return s?.syntheticOnly===true&&s.isolatedWorkspace===true&&s.realSession!==true&&s.ready===true&&!s.conflict&&typeof s.owner==='string'&&s.owner.startsWith('synthetic-')&&s.owner===s.configOwner&&Number.isSafeInteger(s.generation)&&s.generation>=0?{owner:s.owner,generation:s.generation}:null;
+  return s?.syntheticOnly===true&&s.isolatedWorkspace===true&&s.realSession===false&&s.ready===true&&!s.conflict&&typeof s.owner==='string'&&s.owner.startsWith('synthetic-')&&s.owner===s.configOwner&&Number.isSafeInteger(s.generation)&&s.generation>=0?{owner:s.owner,generation:s.generation}:null;
  };
  const same=(a,b)=>!!a&&!!b&&a.owner===b.owner&&a.generation===b.generation;
  const blocked=()=>({status:'unavailable',editable:false,busy:false,pending:false,snapshot:null,reason:''});
@@ -31,7 +31,8 @@ export function createM004ColumnNativeHost({enabled=false,document:doc,port,scop
   if(!form||!category||!anchor||!panel||form.getAttribute('data-m004-fixture-only')!=='true'||!form.contains(category)||!form.contains(anchor)||panel.closest('form')||!anchor.parentNode||[form,category,anchor,panel].some(n=>n.ownerDocument!==doc||!n.isConnected))return null;
   return {form,category,anchor,panel};
  }
- function present(m){const a=anchors();return !disposed&&mounted===m&&same(context(),m.scope)&&a?.form===m.form&&a.anchor===m.anchor&&a.panel===m.panel&&m.entrySlot.isConnected&&m.manageSlot.isConnected}
+ function matches(m,a){return !!a&&m.form===a.form&&m.category===a.category&&m.anchor===a.anchor&&m.panel===a.panel&&m.entrySlot.isConnected&&m.manageSlot.isConnected&&m.entrySlot.parentNode===a.anchor.parentNode&&a.anchor.nextElementSibling===m.entrySlot&&m.manageSlot.parentNode===a.panel}
+ function present(m){return !disposed&&mounted===m&&same(context(),m.scope)&&matches(m,anchors())}
  function sync(){
   if(disposed)return false;
   try{
@@ -41,7 +42,7 @@ export function createM004ColumnNativeHost({enabled=false,document:doc,port,scop
    // In a fixture, block native form writes even while identity is unavailable
    // or view slots cannot mount. Never attach to an ordinary production form.
    if(!s||!a){detach();return false}
-   if(mounted&&(!same(mounted.scope,s)||mounted.form!==a.form||mounted.anchor!==a.anchor||mounted.panel!==a.panel||!mounted.entrySlot.isConnected||!mounted.manageSlot.isConnected))detach();
+   if(mounted&&(!same(mounted.scope,s)||!matches(mounted,a)))detach();
    if(mounted){mounted.manager.refresh();mounted.entry.refresh();return true}
    const slot=(id)=>{if(doc.getElementById(id))throw Error('M004 slot collision');const n=doc.createElement('section');n.id=id;n.className='m004-native-slot';n.setAttribute('data-m004-synthetic','');return n};
    const m={...a,scope:s,manageSlot:slot('mmhM004ColumnManage'),entrySlot:slot('mmhM004ColumnEntry'),manager:null,entry:null};
