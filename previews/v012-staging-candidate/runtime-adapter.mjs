@@ -1,5 +1,5 @@
 function createHttpAdapter({enabled=false,origin,deadline,endpoint,now=()=>Date.now()}={}){
- const prefix="/functions/v1/mmh-cs-v012-trial/",routes=new Set(["me","list","detail","agents","audit","create","send","note","assign","take","resolve","close","seen","presence"]);
+ const prefixes=["/functions/v1/mmh-cs-v012-trial/","/mmh-cs-v012-trial/"],routes=new Set(["me","list","detail","agents","audit","create","send","note","assign","take","resolve","close","seen","presence"]);
  const base={"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"};
  const headers=o=>o===origin?{...base,"Access-Control-Allow-Origin":origin}:base;
  const out=(status,code,o)=>new Response(JSON.stringify({ok:false,code}),{status,headers:headers(o)});
@@ -7,7 +7,7 @@ function createHttpAdapter({enabled=false,origin,deadline,endpoint,now=()=>Date.
   const o=req.headers.get("Origin");
   if(typeof origin!=="string"||!/^https:\/\/[^/?#]+$/.test(origin)||!enabled||!Number.isSafeInteger(deadline)||now()>=deadline||typeof endpoint!=="function")return out(503,"disabled",o);
   if(o!==origin)return out(403,"denied",o);
-  const url=new URL(req.url),route=url.pathname.startsWith(prefix)?url.pathname.slice(prefix.length):"";
+  const url=new URL(req.url),prefix=prefixes.find(p=>url.pathname.startsWith(p)),route=prefix?url.pathname.slice(prefix.length):"";
   if(url.search||!routes.has(route))return out(404,"not-found",o);
   if(req.method==="OPTIONS"){
    if(req.headers.get("Access-Control-Request-Method")!=="POST"||(req.headers.get("Access-Control-Request-Headers")||"").split(",").map(x=>x.trim().toLowerCase()).some(x=>x&&!["authorization","content-type","apikey"].includes(x)))return out(403,"denied",o);
