@@ -156,5 +156,56 @@ BEGIN
  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='cs_v013_credential_fixture' AND c.relkind='r' AND c.relrowsecurity)<>6 THEN RAISE EXCEPTION 'C45'; END IF; -- RLS
  IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='cs_v013_credential_fixture' AND (p.prosecdef OR has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('authenticated',p.oid,'EXECUTE') OR has_function_privilege('service_role',p.oid,'EXECUTE'))) THEN RAISE EXCEPTION 'C46'; END IF; -- privileges
 END $test$;
+-- Cross-account quota and expired claimed worker regression (synthetic time).
+INSERT INTO cs_v013_credential_fixture.staff(id,enabled,epoch,credential_revision,pending) VALUES('demo-c',true,1,1,false),('demo-d',true,1,1,false);
+INSERT INTO cs_v013_credential_fixture.credential(staff_id,revision,algorithm,salt,digest) VALUES
+('demo-c',1,'scrypt-v1',decode(repeat('33',32),'hex'),decode(repeat('44',32),'hex')),
+('demo-d',1,'scrypt-v1',decode(repeat('55',32),'hex'),decode(repeat('66',32),'hex'));
+DO $global$
+DECLARE t timestamptz:='2030-01-01T00:03:00Z';
+BEGIN
+ IF cs_v013_credential_fixture.manage('admin-demo','demo-b',2,'enable') IS DISTINCT FROM 'saved' THEN RAISE EXCEPTION 'G01'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-a','demo-a','verify','permit-g1',6,2,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G02'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g1','demo-a','demo-a','verify',2,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G03'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g1','demo-a','demo-a','verify',2,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G04'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-a','demo-a','verify','permit-g2',6,2,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G05'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g2','demo-a','demo-a','verify',2,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G06'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g2','demo-a','demo-a','verify',2,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G07'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-a','demo-a','verify','permit-g3',6,2,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G08'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g3','demo-a','demo-a','verify',2,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G09'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g3','demo-a','demo-a','verify',2,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G10'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-b','demo-b','verify','permit-g4',3,1,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G11'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g4','demo-b','demo-b','verify',1,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G12'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g4','demo-b','demo-b','verify',1,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G13'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-b','demo-b','verify','permit-g5',3,1,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G14'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g5','demo-b','demo-b','verify',1,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G15'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g5','demo-b','demo-b','verify',1,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G16'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-b','demo-b','verify','permit-g6',3,1,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G17'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g6','demo-b','demo-b','verify',1,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G18'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g6','demo-b','demo-b','verify',1,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G19'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-c','demo-c','verify','permit-g7',1,1,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G20'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g7','demo-c','demo-c','verify',1,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G21'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g7','demo-c','demo-c','verify',1,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G22'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-c','demo-c','verify','permit-g8',1,1,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G23'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g8','demo-c','demo-c','verify',1,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G24'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g8','demo-c','demo-c','verify',1,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G25'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-c','demo-c','verify','permit-g9',1,1,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G26'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g9','demo-c','demo-c','verify',1,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G27'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g9','demo-c','demo-c','verify',1,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G28'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-d','demo-d','verify','permit-g10',1,1,4,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G29'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-g10','demo-d','demo-d','verify',1,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G30'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-g10','demo-d','demo-d','verify',1,t,false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G31'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-d','demo-d','verify','permit-g11',1,1,4,t) IS DISTINCT FROM 'limited' THEN RAISE EXCEPTION 'G32'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-d','demo-d','verify','permit-late',1,1,5,t) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G33'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-late','demo-d','demo-d','verify',1,t) IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G34'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-c','demo-c','verify','permit-after',1,1,6,t+interval '1 minute') IS DISTINCT FROM 'busy' THEN RAISE EXCEPTION 'G35'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-late','demo-d','demo-d','verify',1,t+interval '11 seconds',true,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G36'; END IF;
+ IF cs_v013_credential_fixture.reserve('demo-c','demo-c','verify','permit-after',1,1,6,t+interval '1 minute') IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'G37'; END IF;
+ IF cs_v013_credential_fixture.claim('permit-after','demo-c','demo-c','verify',1,t+interval '1 minute') IS DISTINCT FROM 'claimed' THEN RAISE EXCEPTION 'G38'; END IF;
+ IF cs_v013_credential_fixture.finish('permit-after','demo-c','demo-c','verify',1,t+interval '1 minute',false,NULL,NULL) IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'G39'; END IF;
+ IF (SELECT count(*) FROM cs_v013_credential_fixture.permit WHERE bucket=4)<>10 THEN RAISE EXCEPTION 'G40'; END IF;
+ IF EXISTS(SELECT 1 FROM cs_v013_credential_fixture.permit WHERE state IN ('reserved','claimed')) THEN RAISE EXCEPTION 'G41'; END IF;
+ IF (SELECT count(*) FROM cs_v013_credential_fixture.permit WHERE bucket=4 AND state='aborted')<>10 THEN RAISE EXCEPTION 'G42'; END IF;
+END $global$;
 ROLLBACK;
 SELECT to_regnamespace('cs_v013_credential_fixture') IS NULL AS fixture_schema_removed;
