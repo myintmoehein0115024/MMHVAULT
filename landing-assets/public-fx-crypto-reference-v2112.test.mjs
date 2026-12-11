@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {FX_CODES,COIN_CODES,FX_URL,DAY,COIN_AGE,validateFx,validateCoin,coinURL,readJson} from './public-fx-crypto-reference-v2112.mjs';
+const now=Date.UTC(2026,11,12,6),date='2026-12-11',stamp=new Date(now-1000).toISOString();
+let checks=0;
+const test=(name,fn)=>{fn();checks++};
+const rows=FX_CODES.map(quote=>({base:'USD',quote,date,rate:1.234}));
+const fx=validateFx(rows,now);
+test('exact seven codes',()=>assert.deepEqual(Object.keys(fx),FX_CODES));
+test('date retained',()=>assert.equal(fx.THB.date,date));
+test('weekend reference',()=>assert.equal(fx.THB.price,1.234));
+test('reject private and unknown fields',()=>assert.deepEqual(Object.keys(validateFx([...rows,{base:'USD',quote:'MMK',date,rate:2000,private:true}],now)),FX_CODES));
+test('duplicate quote rejected',()=>assert.equal(validateFx([...rows,rows[0]],now).THB,undefined));
+for(const [name,row] of Object.entries({wrongBase:{base:'EUR'},future:{date:'2026-12-13'},badDate:{date:'2026-02-30'},expired:{date:'2026-12-07'},noDate:{date:null},negative:{rate:-1},zero:{rate:0},string:{rate:'1'},infinite:{rate:Infinity},tooLarge:{rate:1e12}}))test(name,()=>assert.equal(validateFx([{...rows[0],...row}],now).THB,undefined));
+test('invalid FX packet',()=>assert.equal(Object.keys(validateFx({rates:rows},now)).length,0));
+const sample={symbol:'BTC',currency:'USD',price:100,updatedAt:stamp};
+test('two allowed public reference assets',()=>assert.deepEqual(COIN_CODES,['BTC','ETH']));
+test('correct reference price',()=>assert.equal(validateCoin(sample,'BTC',now).price,100));
+test('ETH reference',()=>assert.equal(validateCoin({...sample,symbol:'ETH'},'ETH',now).price,100));
+test('unsupported symbol',()=>assert.equal(coinURL('SOL'),null));
+for(const [name,row] of Object.entries({wrongSymbol:{symbol:'ETH'},wrongUnit:{currency:'USDT'},invalidPrice:{price:'100'},zero:{price:0},future:{updatedAt:new Date(now+1).toISOString()},expired:{updatedAt:new Date(now-COIN_AGE).toISOString()},missingTime:{updatedAt:null},noZone:{updatedAt:'2026-12-12T05:59:59'}}))test(name,()=>assert.equal(validateCoin({...sample,...row},'BTC',now),null));
+let calls=0;const response=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
+const r=await readJson(FX_URL,async(url,opts)=>{calls++;assert.equal(url,FX_URL);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.referrerPolicy,'no-referrer');return response(rows)});
+test('mocked public response',()=>assert.deepEqual(r,rows));
+const bad=await readJson('https://example.invalid/',async()=>{calls++;return response(rows)});
+test('endpoint allowlist',()=>{assert.equal(bad,null);assert.equal(calls,1)});
+for(const [name,fetcher] of Object.entries({status:async()=>new Response('',{status:503}),mime:async()=>new Response('bad'),malformed:async()=>new Response('{',{headers:{'content-type':'application/json'}}),large:async()=>response({data:'x'.repeat(40000)}),failure:async()=>{throw Error('offline')}})){const v=await readJson(FX_URL,fetcher);test(name,()=>assert.equal(v,null));}
+console.log(JSON.stringify({checks,scope:'offline synthetic reference quotes and intercepted fetch; no live requests'}));
