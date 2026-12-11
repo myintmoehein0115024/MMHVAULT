@@ -199,9 +199,32 @@ function verifyResilience(event,head,baseSha){
  return mode;
 }
 
+// Landing update time: exact reviewed branch, base, paths and display/runtime test blobs.
+const timeBase='c0749e0c344dffae0743654f68a0a5ad9b4db269',timeBranch='personal/v2.0.112-landing-update-time';
+const timePaths=["index.html","landing-assets/public-fx-crypto-reference-v2112.mjs","landing-assets/public-gold-reuse-v2112.mjs","landing-assets/public-fx-crypto-reference-v2112.test.mjs","landing-assets/public-fx-crypto-reference-v2112.browser.cjs","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","docs/PERSONAL_DEVELOPMENT_HANDOFF.md"];
+const timeBlobs={"index.html":"e9097e1472114ff4104804dc2de7a60e6b9c2441","landing-assets/public-fx-crypto-reference-v2112.mjs":"e59559f53d5b6fda639fde3eaf042d97da84a2ec","landing-assets/public-gold-reuse-v2112.mjs":"47689b4597ac177daefb008743c7ed3da601d8e8","landing-assets/public-fx-crypto-reference-v2112.test.mjs":"90e076d154b5630f4659409631552dd71531f16b","landing-assets/public-fx-crypto-reference-v2112.browser.cjs":"444cafa21e3a8ef77477b66d3a1f3e622586bac3","landing-assets/public-gold-reuse-v2112.test.mjs":"232fb607f153cb51dffe3c597a71cffe1669b466"};
+function timeScope(event,head,baseSha,paths){
+ assert.equal(event,'pull_request');assert.equal(head,timeBranch);assert.equal(baseSha,timeBase,'Update-time base advanced: re-review required');
+ assert.deepEqual([...paths].sort(),[...timePaths].sort(),'Update-time scope mismatch');return 'personal-v2112-reference';
+}
+assert.equal(timeScope('pull_request',timeBranch,timeBase,timePaths),'personal-v2112-reference');
+for(const p of ['app.html','admin.html','business-v2/index.html','login.html','sw.js','production.sql','.github/workflows/deploy.yml'])assert.throws(()=>timeScope('pull_request',timeBranch,timeBase,[...timePaths,p]));
+assert.throws(()=>timeScope('pull_request',timeBranch,'0'.repeat(40),timePaths));
+assert.throws(()=>timeScope('push',timeBranch,timeBase,timePaths));
+assert.throws(()=>timeScope('pull_request','other',timeBase,timePaths));
+assert.throws(()=>timeScope('pull_request',timeBranch,timeBase,timePaths.slice(1)));
+function verifyTime(event,head,baseSha){
+ git('merge-base','--is-ancestor',timeBase,'HEAD');
+ const paths=git('diff','--no-renames','--name-only','-z',timeBase,'HEAD').toString('utf8').split('\0').filter(Boolean);
+ const mode=timeScope(event,head,baseSha,paths);
+ for(const [p,expected] of Object.entries(timeBlobs))assert.equal(blob(fs.readFileSync(p)),expected,'Update-time reviewed blob changed: '+p);
+ return mode;
+}
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(event==='pull_request'&&head===timeBranch)return verifyTime(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===resilienceBranch)return verifyResilience(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===refBranch)return verifyReference(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===goldBranch)return verifyGold(event,head,process.env.MMH_GATE_BASE||'');
