@@ -27,13 +27,14 @@ export async function readGold({fetcher,now=Date.now}={}){
   }catch(_){return null;}finally{clearTimeout(timer);}
 }
 const labels={
- en:{ready:'Public reference · updated',cached:'Saved reference · updated',missing:'Quote unavailable or expired',loading:'Loading public reference…'},
- zh:{ready:'公开参考报价 · 更新时间',cached:'缓存参考报价 · 更新时间',missing:'报价不可用或已过期',loading:'正在获取公开参考报价…'},
- my:{ready:'အများသုံး ရည်ညွှန်းဈေး · အပ်ဒိတ်ချိန်',cached:'သိမ်းဆည်းထားသော ရည်ညွှန်းဈေး · အပ်ဒိတ်ချိန်',missing:'ဈေးနှုန်း မရရှိနိုင်ပါ သို့မဟုတ် သက်တမ်းကုန်နေပါသည်',loading:'အများသုံး ရည်ညွှန်းဈေး ရယူနေပါသည်…'}
+ en:{ready:'Public reference',cached:'Saved reference',time:'Gold updated',missing:'Quote unavailable or expired',loading:'Loading public reference…'},
+ zh:{ready:'公开参考报价',cached:'缓存参考报价',time:'黄金更新',missing:'报价不可用或已过期',loading:'正在获取公开参考报价…'},
+ my:{ready:'အများသုံး ရည်ညွှန်းဈေး',cached:'သိမ်းဆည်းထားသော ရည်ညွှန်းဈေး',time:'ရွှေ အပ်ဒိတ်ချိန်',missing:'ဈေးနှုန်း မရရှိနိုင်ပါ သို့မဟုတ် သက်တမ်းကုန်နေပါသည်',loading:'အများသုံး ရည်ညွှန်းဈေး ရယူနေပါသည်…'}
 };
 function mount(){
  const card=document.getElementById('landing-market-gold');if(!card)return;
  const price=card.querySelector('[data-lm-quote="XAU"]'),status=card.querySelector('[data-lm-gold-status]');
+ const summary=document.querySelector('[data-lm-source-time="gold"]');
  const weights=[...card.querySelectorAll('[data-lm-weight]')];if(!price||!status||weights.length!==3)return;
  let quote=null,visible=false,busy=false,next=0;
  function paint(){
@@ -42,7 +43,8 @@ function mount(){
   const format=n=>new Intl.NumberFormat(lang||'en',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)+' USD';
   price.textContent=q?format(q.price):'—';
   for(const node of weights){const value=q?[q.gram,q.price,q.kyattha][Number(node.dataset.lmWeight)]:null;node.textContent=value==null?'—':format(value);}
-  status.textContent=q?(q.cached?t.cached:t.ready)+' '+new Date(q.at).toLocaleString(lang||'en'):(busy?t.loading:t.missing);
+  status.textContent=q?(q.cached?t.cached:t.ready)+(summary?'':' · '+new Date(q.at).toLocaleString(lang||'en')):(busy?t.loading:t.missing);
+  if(summary)summary.textContent=t.time+': '+(q?new Date(q.at).toLocaleString(lang||'en'):'—');
  }
  async function refresh(){
   paint();if(!visible||document.hidden||busy||Date.now()<next)return;
