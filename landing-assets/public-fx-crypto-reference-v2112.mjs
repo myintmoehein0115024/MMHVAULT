@@ -87,7 +87,7 @@ function mount(kind){
    if(e.legacyDate)e.legacyDate.textContent=q?(fx?q.date:new Date(q.at).toLocaleString(lang)):'—';
 
   }
-  if(summary)summary.textContent=(fx?t.fxTime:t.coinTime)+': '+referenceTimeText(codes,rows,fx,lang,now);
+  if(summary){const time=referenceTimeText(codes,rows,fx,lang,now);summary.textContent=(fx?t.fxTime:t.coinTime)+': '+time;summary.dataset.lmTimeState=time==='—'?'missing':'valid';}
   status.textContent=(count?(saved?t.cached+' · ':'')+(fx?t.daily:t.price):busy?t.loading:t.missing)+(fx?'':' · '+t.pending);
  }
  function restore(now){
