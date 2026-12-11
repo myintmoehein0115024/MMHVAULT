@@ -6,7 +6,7 @@ import {createTrialEndpoint} from './trial-endpoint.mjs';
 import {createHttpAdapter,createRestrictedExecutor,validateConfig} from './runtime-adapter.mjs';
 
 const projectUrl='https://ldivswlhtgmznzwhzsoi.supabase.co';
-let handler=(req:Request)=>new Response(JSON.stringify({ok:false,code:'disabled'}),{status:503,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+let handler:(req:Request)=>Response|Promise<Response>=(req:Request)=>new Response(JSON.stringify({ok:false,code:'disabled'}),{status:503,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 try {
  const origin=Deno.env.get('CS_TRIAL_ORIGIN');
  const deadline=Number(Deno.env.get('CS_TRIAL_DEADLINE_MS')??'0');
