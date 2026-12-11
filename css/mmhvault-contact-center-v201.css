@@ -125,3 +125,31 @@
 #mmhContactLayerV2 .mc-feedback-v205 .fb-pagination{justify-content:space-between;gap:6px;margin-top:14px}
 #mmhContactLayerV2 .mc-feedback-v205 :is(button,summary):focus-visible{outline:2px solid var(--uv-accent);outline-offset:2px}
 @media(max-width:767px){#mmhContactLayerV2 .mc-feedback-v205>.fb-panel{padding:12px!important}#mmhContactLayerV2 .mc-feedback-v205 .fb-record summary{gap:6px}#mmhContactLayerV2 .mc-feedback-v205 .fb-stars-v15{gap:4px}}
+
+/* Customer Service V0.12 UI-only: scope exclusively to the existing live-support page. */
+#mmhContactLayerV2 #stPage_supportV1518 .cs-thread-v1518{scrollbar-width:thin;scrollbar-color:var(--uv-line) transparent;overscroll-behavior:contain;scroll-padding-block:12px;min-width:0}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-row-v1518.user .cs-bubble-v1518{background:color-mix(in srgb,var(--uv-accent) 12%,var(--uv-card))!important;color:var(--uv-text)!important;border:1px solid var(--uv-line);border-radius:14px 14px 4px 14px}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-row-v1518.admin .cs-bubble-v1518{background:var(--uv-raised)!important;color:var(--uv-text)!important;border:1px solid var(--uv-line);border-radius:14px 14px 14px 4px}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-bubble-v1518{font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-meta-v1518{font-size:11px;line-height:1.35}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-compose-v1518{border-top:1px solid var(--uv-line);background:var(--uv-card)!important;min-width:0;overscroll-behavior:contain}
+#mmhContactLayerV2 #stPage_supportV1518 #csMessageV1518{font-size:16px!important;line-height:1.5;min-width:0;border-radius:10px!important}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-compose-bottom-v1518{flex-wrap:wrap;gap:8px}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-tools-v1518{flex:1 1 132px;min-width:0;gap:5px;flex-wrap:wrap}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-tool-v1518{min-height:40px;min-width:40px;border-radius:8px!important}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-send-v1518{min-height:40px;min-width:78px;flex:0 0 auto}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-result-v1518:not(:empty){padding:6px 8px;border-radius:7px;background:var(--uv-raised);border:1px solid var(--uv-line);font-size:12px;line-height:1.45}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-preview-v1518:empty{display:none}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-preview-v1518:not(:empty){margin-top:8px}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-attachments-v1518 img{max-width:100%;object-fit:contain}
+@media(max-width:767px){
+ #mmhContactLayerV2 #stPage_supportV1518 .cs-thread-v1518{padding:10px 12px!important;gap:10px}
+ #mmhContactLayerV2 #stPage_supportV1518 .cs-row-v1518{max-width:94%}
+ #mmhContactLayerV2 #stPage_supportV1518 .cs-row-v1518.system{max-width:100%}
+ #mmhContactLayerV2 #stPage_supportV1518 .cs-compose-v1518{padding:8px 10px max(10px,env(safe-area-inset-bottom))!important}
+ #mmhContactLayerV2 #stPage_supportV1518 .cs-tool-v1518,#mmhContactLayerV2 #stPage_supportV1518 .cs-send-v1518{min-height:44px}
+}
+@media(max-height:430px){
+ #mmhContactLayerV2 #stPage_supportV1518 .cs-compose-v1518{max-height:56%}
+ #mmhContactLayerV2 #stPage_supportV1518 .cs-tool-v1518,#mmhContactLayerV2 #stPage_supportV1518 .cs-send-v1518{min-height:36px}
+}
