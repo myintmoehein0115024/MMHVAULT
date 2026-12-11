@@ -251,7 +251,18 @@ for(const lang of Object.keys(finalReportText))Object.assign(dictionary[lang],fi
 const stockScopeCurrent={en:'Fictional inventory, orders, settlements and costing only. Dates are record labels, not historical stock checks. No real payments or cash ledger posting.',zh:'仅模拟库存、订单、结算及成本。日期为记录标签，不代表历史库存核算。不涉及实际支付或资金账本过账。',my:'နမူနာလက်ကျန်၊ အော်ဒါ၊ ပေးချေမှုနှင့် ကုန်ကျစရိတ်သာ ဖြစ်သည်။ ရက်စွဲသည် မှတ်တမ်းအတွက်သာ ဖြစ်သည်။ ငွေပေးချေမှုအစစ်နှင့် ငွေစာရင်းချိတ်ဆက်မှု မရှိပါ။'};
 for(const lang of Object.keys(stockScopeCurrent))dictionary[lang].stockScopeCurrent=stockScopeCurrent[lang];
 const supported=new Set(['accounts','incomeCategories','incomes','rIncome','expenseCategories','expenseSubCategories','expenses','rExpenses','transfers','rTransfers','printTransfer','currencies','accountAdjustments','rAccountAdjustments','rAccountTransactions','printTransaction','rSummary','rLedger','rTrading','printReceipt','profile','contact',...commerceRoutes]);
-const freshFilters=()=>({income:{query:'',category:''},expense:{query:'',category:''},transfer:{query:''},reports:{},stockReports:{}});let allFilters=freshFilters(),voucherId='';
+const directorySearchText={en:['Search records','Clear search','Matching records'],zh:['搜索记录','清除搜索','匹配记录'],my:['စာရင်းရှာရန်','ရှာဖွေမှု ရှင်းရန်','ကိုက်ညီသောစာရင်းများ']};
+const directoryFold=v=>String(v??'').normalize('NFC').toLowerCase();
+function filterDirectoryRows(records,rows,related,query){
+ const terms=directoryFold(query).trim().split(/\s+/u).filter(Boolean);
+ if(!terms.length)return rows.slice();
+ return rows.filter((_,i)=>{
+  const record=records[i],parent=related.get(record.parent??record.township);
+  const fields=[record.id,...record.name,...(parent?[parent.id,...parent.name]:[])].map(directoryFold);
+  return terms.every(term=>fields.some(field=>field.includes(term)));
+ });
+}
+const freshFilters=()=>({directoryQueries:Object.create(null),income:{query:'',category:''},expense:{query:'',category:''},transfer:{query:''},reports:{},stockReports:{}});let allFilters=freshFilters(),voucherId='';
 function renderDemoTable(d,L,headers,data){
  const make=(tag,cls,text)=>{const e=d.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=String(text);return e;};
  const isNumber=v=>typeof v==='number'||(typeof v==='string'&&/^(?:−|-)?USD [\d,]+\.\d{2}$/.test(v));
@@ -263,6 +274,22 @@ function renderDemoTable(d,L,headers,data){
  if(!data.length){const r=make('tr'),c=make('td','bm-muted bd-table-empty',L.empty);c.colSpan=headers.length;r.append(c);tb.append(r);}
  for(const cells of data){const r=make('tr');for(let i=0;i<cells.length;i++){const v=cells[i],scalar=typeof v==='string'||typeof v==='number',td=make('td',numeric[i]?'bd-numeric':scalar?'bd-table-text':'bd-table-action');if(scalar)td.textContent=String(v);else td.append(v);r.append(td);}tb.append(r);}
  t.append(tb);wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',headers.join(' / '));wrap.append(t);return wrap;
+}
+function filterInventoryRows(records,query,entitiesFor){
+ const terms=String(query??'').normalize('NFC').toLowerCase().trim().split(/\s+/u).filter(Boolean);
+ if(!terms.length)return records.slice();
+ return records.filter(record=>{
+  const fields=entitiesFor(record).filter(Boolean).flatMap(entity=>[entity.id,...(entity.name||[])]).map(v=>String(v??'').normalize('NFC').toLowerCase());
+  return terms.every(term=>fields.some(field=>field.includes(term)));
+ });
+}
+const financeQueryText={en:['Matching payments','Matching refunds','Whole ledger total'],zh:['匹配收付款金额','匹配退款金额','全部账本合计'],my:['ကိုက်ညီသော ပေးချေမှုပမာဏ','ကိုက်ညီသော ပြန်အမ်းမှုပမာဏ','ငွေစာရင်းအားလုံး စုစုပေါင်း']};
+function mountFinanceQuery({key,source,entitiesFor,renderRows,lang,node,button,field}){
+ const words=directorySearchText[lang]||directorySearchText.en,section=node('div','bd-finance-query'),bar=node('div','bd-form bd-filters'),search=node('input','bd-control'),count=node('p','bm-muted'),host=node('div','bd-directory-results');
+ search.type='search';search.maxLength=80;search.autocomplete='off';search.value=allFilters.directoryQueries[key]||'';search.placeholder=words[0];count.setAttribute('role','status');count.setAttribute('aria-atomic','true');
+ const clear=button(words[1],()=>{search.value='';draw();search.focus({preventScroll:true});});
+ function draw(){const query=search.value.slice(0,80);allFilters.directoryQueries[key]=query;const matched=filterInventoryRows(source,query,entitiesFor);clear.disabled=!query;count.textContent=words[2]+': '+matched.length+' / '+source.length;host.replaceChildren(...renderRows(matched));}
+ search.addEventListener('input',draw);bar.append(field(words[0],search),clear);section.append(bar,count,host);draw();return section;
 }
 function renderCommerce(root,route,lang,refresh){
  const d=root.ownerDocument,L=dictionary[lang]||dictionary.en,i=lang==='zh'?1:lang==='my'?2:0;
@@ -313,7 +340,11 @@ function renderCommerce(root,route,lang,refresh){
  form.addEventListener('submit',e=>{e.preventDefault();if(!validDate(from.value)||!validDate(to.value)||from.value>to.value||(party.value&&!parties.some(p=>p.id===party.value))){status.textContent=L.rangeInvalid;return;}allFilters.stockReports[route]={from:from.value,to:to.value,party:party.value};refresh();});
  rows=rows.filter(r=>r.kind===reportKind&&r.date>=f.from&&r.date<=f.to&&(!f.party||r.party===f.party));panel.append(node('p','bm-muted bd-hint',L.settlementReportHint),form,status,node('p','bd-transfer-metrics',L.settlementPeriodTotal+': '+money(rows.reduce((n,r)=>n+r.amount,0))));
  }
- panel.append(table([L.settlementRecord,L.date,L.settlementType,L.orderId,L.orderMovement,L.settlementReturn,L.partyId,purchase?L.supplier:L.customer,L.amount],rows.map(r=>[r.id,r.date,kindName(r),r.order,r.movement,r.returnId||'—',r.party,partyName(orderFor(r.order)),money(r.amount)])));root.append(panel);return;
+ const queryWords=financeQueryText[lang]||financeQueryText.en;
+ panel.append(mountFinanceQuery({key:'settlement:'+route,source:rows,lang,node,button,field,entitiesFor:r=>[{id:r.id,name:[r.date,r.kind,r.order,r.movement,r.returnId,...Object.values(dictionary).map(d=>r.kind==='payment'?d.settlementPayment:d.settlementRefund)]},{id:r.party,name:orderFor(r.order)?.partyName||[]}],renderRows:matched=>{
+  const metrics=node('div','bd-transfer-metrics');metrics.append(node('strong','',queryWords[0]+': '+money(matched.filter(r=>r.kind==='payment').reduce((n,r)=>n+r.amount,0))),node('strong','',queryWords[1]+': '+money(matched.filter(r=>r.kind==='refund').reduce((n,r)=>n+r.amount,0))));
+  return [metrics,table([L.settlementRecord,L.date,L.settlementType,L.orderId,L.orderMovement,L.settlementReturn,L.partyId,purchase?L.supplier:L.customer,L.amount],matched.map(r=>[r.id,r.date,kindName(r),r.order,r.movement,r.returnId||'—',r.party,partyName(orderFor(r.order)),money(r.amount)]))];
+ }}));root.append(panel);return;
  }
  const dirKind={townships:'township',customers:'customer',suppliers:'supplier',users:'staff',mainCategories:'main',subCategories:'sub',units:'uom'}[route];
  if(dirKind){
@@ -322,7 +353,12 @@ function renderCommerce(root,route,lang,refresh){
  form.append(field(L.masterName,inputName));if(linked)form.append(field(linkLabel,district));form.append(save,cancel);
  form.addEventListener('submit',e=>{e.preventDefault();if(!(editId?stockDemo.editDirectory(dirKind,editId,inputName.value,district.value):stockDemo.addDirectory(dirKind,inputName.value,district.value))){status.textContent=L.invalid;return;}refresh();});
  const data=xs.map(x=>{let actions=node('span','bm-muted',L.builtIn);if(x.id.includes('-custom-')){actions=node('div','bd-actions');actions.append(button(L.edit,()=>{editId=x.id;inputName.value=x.name[i];if(linked)district.value=dirKind==='sub'?x.parent:x.township;district.disabled=dirKind==='sub';save.textContent=L.save;cancel.hidden=false;indicator.textContent=L.editing+': '+x.name[i];status.textContent='';openEntryEdit(form);inputName.focus?.();}),stockDemo.canRemoveDirectory(dirKind,x.id)?button(L.remove,()=>{if(window.confirm(L.directoryRemove)){if(stockDemo.removeDirectory(dirKind,x.id))refresh();else status.textContent=L.invalid;}},'bm-button bd-remove'):node('span','bm-muted',L.inUse));}return [x.id,x.name[i],...(linked?[name(districts,dirKind==='sub'?x.parent:x.township)]:[]),stockDemo.dirReferenceCount(dirKind,x.id),actions];});
- panel.append(node('h2','bd-report-heading',L[dirKind]),node('p','bm-muted bd-hint',dirKind==='staff'?L.staffHint:['main','sub','uom'].includes(dirKind)?L.taxonomyHint:L.directoryHint),indicator,form,status,table(['ID',L[dirKind],...(linked?[linkLabel]:[]),L.directoryReferences,L.actions],data));root.append(panel);return;
+ const words=directorySearchText[lang]||directorySearchText.en,search=node('input','bd-control'),bar=node('div','bd-form bd-filters'),resultCount=node('p','bm-muted'),tableHost=node('div','bd-directory-results'),related=new Map((linked?districts:[]).map(x=>[x.id,x]));
+ search.type='search';search.maxLength=80;search.autocomplete='off';search.value=allFilters.directoryQueries[route]||'';search.placeholder=words[0];resultCount.setAttribute('role','status');resultCount.setAttribute('aria-atomic','true');
+ const clear=button(words[1],()=>{search.value='';showDirectory();search.focus({preventScroll:true});});
+ function showDirectory(){const query=search.value.slice(0,80);allFilters.directoryQueries[route]=query;const matched=filterDirectoryRows(xs,data,related,query);clear.disabled=query.length===0;resultCount.textContent=words[2]+': '+matched.length+' / '+xs.length;tableHost.replaceChildren(table(['ID',L[dirKind],...(linked?[linkLabel]:[]),L.directoryReferences,L.actions],matched));}
+ search.addEventListener('input',showDirectory);bar.append(field(words[0],search),clear);showDirectory();
+ panel.append(node('h2','bd-report-heading',L[dirKind]),node('p','bm-muted bd-hint',dirKind==='staff'?L.staffHint:['main','sub','uom'].includes(dirKind)?L.taxonomyHint:L.directoryHint),indicator,form,status,bar,resultCount,tableHost);root.append(panel);return;
  }
  const applySuggested=(item,kind,unit)=>{const p=stockDemo.priceFor(item,kind);if(p===null){status.textContent=L.priceMissing;return;}unit.value=centsDecimal(p);status.textContent='';};
  const reasonLabel=r=>r.reason?L[({count:'reasonCount',damage:'reasonDamage',other:'reasonOther'})[r.reason]]:'—';
@@ -359,12 +395,34 @@ function renderCommerce(root,route,lang,refresh){
  const pending=orders.filter(o=>o.status==='pending');if(pending.length){const finish=node('form','bd-form'),selector=select(pending.map(o=>{const s=o.id+' · '+name(items,o.item);return {id:o.id,name:[s,s,s]};})),completed=input('date'),submit=node('button','bm-button bd-primary',L.completeOrder);completed.max='2026-12-31';submit.type='submit';const load=()=>{const o=pending.find(x=>x.id===selector.value);if(o){completed.min=o.date;completed.value=o.date;}};selector.addEventListener('change',load);load();finish.append(field(L.orderId,selector),field(L.completeDate,completed),submit,button(L.cancelOrder,()=>{if(window.confirm(L.orderCancelConfirm)){if(stockDemo.cancelOrder(selector.value))refresh();else status.textContent=L.orderInvalid;}},'bm-button bd-remove'));finish.addEventListener('submit',e=>{e.preventDefault();if(!window.confirm(L.orderCompleteConfirm))return;if(!stockDemo.completeOrder(selector.value,completed.value)){status.textContent=L.orderInvalid;return;}refresh();});panel.append(finish);}}
  let selected=orders;if(report){const f=allFilters.stockReports[route]||{from:'2026-12-01',to:'2026-12-31',status:''},form=node('form','bd-form'),from=input('date'),to=input('date'),state=select([{id:'',name:[L.all,L.all,L.all]},...['pending','completed','cancelled'].map(x=>({id:x,name:[L[x+'Order'],L[x+'Order'],L[x+'Order']]}))]),save=node('button','bm-button bd-primary',L.applyRange);
  for(const e of [from,to]){e.min='2026-12-01';e.max='2026-12-31';}from.value=f.from;to.value=f.to;state.value=f.status;save.type='submit';form.append(field(L.reportFrom,from),field(L.reportTo,to),field(L.orderStatus,state),save,button(L.clearRange,()=>{delete allFilters.stockReports[route];refresh();}));form.addEventListener('submit',e=>{e.preventDefault();if(!validDate(from.value)||!validDate(to.value)||from.value>to.value||!['','pending','completed','cancelled'].includes(state.value)){status.textContent=L.rangeInvalid;return;}allFilters.stockReports[route]={from:from.value,to:to.value,status:state.value};refresh();});panel.append(form,status);selected=orders.filter(o=>o.date>=f.from&&o.date<=f.to&&(!f.status||o.status===f.status));}
- const totals=node('div','bd-transfer-metrics');totals.append(node('span','',L.orderTotals+': '+selected.length));for(const [s,k] of [['pending','orderPendingGross'],['completed','orderCompletedGross'],['cancelled','orderCancelledGross']])totals.append(node('strong','',L[k]+': '+money(selected.filter(o=>o.status===s).reduce((n,o)=>n+o.amount,0))));panel.append(totals,table(headers,selected.map(cells)));
+ const words=directorySearchText[lang]||directorySearchText.en,queryKey='orders:'+route,search=node('input','bd-control'),bar=node('div','bd-form bd-filters'),count=node('p','bm-muted'),totals=node('div','bd-transfer-metrics'),host=node('div','bd-directory-results');
+ search.type='search';search.maxLength=80;search.autocomplete='off';search.value=allFilters.directoryQueries[queryKey]||'';search.placeholder=words[0];count.setAttribute('role','status');count.setAttribute('aria-atomic','true');
+ const states=['pending','completed','cancelled'],stateKey='order-state:'+route,state=report?null:select([{id:'',name:[L.all,L.all,L.all]},...states.map(id=>({id,name:[L[id+'Order'],L[id+'Order'],L[id+'Order']]}))]);
+ if(state)state.value=allFilters.directoryQueries[stateKey]||'';
+ const clear=button(words[1],()=>{search.value='';if(state)state.value='';drawOrders();search.focus({preventScroll:true});});
+ function drawOrders(){
+  const query=search.value.slice(0,80),stateValue=state&&states.includes(state.value)?state.value:'';allFilters.directoryQueries[queryKey]=query;if(state)allFilters.directoryQueries[stateKey]=stateValue;
+  const eligible=stateValue?selected.filter(o=>o.status===stateValue):selected;
+  const matched=filterInventoryRows(eligible,query,o=>[{id:o.id,name:[o.date,o.completedDate||'',o.movement||'',o.kind,o.status,...Object.values(dictionary).map(d=>d[o.kind]),...Object.values(dictionary).map(d=>d[o.status+'Order'])]},{id:o.party,name:o.partyName},...(purchase?[]:[{id:o.district||'',name:o.districtName}]),{id:o.item,name:items.find(x=>x.id===o.item)?.name||[]},{id:o.warehouse,name:warehouses.find(x=>x.id===o.warehouse)?.name||[]}]);
+  clear.disabled=!query&&!stateValue;count.textContent=words[2]+': '+matched.length+' / '+selected.length;totals.replaceChildren(node('span','',L.orderTotals+': '+matched.length));
+  for(const [s,k] of [['pending','orderPendingGross'],['completed','orderCompletedGross'],['cancelled','orderCancelledGross']])totals.append(node('strong','',L[k]+': '+money(matched.filter(o=>o.status===s).reduce((n,o)=>n+o.amount,0))));
+  host.replaceChildren(table(headers,matched.map(cells)));
+ }
+ search.addEventListener('input',drawOrders);if(state)state.addEventListener('change',drawOrders);bar.append(field(words[0],search),...(state?[field(L.orderStatus,state)]:[]),clear);panel.append(bar,count,totals,host);drawOrders();
  }
  root.append(panel);return;
  }
  const mainCats=stockDemo.dirRecords('main'),subCats=stockDemo.dirRecords('sub'),units=stockDemo.dirRecords('uom'),itemUnit=id=>name(units,items.find(x=>x.id===id)?.uom);
- const showStock=()=>table([L.warehouse,L.item,L.uom,L.openingQty,L.inQty,L.outQty,L.saleReturnQty,L.purchaseReturnQty,L.adjustInQty,L.adjustOutQty,L.stockQty],stock.map(r=>[name(warehouses,r.warehouse),name(items,r.item),itemUnit(r.item),r.opening,r.purchased,r.sold,r.saleReturned,r.purchaseReturned,r.adjustIn,r.adjustOut,r.quantity]));
+ const itemIndex=new Map(items.map(x=>[x.id,x])),warehouseIndex=new Map(warehouses.map(x=>[x.id,x])),mainIndex=new Map(mainCats.map(x=>[x.id,x])),subIndex=new Map(subCats.map(x=>[x.id,x])),unitIndex=new Map(units.map(x=>[x.id,x]));
+ const itemEntities=x=>x?[x,mainIndex.get(x.main),subIndex.get(x.sub),unitIndex.get(x.uom)]:[];
+ function mountInventorySearch(key,source,entitiesFor,renderRows){
+  const words=directorySearchText[lang]||directorySearchText.en,section=node('div','bd-inventory-search'),bar=node('div','bd-form bd-filters'),search=node('input','bd-control'),count=node('p','bm-muted'),host=node('div','bd-directory-results');
+  search.type='search';search.maxLength=80;search.autocomplete='off';search.value=allFilters.directoryQueries[key]||'';search.placeholder=words[0];count.setAttribute('role','status');count.setAttribute('aria-atomic','true');
+  const clear=button(words[1],()=>{search.value='';draw();search.focus({preventScroll:true});});
+  function draw(){const query=search.value.slice(0,80);allFilters.directoryQueries[key]=query;const matched=filterInventoryRows(source,query,entitiesFor);clear.disabled=query.length===0;count.textContent=words[2]+': '+matched.length+' / '+source.length;host.replaceChildren(renderRows(matched));}
+  search.addEventListener('input',draw);bar.append(field(words[0],search),clear);section.append(bar,count,host);draw();return section;
+ }
+ const showStock=()=>mountInventorySearch('snapshot:'+route,stock,r=>[{id:r.warehouse},{id:r.item},warehouseIndex.get(r.warehouse),...itemEntities(itemIndex.get(r.item))],rows=>table([L.warehouse,L.item,L.uom,L.openingQty,L.inQty,L.outQty,L.saleReturnQty,L.purchaseReturnQty,L.adjustInQty,L.adjustOutQty,L.stockQty],rows.map(r=>[name(warehouses,r.warehouse),name(items,r.item),itemUnit(r.item),r.opening,r.purchased,r.sold,r.saleReturned,r.purchaseReturned,r.adjustIn,r.adjustOut,r.quantity])));
  const tradeEdit=route==='saleEdits'||route==='purchaseEdits',tradePrint=route==='printSale'||route==='printPurchase',tradePurchase=route==='purchaseEdits'||route==='printPurchase';
  if(tradeEdit||tradePrint){
  const originals=records.filter(r=>tradePurchase?r.kind==='purchase':['retail','wholesale'].includes(r.kind));
@@ -393,7 +451,7 @@ function renderCommerce(root,route,lang,refresh){
  const cancel=button(L.cancel,()=>{editId='';inputName.value='';for(const c of [main,sub,uom])c.disabled=false;main.value=mainCats[0].id;uom.value=units[0].id;loadSub();save.textContent=L.add;cancel.hidden=true;indicator.textContent='';status.textContent='';});cancel.className+=' bd-inline-cancel';cancel.hidden=true;form.append(field(L.masterName,inputName));if(isItem)form.append(field(L.main,main),field(L.sub,sub),field(L.uom,uom));form.append(save,cancel);
  form.addEventListener('submit',e=>{e.preventDefault();if(!(editId?stockDemo.renameMaster(masterKind,editId,inputName.value,meta()):stockDemo.addMaster(masterKind,inputName.value,meta()))){status.textContent=L.invalid;return;}refresh();});
  const data=xs.map(x=>{const isCustom=x.id.includes('-custom-'),qty=isItem?stock.filter(r=>r.item===x.id).reduce((s,r)=>s+r.quantity,0):stock.filter(r=>r.warehouse===x.id&&r.quantity>0).length;let controls=node('span','bm-muted',L.builtIn);if(isCustom){controls=node('div','bd-actions');controls.append(button(L.edit,()=>{editId=x.id;inputName.value=x.name[i];if(isItem){main.value=x.main;uom.value=x.uom;loadSub(x.sub);for(const c of [main,sub,uom])c.disabled=stockDemo.itemInUse(x.id);}save.textContent=L.save;cancel.hidden=false;indicator.textContent=L.editing+': '+x.name[i];status.textContent='';openEntryEdit(form);inputName.focus?.();}),stockDemo.canRemoveMaster(masterKind,x.id)?button(L.remove,()=>{if(!window.confirm(L.masterRemove))return;if(!stockDemo.removeMaster(masterKind,x.id)){status.textContent=L.invalid;return;}for(const f of Object.values(allFilters.stockReports)){if(f[masterKind]===x.id)f[masterKind]='';}refresh();},'bm-button bd-remove'):node('span','bm-muted',L.inUse));}return [x.id,x.name[i],...(isItem?[name(mainCats,x.main),name(subCats,x.sub),name(units,x.uom)]:[]),String(qty),controls];});
- panel.append(node('h2','bd-report-heading',masterKind==='item'?L.itemDirectory:L.warehouseDirectory),node('p','bm-muted bd-hint',L.masterHint),...(isItem?[node('p','bm-muted bd-hint',L.itemMetaHint)]:[]),indicator,form,status,table(['ID',isItem?L.item:L.warehouse,...(isItem?[L.main,L.sub,L.uom]:[]),isItem?L.stockQty:L.stockedItems,L.actions],data));
+ panel.append(node('h2','bd-report-heading',masterKind==='item'?L.itemDirectory:L.warehouseDirectory),node('p','bm-muted bd-hint',L.masterHint),...(isItem?[node('p','bm-muted bd-hint',L.itemMetaHint)]:[]),indicator,form,status,mountInventorySearch('master:'+route,xs.map((record,i)=>({record,row:data[i]})),entry=>isItem?itemEntities(entry.record):[entry.record],rows=>table(['ID',isItem?L.item:L.warehouse,...(isItem?[L.main,L.sub,L.uom]:[]),isItem?L.stockQty:L.stockedItems,L.actions],rows.map(entry=>entry.row))));
  }
  if(route==='inventories'||route==='items'||route==='rStock'){panel.append(node('h2','bd-report-heading',L.inventoryTotals),showStock());}
  if(returnKind&&!isStockReport){
@@ -439,6 +497,13 @@ function renderCommerce(root,route,lang,refresh){
 const entryRoutes=new Set(['accounts','incomeCategories','expenseCategories','expenseSubCategories','incomes','expenses','transfers','accountAdjustments','inventories','items','townships','customers','suppliers','users','mainCategories','subCategories','units','pricing','itemAdjustments','purchase','retail','wholesale','saleReturns','purchaseReturns','saleOrders','purchaseOrders','saleEdits','purchaseEdits','customerPayments','supplierPayments','additionalExpense','profile']);
 const entryText={en:['New','Add data','Edit data','Close','Save','This browser does not support the entry dialog.'],zh:['新增','新增数据','编辑数据','关闭','保存','当前浏览器不支持录入弹窗。'],my:['အသစ်','အချက်အလက် ထည့်ရန်','အချက်အလက် ပြင်ရန်','ပိတ်ရန်','သိမ်းရန်','ဤဘရောက်ဇာတွင် ဖြည့်စွက်ဝင်းဒိုး မရနိုင်ပါ။']};
 const entryWarning={en:'Demo only. Do not enter real information.',zh:'仅供模拟，请勿输入真实资料。',my:'နမူနာသာ ဖြစ်သည်။ အချက်အလက်အစစ် မထည့်ပါနှင့်။'};
+const entryDiscardText={en:'Discard unsaved demo changes?',zh:'放弃尚未保存的模拟修改？',my:'မသိမ်းရသေးသော နမူနာပြောင်းလဲမှုများကို ပယ်ဖျက်မလား။'};
+function entrySnapshot(form){
+ return JSON.stringify(Array.from(form.querySelectorAll('input,select,textarea'),control=>[control.value,control.type==='checkbox'||control.type==='radio'?control.checked:null,control.multiple?Array.from(control.selectedOptions,o=>o.value):null]));
+}
+function canDismissEntry(form,baseline,lang,confirmDiscard){
+ return baseline===null||entrySnapshot(form)===baseline||confirmDiscard(entryDiscardText[lang]||entryDiscardText.en)===true;
+}
 const entryOpeners=new WeakMap();
 function openEntryEdit(form){entryOpeners.get(form)?.(true);}
 function mountEntryDialogs(root,route,lang,onDismiss,setActive){
@@ -456,11 +521,11 @@ function mountEntryDialogs(root,route,lang,onDismiss,setActive){
  const dialog=make('dialog','bd-entry-dialog'),header=make('div','bd-entry-header'),heading=make('h2','bd-entry-title',primaryTitle),content=make('div','bd-entry-content'),footer=make('div','bd-entry-footer'),launch=btn((generic&&!editOnly?'+ '+words[0]:initial),()=>open(false),'bm-button bd-primary bd-entry-launch');
  launch.dataset.entryIndex=String(index);const titleId='bd-entry-title-'+index,warning=make('p','bm-muted bd-entry-warning',entryWarning[lang]||entryWarning.en);heading.id=titleId;warning.id=titleId+'-warning';dialog.setAttribute('aria-labelledby',titleId);dialog.setAttribute('aria-describedby',warning.id);dialog.setAttribute('aria-modal','true');launch.setAttribute('aria-haspopup','dialog');
  for(const label of Array.from(form.children).filter(e=>e.tagName.toLowerCase()==='label')){const control=Array.from(label.children).find(e=>['input','select','textarea'].includes(e.tagName.toLowerCase()));if(control?.required){const star=make('span','bd-required',' *');star.setAttribute('aria-hidden','true');label.children[0]?.append(star);}}
- const close=()=>{if(dialog.open)onDismiss(index);},x=btn('×',close,'bm-button bd-entry-x'),cancel=btn(words[3],close,'bm-button bd-entry-close');x.setAttribute('aria-label',words[3]);header.append(heading,x);
+ const close=()=>{if(dialog.open&&canDismissEntry(form,baseline,lang,message=>window.confirm(message)))onDismiss(index);},x=btn('×',close,'bm-button bd-entry-x'),cancel=btn(words[3],close,'bm-button bd-entry-close');x.setAttribute('aria-label',words[3]);header.append(heading,x);
  for(const e of Array.from(form.children).filter(e=>e.className.split(' ').includes('bd-inline-cancel'))){e.setAttribute('aria-hidden','true');e.tabIndex=-1;}
  panel.insertBefore(launch,form);panel.insertBefore(dialog,form);content.append(warning);if(indicator)content.append(indicator);if(detail)content.append(detail);
  if(generic)submit.textContent=words[4];footer.append(cancel,submit);form.append(footer);content.append(form);dialog.append(header,content);
- let closing=false;
+ let closing=false,baseline=null;
  function restore(){closing=true;if(status&&status.parentNode===form)statusAnchor.after(status);if(dialog.open)dialog.close();}
  function open(edit){
   if(dialog.open)return;
@@ -468,7 +533,7 @@ function mountEntryDialogs(root,route,lang,onDismiss,setActive){
   heading.textContent=edit||editOnly?words[2]:primaryTitle;
   if(status){status.textContent='';form.insertBefore(status,footer);}
   if(generic&&!edit)submit.textContent=words[4];
-  try{closing=false;dialog.showModal();setActive({index,restore});const first=Array.from(form.querySelectorAll('input,select,textarea')).find(e=>!e.disabled&&e.type!=='hidden');(first||submit).focus?.({preventScroll:true});}catch(e){restore();if(status)status.textContent=words[5];}
+  try{closing=false;baseline=entrySnapshot(form);dialog.showModal();setActive({index,restore});const first=Array.from(form.querySelectorAll('input,select,textarea')).find(e=>!e.disabled&&e.type!=='hidden');(first||submit).focus?.({preventScroll:true});}catch(e){restore();if(status)status.textContent=words[5];}
  }
  entryOpeners.set(form,open);
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -591,7 +656,9 @@ function renderPage(root,route,lang,refresh){
  }else if(route==='accounts'){
  const form=node('form','bd-form'),inputName=input('text'),save=submit(L.add);inputName.maxLength=40;inputName.autocomplete='off';form.append(field(L.accountName,inputName),save);const edit=editState(form,inputName,save,L.add);
  form.addEventListener('submit',e=>{e.preventDefault();if(!(edit.id()?ledger.renameAccount(edit.id(),inputName.value):ledger.addAccount(inputName.value))){note(L.invalid);return;}refresh();});
- panel.append(node('p','bm-muted bd-hint',L.accountManageHint),edit.indicator,form,status,node('p','bm-muted bd-hint',L.accountHint),table([L.account,L.opening,L.receipts,L.expenses,L.transferIn,L.transferOut,L.adjustmentIn,L.adjustmentOut,L.balance,L.actions],[...accounts.map(a=>{const b=ledger.accountSummary(a.id);return [a.name[i],money(b.opening),money(b.receipts),money(b.expenses),money(b.transferIn),money(b.transferOut),money(b.adjustmentIn),money(b.adjustmentOut),money(b.balance),customActions(a.id.startsWith('A-custom-'),ledger.canRemoveAccount(a.id),()=>{inputName.value=a.name[i];edit.begin(a.id,a.name[i]);},()=>{if(!window.confirm(L.removeAccountConfirm))return;if(!ledger.removeAccount(a.id)){note(L.invalid);return;}for(const f of Object.values(allFilters.reports)){if(f.account===a.id)f.account='';}refresh();})];}),[L.total,money(summary.opening),money(summary.receipts),money(summary.expenses),money(ledger.transferSummary().amount),money(ledger.transferSummary().amount),money(summary.adjustmentIn),money(summary.adjustmentOut),money(summary.balance),'—']]));
+ const accountHeaders=[L.account,L.opening,L.receipts,L.expenses,L.transferIn,L.transferOut,L.adjustmentIn,L.adjustmentOut,L.balance,L.actions],queryWords=financeQueryText[lang]||financeQueryText.en;
+ const accountRows=accounts.map(a=>{const b=ledger.accountSummary(a.id);return {account:a,row:[a.name[i],money(b.opening),money(b.receipts),money(b.expenses),money(b.transferIn),money(b.transferOut),money(b.adjustmentIn),money(b.adjustmentOut),money(b.balance),customActions(a.id.startsWith('A-custom-'),ledger.canRemoveAccount(a.id),()=>{inputName.value=a.name[i];edit.begin(a.id,a.name[i]);},()=>{if(!window.confirm(L.removeAccountConfirm))return;if(!ledger.removeAccount(a.id)){note(L.invalid);return;}for(const f of Object.values(allFilters.reports)){if(f.account===a.id)f.account='';}refresh();})]};});
+ panel.append(node('p','bm-muted bd-hint',L.accountManageHint),edit.indicator,form,status,node('p','bm-muted bd-hint',L.accountHint),mountFinanceQuery({key:'finance:accounts',source:accountRows,lang,node,button,field,entitiesFor:r=>[r.account],renderRows:matched=>[table(accountHeaders,matched.map(r=>r.row))]}),table(accountHeaders,[[queryWords[2],money(summary.opening),money(summary.receipts),money(summary.expenses),money(ledger.transferSummary().amount),money(ledger.transferSummary().amount),money(summary.adjustmentIn),money(summary.adjustmentOut),money(summary.balance),'—']]));
  }else if(route==='transfers'||route==='rTransfers'){
  const reportTransfers=ledger.transferRecords().filter(r=>!isReport||inRange(r)),ts={count:reportTransfers.length,amount:reportTransfers.reduce((s,r)=>s+r.amount,0)},metrics=node('div','bd-transfer-metrics');
  metrics.append(node('span','',L.transferCount+': '+ts.count),node('strong','',L.transferTotal+': '+money(ts.amount)));reportTarget.append(metrics,node('p','bm-muted bd-hint',route==='transfers'?L.transferHint:L.transferReportHint));
@@ -665,11 +732,11 @@ function button(text,fn,cls){const b=el('button',cls,text);b.type='button';b.add
 function closeMobile(restore=false){const wasOpen=mobile;mobile=false;shell.classList.remove('bm-mobile-open');$('bm-mobile').setAttribute('aria-expanded','false');$('bm-backdrop').hidden=true;if(restore&&wasOpen)$('bm-mobile').focus({preventScroll:true});}
 function openMobile(){mobile=true;shell.classList.toggle('bm-mobile-open',true);$('bm-mobile').setAttribute('aria-expanded','true');$('bm-backdrop').hidden=false;$('bm-mobile-close').focus({preventScroll:true});}
 function go(id){if(!routes.has(id))return;const wasOpen=mobile;closeMobile();if(location.hash!=='#b/'+id)location.hash='b/'+id;else applyRoute();if(wasOpen)$('businessMenuContent').focus({preventScroll:true});}
-function renderNav(){const nav=$('bm-nav'),sidebar=$('bm-sidebar'),scroll=sidebar.scrollTop;nav.replaceChildren();
+function renderNav(){const nav=$('bm-nav'),sidebar=$('bm-sidebar'),scroll=sidebar.scrollTop;const focused=nav.contains(document.activeElement)?document.activeElement:null;const focusGroup=focused?.dataset.group,focusRoute=focused?.dataset.route,focusOrdinal=focusRoute?Array.from(nav.querySelectorAll('[data-route]')).filter(e=>e.dataset.route===focusRoute).indexOf(focused):-1;nav.replaceChildren();
  for(const g of groups){nav.append(el('div','bm-section',title(g)));for(const n of g[4]){
- if(n[5]){const b=button(title(n),()=>{opened.has(n[0])?opened.delete(n[0]):opened.add(n[0]);renderNav()},'bm-navrow bm-group');b.append(el('span','bm-chevron',opened.has(n[0])?'⌄':'›'));b.setAttribute('aria-expanded',String(opened.has(n[0])));nav.append(b);if(opened.has(n[0]))for(const v of n[5])nav.append(leaf(v,true));}
+ if(n[5]){const b=button(title(n),()=>{opened.has(n[0])?opened.delete(n[0]):opened.add(n[0]);renderNav()},'bm-navrow bm-group');b.append(el('span','bm-chevron',opened.has(n[0])?'⌄':'›'));b.dataset.group=n[0];b.setAttribute('aria-expanded',String(opened.has(n[0])));nav.append(b);if(opened.has(n[0]))for(const v of n[5])nav.append(leaf(v,true));}
  else nav.append(leaf(n,false));
- }}sidebar.scrollTop=scroll;
+ }}sidebar.scrollTop=scroll;if(focusGroup||focusRoute){const candidates=Array.from(nav.querySelectorAll(focusGroup?'[data-group]':'[data-route]')).filter(e=>focusGroup?e.dataset.group===focusGroup:e.dataset.route===focusRoute);(candidates[focusGroup?0:focusOrdinal]||candidates[0])?.focus?.({preventScroll:true});}
 }
 const routeStatus=id=>id==='contact'?t('limited'):((id==='dashboard'||demo?.has(id))&&demo?demo.label(lang):t('pending'));
 function leaf(n,sub){const b=button(title(n),()=>go(n[0]),'bm-navrow'+(sub?' bm-sub':'')+(active===n[0]?' bm-active':''));b.dataset.route=n[0];if(active===n[0])b.setAttribute('aria-current','page');if(n[0]!=='dashboard'){const ready=!!demo?.has(n[0])&&n[0]!=='contact',dot=el('span','bm-dot'+(ready?' bd-ready-dot':''));dot.setAttribute('aria-label',routeStatus(n[0]));dot.title=routeStatus(n[0]);b.append(dot);}return b;}
@@ -702,6 +769,7 @@ function applyRoute(){const hash=location.hash;const legacy=hash==='#concept'||h
  const requested=hash.startsWith('#b/')?hash.slice(3):'dashboard';active=routes.has(requested)?requested:'dashboard';const info=routes.get(active);const parentClosed=info.parent&&!opened.has(info.parent[0]);if(info.parent)opened.add(info.parent[0]);if(parentClosed||!$('bm-nav').childElementCount)renderNav();else syncNav();render();closeMobile();if(lastRoute!==active){lastRoute=active;window.scrollTo(0,0);}
 }
 function language(){const v=window.MMHLanguageV2?.get();lang=Object.hasOwn(labels,v)?v:'en';renderNav();applyRoute();}
+const skipLink=document.querySelector('.skip');skipLink?.addEventListener('click',e=>{const target=$(shell.hidden?'main':'businessMenuContent');if(!target)return;e.preventDefault();target.focus({preventScroll:true});target.scrollIntoView({block:'start'});});
 $('bm-collapse').addEventListener('click',()=>{collapsed=!collapsed;shell.classList.toggle('bm-collapsed',collapsed);$('bm-collapse').textContent=collapsed?'»':'«';$('bm-collapse').setAttribute('aria-label',t(collapsed?'expand':'collapse'));});
 $('bm-mobile').addEventListener('click',()=>{if(mobile)closeMobile(true);else openMobile();});
 $('bm-mobile-close').addEventListener('click',()=>closeMobile(true));$('bm-backdrop').addEventListener('click',()=>closeMobile(true));
