@@ -302,3 +302,33 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 @media screen and (max-width:800px) and (hover:hover){#business-v21 .bd-table-wrap[data-sticky-first="true"] .bd-table tbody tr:hover td:first-child{background:var(--surface-raised)}}
 @media screen and (max-width:800px) and (forced-colors:active){#business-v21 .bd-table-wrap[data-sticky-first="true"] .bd-table :is(th,td):first-child:not([colspan]){border-inline-end:1px solid CanvasText}}
 @media print{#business-v21 .bd-mobile-table-hint{display:none!important}}
+
+/* Finance 32: compact Dashboard, no layout changes to other routes. */
+#business-v21 .bm-main[data-dashboard="true"]{max-width:none;padding:12px 14px}
+#business-v21 .bm-main[data-dashboard="true"] .bm-heading{margin-bottom:6px;align-items:center}
+#business-v21 .bm-main[data-dashboard="true"] .bm-kicker{display:none}
+#business-v21 .bm-main[data-dashboard="true"] .bm-heading h1{font-size:16px}
+#business-v21 .bm-main[data-dashboard="true"] .bm-notice{padding:5px 9px;margin-bottom:8px;font-size:11px;border-radius:5px}
+#business-v21 .bd-compact-dashboard{min-width:0;display:grid;gap:12px}
+#business-v21 .bd-compact-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#business-v21 .bd-compact-card{min-height:84px;min-width:0;gap:6px;padding:12px 46px 12px 13px;background:var(--surface);align-content:center;border-radius:7px}
+#business-v21 .bd-compact-card strong{font-size:clamp(15px,1.5vw,20px);line-height:1.3;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#business-v21 .bd-compact-card strong.bm-muted{font-size:13px}
+#business-v21 .bd-dashboard-symbol{position:absolute;right:12px;top:14px;width:29px;height:29px;display:grid;place-items:center;background:var(--surface-raised);border:1px solid var(--border);border-radius:6px;color:var(--accent);font-size:17px}
+#business-v21 .bd-dashboard-sales{min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:7px;background:var(--surface)}
+#business-v21 .bd-dashboard-toolbar,#business-v21 .bd-dashboard-filters{display:flex;align-items:center;gap:6px;padding:7px 9px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+#business-v21 .bd-dashboard-spacer{flex:1}
+#business-v21 .bd-dashboard-filters{justify-content:space-between}
+#business-v21 .bd-dashboard-filter-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+#business-v21 .bd-dashboard-sales .bd-control{width:auto;max-width:100%;min-width:0;min-height:34px;padding-block:5px;font-size:13px}
+#business-v21 .bd-dashboard-sales input[type=search]{width:180px}
+#business-v21 .bd-dashboard-sales .bm-button{border-radius:5px;padding:5px 10px;min-height:34px}
+#business-v21 .bd-dashboard-table .bd-table-wrap{margin:0;border:0;border-radius:0}
+#business-v21 .bd-dashboard-table .bd-table :is(th,td){padding:8px 10px}
+#business-v21 .bd-dashboard-pager{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 8px;flex-wrap:wrap}
+#business-v21 .bd-dashboard-sales>span[role=status]:empty{display:none}
+#business-v21 .bd-dashboard-totals{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+#business-v21 .bd-dashboard-totals>span{border:1px solid var(--border);background:var(--surface);border-radius:5px;padding:7px 10px;font-size:12px;font-variant-numeric:tabular-nums}
+#business-v21 .bd-dashboard-detail{width:min(680px,calc(100vw - 24px));max-height:85dvh;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:14px}
+@media(max-width:1050px){#business-v21 .bd-compact-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#business-v21 .bm-main[data-dashboard="true"]{padding:8px}#business-v21 .bd-compact-card{padding:9px 30px 9px 9px;min-height:74px}#business-v21 .bd-dashboard-symbol{right:6px;width:22px;height:22px;font-size:13px}#business-v21 .bd-dashboard-filter-group{width:100%}#business-v21 .bd-dashboard-sales .bd-control{font-size:16px;min-height:42px;flex:1}#business-v21 .bd-dashboard-sales .bm-button{min-height:44px}#business-v21 .bd-dashboard-totals{justify-content:flex-start}}
