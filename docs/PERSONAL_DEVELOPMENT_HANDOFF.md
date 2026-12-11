@@ -1,5 +1,17 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-12 / Update Time R3 after Business Finance 36
+
+- Owner approved exact R2 fde1572, CI 48900435105 all three jobs success, 48 reference + 27 Gold checks + 30 browser fixture cases per Chromium/WebKit (135 total). Pre-release check found main advanced to 9adbcb56ec7d519d791aff0555a7cdae88d981fa with three Business-only paths; PR #251 remains draft and no merge executed. R3 branch personal/v2.0.112-landing-update-time-r3 created from latest main. All five approved HTML/runtime/test blobs identical, only scope gate base/branch, workflow runner branch and this handoff adjusted. Eight-path scope retained; new exact candidate CI and renewed authorization required. No real provider request, production changes, fees or release.
+
+## Latest checkpoint — 2026-12-12 / Update-time header refinement
+
+- Owner requested removal of the public reference availability notice and a green light before update dates. Removed obsolete notice, retained footer disclaimer and source-specific timestamps. Header aligns left, wraps on small screens; small static green glow indicates at least one valid displayed quote for that source, gray when none, with text showing missing values. No live-connection claim. FX/crypto/Gold validation, endpoints, request limits, cache and expiry unchanged. Browser fixture now asserts dot state/color/width and removed notice, versioned scripts r2. Exact previous eight-path gate retained and reviewed blob pins refreshed. Prior candidate 8d47f32 superseded, previous CI not valid for this revision. Actual revised CI pending; no release or fees. Next verify actual revised CI and main before requesting approval.
+
+## Latest checkpoint — 2026-12-12 / Landing update-time layout candidate
+
+- Resilience R1 c0749e0 merged PR #249; owner screenshot confirms public FX/BTC/ETH/XAU visible in dark desktop mode; owner checked all four previous UI items. New request: place update times beside “Public reference prices · availability varies by source”. New branch personal/v2.0.112-landing-update-time from c0749e0c344dffae0743654f68a0a5ad9b4db269. Remove 9 row date elements, move FX, crypto and Gold timestamps to responsive header; combine identical FX dates or crypto timestamps only, retain per-code distinctions if partial/mixed, no fabricated dates, expiry/cached states preserved. Gold and FX/crypto runtime changes limited to presentation, existing request/validation/cache logic retained, module query version and old markup fallback added. Change columns remain untouched. Exact test source 48 cases/58 assertions passed in JS harness with substituted web APIs; actual Chromium/WebKit pending. Existing free CI jobs reused with exact 8-path gate; no new providers, no production changes, no fee, no release. Next inspect exact candidate CI and latest main before requesting approval.
+
 ## Latest checkpoint — 2026-12-12 / Resilience R1 after Business Finance 35
 
 - Main advanced to 53b3da963d083c9d8f993af47dabeadea2edae94 before PR creation, only three Business paths changed. New branch personal/v2.0.112-landing-reference-resilience-r1 preserves Business Finance 35 and exact three runtime/test blobs from c886d04ae42f271cef710cf475286f39b7edcf6a. Updated gate base/branch, workflow runner branch and this handoff only. Existing 42 mock test cases/52 assertions passed; actual CI pending. No main merge, new provider request, production changes, fees or release.
