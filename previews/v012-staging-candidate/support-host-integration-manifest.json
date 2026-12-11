@@ -1,0 +1,49 @@
+{
+  "baseMain": "c3cc78fb528321bf8df3f5c5f2b6aed23e64f108",
+  "productionSources": [
+    {
+      "path": "app.html",
+      "blob": "edd24f2a4cf402a8b7a72a026372d8193bb478f7",
+      "entry": "stPage_supportV1518",
+      "open": "mmhOpenSupportV1518",
+      "lifecycle": [
+        "build",
+        "open",
+        "close",
+        "setOwner"
+      ],
+      "auth": "db (production; must not pass to staging)",
+      "existingBackend": "mmh_feedback_extras / mmh-feedback"
+    },
+    {
+      "path": "admin.html",
+      "blob": "de0760b5d08aa364692034de51de45538375b074",
+      "entry": "adminChatView",
+      "lifecycle": [
+        "boot",
+        "clear",
+        "logout"
+      ],
+      "auth": "client (production; must not pass to staging)",
+      "existingBackend": "existing member chat preserved"
+    }
+  ],
+  "newModule": "previews/v012-staging-candidate/support-host-integration.mjs",
+  "stagingOnly": true,
+  "defaultEnabled": false,
+  "actualHostPatchApplied": false,
+  "required": [
+    "separate approved HTTPS staging host",
+    "existing verified staging SDK client with getClaims",
+    "new dedicated button and slot",
+    "host calls close on navigation and dispose on teardown",
+    "server-side role verification",
+    "no formal release"
+  ],
+  "preserve": [
+    "existing production support and feedback routes",
+    "existing navigation",
+    "existing MFA and RLS",
+    "AI disabled"
+  ]
+}
