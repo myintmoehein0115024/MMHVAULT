@@ -1,0 +1,170 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>MMHVAULT · Staff workspace integration preview</title><style>
+:root{color-scheme:light dark;--bg:#eef3f8;--panel:#fff;--text:#17283d;--muted:#56677b;--line:#cfdae6;--accent:#2459a6;--bubble:#e6edf5}@media(prefers-color-scheme:dark){:root{--bg:#0d1725;--panel:#162335;--text:#edf4fa;--muted:#a9b9cc;--line:#33465d;--accent:#3269ad;--bubble:#24374c}}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}header{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line)}header strong{letter-spacing:.08em}main{max-width:1120px;margin:auto;padding:16px 16px max(16px,env(safe-area-inset-bottom))}.notice{color:var(--muted);font-size:13px;line-height:1.5}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}.auth{max-width:420px;margin:24px auto}.auth h1{font-size:23px}label{display:grid;gap:6px;margin:14px 0}input,textarea,button{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:9px;color:var(--text);background:var(--panel);padding:10px;min-width:0}button{cursor:pointer;min-height:44px}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:var(--accent);color:white;border-color:var(--accent)}.auth button{width:100%;margin:6px 0}.desk{display:grid;grid-template-columns:minmax(210px,30%) minmax(0,1fr);gap:12px}.contacts{padding:14px}.contacts input{width:100%}#threads{display:grid;gap:8px;margin-top:12px}#threads button{text-align:left;overflow-wrap:anywhere}#threads button[aria-pressed=true]{outline:2px solid var(--accent)}.conversation{display:flex;flex-direction:column;min-height:60vh;min-width:0;padding:14px}#messages{display:flex;flex-direction:column;gap:12px;flex:1;min-height:180px;max-height:55vh;overflow:auto;padding:10px 0}.bubble{background:var(--bubble);padding:12px;border-radius:12px;max-width:85%;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}.bubble.staff{align-self:flex-end;background:var(--accent);color:white}.compose{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}.compose textarea{width:100%;resize:vertical;min-height:70px}.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}@media(max-width:720px){header{padding:10px 14px}.desk{grid-template-columns:1fr}.contacts{max-height:220px;overflow:auto}.conversation{min-height:50dvh}.auth{margin:16px auto}.compose{padding-bottom:env(safe-area-inset-bottom)}}
+select{font:inherit;width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;color:var(--text);background:var(--panel);padding:10px}.agent-row{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere}.agent-row .actions{justify-content:flex-start}.agent-row p{margin:6px 0}#agent-audit{max-height:240px;overflow:auto}#agent-audit p{font-size:13px;color:var(--muted);overflow-wrap:anywhere}#thread-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}#thread-heading h2{font-size:17px;margin:0}.thread-tools{display:flex;gap:6px;align-items:center}.thread-tools button{padding:6px 10px}#quick-panel{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:9px}#quick-panel button{text-align:left;font-size:14px}#member-detail{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:min(420px,90vw);width:100%;padding:20px}#member-detail::backdrop{background:#0007}.agent-row label{font-size:13px}.agent-row .policy{display:grid;grid-template-columns:1fr 1fr;gap:8px}.member-meta{color:var(--muted);font-size:12px}.receipt{display:block;text-align:right;font-size:11px;opacity:.8;margin-top:4px}@media(max-width:720px){.agent-row .policy{grid-template-columns:1fr}.conversation{min-height:50dvh}.compose{position:sticky;bottom:0;background:var(--panel)}}
+</style></head><body><header><strong>MMHVAULT · Customer Service</strong><div class="actions"><button id="admin-toggle" type="button" aria-expanded="false">Admin simulation</button><button id="logout" type="button" hidden>Sign out</button></div></header><main><p class="notice"><strong>Offline preview — not real authentication.</strong> Fixed synthetic identity only. Do not enter real passwords, verification codes or member data. No network, no delivery, no permanent storage. IP 192.0.2.10 is a fixed documentation fixture; policies and assignments are simulated.</p><p id="status" role="status" class="notice" aria-live="polite"></p><section class="panel auth" id="login"><h1>Staff Login</h1><p class="notice">Authorized staff only · Demo</p><label>Demo account<select id="account-choice" aria-label="Demo account"><option value="demo-agent">demo-agent</option></select></label><label>Demo password<input type="password" value="fixture-only" readonly autocomplete="off"></label><button id="start" class="primary" type="button">Simulate sign in</button></section><section class="panel auth" id="mfa" hidden><h1>Two-step verification</h1><p class="notice">Synthetic fixed-value challenge. Not a real authenticator.</p><label>Demo verification code<input value="123456" readonly autocomplete="off"></label><button id="verify" class="primary" type="button">Simulate verification</button><button id="cancel" type="button">Cancel</button></section><section id="desk" class="desk" hidden><aside class="panel contacts"><h2>Conversations</h2><label>Search UID or name<input id="query" type="search" maxlength="80" autocomplete="off"></label><div id="threads"></div></aside><section class="panel conversation"><div id="thread-heading"><h2 id="thread-title">Select a conversation</h2><div class="thread-tools"><button id="detail" type="button" aria-label="Member details" disabled>ⓘ</button><button id="quick" type="button" aria-expanded="false" disabled>Quick replies</button></div></div><div id="messages" role="log" aria-live="polite"></div><div class="compose"><div id="quick-panel" hidden></div><label>Demo reply<textarea id="reply" maxlength="500" placeholder="Synthetic message only"></textarea></label><div class="actions"><button id="send" class="primary" type="button" disabled>Add demo reply</button></div></div></section></section><section id="admin-preview" class="panel" hidden aria-label="Admin simulation"><h1>Support Agents</h1><p class="notice">Separate simulated administrator controls. No real admin authentication, credentials, IP rules or accounts. Switching roles clears the staff session.</p><div class="actions"><button id="create-agent" type="button">Create demo agent</button><button id="admin-back" type="button">Back to staff login</button></div><p id="admin-status" role="status" aria-live="polite"></p><div id="agent-list"></div><h2>Audit · simulation</h2><div id="agent-audit"></div></section><dialog id="member-detail" aria-labelledby="detail-title"><h2 id="detail-title">Member details</h2><p id="detail-uid"></p><p id="detail-name"></p><button id="detail-close" type="button">Close</button></dialog></main><script>
+// Offline candidate only. No network, actual password verifier, credential store or MFA provider.
+// Integrate only after separately approved real adapters and isolated acceptance.
+function createStaffLoginAdmission({enabled=false,origin,ingress,reserve,beginPassword,completeMfa,checkSession,revokeSession}={}){
+ const adapters=[ingress,reserve,beginPassword,completeMfa,checkSession,revokeSession];
+ const ready=enabled===true&&typeof origin==="string"&&/^https:\/\/[^/?#]+$/.test(origin)&&adapters.every(x=>typeof x==="function");
+ const opaque=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{32,128}$/.test(x);
+ const account=x=>typeof x==="string"&&/^[a-z0-9][a-z0-9_-]{1,31}$/.test(x);
+ const password=x=>typeof x==="string"&&x.length>0&&x.length<=256;
+ const otp=x=>typeof x==="string"&&/^[0-9]{6}$/.test(x);
+ const shape=(b,k)=>b!==null&&typeof b==="object"&&!Array.isArray(b)&&Object.keys(b).sort().join(",")===k;
+ const cookie=(name,value,clear=false)=>"__Host-mmh_"+name+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Strict"+(clear?"; Max-Age=0":"");
+ const clearPending=()=>cookie("staff_pending","",true),clearStaff=()=>cookie("staff","",true);
+ const result=(status,body,cookies=[])=>({status,headers:{"Cache-Control":"no-store","Content-Type":"application/json","X-Content-Type-Options":"nosniff"},cookies,body});
+ const deny=(cookies=[])=>result(403,{error:"access_denied"},cookies),closed=()=>result(503,{error:"service_unavailable"});
+ // All adapters must derive identity, clock and IP from trusted server context; never client assertions.
+ // beginPassword returns only a limited one-use MFA admission, not a staff session.
+ // completeMfa must atomically consume pending admission, recheck grant/epoch/IP and MFA proof,
+ // then create opaque session. Failed or uncertain completion invalidates admission; no auto retry.
+ // Session validation/revocation must be durable, and rechecked atomically for all desk actions.
+ return async function handle(req){
+  if(!ready)return closed();
+  if(!req||req.method!=="POST"||req.origin!==origin)return deny();
+  if(req.contentType!=="application/json"||typeof req.body!=="string"||req.body.length>4096)return result(400,{error:"invalid_request"});
+  let b;try{b=JSON.parse(req.body)}catch{return result(400,{error:"invalid_request"})}
+  const route=req.route;
+  if(route==="login"){if(!shape(b,"account,password")||!account(b.account)||!password(b.password))return result(400,{error:"invalid_request"})}
+  else if(route==="mfa"){if(!shape(b,"code")||!otp(b.code))return result(400,{error:"invalid_request"})}
+  else if(route==="status"||route==="logout"){if(!shape(b,""))return result(400,{error:"invalid_request"})}
+  else return result(400,{error:"invalid_request"});
+  try{
+   const ip=await ingress(req);if(ip?.trusted!==true||typeof ip.key!=="string"||!ip.key)return deny();
+   if(route==="login"){
+    if(await reserve({stage:"password",account:b.account,ipKey:ip.key})!==true)return result(429,{error:"try_later"});
+    const v=await beginPassword({account:b.account,password:b.password,ipKey:ip.key,priorPending:opaque(req.pendingCookie)?req.pendingCookie:null,priorSession:opaque(req.staffCookie)?req.staffCookie:null});
+    b.password="";
+    if(v?.ok!==true||v.stage!=="mfa_required"||!opaque(v.pending)||v.staffSession!==undefined)return deny([clearPending()]);
+    return result(200,{stage:"mfa_required"},[cookie("staff_pending",v.pending),clearStaff()]);
+   }
+   if(route==="mfa"){
+    if(!opaque(req.pendingCookie))return deny([clearPending()]);
+    if(await reserve({stage:"mfa",pending:req.pendingCookie,ipKey:ip.key})!==true)return result(429,{error:"try_later"});
+    const v=await completeMfa({pending:req.pendingCookie,code:b.code,ipKey:ip.key});b.code="";
+    if(v?.ok!==true||v.aal!==2||!opaque(v.staffSession)||v.staffSession===req.pendingCookie)return deny([clearPending(),clearStaff()]);
+    return result(200,{stage:"authenticated"},[clearPending(),cookie("staff",v.staffSession)]);
+   }
+   if(route==="logout"){
+    // Revoke both, including pending admission. Do not claim successful server logout on error.
+    const v=await revokeSession({pending:opaque(req.pendingCookie)?req.pendingCookie:null,session:opaque(req.staffCookie)?req.staffCookie:null,ipKey:ip.key});
+    return v===true?result(200,{ok:true},[clearPending(),clearStaff()]):result(503,{error:"service_unavailable"},[clearPending(),clearStaff()]);
+   }
+   if(!opaque(req.staffCookie))return deny([clearStaff()]);
+   const v=await checkSession({session:req.staffCookie,ipKey:ip.key});
+   if(v?.ok!==true||v.aal!==2||v.realm!=="staff")return deny([clearStaff()]);
+   return result(200,{stage:"authenticated"});
+  }catch{return result(503,{error:"service_unavailable"},route==="mfa"||route==="logout"?[clearPending(),clearStaff()]:[])}
+  finally{if(b&&typeof b==="object"){if(Object.hasOwn(b,"password"))b.password="";if(Object.hasOwn(b,"code"))b.code=""}}
+ };
+}
+// Offline V0.13 account lifecycle reference. Synthetic credential versions, never passwords.
+// Not a runtime authorization boundary, database migration, or live provider integration.
+function createStaffLifecycleFixture(){
+ const accounts=new Map(),ops=new Map(),audit=[],admins=new Set(["fixture-admin"]);
+ const valid=x=>typeof x==="string"&&/^demo-[a-z0-9-]{1,24}$/.test(x);
+ const admin=c=>c?.realm==="admin"&&c.aal===2&&admins.has(c.id)&&c.active===true;
+ const out=(ok,code,extra={})=>({ok,code,...extra});
+ const read=id=>{const a=accounts.get(id);return a?{...a}:null};
+ const record=(ctx,a,action,op)=>audit.push({actor:ctx.id,id:a.id,action,revision:a.revision,epoch:a.epoch,op});
+ function command(ctx,p){
+  if(!admin(ctx))return out(false,"denied");
+  if(!p||Object.keys(p).sort().join(",")!=="action,confirm,expected,id,op"||p.confirm!==true||!valid(p.id)||!valid(p.op)||!Number.isSafeInteger(p.expected)||p.expected<0||!["create","reset","disable","enable","revoke"].includes(p.action))return out(false,"invalid");
+  const old=ops.get(p.op),binding=JSON.stringify([ctx.id,p.id,p.action,p.expected]);
+  if(old)return old.binding===binding?out(true,old.state,{revision:old.revision}):out(false,"operation-conflict");
+  let a=accounts.get(p.id);
+  if(p.action==="create"){
+   if(a||p.expected!==0)return out(false,"revision-conflict");
+   a={id:p.id,revision:1,epoch:1,enabled:false,credentialVersion:0,pending:p.op};
+   accounts.set(p.id,a);ops.set(p.op,{binding,id:p.id,action:p.action,state:"pending",revision:a.revision});record(ctx,a,"create-pending",p.op);return out(true,"pending",{revision:a.revision});
+  }
+  if(!a||a.revision!==p.expected)return out(false,"revision-conflict");
+  if(a.pending)return out(false,"pending-exists");
+  if(p.action==="enable"&&(a.enabled||a.credentialVersion<1)||p.action==="disable"&&!a.enabled)return out(false,"state-conflict");
+  a.epoch++;a.revision++;
+  if(p.action==="reset"){a.enabled=false;a.pending=p.op;ops.set(p.op,{binding,id:p.id,action:p.action,state:"pending",revision:a.revision});record(ctx,a,"reset-pending",p.op);return out(true,"pending",{revision:a.revision})}
+  if(p.action==="disable")a.enabled=false;
+  if(p.action==="enable")a.enabled=true;
+  ops.set(p.op,{binding,id:p.id,action:p.action,state:"committed",revision:a.revision});record(ctx,a,p.action,p.op);return out(true,"committed",{revision:a.revision});
+ }
+ // In a real service evidence must come only from a trusted independent provider adapter.
+ // This fixture accepts a synthetic provider outcome, never an employee/browser assertion.
+ function reconcile(ctx,op,evidence){
+  if(!admin(ctx))return out(false,"denied");
+  const o=ops.get(op);if(!o||o.state!=="pending")return out(false,"not-pending");
+  const a=accounts.get(o.id);if(!a||a.pending!==op||a.revision!==o.revision)return out(false,"revision-conflict");
+  if(!evidence||evidence.fixtureProvider!==true||evidence.op!==op||evidence.id!==a.id||evidence.outcome!=="confirmed"||evidence.credentialVersion!==a.credentialVersion+1)return out(false,"unconfirmed");
+  a.credentialVersion=evidence.credentialVersion;a.pending=null;a.enabled=false;a.revision++;
+  o.state="committed";o.revision=a.revision;record(ctx,a,o.action+"-confirmed",op);
+  return out(true,"committed",{revision:a.revision});
+ }
+ function grant(id){const a=accounts.get(id);return a&&a.enabled&&!a.pending&&a.credentialVersion>0?{id:a.id,epoch:a.epoch,credentialVersion:a.credentialVersion}:null}
+ function check(g){const a=g&&grant(g.id);return !!a&&a.epoch===g.epoch&&a.credentialVersion===g.credentialVersion}
+ return {command,reconcile,grant,check,read,audit:()=>audit.map(x=>({...x})),revokeAdmin:()=>admins.clear()};
+}
+function createPreview(){
+ let account="demo-agent";const admin={id:"fixture-admin",realm:"admin",aal:2,active:true},lifecycle=createStaffLifecycleFixture(),agentIds=[account];let adminMode=false,opSeq=0,agentSeq=0;const policies=new Map(),assignments=new Map([["demo-thread-a",account],["demo-thread-b",account]]);const fixtureIp="192.0.2.10";const ipValid=v=>typeof v==="string"&&/^(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}$/.test(v)&&v.split(".").every(p=>Number(p)<=255);const ipAllowed=id=>{const p=policies.get(id);return !p||(!p.deny.includes(fixtureIp)&&(!p.allow.length||p.allow.includes(fixtureIp)))};
+ const command=(action,expected,op,id=account)=>lifecycle.command(admin,{action,expected,id,op,confirm:true});
+ command("create",0,"demo-create");lifecycle.reconcile(admin,"demo-create",{fixtureProvider:true,op:"demo-create",id:account,outcome:"confirmed",credentialVersion:1});command("enable",2,"demo-enable");
+ let stage="login",pending=null,session=null,epoch=0,busy=false,seq=0,selected=null,query="",counter=0;
+ const pendingMap=new Map(),sessionMap=new Map(),fixtureThreads=[{id:"demo-thread-a",uid:"0001",name:"Demo member A",text:"How do I find Transactions?"},{id:"demo-thread-b",uid:"0002",name:"Demo member B",text:"Where can I find the Budget page?"}];
+ const messages=Object.fromEntries(fixtureThreads.map(t=>[t.id,[{id:"initial",from:"member",text:t.text}]]));
+ const origin="https://fixture.invalid",token=()=>"fixture_"+String(++seq).padStart(32,"0");
+ const api=createStaffLoginAdmission({enabled:true,origin,ingress:async()=>({trusted:true,key:"fixture-ip"}),reserve:async()=>true,
+ beginPassword:async x=>{const g=lifecycle.grant(x.account);if(adminMode||!g||!ipAllowed(x.account)||x.password!=="fixture-only")return null;const p=token();pendingMap.set(p,g);return {ok:true,stage:"mfa_required",pending:p}},
+ completeMfa:async x=>{const g=pendingMap.get(x.pending);pendingMap.delete(x.pending);if(adminMode||!lifecycle.check(g)||!ipAllowed(g.id)||x.code!=="123456")return null;const s=token();sessionMap.set(s,g);return {ok:true,aal:2,staffSession:s}},
+ checkSession:async x=>lifecycle.check(sessionMap.get(x.session))&&ipAllowed(sessionMap.get(x.session).id)?{ok:true,aal:2,realm:"staff"}:null,
+ revokeSession:async x=>{pendingMap.delete(x.pending);sessionMap.delete(x.session);return true}});
+ const call=(route,body={})=>api({method:"POST",origin,contentType:"application/json",route,body:JSON.stringify(body),pendingCookie:pending,staffCookie:session});
+ const cookie=(r,n)=>r.cookies.find(x=>x.startsWith("__Host-mmh_"+n+"=")&&!x.includes("Max-Age=0"))?.split(";")[0].split("=")[1]??null;
+ const allowed=()=>!adminMode&&stage==="desk"&&lifecycle.check(sessionMap.get(session))&&ipAllowed(account);
+ function clear(){epoch++;stage="login";pending=null;session=null;busy=false;selected=null;query="";pendingMap.clear();sessionMap.clear()}
+ async function login(){if(adminMode||stage!=="login"||busy)return false;busy=true;const e=epoch;try{const r=await call("login",{account,password:"fixture-only"});if(e!==epoch){pendingMap.delete(cookie(r,"staff_pending"));return false}if(r.status!==200||r.body.stage!=="mfa_required"){clear();return false}pending=cookie(r,"staff_pending");if(!pending){clear();return false}stage="mfa";return true}finally{if(e===epoch)busy=false}}
+ async function verify(){if(adminMode||stage!=="mfa"||busy)return false;busy=true;const e=epoch;try{const r=await call("mfa",{code:"123456"});if(e!==epoch){sessionMap.delete(cookie(r,"staff"));return false}if(r.status!==200||r.body.stage!=="authenticated"){clear();return false}session=cookie(r,"staff");pending=null;if(!session){clear();return false}stage="desk";return true}finally{if(e===epoch)busy=false}}
+ function search(q){if(!allowed())return false;query=String(q).slice(0,80);if(!threads().some(t=>t.id===selected))selected=null;return true}
+ function threads(){if(!allowed())return[];const q=query.trim().toLowerCase();return fixtureThreads.filter(t=>assignments.get(t.id)===account&&(!q||(t.uid+" "+t.name).toLowerCase().includes(q))).map(({id,uid,name})=>({id,uid,name}))}
+ function choose(id){if(!threads().some(t=>t.id===id))return false;selected=id;return true}
+ function send(text){if(!allowed()||!selected||!threads().some(t=>t.id===selected)||typeof text!=="string"||!text.trim()||text.length>500)return false;messages[selected].push({id:"reply-"+(++counter),from:"staff",text:text.trim()});return true}
+ function state(){return {stage,busy,threads:threads(),selected:allowed()?selected:null,messages:allowed()&&selected?messages[selected].map(x=>({...x})):[],query:allowed()?query:""}}
+ async function logout(){const p=call("logout");clear();const r=await p;return r.status===200&&r.body.ok===true}
+ function enterAdmin(){clear();adminMode=true}
+ function leaveAdmin(){clear();adminMode=false}
+ function setAccount(id){if(adminMode||stage!=="login"||busy||!agentIds.includes(id))return false;account=id;return true}
+ function agentList(){return agentIds.map(id=>lifecycle.read(id))}
+ function adminCreate(){if(!adminMode||agentIds.length>=8)return false;const id="demo-agent-"+(++agentSeq),op="demo-op-"+(++opSeq);const result=command("create",0,op,id);if(!result.ok)return false;agentIds.push(id);return true}
+ function adminAction(id,action,expected){if(!adminMode||!agentIds.includes(id)||!["reset","enable","disable","revoke","confirm"].includes(action))return false;const a=lifecycle.read(id);if(!a||a.revision!==expected)return false;
+ if(action==="confirm"){if(!a.pending)return false;return lifecycle.reconcile(admin,a.pending,{fixtureProvider:true,id,op:a.pending,outcome:"confirmed",credentialVersion:a.credentialVersion+1}).ok}
+ return command(action,expected,"demo-op-"+(++opSeq),id).ok}
+ function adminPolicy(id,allow,deny){if(!adminMode||!agentIds.includes(id)||!Array.isArray(allow)||!Array.isArray(deny)||allow.length>8||deny.length>8||![...allow,...deny].every(ipValid))return false;policies.set(id,{allow:[...new Set(allow)],deny:[...new Set(deny)]});return true}
+ function adminAssign(thread,id){if(!adminMode||!assignments.has(thread)||!agentIds.includes(id))return false;assignments.set(thread,id);return true}
+ function adminState(){return adminMode?{agents:agentList().map(a=>({...a,policy:policies.get(a.id)??{allow:[],deny:[]}})),assignments:fixtureThreads.map(t=>({id:t.id,uid:t.uid,agent:assignments.get(t.id)})),audit:lifecycle.audit().slice(-20)}:{agents:[],assignments:[],audit:[]}}
+ function portalState(){return {...state(),adminMode,account,accounts:agentIds.slice()}}
+ return {login,verify,search,choose,send,state:portalState,logout,clear:leaveAdmin,enterAdmin,leaveAdmin,setAccount,adminCreate,adminAction,adminState,adminPolicy,adminAssign};
+}
+function mountPreview(doc,win,model){
+ const $=id=>doc.getElementById(id),node=(tag,text)=>{const n=doc.createElement(tag);n.textContent=text;return n};
+ const login=$("login"),mfa=$("mfa"),desk=$("desk"),start=$("start"),verify=$("verify"),logout=$("logout"),cancel=$("cancel"),list=$("threads"),thread=$("messages"),query=$("query"),reply=$("reply"),send=$("send"),title=$("thread-title"),notice=$("status"),quick=$("quick");const adminPanel=$("admin-preview"),adminToggle=$("admin-toggle"),adminBack=$("admin-back"),createAgent=$("create-agent"),agentList=$("agent-list"),audit=$("agent-audit"),adminStatus=$("admin-status"),accountChoice=$("account-choice");let drawEpoch=0,uiEpoch=0,lastSelected=null;const detail=$("detail"),dialog=$("member-detail"),quickPanel=$("quick-panel");const closeTools=()=>{quickPanel.hidden=true;quick.setAttribute("aria-expanded","false");if(dialog.open)dialog.close();$("detail-uid").textContent="";$("detail-name").textContent=""};
+ function render(){const s=model.state(),g=++drawEpoch;adminPanel.hidden=!s.adminMode;adminToggle.setAttribute("aria-expanded",String(s.adminMode));login.hidden=s.adminMode||s.stage!=="login";mfa.hidden=s.adminMode||s.stage!=="mfa";desk.hidden=s.adminMode||s.stage!=="desk";start.disabled=s.busy;verify.disabled=s.busy;logout.hidden=s.adminMode||s.stage==="login";accountChoice.disabled=s.busy;accountChoice.replaceChildren();for(const id of s.accounts){const o=node("option",id);o.value=id;accountChoice.append(o)}accountChoice.value=s.account;renderAdmin(s,g);if(s.adminMode||s.stage!=="desk"){list.replaceChildren();thread.replaceChildren();query.value="";reply.value="";lastSelected=null;closeTools();title.textContent="";send.disabled=true;quick.disabled=true;detail.disabled=true;return}
+  query.value=s.query;if(s.selected!==lastSelected){reply.value="";closeTools();lastSelected=s.selected}
+  list.replaceChildren();for(const t of s.threads){const b=node("button",t.name+" · UID "+t.uid);b.type="button";b.setAttribute("aria-pressed",String(t.id===s.selected));b.onclick=()=>{if(g===drawEpoch&&list.contains(b)){model.choose(t.id);render()}};list.append(b)}
+  if(!s.threads.length)list.append(node("p","No matching conversations"));title.textContent=s.threads.find(t=>t.id===s.selected)?.name??"Select a conversation";thread.replaceChildren();for(const m of s.messages){const p=node("p",m.text);p.className="bubble "+(m.from==="staff"?"staff":"member");if(m.from==="staff"){const receipt=node("span","✓ · Local demo");receipt.className="receipt";p.append(receipt)}thread.append(p)}send.disabled=!s.selected;quick.disabled=!s.selected;detail.disabled=!s.selected;
+ }
+ function renderAdmin(s,g){agentList.replaceChildren();audit.replaceChildren();if(!s.adminMode){adminStatus.textContent="";return}const a=model.adminState();createAgent.disabled=a.agents.length>=8;
+ for(const x of a.agents){const row=node("section","");row.className="agent-row";row.append(node("strong",x.id),node("p",(x.pending?"Pending confirmation":x.enabled?"Enabled":"Disabled")+" · Revision "+x.revision+" · Credential version "+x.credentialVersion));const actions=node("div","");actions.className="actions";
+ const opts=x.pending?[["Confirm synthetic credential","confirm"]]:x.enabled?[["Reset demo credential","reset"],["Disable","disable"],["Revoke sessions","revoke"]]:[["Enable","enable"],["Reset demo credential","reset"],["Revoke sessions","revoke"]];
+ for(const [label,action] of opts){const b=node("button",label);b.type="button";b.onclick=()=>{if(g!==drawEpoch||!model.state().adminMode||!agentList.contains(row))return;if(!win.confirm("Confirm simulated "+action+" for "+x.id+"?"))return;const ok=model.adminAction(x.id,action,x.revision);adminStatus.textContent=ok?"Demo operation completed.":"Demo operation rejected.";render()};actions.append(b)}row.append(actions);const policy=node("div","");policy.className="policy";const inputs=[];for(const [label,values] of [["Allowed demo IPv4",x.policy.allow],["Blocked demo IPv4",x.policy.deny]]){const l=node("label",label),input=node("input","");input.value=values.join(", ");input.placeholder="192.0.2.10";input.maxLength=128;l.append(input);policy.append(l);inputs.push(input)}const save=node("button","Save demo IP policy");save.type="button";save.onclick=()=>{if(g!==drawEpoch||!model.state().adminMode)return;const parse=v=>v.trim()?v.split(",").map(y=>y.trim()):[];adminStatus.textContent=model.adminPolicy(x.id,parse(inputs[0].value),parse(inputs[1].value))?"Demo policy saved. Deny takes precedence.":"Invalid demo IPv4 policy.";render()};row.append(policy,save);agentList.append(row)}
+ const assignmentPanel=node("section","");assignmentPanel.append(node("h2","Demo conversation assignment"));for(const t of a.assignments){const label=node("label","UID "+t.uid),select=node("select","");for(const x of a.agents){const opt=node("option",x.id);opt.value=x.id;select.append(opt)}select.value=t.agent;select.onchange=()=>{if(g!==drawEpoch||!model.state().adminMode)return;model.adminAssign(t.id,select.value);render()};label.append(select);assignmentPanel.append(label)}agentList.append(assignmentPanel);
+ for(const x of a.audit.slice().reverse())audit.append(node("p",x.id+" · "+x.action+" · Revision "+x.revision));
+ }
+ async function step(fn){const g=uiEpoch,p=fn();render();const ok=await p;if(g!==uiEpoch)return;notice.textContent=ok?"Offline simulation only.":"Demo action unavailable.";render()}
+ start.onclick=()=>step(model.login);verify.onclick=()=>step(model.verify);function reset(){uiEpoch++;model.clear();notice.textContent="Preview reset. No real sign-in.";render()}
+ adminToggle.onclick=()=>{uiEpoch++;if(model.state().adminMode)model.leaveAdmin();else model.enterAdmin();render()};adminBack.onclick=()=>{uiEpoch++;model.leaveAdmin();render()};createAgent.onclick=()=>{if(!model.state().adminMode)return;if(!win.confirm("Create a synthetic demo agent?"))return;adminStatus.textContent=model.adminCreate()?"Demo account created; confirmation and enable required.":"Demo creation blocked.";render()};accountChoice.onchange=()=>{model.setAccount(accountChoice.value);render()};cancel.onclick=reset;logout.onclick=async()=>{const g=++uiEpoch,p=model.logout();render();await p;if(g===uiEpoch)notice.textContent="Demo session cleared."};
+ query.oninput=()=>{model.search(query.value);render()};quick.onclick=()=>{if(!model.state().selected)return;quickPanel.hidden=!quickPanel.hidden;quick.setAttribute("aria-expanded",String(!quickPanel.hidden))};for(const t of ["Thank you for contacting MMHVAULT. How may I help?","感谢您联系 MMHVAULT，请问有什么可以帮助您？","MMHVAULT ကို ဆက်သွယ်ပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။ ဘာကူညီပေးရမလဲ။"]){const b=node("button",t);b.type="button";b.onclick=()=>{if(!model.state().selected)return;reply.value=t;quickPanel.hidden=true;quick.setAttribute("aria-expanded","false");reply.focus()};quickPanel.append(b)}detail.onclick=()=>{const st=model.state(),t=st.threads.find(x=>x.id===st.selected);if(!t)return;$("detail-uid").textContent="UID: "+t.uid;$("detail-name").textContent="Nickname: "+t.name;dialog.showModal()};$("detail-close").onclick=()=>{if(dialog.open)dialog.close()};
+ send.onclick=()=>{if(model.send(reply.value)){reply.value="";notice.textContent="Demo reply added locally; not sent.";render()}else notice.textContent="Select a conversation and enter a demo reply."};
+ doc.addEventListener("visibilitychange",()=>{if(doc.hidden)reset()});win.addEventListener("pagehide",reset);render();return {render,reset};
+}
+
+mountPreview(document,window,createPreview());
+</script></body></html>
