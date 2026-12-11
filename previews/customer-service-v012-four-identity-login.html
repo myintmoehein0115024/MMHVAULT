@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>MMHVAULT | Support QA</title><style>
+:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif;--bg:#eef2f7;--panel:#fff;--ink:#172235;--muted:#536479;--edge:#ccd5e1;--accent:#245b9c}
+@media(prefers-color-scheme:dark){:root{--bg:#101722;--panel:#182230;--ink:#edf2fa;--muted:#b0c0d4;--edge:#344257;--accent:#376fb4}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{max-width:620px;margin:clamp(18px,6vh,64px) auto;padding:16px}.panel{background:var(--panel);border:1px solid var(--edge);border-radius:18px;padding:clamp(16px,4vw,28px)}h1{font-size:24px;margin:8px 0}p{margin:8px 0 16px}.muted{color:var(--muted);font-size:14px}.notice{padding:12px;border:1px solid var(--edge);border-radius:10px}label{display:block;font-weight:600;margin-top:16px}select,input,button{font:inherit;width:100%;padding:12px;border:1px solid var(--edge);border-radius:9px;background:var(--panel);color:var(--ink);margin-top:8px}button{background:var(--accent);color:white;font-weight:600}button:disabled{opacity:.55;cursor:not-allowed}input:disabled{opacity:.65}img{display:block;max-width:220px;width:100%;margin:12px auto}[hidden]{display:none!important}ol{padding-left:24px}.badge{font-size:12px;color:var(--muted);letter-spacing:.08em}.row{display:flex;gap:8px}.row button{flex:1}a{color:inherit}
+</style></head><body><main><div class="panel"><div class="badge">MMHVAULT · V0.12 SUPPORT QA</div><h1>四身份独立测试登录</h1><p class="muted">Human support · Auth-Staging only</p><div class="notice" id="notice" role="status" aria-live="polite">离线候选：真实认证未启用，请勿输入任何密码、验证码或恢复密钥。</div>
+<label for="identity">测试身份</label><select id="identity"><option value="qa_v2_alpha">Alpha · Member A</option><option value="qa_v2_beta">Beta · Member B</option><option value="qa_support_agent">Support Agent</option><option value="qa_support_lead">Support Lead</option></select><p id="email" class="muted"></p>
+<section id="login"><label for="password">测试密码</label><input id="password" type="password" autocomplete="off" disabled><div class="muted">正式测试须经批准，复用现有 CAPTCHA 保护。</div><button id="signin" disabled>Sign in / 登录（未启用）</button></section>
+<section id="mfa" hidden><p>使用已有 Authenticator 验证；不得分享二维码或验证码。</p><img id="qr" alt="仅本人扫描的 MFA 二维码" hidden><label for="code">Authenticator code</label><input id="code" type="password" inputmode="numeric" maxlength="6" autocomplete="off"><button id="verify">Verify MFA</button></section>
+<section id="enrollment" hidden><p>新客服尚未绑定 MFA；只有批准首次绑定后才可继续。</p><button id="enroll" disabled>Set up MFA</button></section><section id="ready" hidden><p>登录及 AAL2 验证通过。身份绑定仍需独立审批，客服服务保持关闭。</p></section><button id="logout" hidden>Sign out</button>
+<hr><h2 style="font-size:17px">Alpha / Beta 密码恢复</h2><p class="muted">若忘记测试密码，先核实旧登录接口是否使用额外的密码绑定机制。不要重新注册、解除 MFA 或发送恢复邮件。恢复须单独批准。</p><ol class="muted"><li>确认现有测试 UID 及原账号归属。</li><li>核对原认证实现与允许的恢复路径。</li><li>仅在受控方式重置指定测试密码后验收原 MFA。</li></ol>
+</div></main><script>
+function createLoginController({enabled=false,auth,approved=[],allowNewStaffMfa=false,now=()=>Date.now()/1000}={}){
+ const names=["qa_v2_alpha","qa_v2_beta","qa_support_agent","qa_support_lead"];
+ const email=name=>name+"@v2-qa.mmhvault.invalid";
+ const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+ const valid=enabled===true&&Array.isArray(approved)&&approved.length===4&&names.every(n=>approved.some(a=>a?.name===n&&uuid(a.userId)))&&new Set(approved.map(a=>a.userId.toLowerCase())).size===4&&auth&&typeof auth.signInWithPassword==="function"&&typeof auth.getClaims==="function"&&typeof auth.getUser==="function"&&typeof auth.getSession==="function"&&typeof auth.signOut==="function"&&typeof auth.mfa?.listFactors==="function"&&typeof auth.mfa?.challengeAndVerify==="function";
+ const map=new Map(valid?approved.map(a=>[a.name,a.userId]):[]);
+ let name=null,phase=valid?"signed-out":"disabled",factor=null,qr=null,busy=false,stopped=false,ready=null;
+ const view=()=>({phase,name,factor:factor?true:false,qr,ready:phase==="ready",busy,canEnroll:phase==="enrollment-required"&&allowNewStaffMfa&&name?.startsWith("qa_support_")});
+ const deny=()=>{throw Error("auth denied")};
+ async function session(requireMfa=false){
+  const s=await auth.getSession(),token=s?.data?.session?.access_token;
+  if(s?.error||!token)deny();
+  const a=await auth.getClaims(token),c=a?.data?.claims;
+  if(a?.error||!uuid(c?.sub)||c.sub!==map.get(name)||!uuid(c.session_id)||c.role!=="authenticated"||c.is_anonymous===true||!Number.isSafeInteger(c.exp)||c.exp<=now()||!["aal1","aal2"].includes(c.aal)||(requireMfa&&c.aal!=="aal2"))deny();
+  const u=await auth.getUser(token);if(u?.error||u?.data?.user?.id!==c.sub||u?.data?.user?.email!==email(name)||u?.data?.user?.is_anonymous===true)deny();
+  return {userId:c.sub,sessionId:c.session_id,aal:c.aal};
+ }
+ async function clear(){
+  ready=null;factor=null;qr=null;name=null;
+  if(!valid)return;
+  try{const x=await auth.signOut({scope:"local"});if(x?.error)throw Error("signout")}catch{stopped=true}
+  phase=stopped?"stopped":"signed-out";
+ }
+ async function run(fn){if(!valid||stopped||busy)return view();busy=true;try{await fn()}catch{await clear();if(!stopped)phase="failed"}finally{busy=false}return view()}
+ async function login(selected,password,captchaToken){
+  if(!["signed-out","failed"].includes(phase)||!map.has(selected)||typeof password!=="string"||!password||password.length>1024||typeof captchaToken!=="string"||!captchaToken)return view();
+  return run(async()=>{
+   name=selected;phase="signing-in";
+   const r=await auth.signInWithPassword({email:email(name),password,options:{captchaToken}});if(r?.error)deny();
+   const c=await session();
+   if(c.aal==="aal2"){ready=c;phase="ready";return}
+   const list=await auth.mfa.listFactors();if(list?.error||!Array.isArray(list?.data?.all)||!Array.isArray(list?.data?.totp))deny();
+   const verified=list.data.totp.filter(f=>f.status==="verified"&&uuid(f.id));
+   if(verified.length===1){factor=verified[0].id;phase="challenge";return}
+   if(list.data.all.length!==0){phase="factor-review-required";return}
+   phase="enrollment-required";
+  });
+ }
+ async function enroll(){
+  if(phase!=="enrollment-required"||!allowNewStaffMfa||!name?.startsWith("qa_support_")||typeof auth.mfa?.enroll!=="function")return view();
+  return run(async()=>{
+   await session();
+   const list=await auth.mfa.listFactors();if(list?.error||!Array.isArray(list?.data?.all)||list.data.all.length!==0)deny();
+   const r=await auth.mfa.enroll({factorType:"totp",friendlyName:"MMHVAULT isolated support QA"});
+   if(r?.error||!uuid(r?.data?.id)||typeof r?.data?.totp?.qr_code!=="string"||!r.data.totp.qr_code.startsWith("data:image/svg+xml;utf-8,"))deny();
+   factor=r.data.id;qr=r.data.totp.qr_code;phase="challenge";
+  });
+ }
+ async function verify(code){
+  if(phase!=="challenge"||!factor||typeof code!=="string"||!/^\d{6}$/.test(code))return view();
+  return run(async()=>{
+   await session();const r=await auth.mfa.challengeAndVerify({factorId:factor,code});if(r?.error)deny();
+   ready=await session(true);factor=null;qr=null;phase="ready";
+  });
+ }
+ async function logout(){return run(clear)}
+ // Private host may consume binding only on explicit action. No token/secret displayed.
+ async function binding(){if(!valid||busy||phase!=="ready"||!ready)return null;let value=null;await run(async()=>{const c=await session(true);if(c.userId!==ready.userId||c.sessionId!==ready.sessionId)deny();value={userId:c.userId,sessionId:c.sessionId,epoch:1}});return value}
+ return Object.freeze({view,login,enroll,verify,logout,binding});
+}
+
+
+const $=id=>document.getElementById(id);
+const update=()=>{$('email').textContent=$('identity').value+'@v2-qa.mmhvault.invalid'};
+$('identity').addEventListener('change',update);update();
+// The approved host adapter is not installed in this offline artifact.
+// Its CSP prevents all network access. No actual login, password reset, MFA enrollment or binding.
+const controller=createLoginController();
+if(controller.view().phase!=='disabled')throw Error('offline gate');
+</script></body></html>
