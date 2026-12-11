@@ -6,7 +6,7 @@ import {types as reportTypes,range as reportRange,report as makeReport} from './
 import * as planKit from './mmhvault-cashflow-v2-planning.mjs';
 import * as planView from './mmhvault-cashflow-v2-planning-view.mjs';
 import {reportContext} from './mmhvault-cashflow-v2-report-context.mjs';
-import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=2.0.99-m017.1';
+import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=2.0.99-m019.1';
 import {reportLogo,reportCell,reportTone,reportChoices,selectedReport} from './mmhvault-cashflow-v2-report-format.mjs?v=2.0.44';
 import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflow-v2-presentation.mjs?v=2.0.65.2-m005';
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
