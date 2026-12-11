@@ -12,13 +12,14 @@
 </head>
 <body>
 <main>
-<header><span class="tag">AUTH-STAGING ONLY · READ ONLY</span><h1>M004 readiness</h1><p>Verify one designated original QA account, its existing MFA and the closed Subcategory field. No financial data or database writes.</p></header>
+<header><span class="tag">AUTH-STAGING ONLY · READ ONLY</span><h1>M004 readiness</h1><p>Verify each designated original QA account separately, existing MFA and owner isolation on the closed Subcategory field. No financial data or database writes.</p></header>
 <section id="setup" hidden>
 <h2>Private operator setup</h2>
-<p>Use only the approved synthetic A account. Obtain the publishable key and account identifiers directly from the verified Auth-Staging dashboard. Do not enter real member credentials.</p>
+<p>Use only the approved synthetic A or B account. Repeat in a separate session with the other account. Obtain the publishable key and account identifiers directly from the verified Auth-Staging dashboard. Do not enter real member credentials.</p>
 <form id="setupForm" autocomplete="off">
 <label>Staging publishable key<input id="publicKey" required autocomplete="off" spellcheck="false" placeholder="sb_publishable_…"></label>
 <label>Approved synthetic account UID<input id="owner" required autocomplete="off" spellcheck="false"></label>
+<label>Other designated synthetic account UID<input id="otherOwner" required autocomplete="off" spellcheck="false"></label>
 <label>Approved synthetic account email<input id="email" type="email" required autocomplete="off" spellcheck="false"></label>
 <button type="submit">Confirm test scope</button>
 </form>
