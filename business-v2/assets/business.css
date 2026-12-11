@@ -456,3 +456,20 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-users-form .bd-entry-close{background:transparent;border:0}
 @media(max-width:800px){#business-v21 .bd-users-table .bd-table{min-width:850px}}
 @media(max-width:680px){#business-v21 .bd-users-table .bd-table{min-width:1000px}#business-v21 .bm-main[data-users="true"]{padding:8px}#business-v21 #businessMenu .bd-users-icon{width:44px;height:44px;min-height:44px}#business-v21 #businessMenu .bd-users-pager>.bm-button{min-height:44px}#business-v21 .bd-users-form .bd-control{min-height:44px;font-size:16px}#business-v21 .bd-users-dialog .bd-entry-header{padding:14px 16px 6px}#business-v21 .bd-users-dialog .bd-entry-content{padding:8px 16px 16px}#business-v21 .bd-users-form{gap:12px}}
+
+/* Finance 36: Business-only confirmation and township directory. */
+#business-v21 .bd-confirm-dialog:not([open]){display:none}
+#business-v21 .bd-confirm-dialog[open]{position:fixed;inset:0;margin:auto;width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 16px 48px #0005;overflow:auto}
+#business-v21 .bd-confirm-dialog::backdrop{background:#0007}
+#business-v21 .bd-confirm-dialog h2{font-size:17px;margin:0 0 12px}
+#business-v21 .bd-confirm-dialog p{font-size:14px;line-height:1.5;margin:0 0 18px;overflow-wrap:anywhere}
+#business-v21 .bd-confirm-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#business-v21 .bd-confirm-actions .bm-button{min-height:40px}
+#business-v21 .bd-township-tools{display:flex;gap:6px;flex-wrap:wrap}
+#business-v21 .bd-townships .bd-users-table .bd-table{min-width:540px}
+#business-v21 .bd-townships .bd-users-table th:nth-child(1){width:12%}
+#business-v21 .bd-townships .bd-users-table th:nth-child(2){width:35%}
+#business-v21 .bd-townships .bd-users-table th:nth-child(3){width:28%}
+#business-v21 .bd-townships .bd-users-table th:nth-child(4){width:25%}
+@media(max-width:680px){#business-v21 .bd-confirm-actions .bm-button{min-height:44px}#business-v21 .bd-townships .bd-users-table .bd-table{min-width:580px}}
+@media print{#business-v21 .bd-confirm-dialog{display:none!important}}
