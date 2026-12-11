@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-12 / Update Time R3 merged; online acceptance pending
+
+- Owner approved exact be6322a2bf2a5ff29b115b7e11e19782c3a504cd. CI 48901168038 all three jobs passed, 135 synthetic offline/browser checks. Rechecked main 9adbcb56ec7d519d791aff0555a7cdae88d981fa and exact eight-path scope. PR #252 squash merged 89a7da3f0b3aa9c78cec378a39b739ef743b9a7b; main readback and all eight blob hashes independently matched. Business Finance 36 retained. No production database/config, provider, cache logic or fee change. Rollback base 9adbcb5; scoped revert only. Push workflow not returned; independent public homepage fetch inaccessible. Online deployment and real iPhone acceptance remain unverified. Next: owner refreshes Landing, confirms top time bar, green valid-quote dots, removal of row timestamps/obsolete notice, unchanged quotes and responsive theme. Handoff updated on development branch only to avoid additional main push.
+
 ## Latest checkpoint — 2026-12-12 / Update-time header refinement
 
 - Owner requested removal of the public reference availability notice and a green light before update dates. Removed obsolete notice, retained footer disclaimer and source-specific timestamps. Header aligns left, wraps on small screens; small static green glow indicates at least one valid displayed quote for that source, gray when none, with text showing missing values. No live-connection claim. FX/crypto/Gold validation, endpoints, request limits, cache and expiry unchanged. Browser fixture now asserts dot state/color/width and removed notice, versioned scripts r2. Exact previous eight-path gate retained and reviewed blob pins refreshed. Prior candidate 8d47f32 superseded, previous CI not valid for this revision. Actual revised CI pending; no release or fees. Next verify actual revised CI and main before requesting approval.
