@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-12 / Landing update-time layout candidate
+
+- Resilience R1 c0749e0 merged PR #249; owner screenshot confirms public FX/BTC/ETH/XAU visible in dark desktop mode; owner checked all four previous UI items. New request: place update times beside “Public reference prices · availability varies by source”. New branch personal/v2.0.112-landing-update-time from c0749e0c344dffae0743654f68a0a5ad9b4db269. Remove 9 row date elements, move FX, crypto and Gold timestamps to responsive header; combine identical FX dates or crypto timestamps only, retain per-code distinctions if partial/mixed, no fabricated dates, expiry/cached states preserved. Gold and FX/crypto runtime changes limited to presentation, existing request/validation/cache logic retained, module query version and old markup fallback added. Change columns remain untouched. Exact test source 48 cases/58 assertions passed in JS harness with substituted web APIs; actual Chromium/WebKit pending. Existing free CI jobs reused with exact 8-path gate; no new providers, no production changes, no fee, no release. Next inspect exact candidate CI and latest main before requesting approval.
+
 ## Latest checkpoint — 2026-12-12 / Resilience R1 after Business Finance 35
 
 - Main advanced to 53b3da963d083c9d8f993af47dabeadea2edae94 before PR creation, only three Business paths changed. New branch personal/v2.0.112-landing-reference-resilience-r1 preserves Business Finance 35 and exact three runtime/test blobs from c886d04ae42f271cef710cf475286f39b7edcf6a. Updated gate base/branch, workflow runner branch and this handoff only. Existing 42 mock test cases/52 assertions passed; actual CI pending. No main merge, new provider request, production changes, fees or release.
