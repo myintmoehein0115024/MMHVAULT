@@ -57,6 +57,7 @@ function createLedger(){
  const reset=()=>{income=make(initialRows,initialCategories,'D',4);expense=make(initialExpenses,initialExpenseCategories,'E',3);transfers=copy(initialTransfers);transferSeq=2;subcategories=copy(initialSubcategories);subSeq=1;accountList=copy(initialAccounts);accountSeq=1;adjustments=[];adjustSeq=1;profileName='';};
  return Object.freeze({accounts,profile:()=>profileName,setProfile,clearProfile:()=>{profileName='';},adjustments:()=>copy(adjustments),addAdjustment,accountTransactions,addAccount,renameAccount,canRemoveAccount,removeAccount,categories:getCategories,records,summary,accountSummary,add,updateRecord,addCategory,renameCategory,removeCategory,canRemoveCategory,remove,subcategories:getSubcategories,addSubcategory,renameSubcategory,removeSubcategory,canRemoveSubcategory,transferRecords,transferSummary,addTransfer,updateTransfer,removeTransfer,reset});
 }
+const staffRoleIds=Object.freeze(['admin','accountant','cashier','retailSeller','wholesaleSeller','storeManager']);
 function createStockDemo(){
  const seedItems=Object.freeze([{id:'P-001',main:'MC-001',sub:'SC-001',uom:'U-001',name:['Demo notebook','模拟笔记本','နမူနာမှတ်စုစာအုပ်']},{id:'P-002',main:'MC-001',sub:'SC-001',uom:'U-001',name:['Demo pen','模拟笔','နမူနာဘောပင်']},{id:'P-003',main:'MC-001',sub:'SC-001',uom:'U-001',name:['Demo folder','模拟文件夹','နမူနာဖိုင်တွဲ']}].map(Object.freeze));
  const seedWarehouses=Object.freeze([{id:'W-001',name:['Demo main warehouse','模拟主仓','နမူနာအဓိကဂိုဒေါင်']},{id:'W-002',name:['Demo shop warehouse','模拟门店仓','နမူနာဆိုင်ဂိုဒေါင်']}].map(Object.freeze));
@@ -117,7 +118,7 @@ function createStockDemo(){
  const addDirectory=(kind,v,township)=>{const xs=dirList(kind),data=validDir(kind,v,township);if(!data||xs.length>=30)return false;xs.push({id:({township:'D',customer:'CU',supplier:'SU',staff:'ST',main:'MC',sub:'SC',uom:'U'})[kind]+'-custom-'+directorySeq[kind]++,...data});return true;};
  const editDirectory=(kind,id,v,township)=>{const xs=dirList(kind),x=xs?.find(x=>x.id===id),data=validDir(kind,v,township,id);if(!x||!id.includes('-custom-')||!data||(kind==='sub'&&x.parent!==data.parent))return false;Object.assign(x,data);return true;};
  const staffProfile=(r,id)=>{
-  if(!r||!['admin','staff'].includes(r.role)||!warehouses.some(w=>w.id===r.warehouse))return null;
+  if(!r||!staffRoleIds.includes(r.role)&&r.role!=='staff'||!warehouses.some(w=>w.id===r.warehouse))return null;
   const data=validDir('staff',r.name,'',id),email=typeof r.email==='string'?r.email.trim().toLowerCase():'',phone=typeof r.phone==='string'?r.phone.trim():'';
   if(!data||email.length>120||!/^[a-z0-9][a-z0-9._+-]{0,63}@[a-z0-9][a-z0-9.-]*\.invalid$/.test(email)||!/^000[0-9]{4,12}$/.test(phone)||dirList('staff').some(x=>x.id!==id&&x.email===email))return null;
   return {...data,email,phone,role:r.role,warehouse:r.warehouse};
@@ -627,6 +628,12 @@ const usersText={
  zh:{title:'员工管理',new:'新增',refresh:'刷新',name:'姓名',email:'邮箱',phone:'电话',role:'角色',warehouse:'仓库',password:'密码',passwordHint:'登录接入阶段设置',select:'请选择',admin:'管理员',staff:'员工',search:'搜索…',no:'序号',action:'操作',edit:'编辑',remove:'删除',addTitle:'新增资料',editTitle:'编辑资料',close:'关闭',save:'保存',update:'更新',warning:'仅模拟。使用虚构姓名、.invalid 邮箱及 000 开头的模拟电话，不创建真实账户或访问权限。',invalid:'姓名及邮箱不可重复，请使用 .invalid 邮箱、000 开头的模拟电话及有效仓库。',removeConfirm:'删除这条模拟员工资料？',protected:'内置资料受保护',pageSize:'每页条数',first:'第一页',prev:'上一页',next:'下一页',last:'最后一页',sort:'排序',unrecorded:'未记录'},
  my:{title:'ဝန်ထမ်းများ',new:'အသစ်',refresh:'ပြန်ဖော်ပြရန်',name:'အမည်',email:'အီးမေးလ်',phone:'ဖုန်း',role:'တာဝန်',warehouse:'ဂိုဒေါင်',password:'စကားဝှက်',passwordHint:'ဝင်ရောက်မှု ချိတ်ဆက်ချိန်တွင် သတ်မှတ်ရန်',select:'ရွေးချယ်ပါ',admin:'စီမံသူ',staff:'ဝန်ထမ်း',search:'ရှာရန်…',no:'စဉ်',action:'လုပ်ဆောင်ချက်',edit:'ပြင်ရန်',remove:'ဖျက်ရန်',addTitle:'အချက်အလက် ထည့်ရန်',editTitle:'အချက်အလက် ပြင်ရန်',close:'ပိတ်ရန်',save:'သိမ်းရန်',update:'ပြင်ဆင်သိမ်းရန်',warning:'နမူနာသာ။ နမူနာအမည်၊ .invalid အီးမေးလ်နှင့် 000 ဖြင့်စသော ဖုန်းသာ သုံးပါ။ အကောင့်နှင့် ခွင့်ပြုချက်အစစ် မဖန်တီးပါ။',invalid:'အမည်နှင့် အီးမေးလ် မထပ်ရပါ။ .invalid အီးမေးလ်၊ 000 ဖြင့်စသော ဖုန်းနှင့် ရှိပြီးသော ဂိုဒေါင် သုံးပါ။',removeConfirm:'နမူနာဝန်ထမ်းကို ဖျက်မလား။',protected:'မူလစာရင်းကို ကာကွယ်ထားသည်',pageSize:'တစ်မျက်နှာ စာရင်းအရေအတွက်',first:'ပထမစာမျက်နှာ',prev:'ယခင်',next:'နောက်',last:'နောက်ဆုံးစာမျက်နှာ',sort:'စီရန်',unrecorded:'မမှတ်တမ်းတင်ထားပါ'}
 };
+const staffRoleLabels={
+ en:{accountant:'Accountant',cashier:'Cashier',retailSeller:'Retail Seller',wholesaleSeller:'Wholesale Seller',storeManager:'Store Manager',warehouse:'Inventories',range:(a,b,n)=>a+' to '+b+' of '+n,scope:'Demo only · Do not enter real information. Login and access rights are not enabled.'},
+ zh:{accountant:'会计',cashier:'收银员',retailSeller:'零售员',wholesaleSeller:'批发员',storeManager:'仓库管理员',warehouse:'仓库',range:(a,b,n)=>a+'–'+b+' / '+n,scope:'仅模拟 · 请勿输入真实资料。登录及权限尚未启用。'},
+ my:{accountant:'စာရင်းကိုင်',cashier:'ငွေကိုင်',retailSeller:'လက်လီရောင်းသူ',wholesaleSeller:'လက်ကားရောင်းသူ',storeManager:'ဂိုဒေါင်မန်နေဂျာ',warehouse:'ဂိုဒေါင်များ',range:(a,b,n)=>a+' မှ '+b+' / '+n,scope:'နမူနာသာ · အချက်အလက်အစစ် မထည့်ပါနှင့်။ ဝင်ရောက်မှုနှင့် ခွင့်ပြုချက် မဖွင့်ရသေးပါ။'}
+};
+for(const lang of Object.keys(staffRoleLabels))Object.assign(usersText[lang],staffRoleLabels[lang]);
 function queryUsers(records,query,sort,direction,lang,warehouses){
  const i=lang==='zh'?1:lang==='my'?2:0,W=usersText[lang]||usersText.en,fold=v=>String(v??'').normalize('NFC').toLowerCase(),terms=fold(query).trim().split(/\s+/u).filter(Boolean);
  const rows=records.filter(r=>terms.every(t=>[r.id,...r.name,r.email,r.phone,r.role,W[r.role],...(warehouses.find(w=>w.id===r.warehouse)?.name||[])].some(v=>fold(v).includes(t))));
@@ -651,27 +658,29 @@ function renderUsers(root,lang,refresh){
   const name=control('input',W.name),email=control('input',W.email),password=control('input',W.password),phone=control('input',W.phone),role=control('select',W.role),warehouse=control('select',W.warehouse);
   name.type='text';name.maxLength=40;email.type='email';email.maxLength=120;phone.type='tel';phone.maxLength=15;phone.inputMode='numeric';password.type='password';password.disabled=true;password.placeholder=W.passwordHint;password.autocomplete='off';
   for(const c of [name,email,phone,role,warehouse]){c.required=true;c.autocomplete='off';}
-  name.placeholder=W.name;email.placeholder='name@example.invalid';phone.placeholder='0000000000';
-  opt(role,'',W.select);for(const id of ['admin','staff'])opt(role,id,W[id]);opt(warehouse,'',W.select);for(const w of stockDemo.warehouses())opt(warehouse,w.id,w.name[i]);
+  name.placeholder=W.name;email.placeholder=W.email;phone.placeholder=W.phone;
+  opt(role,'',W.select);for(const id of staffRoleIds)opt(role,id,W[id]);if(record?.role==='staff')opt(role,'staff',W.staff);opt(warehouse,'',W.select);for(const w of stockDemo.warehouses())opt(warehouse,w.id,w.name[i]);
   name.value=record?.name[i]||'';email.value=record?.email||'';phone.value=record?.phone||'';role.value=record?.role||'';warehouse.value=record?.warehouse||'';
   let baseline;const close=()=>{if(canDismissEntry(form,baseline,lang,m=>window.confirm(m)))dialog.close();};
   const x=btn('×',close,'bm-button bd-entry-x');x.setAttribute('aria-label',W.close);
   const cancel=btn(W.close,close,'bm-button bd-entry-close'),save=node('button','bm-button bd-primary',edit?W.update:W.save);save.type='submit';
-  header.append(heading,x);for(const [label,c] of [[W.name,name],[W.email,email],[W.password,password],[W.phone,phone],[W.role,role],[W.warehouse,warehouse]])form.append(field(label+(c.required?' *':''),c));
-  footer.append(cancel,save);form.append(message,footer);body.append(warning,form);dialog.append(header,body);wrap.append(dialog);baseline=entrySnapshot(form);
+  header.append(heading,x);for(const [label,c] of [[W.name,name],[W.email,email],[W.password,password],[W.phone,phone],[W.role,role]])form.append(field(label+(c.required?'*':''),c));
+  const warehouseField=field(W.warehouse+'*',warehouse);form.append(warehouseField);
+  const syncWarehouse=()=>{const hide=edit&&record.role==='admin'&&role.value==='admin';warehouseField.hidden=hide;warehouse.required=!hide;warehouse.disabled=hide;if(hide)warehouse.value=record.warehouse;};role.addEventListener('change',syncWarehouse);syncWarehouse();
+  footer.append(cancel,save);form.append(warning,message,footer);body.append(form);dialog.append(header,body);wrap.append(dialog);baseline=entrySnapshot(form);
   dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('close',()=>{dialog.remove();(opener?.isConnected?opener:add)?.focus?.({preventScroll:true});});
   form.addEventListener('submit',e=>{e.preventDefault();const data={name:name.value,email:email.value,phone:phone.value,role:role.value,warehouse:warehouse.value};if(!(edit?stockDemo.editStaff(record.id,data):stockDemo.addStaff(data))){message.textContent=W.invalid;return;}dialog.close();draw();});
   if(typeof dialog.showModal==='function'){try{dialog.showModal();name.focus?.({preventScroll:true});}catch(e){dialog.remove();status.textContent=L.invalid;}}else{dialog.remove();status.textContent=L.invalid;}
  }
  const add=btn('+ '+W.new,()=>open(null,add),'bm-button bd-primary');add.setAttribute('aria-haspopup','dialog');const reload=btn('↻ '+W.refresh,()=>{status.textContent='';draw();},'bm-button bd-primary');toolbar.append(add,reload);
- head.append(node('h2','',W.title),search);for(const n of [10,25,50])opt(size,String(n),String(n));size.value=String(state.size);
+ const searchBox=node('div','bd-users-search'),searchIcon=node('span','bd-users-search-icon');searchIcon.setAttribute('aria-hidden','true');const glass=d.createElementNS('http://www.w3.org/2000/svg','svg');for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:'16',height:'16',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round'}))glass.setAttribute(k,v);const path=d.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M21 21l-5-5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0z');glass.append(path);searchIcon.append(glass);searchBox.append(searchIcon,search);head.append(node('h2','',W.title),searchBox);for(const n of [10,25,50])opt(size,String(n),String(n));size.value=String(state.size);
  const first=btn('«',()=>{state.page=0;draw();}),prev=btn('‹',()=>{state.page--;draw();}),current=node('span','bd-users-current'),next=btn('›',()=>{state.page++;draw();}),last=btn('»',()=>{state.page=pageCount-1;draw();});for(const [b,k] of [[first,'first'],[prev,'prev'],[next,'next'],[last,'last']])b.setAttribute('aria-label',W[k]);current.setAttribute('aria-current','page');let pageCount=1;
  function draw(){
   const rows=queryUsers(stockDemo.dirRecords('staff'),state.query,state.sort,state.direction,lang,stockDemo.warehouses());pageCount=Math.max(1,Math.ceil(rows.length/state.size));state.page=Math.max(0,Math.min(state.page,pageCount-1));const start=state.page*state.size,shown=rows.slice(start,start+state.size);
   const table=renderDemoTable(d,L,[W.no,W.name,W.email,W.phone,W.role,W.action],shown.map((r,j)=>{const actions=node('div','bd-actions bd-users-actions'),edit=btn('',()=>open(r,edit),'bm-button bd-users-icon'),remove=btn('',()=>{if(window.confirm(W.removeConfirm)){if(!stockDemo.removeDirectory('staff',r.id))status.textContent=W.protected;draw();add.focus?.({preventScroll:true});}},'bm-button bd-users-icon bd-remove');for(const [b,k] of [[edit,'edit'],[remove,'remove']]){b.setAttribute('aria-label',W[k]+' '+r.name[i]);b.title=W[k];icon(b,k);}
   edit.disabled=!r.id.startsWith('ST-custom-');remove.disabled=!stockDemo.canRemoveDirectory('staff',r.id);if(edit.disabled)edit.title=W.protected;if(remove.disabled)remove.title=W.protected;actions.append(edit,remove);return [start+j+1,r.name[i],r.email||W.unrecorded,r.phone||W.unrecorded,W[r.role]||W.unrecorded,actions];}));
   const ths=table.querySelectorAll('th');for(const [index,key] of [[1,'name'],[2,'email'],[3,'phone']]){const th=ths[index],active=state.sort===key,b=btn(W[key]+' '+(active?(state.direction===1?'↑':'↓'):'↕'),()=>{state.direction=active?-state.direction:1;state.sort=key;state.page=0;draw();host.querySelectorAll('th')[index]?.querySelector('button')?.focus?.({preventScroll:true});},'bd-users-sort');b.setAttribute('aria-label',W.sort+' '+W[key]);th.setAttribute('aria-sort',active?(state.direction===1?'ascending':'descending'):'none');th.replaceChildren(b);}
-  host.replaceChildren(table);count.textContent=(rows.length?start+1:0)+'–'+(start+shown.length)+' / '+rows.length;current.textContent=String(state.page+1);first.disabled=prev.disabled=state.page===0;next.disabled=last.disabled=state.page>=pageCount-1;
+  host.replaceChildren(table);count.textContent=W.range(rows.length?start+1:0,start+shown.length,rows.length);current.textContent=String(state.page+1);first.disabled=prev.disabled=state.page===0;next.disabled=last.disabled=state.page>=pageCount-1;
  }
  search.addEventListener('input',()=>{state.query=search.value.slice(0,80);state.page=0;draw();});size.addEventListener('change',()=>{state.size=[10,25,50].includes(Number(size.value))?Number(size.value):10;state.page=0;draw();});pager.append(count,first,prev,current,next,last,size);panel.append(head,host,pager,status);wrap.append(toolbar,panel);root.append(wrap);draw();
 }
@@ -840,7 +849,7 @@ function renderPage(root,route,lang,refresh){
  if(isReport)organizeFinanceReport(reportBody,route,lang,L,node,button);
  root.append(panel);
 }
-const api=Object.freeze({has:id=>supported.has(id),count:()=>supported.size,render,label:lang=>(dictionary[lang]||dictionary.en).ready,notice:lang=>(dictionary[lang]||dictionary.en).intro,dashboardNotice:lang=>(compactDashboardText[lang]||compactDashboardText.en).scope,createLedger,createStockDemo,parseAmount,money});
+const api=Object.freeze({has:id=>supported.has(id),count:()=>supported.size,render,label:lang=>(dictionary[lang]||dictionary.en).ready,notice:lang=>(dictionary[lang]||dictionary.en).intro,dashboardNotice:lang=>(compactDashboardText[lang]||compactDashboardText.en).scope,usersNotice:lang=>(usersText[lang]||usersText.en).scope,createLedger,createStockDemo,parseAmount,money});
 if(typeof window!=='undefined')window.MMHBusinessDemo=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })();
@@ -891,7 +900,7 @@ function renderGuide(){
  function step(delta){const index=guideIndex+delta;if(index<0||index>=guideSteps.length)return;guideIndex=index;draw();if((delta<0&&prev.disabled)||(delta>0&&next.disabled))heading.focus?.({preventScroll:true});}
  draw();return section;
 }
-function render(){const info=routes.get(active),root=$('bm-content');root.replaceChildren();$('businessMenuContent').dataset.dashboard=String(active==='dashboard');$('businessMenuContent').dataset.users=String(active==='users');$('bm-title').textContent=title(info.item);$('bm-breadcrumb').textContent=[title(info.group),...(info.parent?[title(info.parent)]:[])].join(' / ');$('bm-notice').textContent=demo?(active==='dashboard'?demo.dashboardNotice(lang):demo.notice(lang)):t('notice');$('bm-mobile').setAttribute('aria-label',t('menu'));$('bm-mobile-close').setAttribute('aria-label',t('closeMenu'));$('bm-collapse').setAttribute('aria-label',t(collapsed?'expand':'collapse'));
+function render(){const info=routes.get(active),root=$('bm-content');root.replaceChildren();$('businessMenuContent').dataset.dashboard=String(active==='dashboard');$('businessMenuContent').dataset.users=String(active==='users');$('bm-title').textContent=title(info.item);$('bm-breadcrumb').textContent=[title(info.group),...(info.parent?[title(info.parent)]:[])].join(' / ');$('bm-notice').textContent=demo?(active==='dashboard'?demo.dashboardNotice(lang):active==='users'?demo.usersNotice(lang):demo.notice(lang)):t('notice');$('bm-mobile').setAttribute('aria-label',t('menu'));$('bm-mobile-close').setAttribute('aria-label',t('closeMenu'));$('bm-collapse').setAttribute('aria-label',t(collapsed?'expand':'collapse'));
  if(active==='dashboard'){if(demo)demo.render(root,active,lang,render);
  }else if(demo?.has(active)){demo.render(root,active,lang,render);}else{const panel=el('section','bm-panel bm-placeholder');panel.append(el('span','bm-status',t('pending')),el('h2','',title(info.item)),el('p','bm-muted',t('placeholder')),button(t('back'),()=>go('dashboard'),'bm-button'));root.append(panel);}
  if(active!=='dashboard'&&active!=='users'){const old=el('a','bm-concept',t('concept'));old.href='#concept';root.append(old);}
