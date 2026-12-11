@@ -19,18 +19,18 @@ let cases=0;
 (async()=>{
  const browser=await (engine==='webkit'?webkit:chromium).launch({headless:true});
  try{
- for(const [width,mode] of [[320,'valid'],[390,'valid'],[768,'valid'],[1440,'valid'],[390,'cache'],[390,'expired'],[390,'partial'],[390,'failure']]){
+ for(const [width,mode] of [[320,'valid'],[390,'valid'],[768,'valid'],[1440,'valid'],[390,'cache'],[390,'expired'],[390,'partial'],[390,'failure'],[390,'overdue']]){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block'});
   const calls={fx:0,BTC:0,ETH:0,XAU:0},errors=[];
   const day=new Date(Date.now()-86400000).toISOString().slice(0,10),stamp=new Date(Date.now()-5000).toISOString();
   const rows=fxCodes.map((quote,i)=>({base:'USD',quote,date:day,rate:1.234+i}));
   const packet=c=>({symbol:c,currency:'USD',price:values[c],updatedAt:stamp});
   try{
-   if(mode==='cache')await context.addInitScript(({goldKey,fxKey,coinKey,rows,stamp,values})=>{
-    localStorage.setItem(goldKey,JSON.stringify({price:values.XAU,updatedAt:stamp}));
-    sessionStorage.setItem(fxKey,JSON.stringify({fetchedAt:Date.now()-1000,raw:rows}));
-    sessionStorage.setItem(coinKey,JSON.stringify({fetchedAt:Date.now()-1000,raw:Object.fromEntries(['BTC','ETH'].map(c=>[c,{symbol:c,currency:'USD',price:values[c],updatedAt:stamp}]))}));
-   },{goldKey,fxKey,coinKey,rows,stamp,values});
+   if(mode==='cache'||mode==='overdue')await context.addInitScript(({goldKey,fxKey,coinKey,rows,stamp,values,mode})=>{
+    if(mode==='cache')localStorage.setItem(goldKey,JSON.stringify({price:values.XAU,updatedAt:stamp}));
+    sessionStorage.setItem(fxKey,JSON.stringify({fetchedAt:Date.now()-(mode==='overdue'?3601000:1000),raw:rows}));
+    sessionStorage.setItem(coinKey,JSON.stringify({fetchedAt:Date.now()-(mode==='overdue'?61000:1000),raw:Object.fromEntries(['BTC','ETH'].map(c=>[c,{symbol:c,currency:'USD',price:values[c],updatedAt:stamp}]))}));
+   },{goldKey,fxKey,coinKey,rows,stamp,values,mode});
    await context.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===origin&&u.pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
@@ -38,9 +38,9 @@ let cases=0;
     if(mod)return route.fulfill({contentType:'text/javascript',body:fs.readFileSync('landing-assets/'+mod,'utf8')});
     if(u.origin===origin&&images[u.pathname]&&fs.existsSync(u.pathname.slice(1)))return route.fulfill({contentType:images[u.pathname],body:fs.readFileSync(u.pathname.slice(1))});
     const json=(body,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
-    if(u.href===fxURL){calls.fx++;if(mode==='failure')return json({},503);return json(mode==='expired'?rows.map(r=>({...r,date:'2000-01-01'})):mode==='partial'?rows.slice(0,1):rows);}
+    if(u.href===fxURL){calls.fx++;if(mode==='failure'||mode==='overdue')return json({},503);return json(mode==='expired'?rows.map(r=>({...r,date:'2000-01-01'})):mode==='partial'?rows.slice(0,1):rows);}
     const c=['BTC','ETH','XAU'].find(c=>u.href===goldOrigin+c);
-    if(c){calls[c]++;if(mode==='failure'||(mode==='partial'&&c==='ETH'))return json({},503);return json(mode==='expired'?{...packet(c),updatedAt:'2000-01-01T00:00:00Z'}:packet(c));}
+    if(c){calls[c]++;if(mode==='failure'||((mode==='partial'||mode==='overdue')&&c==='ETH'))return json({},503);return json(mode==='expired'?{...packet(c),updatedAt:'2000-01-01T00:00:00Z'}:mode==='overdue'&&c==='BTC'?{...packet(c),price:111}:packet(c));}
     if(u.href==='https://static.cloudflareinsights.com/beacon.min.js')return route.fulfill({contentType:'application/javascript',body:''});
     return route.abort();
    });
@@ -53,8 +53,9 @@ let cases=0;
      assert.ok(names.every(n=>calls[n]===1),JSON.stringify({kind,mode,calls}));
     }
     const sel=kind==='gold'?'[data-lm-gold-status]':'[data-lm-reference-status]';
-    await page.waitForFunction(({kind,sel,mode})=>{const t=document.querySelector('#landing-market-'+kind+' '+sel)?.textContent||'';return mode==='failure'||mode==='expired'?/unavailable/.test(t):mode==='cache'?/Saved reference/.test(t):/updated|Daily reference|Public USD reference/.test(t)},{kind,sel,mode});
+    await page.waitForFunction(({kind,sel,mode})=>{const t=document.querySelector('#landing-market-'+kind+' '+sel)?.textContent||'';return mode==='failure'||mode==='expired'?/unavailable/.test(t):mode==='cache'||(mode==='overdue'&&kind!=='gold')?/Saved reference/.test(t):/updated|Daily reference|Public USD reference/.test(t)},{kind,sel,mode});
     if(kind==='crypto'&&mode!=='cache')await page.waitForFunction(()=>!document.querySelector('#landing-market-crypto [data-lm-reference-status]').textContent.includes('Loading'));
+    if(mode==='overdue'&&kind==='crypto')await page.waitForFunction(()=>document.querySelector('[data-lm-quote="BTC"]').textContent==='111.00');
    }
    if(mode!=='cache')assert.deepEqual(calls,{fx:1,BTC:1,ETH:1,XAU:1});else assert.deepEqual(calls,{fx:0,BTC:0,ETH:0,XAU:0});
    for(const lang of mode==='valid'?['en','zh','my']:['en']){
@@ -66,7 +67,7 @@ let cases=0;
       const fmt=(n,fx)=>new Intl.NumberFormat(lang,{minimumFractionDigits:fx?3:2,maximumFractionDigits:fx?6:2}).format(n);
       const mismatches=[];
       for(const c of codes){const isFx=fxCodes.includes(c),empty=['failure','expired'].includes(mode)||(mode==='partial'&&((isFx&&c!=='THB')||c==='ETH'));
-       const expected=empty?'—':fmt(isFx?1.234+fxCodes.indexOf(c):values[c],isFx)+(c==='XAU'?' USD':'');
+       const expected=empty?'—':fmt(isFx?1.234+fxCodes.indexOf(c):(mode==='overdue'&&c==='BTC'?111:values[c]),isFx)+(c==='XAU'?' USD':'');
        const actual=el.querySelector('[data-lm-quote="'+c+'"]').textContent;if(actual!==expected)mismatches.push({c,actual,expected});
        if(c!=='XAU'){const t=el.querySelector('[data-lm-reference-time="'+c+'"]').textContent;if(empty?t!=='—':isFx?t!==day:t==='—')mismatches.push({c,time:t});}
       }
@@ -76,6 +77,11 @@ let cases=0;
      },{codes,fxCodes,values,day,mode});
      assert.deepEqual(data.mismatches,[]);assert.equal(data.theme,theme);assert.ok(data.overflow<=2,JSON.stringify({width,lang,theme,data}));cases++;
     }
+   }
+   if(mode==='overdue'){
+    const stored=await page.evaluate(({fxKey,coinKey})=>({fx:JSON.parse(sessionStorage.getItem(fxKey)),coin:JSON.parse(sessionStorage.getItem(coinKey))}),{fxKey,coinKey});
+    assert.equal(stored.fx.raw.length,7);assert.equal(stored.fx.raw[0].date,day);
+    assert.equal(stored.coin.raw.BTC.price,111);assert.equal(stored.coin.raw.ETH.price,values.ETH);assert.equal(stored.coin.raw.ETH.updatedAt,stamp);
    }
    assert.deepEqual(errors,[]);
   }finally{await context.close();}
