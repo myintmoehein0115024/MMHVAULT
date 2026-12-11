@@ -332,3 +332,78 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-dashboard-detail{width:min(680px,calc(100vw - 24px));max-height:85dvh;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:14px}
 @media(max-width:1050px){#business-v21 .bd-compact-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){#business-v21 .bm-main[data-dashboard="true"]{padding:8px}#business-v21 .bd-compact-card{padding:9px 30px 9px 9px;min-height:74px}#business-v21 .bd-dashboard-symbol{right:6px;width:22px;height:22px;font-size:13px}#business-v21 .bd-dashboard-filter-group{width:100%}#business-v21 .bd-dashboard-sales .bd-control{font-size:16px;min-height:42px;flex:1}#business-v21 .bd-dashboard-sales .bm-button{min-height:44px}#business-v21 .bd-dashboard-totals{justify-content:flex-start}}
+
+/* Finance 33 · Business workspace only: neutral administrative palette. */
+@media screen {
+ body#business-v21:has(>#businessMenu:not([hidden])){
+  --bg:#101010;--sidebar:#191919;--surface:#191919;--surface-raised:#242424;
+  --border:#353535;--text:#f1f1f1;--muted:#b5b5b5;--accent:#a5bdf5;
+  --positive:#4bd3a4;--negative:#ff9090;--mmh-header:#191919;--mmh-hover:#2d2d2d;
+  --mmh-panel:#191919;--bd-input:#141414;--bd-input-border:#707070;--bd-action:#f1f1f1;--bd-action-text:#171717;
+  --bd-option-selected:#303641;--bd-focus:#a5bdf5;
+  background:var(--bg);background-attachment:scroll;min-height:100dvh;
+ }
+ html[data-theme=light] body#business-v21:has(>#businessMenu:not([hidden])){
+  --bg:#f3f3f3;--sidebar:#fff;--surface:#fff;--surface-raised:#f1f1f1;
+  --border:#d8d8d8;--text:#202020;--muted:#595959;--accent:#315fba;
+  --positive:#087653;--negative:#b73743;--mmh-header:#fff;--mmh-hover:#ebebeb;
+  --mmh-panel:#fff;--bd-input:#fff;--bd-input-border:#8a8a8a;--bd-action:#202020;--bd-action-text:#fff;
+  --bd-option-selected:#e7edf7;--bd-focus:#315fba;
+  background:var(--bg);
+ }
+ body#business-v21:has(>#businessMenu:not([hidden]))::before{content:none;background:none}
+ body#business-v21:has(>#businessMenu:not([hidden])) .b-header{background:var(--mmh-header);border-color:var(--border)}
+ #business-v21 #businessMenu .bm-sidebar{background:var(--sidebar)}
+ #business-v21 #businessMenu .bm-active{background:var(--surface-raised);color:var(--text);font-weight:650}
+ #business-v21 #businessMenu .bm-navrow:hover{background:var(--mmh-hover);color:var(--text)}
+ #business-v21 #businessMenu .bd-control{background-color:var(--bd-input);border-color:var(--bd-input-border);border-radius:5px}
+ #business-v21 #businessMenu .bd-control::placeholder{color:var(--muted);opacity:1}
+ #business-v21 #businessMenu .bd-control:focus-visible{outline:2px solid var(--bd-focus);outline-offset:1px}
+ #business-v21 #businessMenu .bd-control:disabled{opacity:.65;cursor:not-allowed}
+ #business-v21 #businessMenu select.bd-control option{background:var(--surface);color:var(--text)}
+ #business-v21 #businessMenu .bm-button{border-radius:5px}
+ #business-v21 #businessMenu .bd-primary{background:var(--bd-action);color:var(--bd-action-text);border-color:var(--bd-action)}
+ #business-v21 #businessMenu .bd-primary:not(:disabled):hover{opacity:.86}
+ #business-v21 #businessMenu .bd-table th{background:var(--surface);color:var(--text);font-weight:550}
+ #business-v21 #businessMenu .bd-compact-card{border-radius:6px;min-height:78px;background:var(--surface)}
+ #business-v21 #businessMenu .bd-compact-card strong{font-size:clamp(15px,1.35vw,19px);font-weight:600}
+ #business-v21 #businessMenu .bd-compact-card strong.bm-muted{font-size:13px}
+ #business-v21 #businessMenu .bd-dashboard-symbol{background:var(--bd-action);color:var(--bd-action-text);border-color:var(--bd-action);border-radius:5px}
+ #business-v21 #businessMenu .bd-dashboard-toolbar>.bm-button{background:var(--bd-action);color:var(--bd-action-text);border-color:var(--bd-action)}
+ #business-v21 #businessMenu .bd-dashboard-totals>span{background:var(--surface);border-color:var(--border);border-radius:4px}
+ #business-v21 #businessMenu .bd-dashboard-filter-group{gap:6px}
+ @media(max-width:600px){#business-v21 #businessMenu .bd-compact-card{min-height:74px}}
+}
+/* Native semantic select with a CSS-rendered picker, no proxy controls or JS changes.
+   Only opt in when the browser supports both base-select and ::picker(select).
+   In unsupported browsers and forced-colors mode, the original native select remains. */
+@media screen and (forced-colors:none){
+ @supports (appearance:base-select) and selector(select::picker(select)){
+  #business-v21 #businessMenu select.bd-control:not([multiple]):not([size]),
+  #business-v21 #businessMenu select.bd-control:not([multiple]):not([size])::picker(select){appearance:base-select}
+  #business-v21 #businessMenu select.bd-control:not([multiple]):not([size]){
+   background-image:none;padding-inline:10px;gap:8px;align-items:center;cursor:pointer;
+   max-inline-size:100%;text-overflow:ellipsis;
+  }
+  #business-v21 #businessMenu select.bd-control:disabled{cursor:not-allowed}
+  #business-v21 #businessMenu select.bd-control::picker-icon{color:var(--muted);font-size:12px;margin-inline-start:auto;flex:none}
+  #business-v21 #businessMenu select.bd-control:open::picker-icon{rotate:180deg}
+  #business-v21 #businessMenu select.bd-control:open{border-color:var(--bd-focus)}
+  #business-v21 #businessMenu select.bd-control:not([multiple]):not([size])::picker(select){
+   background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;
+   padding:4px;margin-block:4px;max-block-size:min(320px,50dvh);max-inline-size:calc(100vw - 16px);
+   overflow:auto;overscroll-behavior:contain;box-shadow:0 5px 18px #0003;
+  }
+  #business-v21 #businessMenu select.bd-control option{
+   min-block-size:34px;padding:7px 10px;border-radius:4px;gap:8px;
+   color:var(--text);background:var(--surface);white-space:normal;overflow-wrap:anywhere;
+   font-size:inherit;line-height:1.45;cursor:pointer;
+  }
+  #business-v21 #businessMenu select.bd-control option:checked{background:var(--bd-option-selected);color:var(--text);font-weight:600}
+  #business-v21 #businessMenu select.bd-control option:hover{background:var(--mmh-hover);color:var(--text)}
+  #business-v21 #businessMenu select.bd-control option:focus-visible{outline:2px solid var(--bd-focus);outline-offset:-2px}
+  #business-v21 #businessMenu select.bd-control option:disabled{opacity:.55;cursor:not-allowed}
+  #business-v21 #businessMenu select.bd-control option::checkmark{order:1;margin-inline-start:auto;color:var(--accent)}
+  @media(max-width:680px){#business-v21 #businessMenu select.bd-control option{min-block-size:44px;font-size:16px}}
+ }
+}
