@@ -6,13 +6,15 @@ import {createPgStaffSessionStore} from './pg-staff-session-store.mjs';
 import {createUnifiedPgCredentialStore} from './unified-pg-credential-store.mjs';
 import {createCredentialWorker} from './credential-worker.mjs';
 import {createPgChatWriter} from './pg-chat-writer.mjs';
+import {createPgDeskRead} from './pg-desk-read.mjs';
+import {createDeskCursors} from './desk-cursors.mjs';
 // Hash the exact UTF-8 token string, matching sha256(convert_to(token,'UTF8'))
 // in the isolated chat writer. Never send bearer token strings to session SQL.
 const digestToken=t=>createHash('sha256').update(t,'utf8').digest('hex');
 const randomToken=()=>randomBytes(32).toString('base64url');
-function createFixtureStaffRuntime({enabled=false,fixtureOnly=false,reviewedIsolation=false,approvedRuntime=false,approvedMfa=false,origin,ingress,rateLimit,verifyMfa,connectSession,connectCredential,connectChat,deskRead}={}){
+function createFixtureStaffRuntime({enabled=false,fixtureOnly=false,reviewedIsolation=false,approvedRuntime=false,approvedMfa=false,origin,ingress,rateLimit,verifyMfa,connectSession,connectCredential,connectChat,cursorKey}={}){
  const closed=()=>createStaffService();
- const ready=enabled===true&&fixtureOnly===true&&reviewedIsolation===true&&approvedRuntime===true&&approvedMfa===true&&typeof origin==='string'&&/^https:\/\/[^/?#]+$/.test(origin)&&[ingress,rateLimit,verifyMfa,connectSession,connectCredential,connectChat,deskRead].every(x=>typeof x==='function');
+ const ready=enabled===true&&fixtureOnly===true&&reviewedIsolation===true&&approvedRuntime===true&&approvedMfa===true&&typeof origin==='string'&&/^https:\/\/[^/?#]+$/.test(origin)&&Buffer.isBuffer(cursorKey)&&cursorKey.length===32&&[ingress,rateLimit,verifyMfa,connectSession,connectCredential,connectChat].every(x=>typeof x==='function');
  if(!ready)return closed();
  // Three independent connections and exact worker identity checks in the stores.
  // No client-supplied adapter, verification flag, IP or privileged key.
@@ -21,9 +23,8 @@ function createFixtureStaffRuntime({enabled=false,fixtureOnly=false,reviewedIsol
  const credentialWorker=createCredentialWorker({enabled:true,store:credentials});
  const auth=createUnifiedStaffAuth({enabled:true,fixtureOnly:true,reviewedIsolation:true,approvedMfa:true,store,credentialWorker,verifyMfa,randomToken,randomUuid:randomUUID,rateLimit});
  const send=createPgChatWriter({enabled:true,fixtureOnly:true,reviewedIsolation:true,connect:connectChat});
- // deskRead must independently enforce session/assignment checks in the same
- // transaction as its operation. No separate checkSession-then-read pattern.
- // list/history/read are deliberately not implemented by this composition.
+ const deskRead=createPgDeskRead({enabled:true,fixtureOnly:true,reviewedIsolation:true,connect:connectChat,digestText:digestToken,cursors:createDeskCursors(cursorKey)});
+ // Both adapters authorize under the same staff/session locking protocol.
  const desk={execute:x=>x.action==='send'?send(x):deskRead(x)};
  return createStaffService({enabled:true,reviewedIsolation:true,approvedRuntime:true,origin,ingress,auth,desk});
 }
