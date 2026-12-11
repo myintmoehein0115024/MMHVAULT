@@ -1,10 +1,11 @@
 // Private PostgreSQL fixture adapter candidate, default closed. No network/driver dependency.
 // Requires separately approved dedicated LOGIN role, RLS policies and least-privilege grants.
 // Inject connect() returning a fresh authenticated TLS client, query(sql,params), close({discard}).
+// Credential worker is distinct from chat worker even though both use the same authoritative staff row.
 // Never use postgres, service_role, a shared app connection, or expose this module over HTTP.
 function createUnifiedPgCredentialStore({enabled=false,isolated=false,fixtureOnly=false,connect}={}){
  const ready=enabled===true&&isolated===true&&fixtureOnly===true&&typeof connect==='function';
- const role='cs_v013_chat_worker',schema='cs_v013_chat_integration';
+ const role='cs_v013_credential_worker',schema='cs_v013_chat_integration';
  const deny=()=>{throw Error('credential_store_unavailable')};
  const valid=x=>x&&['derive','verify'].includes(x.operation)&&['actor','subject'].every(k=>typeof x[k]==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x[k]))&&typeof x.permit==='string'&&/^permit-[a-z0-9-]{1,48}$/.test(x.permit)&&Number.isSafeInteger(x.epoch)&&x.epoch>0&&Number.isSafeInteger(x.revision)&&x.revision>0&&x.revision<2147483647&&x.epoch<2147483647;
  const bind=x=>[x.permit,x.actor,x.subject,x.operation,x.revision,x.epoch];
