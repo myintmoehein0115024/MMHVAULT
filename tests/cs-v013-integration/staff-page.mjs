@@ -29,7 +29,7 @@ function render(){
  set('thread-title',t?t.nickname||('UID '+t.uid):'Select a conversation');$('messages').replaceChildren();
  if(auth&&t)for(const m of s.messages){
   const e=node('p',m.text);e.className='bubble '+m.sender;
-  if(m.sender==='staff'){const v=node('small',m.read?'✓✓ Read':'✓ Sent');v.className='receipt';e.append(v)}
+  if(m.sender==='staff'){const v=node('small',m.read?'✓✓ Read':'✓ Sent · read not confirmed');v.className='receipt';e.append(v)}else if(!m.read){const v=node('button','Mark read');v.type='button';v.disabled=busy;v.onclick=()=>perform(()=>api.read(m.id));e.append(v)}
   $('messages').append(e);
  }
 }
