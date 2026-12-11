@@ -19,12 +19,13 @@ let cases=0;
 (async()=>{
  const browser=await (engine==='webkit'?webkit:chromium).launch({headless:true});
  try{
- for(const [width,mode] of [[320,'valid'],[390,'valid'],[768,'valid'],[1440,'valid'],[390,'cache'],[390,'expired'],[390,'partial'],[390,'failure'],[390,'overdue']]){
+ for(const [width,mode] of [[320,'valid'],[390,'valid'],[768,'valid'],[1440,'valid'],[390,'cache'],[390,'expired'],[390,'partial'],[390,'failure'],[390,'overdue'],[390,'mixed-times']]){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block'});
   const calls={fx:0,BTC:0,ETH:0,XAU:0},errors=[];
   const day=new Date(Date.now()-86400000).toISOString().slice(0,10),stamp=new Date(Date.now()-5000).toISOString();
   const rows=fxCodes.map((quote,i)=>({base:'USD',quote,date:day,rate:1.234+i}));
-  const packet=c=>({symbol:c,currency:'USD',price:values[c],updatedAt:stamp});
+  const olderDay=new Date(Date.now()-2*86400000).toISOString().slice(0,10),olderStamp=new Date(Date.parse(stamp)-61000).toISOString();
+  const packet=c=>({symbol:c,currency:'USD',price:values[c],updatedAt:mode==='mixed-times'&&c==='ETH'?olderStamp:stamp});
   try{
    if(mode==='cache'||mode==='overdue')await context.addInitScript(({goldKey,fxKey,coinKey,rows,stamp,values,mode})=>{
     if(mode==='cache')localStorage.setItem(goldKey,JSON.stringify({price:values.XAU,updatedAt:stamp}));
@@ -38,7 +39,7 @@ let cases=0;
     if(mod)return route.fulfill({contentType:'text/javascript',body:fs.readFileSync('landing-assets/'+mod,'utf8')});
     if(u.origin===origin&&images[u.pathname]&&fs.existsSync(u.pathname.slice(1)))return route.fulfill({contentType:images[u.pathname],body:fs.readFileSync(u.pathname.slice(1))});
     const json=(body,status=200)=>route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
-    if(u.href===fxURL){calls.fx++;if(mode==='failure'||mode==='overdue')return json({},503);return json(mode==='expired'?rows.map(r=>({...r,date:'2000-01-01'})):mode==='partial'?rows.slice(0,1):rows);}
+    if(u.href===fxURL){calls.fx++;if(mode==='failure'||mode==='overdue')return json({},503);return json(mode==='expired'?rows.map(r=>({...r,date:'2000-01-01'})):mode==='partial'?rows.slice(0,1):mode==='mixed-times'?rows.map(r=>r.quote==='THB'?{...r,date:olderDay}:r):rows);}
     const c=['BTC','ETH','XAU'].find(c=>u.href===goldOrigin+c);
     if(c){calls[c]++;if(mode==='failure'||((mode==='partial'||mode==='overdue')&&c==='ETH'))return json({},503);return json(mode==='expired'?{...packet(c),updatedAt:'2000-01-01T00:00:00Z'}:mode==='overdue'&&c==='BTC'?{...packet(c),price:111}:packet(c));}
     if(u.href==='https://static.cloudflareinsights.com/beacon.min.js')return route.fulfill({contentType:'application/javascript',body:''});
@@ -53,7 +54,7 @@ let cases=0;
      assert.ok(names.every(n=>calls[n]===1),JSON.stringify({kind,mode,calls}));
     }
     const sel=kind==='gold'?'[data-lm-gold-status]':'[data-lm-reference-status]';
-    await page.waitForFunction(({kind,sel,mode})=>{const t=document.querySelector('#landing-market-'+kind+' '+sel)?.textContent||'';return mode==='failure'||mode==='expired'?/unavailable/.test(t):mode==='cache'||(mode==='overdue'&&kind!=='gold')?/Saved reference/.test(t):/updated|Daily reference|Public USD reference/.test(t)},{kind,sel,mode});
+    await page.waitForFunction(({kind,sel,mode})=>{const t=document.querySelector('#landing-market-'+kind+' '+sel)?.textContent||'';return mode==='failure'||mode==='expired'?/unavailable/.test(t):mode==='cache'||(mode==='overdue'&&kind!=='gold')?/Saved reference/.test(t):/Public reference|Daily reference|Public USD reference/.test(t)},{kind,sel,mode});
     if(kind==='crypto'&&mode!=='cache')await page.waitForFunction(()=>!document.querySelector('#landing-market-crypto [data-lm-reference-status]').textContent.includes('Loading'));
     if(mode==='overdue'&&kind==='crypto')await page.waitForFunction(()=>document.querySelector('[data-lm-quote="BTC"]').textContent==='111.00');
    }
@@ -62,19 +63,26 @@ let cases=0;
     await page.locator('#langToggle').click();await page.locator('[data-lang-choice="'+lang+'"]').click();
     for(const theme of mode==='valid'?['light','dark']:['light']){
      await page.locator('#themeToggle').click();await page.locator('[data-theme-choice="'+theme+'"]').click();
-     const data=await page.evaluate(({codes,fxCodes,values,day,mode})=>{
+     const data=await page.evaluate(({codes,fxCodes,values,day,stamp,olderDay,olderStamp,mode})=>{
       const el=document.querySelector('#landing-market'),lang=document.documentElement.lang;
       const fmt=(n,fx)=>new Intl.NumberFormat(lang,{minimumFractionDigits:fx?3:2,maximumFractionDigits:fx?6:2}).format(n);
       const mismatches=[];
       for(const c of codes){const isFx=fxCodes.includes(c),empty=['failure','expired'].includes(mode)||(mode==='partial'&&((isFx&&c!=='THB')||c==='ETH'));
        const expected=empty?'—':fmt(isFx?1.234+fxCodes.indexOf(c):(mode==='overdue'&&c==='BTC'?111:values[c]),isFx)+(c==='XAU'?' USD':'');
        const actual=el.querySelector('[data-lm-quote="'+c+'"]').textContent;if(actual!==expected)mismatches.push({c,actual,expected});
-       if(c!=='XAU'){const t=el.querySelector('[data-lm-reference-time="'+c+'"]').textContent;if(empty?t!=='—':isFx?t!==day:t==='—')mismatches.push({c,time:t});}
+
       }
+      const labels={en:['FX date','Crypto updated','Gold updated'],zh:['汇率日期','加密货币更新','黄金更新'],my:['ငွေလဲနှုန်း ရက်စွဲ','ခရစ်ပတို အပ်ဒိတ်ချိန်','ရွှေ အပ်ဒိတ်ချိန်']}[lang.startsWith('zh')?'zh':lang.startsWith('my')?'my':'en'];
+      const unavailable=['failure','expired'].includes(mode),ts=new Date(stamp).toLocaleString(lang),olderTs=new Date(olderStamp).toLocaleString(lang);
+      const expectedTimes=[unavailable?'—':mode==='partial'?'THB '+day:mode==='mixed-times'?'THB '+olderDay+' · CNY/SGD/JPY/MYR/EUR/GBP '+day:day,unavailable?'—':mode==='partial'?'BTC '+ts:mode==='mixed-times'?'BTC '+ts+' · ETH '+olderTs:'BTC/ETH '+ts,unavailable?'—':ts];
+      for(const [i,kind] of ['fx','crypto','gold'].entries()){const node=el.querySelector('.lm-availability [data-lm-source-time="'+kind+'"]');const expected=labels[i]+': '+expectedTimes[i];if(!node||node.textContent!==expected)mismatches.push({kind,time:node?.textContent,expected});}
+      if(el.querySelector('.lm-table [data-lm-reference-time]'))mismatches.push({legacyRowTimestamp:true});
+      if(el.querySelector('[data-lm-gold-status]').textContent.includes(ts))mismatches.push({duplicateGoldTimestamp:true});
+      const times=el.querySelector('.lm-source-times');if(times.scrollWidth>times.clientWidth+2)mismatches.push({timeOverflow:times.scrollWidth-times.clientWidth});
       for(const c of ['BNB','SOL','XRP','DOGE'])if(el.querySelector('[data-lm-quote="'+c+'"]').textContent!=='—')mismatches.push({unsupported:c});
       if([...el.querySelectorAll('.lm-table tbody tr td:last-child')].some(n=>n.textContent!=='—'))mismatches.push({changes:'fabricated'});
       return {mismatches,overflow:document.documentElement.scrollWidth-innerWidth,theme:document.documentElement.dataset.theme};
-     },{codes,fxCodes,values,day,mode});
+     },{codes,fxCodes,values,day,stamp,olderDay,olderStamp,mode});
      assert.deepEqual(data.mismatches,[]);assert.equal(data.theme,theme);assert.ok(data.overflow<=2,JSON.stringify({width,lang,theme,data}));cases++;
     }
    }
