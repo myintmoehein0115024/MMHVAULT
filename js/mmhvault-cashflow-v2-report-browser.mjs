@@ -36,10 +36,10 @@ function renderPages(doc,model,logo,{onPage,stillCurrent=()=>true}={}){
   const unit=section.keys.indexOf('unit'),indices=section.keys.map((_,i)=>i).filter(i=>i!==unit||!section.rows.every(row=>row[unit]===model.scope.currency));
   const weights=indices.map(i=>['category','account','name','metric','type'].includes(section.keys[i])?1.4:1),sum=weights.reduce((a,b)=>a+b,0),widths=weights.map(w=>w/sum*width);
   const prepare=(row,header)=>{font(header);const cells=indices.map((j,i)=>wrap(header?row[j]:reportCell(section,row,j,model.locale),widths[i]-14));return {row,cells,h:Math.max(...cells.map(a=>a.length))*24+10,header}};
-  const header=prepare(section.headers,true);const rows=section.rows.map(row=>prepare(row,false));
+  const header=prepare(section.headers,true);const first=section.rows.length?prepare(section.rows[0],false):null;
   const paintRow=(item,index)=>{font(item.header);ctx.fillStyle=item.header?'#e8edf5':index%2===0?'#f5f7fa':'#fff';ctx.fillRect(left,y,width,item.h);let x=left;item.cells.forEach((lines,i)=>{const j=indices[i],numeric=!item.header&&typeof item.row[j]==='number',tone=item.header?'':reportTone(section,item.row,j);for(let k=0;k<lines.length;k++){const line=lines[k];draw(line,numeric?x+widths[i]-7-ctx.measureText(line).width:x+7,y+23+k*24,tones[tone]||'#202a3a')}x+=widths[i]});y+=item.h};
-  if(y+40+header.h+(rows[0]?.h||0)>bottom)next();heading(section.name);paintRow(header,0);
-  rows.forEach((row,i)=>{if(row.h+header.h+85>bottom-140)throw new RangeError('Report row too long');if(y+row.h>bottom){next();heading(section.name);paintRow(header,0)}paintRow(row,i)});y+=15;
+  if(y+40+header.h+(first?.h||0)>bottom)next();heading(section.name);paintRow(header,0);
+  for(let i=0;i<section.rows.length;i++){if(!stillCurrent())throw Error('Session changed');const row=i===0?first:prepare(section.rows[i],false);if(row.h+header.h+85>bottom-140)throw new RangeError('Report row too long');if(y+row.h>bottom){next();heading(section.name);paintRow(header,0)}paintRow(row,i)}y+=15;
  }
  finish();return pages;
  }catch(error){if(onPage&&canvas)releasePage(canvas);releasePages(pages);throw error}
