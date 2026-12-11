@@ -1,5 +1,9 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## Latest checkpoint — 2026-12-12 / Gold PR #240 static and Chromium gates PASS; WebKit queued
+
+- Readback main 240b648ae1d5cef20ea237acb9c504ac166e1c5e and exact release head ad647f376d9005784184f2058abc6a3b463f4e20 unchanged. Actual PR run 48885559523: static job 150338298619 SUCCESS, Chromium job 150338298982 SUCCESS; logs verify 27 actual Chromium fixture cases with all external requests intercepted/blocked. Ubuntu 24.04 runner fix successful. macOS WebKit job 150338299015 remains QUEUED (no test result). No new test run or retry initiated. Do not approve/merge before reviewing remaining gate. No real provider request, publication, production modification or fee. Next: retrieve pending WebKit result, then final exact candidate review and release approval. Previous limitations unchanged.
+
 ## Latest checkpoint — 2026-12-12 / Gold release PR #240, runner compatibility fix
 
 - Fresh main 240b648ae1d5cef20ea237acb9c504ac166e1c5e. Exact independent release branch personal/v2.0.112-landing-gold-release, draft PR #240, initial head 7e26f819d88e40aa468ee8afa25841afb77f3553. Seven changed files only, behind main 0 at comparison, no APP/Admin/Business/FX/Crypto/old TLS runtime or deployment configuration changes. Gold runtime/index/quote-test blobs identical to earlier passed Chromium candidate. Dual-engine fixture and exact base/path/blob scope guard added without removing prior release modes.
