@@ -251,3 +251,13 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-entry-dialog .bd-required{color:var(--accent);font-weight:650}
 #business-v21 .bd-entry-footer{position:sticky;bottom:0;z-index:1;background:var(--surface);padding-bottom:2px}
 #business-v21 .bd-entry-content{scroll-padding-block-end:68px}
+
+/* Business-only skip-target offset for sticky header. */
+#business-v21 #businessMenuContent,#business-v21 #main{scroll-margin-block-start:76px}
+@media(max-width:680px){#business-v21 #businessMenuContent,#business-v21 #main{scroll-margin-block-start:70px}}
+
+/* Business review: keep native high-contrast select arrows, compact mobile table actions. */
+@media(forced-colors:active){#business-v21 .bd-control:is(select){appearance:auto;background-image:none;padding-inline-end:10px}}
+@media(max-width:680px){#business-v21 .bd-table .bm-button{min-height:44px}#business-v21 .bd-entry-footer .bm-button{min-height:44px}}
+#business-v21 .bd-entry-content{scrollbar-gutter:stable}
+#business-v21 .bd-entry-content .bd-control{scroll-margin-block:12px 76px}
