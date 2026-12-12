@@ -22,3 +22,35 @@ export function validatePublicReference(raw,now){
  }
  return rows;
 }
+
+const labels=Object.freeze({
+ en:{locale:'en-US',source:'Data provided by CoinLore',period:'24h reference change',missing:'Reference unavailable or expired',partial:'Some references unavailable',ready:'Public USD reference',time:'Source snapshot'},
+ zh:{locale:'zh-CN',source:'数据来源：CoinLore',period:'24小时参考变动',missing:'参考报价不可用或已过期',partial:'部分参考报价不可用',ready:'美元公开参考价',time:'行情快照'},
+ my:{locale:'my-MM',source:'အချက်အလက်ရင်းမြစ် — CoinLore',period:'၂၄ နာရီ ရည်ညွှန်းပြောင်းလဲမှု',missing:'ရည်ညွှန်းဈေး မရရှိပါ သို့မဟုတ် သက်တမ်းကုန်ပါသည်',partial:'ရည်ညွှန်းဈေးအချို့ မရရှိပါ',ready:'USD ရည်ညွှန်းဈေး',time:'အချက်အလက် အပ်ဒိတ်ချိန်'}
+});
+function supportedLabel(lang){
+ const key=typeof lang==='string'?lang.toLowerCase().split('-')[0]:'en';
+ return Object.hasOwn(labels,key)?labels[key]:labels.en;
+}
+function isCurrent(row,now){
+ return record(row)&&row.source==='CoinLore'&&Number.isFinite(row.price)&&row.price>0&&row.price<1e12&&Number.isFinite(now)&&Number.isFinite(row.at)&&row.at>0&&row.at<=now&&now-row.at<900000;
+}
+// Presentation only. No network, DOM, storage, financial action or production import.
+// Keep price/change/source paired; never backfill a missing change from another provider.
+export function referenceDisplay(rows,lang,now){
+ const t=supportedLabel(lang);
+ const standard=new Intl.NumberFormat(t.locale,{minimumFractionDigits:2,maximumFractionDigits:2});
+ const small=new Intl.NumberFormat(t.locale,{minimumFractionDigits:2,maximumFractionDigits:8});
+ const pct=new Intl.NumberFormat(t.locale,{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
+ let count=0;const times=new Set();
+ const entries=Object.keys(assets).map(symbol=>{
+  const row=record(rows)&&Object.hasOwn(rows,symbol)?rows[symbol]:null;
+  if(!isCurrent(row,now))return {symbol,price:'—',change:'—',state:'missing',source:null,at:null};
+  count++;times.add(row.at);
+  const value=row.price<0.00000001?'< '+small.format(0.00000001):(row.price<1?small:standard).format(row.price);
+  const validChange=Number.isFinite(row.change)&&row.change>=-100&&Math.abs(row.change)<=1e9;
+  const rounded=validChange?Math.round(row.change*100)/100:null;
+  return {symbol,price:value,change:validChange?pct.format(rounded/100):'—',state:!validChange?'missing':rounded>0?'up':rounded<0?'down':'flat',source:row.source,at:row.at};
+ });
+ return {currency:'USD',source:count?t.source:null,period:t.period,status:count===0?t.missing:count===entries.length?t.ready:t.partial,snapshot:times.size===1?[...times][0]:null,timeLabel:t.time,entries};
+}
