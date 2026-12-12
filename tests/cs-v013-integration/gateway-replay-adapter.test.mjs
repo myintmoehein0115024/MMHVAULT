@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {createReplayAdmission} from './gateway-replay-adapter.mjs';
+let now=10000,calls=0,passed=0;const used=new Set();
+const consumeCommitted=async ({nonce,expiresAt})=>{calls++;if(used.has(nonce))return {consumed:false,nonce,expiresAt};used.add(nonce);return {consumed:true,nonce,expiresAt};};
+const opts={enabled:true,clock:()=>now*1000,consumeCommitted};
+let i=0;const next=()=>({nonce:(++i).toString(16).padStart(32,'0'),expiresAt:now+17});
+const verify=createReplayAdmission(opts);
+const ck=(condition)=>{assert.ok(condition);passed++;};
+ck(!await createReplayAdmission({consumeCommitted})(next()));
+ck(!await createReplayAdmission({enabled:true})(next()));
+ck(calls===0);
+const valid=next();ck(await verify(valid));ck(!await verify(valid));
+ck(!await createReplayAdmission(opts)(valid)); // distinct adapter, shared store
+const before=calls;
+for(const input of [null,{}, {...next(),nonce:'bad'}, {...next(),expiresAt:now+1}, {...next(),expiresAt:now+20}, {...next(),expiresAt:now+2.5}, {...next(),extra:true}])ck(!await verify(input));
+ck(calls===before);
+const shared=next();const pair=await Promise.all([verify(shared),createReplayAdmission(opts)(shared)]);ck(pair.filter(Boolean).length===1);
+for(const result of [true,null,[],{consumed:true},{consumed:'true'},{consumed:true,nonce:'other',expiresAt:now+17}])ck(!await createReplayAdmission({...opts,consumeCommitted:async()=>result})(next()));
+let attempts=0;const lost=next();ck(!await createReplayAdmission({...opts,consumeCommitted:async(x)=>{attempts++;await consumeCommitted(x);throw Error('response lost');}})(lost));ck(attempts===1);ck(!await verify(lost));
+const late=next();ck(!await createReplayAdmission({...opts,consumeCommitted:async(x)=>{now+=16;return {consumed:true,...x};}})(late));now=10000;
+ck(!await createReplayAdmission({...opts,consumeCommitted:async(x)=>{now--;return {consumed:true,...x};}})(next()));now=10000;
+ck(await verify({...next(),expiresAt:now+2}));ck(await verify({...next(),expiresAt:now+19}));
+console.log(JSON.stringify({passed,node:process.version,store:'shared in-memory test double',liveService:false}));
