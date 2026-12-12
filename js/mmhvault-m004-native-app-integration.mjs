@@ -212,7 +212,8 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    if(v.busy||v.status==='unloaded'||m.refreshing)return 'waiting';
    if(!v.editable)return 'unavailable';
    const root=readRoot();
-   if(!root)return 'waiting';
+   // A verified account can legitimately have no active root selected.
+   if(!root)return Array.isArray(v.snapshot?.roots)&&m.selectorSlot.hidden===true?'ready':'waiting';
    return m.selector?.painted()===true?'ready':'waiting';
   }catch{return 'unavailable'}
  }
