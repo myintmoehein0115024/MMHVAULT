@@ -7,7 +7,8 @@ const stage='https://ldivswlhtgmznzwhzsoi.supabase.co';
 const prod='https://vrypucmyrztxgiqhjspd.supabase.co';
 const branch='maintenance/m004-save-integration-next';
 const pins=JSON.parse(fs.readFileSync(path.join(__dirname,'m004-full-staging-assets.json'),'utf8'));
-const key=process.env.MMHVAULT_M004_STAGING_PUBLISHABLE_KEY||'';
+// Reuse the existing protected Pages build command's variable; do not add credentials or fall back.
+const key=process.env.MMH_V117_STAGING_PUBLISHABLE_KEY||'';
 function ensure(ok,msg){if(!ok)throw Error(msg)}
 function replaceOne(s,a,b){ensure(s.split(a).length===2,'Source marker changed');return s.replace(a,b)}
 function main(){
