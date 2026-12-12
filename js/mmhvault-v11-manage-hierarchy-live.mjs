@@ -533,6 +533,7 @@ function clearM004ManagePickers(){const old=m004R7PickerDisposers;m004R7PickerDi
 function mountM004ManagePickers(editor){for(const select of editor.querySelectorAll('select'))try{const dispose=window.MMHM004PickerR4?.mount(select);if(typeof dispose==='function')m004R7PickerDisposers.push(dispose)}catch{/* Native select fallback */}}
 function manager(){
   const host=$('mmhManagerCategoriesPanelV445');
+  try{window.MMHM004PickerR4?.dismissManage?.()}catch{}
   clearM004ManagePickers();
   if(!host)return;
   if(!owner()||owner()!==configOwner()){
