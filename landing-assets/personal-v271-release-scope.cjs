@@ -277,9 +277,62 @@ function verifyFxChange(event,head,baseSha){
  return mode;
 }
 
+// Unified reference release: exact candidate and protected predecessor hashes.
+const cryptoReleaseBase="2c9a209897c8c337dd208d094b084d2c198d401f",cryptoReleaseBranch="personal/v2.0.112-landing-crypto-reference-release";
+const cryptoReleasePaths=Object.freeze({"index.html":"M","landing-assets/public-fx-crypto-reference-v2112.mjs":"M","landing-assets/public-fx-crypto-reference-v2112.browser.cjs":"M","landing-assets/public-crypto-reference-candidate.mjs":"A","landing-assets/public-crypto-reference-candidate.test.mjs":"A","landing-assets/public-crypto-reference-landing-v2112.mjs":"A","landing-assets/public-crypto-reference-landing-v2112.test.mjs":"A","landing-assets/public-crypto-reference-mutual-exclusion.test.mjs":"A","landing-assets/public-crypto-reference-landing-v2112.browser.cjs":"A","landing-assets/personal-v271-release-scope.cjs":"M",".github/workflows/landing-release-check.yml":"M","docs/PERSONAL_DEVELOPMENT_HANDOFF.md":"M"});
+const cryptoReleaseBlobs=Object.freeze({"index.html":"7ea68788a55cfe8ad2a428a4bb4ffe40813d4d50","landing-assets/public-fx-crypto-reference-v2112.mjs":"af0a22e4866b034fbfec9557b4b1f6a803bcad0f","landing-assets/public-crypto-reference-candidate.mjs":"605cb852a25b9975989f5223d9c517ccb25bfa79","landing-assets/public-crypto-reference-candidate.test.mjs":"d948c6754b94c9051204869c6d2a3643024a2e8b","landing-assets/public-crypto-reference-landing-v2112.mjs":"b6e6889aa214cc63f965cd9e1f62d598f29cecb6","landing-assets/public-crypto-reference-landing-v2112.test.mjs":"92e4bad31c620ac85bf9261ae9110bd5295959d7","landing-assets/public-crypto-reference-mutual-exclusion.test.mjs":"aadb34db1e9f56249a03260c5e02fdcf09d3c220","landing-assets/public-crypto-reference-landing-v2112.browser.cjs":"4a0df119d25a20f30eeea3ec59180050d34e9eb3","landing-assets/public-fx-crypto-reference-v2112.browser.cjs":"c7c126d54110668336d9aadd2c3517b1cfcabfd2","landing-assets/public-fx-crypto-reference-v2112.test.mjs":"147565a045c8f1c0897f69b1bd438fd8479cd7f9","landing-assets/public-gold-reuse-v2112.mjs":"1258ccd1510aa635d1cc1ad13871c8de5fcb47f1","landing-assets/public-gold-reuse-v2112.test.mjs":"232fb607f153cb51dffe3c597a71cffe1669b466","landing-assets/public-gold-reuse-v2112.browser.cjs":"bb46f6108ff8a53e88d52e07812925bf0d8336b9"});
+function cryptoReleaseScope(event,head,baseSha,raw,baseDelta){
+ assert.equal(event,'pull_request');assert.equal(head,cryptoReleaseBranch);assert.match(baseSha,/^[a-f0-9]{40}$/);
+ fxChangeBaseDelta(baseDelta);
+ const parts=raw.split('\0');assert.equal(parts.pop(),'','Malformed candidate diff');assert.equal(parts.length%2,0,'Malformed candidate diff');
+ const seen=new Set();
+ for(let i=0;i<parts.length;i+=2){
+  const p=parts[i+1],status=Object.hasOwn(cryptoReleasePaths,p)?cryptoReleasePaths[p]:null;
+  assert.ok(status&&!seen.has(p),'Unexpected candidate path: '+p);
+  const re=status==='A'?/^:000000 100644 0{40} [a-f0-9]{40} A$/:/^:100644 100644 [a-f0-9]{40} [a-f0-9]{40} M$/;
+  assert.match(parts[i],re,'Unsafe candidate file: '+p);seen.add(p);
+ }
+ assert.equal(seen.size,Object.keys(cryptoReleasePaths).length,'Incomplete exact candidate scope');
+ return 'personal-v2112-crypto-reference';
+}
+const cryptoMockRaw=Object.entries(cryptoReleasePaths).map(([p,s])=>(s==='A'?':000000 100644 '+'0'.repeat(40):':100644 100644 '+'a'.repeat(40))+' '+'b'.repeat(40)+' '+s+'\0'+p+'\0').join('');
+assert.equal(cryptoReleaseScope('pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw,''),'personal-v2112-crypto-reference');
+assert.equal(cryptoReleaseScope('pull_request',cryptoReleaseBranch,'1'.repeat(40),cryptoMockRaw,fxMockRaw+fxChangeBusinessPaths[0]+'\0'),'personal-v2112-crypto-reference');
+for(const [event,head,baseSha,raw,delta] of [
+ ['push',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw,''],
+ ['pull_request','other',cryptoReleaseBase,cryptoMockRaw,''],
+ ['pull_request',cryptoReleaseBranch,'bad',cryptoMockRaw,''],
+ ['pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw.slice(0,-1),''],
+ ['pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw.replace('100644 100644','100644 120000'),''],
+ ['pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw.replace('000000 100644','000000 100755'),''],
+ ['pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw.replace('index.html\0','admin.html\0'),''],
+ ['pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw+fxMockRaw+'index.html\0',''],
+ ['pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw.split('\0').slice(2).join('\0'),''],
+ ['pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw,fxMockRaw+'app.html\0'],
+ ['pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw,fxMockRaw+'landing-assets/public-gold-reuse-v2112.mjs\0'],
+ ['pull_request',cryptoReleaseBranch,cryptoReleaseBase,cryptoMockRaw,fxMockRaw.replace(' M\0',' D\0')+fxChangeBusinessPaths[0]+'\0']
+])assert.throws(()=>cryptoReleaseScope(event,head,baseSha,raw,delta));
+function verifyCryptoRelease(event,head,baseSha){
+ const headSha=process.env.MMH_GATE_PR_SHA||'';
+ assert.match(baseSha,/^[a-f0-9]{40}$/);assert.match(headSha,/^[a-f0-9]{40}$/);
+ const parents=git('rev-list','--parents','-n','1','HEAD').toString('utf8').trim().split(' ');
+ assert.deepEqual(parents.slice(1),[baseSha,headSha],'Actual PR merge tree required');
+ git('merge-base','--is-ancestor',cryptoReleaseBase,baseSha);
+ git('merge-base','--is-ancestor',cryptoReleaseBase,headSha);
+ const raw=(a,b)=>git('diff','--no-renames','--raw','--no-abbrev','-z',a,b).toString('utf8');
+ const delta=raw(cryptoReleaseBase,baseSha);
+ const mode=cryptoReleaseScope(event,head,baseSha,raw(baseSha,'HEAD'),delta);
+ cryptoReleaseScope(event,head,baseSha,raw(cryptoReleaseBase,headSha),delta);
+ for(const p of Object.keys(cryptoReleasePaths))assert.deepEqual(git('rev-parse','HEAD:'+p),git('rev-parse',headSha+':'+p),'Candidate merge changed: '+p);
+ for(const p of fxChangeBusinessPaths)assert.deepEqual(git('rev-parse','HEAD:'+p),git('rev-parse',baseSha+':'+p),'Business merge changed: '+p);
+ for(const [p,expected] of Object.entries(cryptoReleaseBlobs))assert.equal(blob(fs.readFileSync(p)),expected,'Reviewed blob changed: '+p);
+ return mode;
+}
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(head===cryptoReleaseBranch)return verifyCryptoRelease(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===fxChangeBranch)return verifyFxChange(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===timeBranch)return verifyTime(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===resilienceBranch)return verifyResilience(event,head,process.env.MMH_GATE_BASE||'');
