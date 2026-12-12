@@ -41,7 +41,7 @@ jobs:
         id: scope
         run: |
           MODE="$(node landing-assets/personal-v271-release-scope.cjs)"
-          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui|personal-v2112-gold|personal-v2112-reference) ;; *) exit 1 ;; esac
+          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui|personal-v2112-gold|personal-v2112-reference|personal-v2112-crypto-reference) ;; *) exit 1 ;; esac
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
       - name: JavaScript syntax
         run: node --check landing-assets/landing.js
@@ -86,6 +86,19 @@ jobs:
           node landing-assets/public-fx-crypto-reference-v2112.test.mjs
           node landing-assets/public-gold-reuse-v2112.test.mjs
 
+      - name: Unified reference exact static and regression checks
+        if: steps.scope.outputs.mode == 'personal-v2112-crypto-reference'
+        run: |
+          node --check landing-assets/public-crypto-reference-candidate.mjs
+          node --check landing-assets/public-crypto-reference-landing-v2112.mjs
+          node --check landing-assets/public-crypto-reference-landing-v2112.browser.cjs
+          node --check landing-assets/public-fx-crypto-reference-v2112.browser.cjs
+          node landing-assets/public-crypto-reference-candidate.test.mjs
+          node landing-assets/public-crypto-reference-landing-v2112.test.mjs
+          node landing-assets/public-crypto-reference-mutual-exclusion.test.mjs
+          node landing-assets/public-fx-crypto-reference-v2112.test.mjs
+          node landing-assets/public-gold-reuse-v2112.test.mjs
+
   browser-qa:
     name: Public responsive browser QA (no auth)
     runs-on: ${{ github.event_name == 'pull_request' && (github.head_ref == 'personal/v2.0.71-settings-device-guide' || github.head_ref == 'personal/v2.0.110-landing-contact' || github.head_ref == 'personal/v2.0.111-landing-market-board' || github.head_ref == 'personal/v2.0.112-landing-ui-only' || github.head_ref == 'personal/v2.0.112-landing-gold-release' || github.head_ref == 'personal/v2.0.112-landing-gold-release-r1' || github.head_ref == 'personal/v2.0.112-landing-reference-release' || github.head_ref == 'personal/v2.0.112-landing-reference-release-r1' || github.head_ref == 'personal/v2.0.112-landing-reference-resilience-r1' || github.head_ref == 'personal/v2.0.112-landing-update-time-r3' || github.head_ref == 'personal/v2.0.112-landing-fx-change-r4' || github.head_ref == 'personal/v2.0.112-landing-fx-cache-recovery') && 'ubuntu-24.04' || 'ubuntu-latest' }}
@@ -101,7 +114,7 @@ jobs:
         id: scope
         run: |
           MODE="$(node landing-assets/personal-v271-release-scope.cjs)"
-          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui|personal-v2112-gold|personal-v2112-reference) ;; *) exit 1 ;; esac
+          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui|personal-v2112-gold|personal-v2112-reference|personal-v2112-crypto-reference) ;; *) exit 1 ;; esac
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
       - name: Install test-only browser driver
         if: steps.scope.outputs.mode == 'legacy'
@@ -157,6 +170,13 @@ jobs:
           npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
           npx playwright install --with-deps chromium
           node landing-assets/public-fx-crypto-reference-v2112.browser.cjs
+      - name: Unified reference and preserved legacy Chromium fixtures
+        if: steps.scope.outputs.mode == 'personal-v2112-crypto-reference'
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node landing-assets/public-fx-crypto-reference-v2112.browser.cjs
+          node landing-assets/public-crypto-reference-landing-v2112.browser.cjs
       - name: Upload public-only visual snapshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -183,7 +203,7 @@ jobs:
         id: scope
         run: |
           MODE="$(node landing-assets/personal-v271-release-scope.cjs)"
-          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui|personal-v2112-gold|personal-v2112-reference) ;; *) exit 1 ;; esac
+          case "$MODE" in legacy|personal-v271|personal-v2110|personal-v2111|personal-v2112-ui|personal-v2112-gold|personal-v2112-reference|personal-v2112-crypto-reference) ;; *) exit 1 ;; esac
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
       - name: Install isolated WebKit test driver
         if: steps.scope.outputs.mode == 'legacy'
@@ -247,3 +267,10 @@ jobs:
           npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
           npx playwright install webkit
           MMH_SETTINGS_BROWSER=webkit node landing-assets/public-fx-crypto-reference-v2112.browser.cjs
+      - name: Unified reference and preserved legacy WebKit fixtures
+        if: steps.scope.outputs.mode == 'personal-v2112-crypto-reference'
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          npx playwright install webkit
+          MMH_SETTINGS_BROWSER=webkit node landing-assets/public-fx-crypto-reference-v2112.browser.cjs
+          MMH_SETTINGS_BROWSER=webkit node landing-assets/public-crypto-reference-landing-v2112.browser.cjs
