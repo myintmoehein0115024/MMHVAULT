@@ -1663,7 +1663,7 @@ function renderAdjustment58(root,route,lang){
  const button=(label,fn,cls='bm-button')=>{const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
  const control=(tag,label)=>{const e=node(tag,'bd-control');e.setAttribute('aria-label',label);return e;};
  const select=(label,choices,value)=>{const e=control('select',label);for(const [v,l] of choices){const o=node('option','',l);o.value=v;e.append(o);}e.value=value;return e;};
- const state=allFilters[route+'58']||(allFilters[route+'56']={entity:'',item:'',kind:'',mode:'monthly',date:'2026-12-01',to:'2026-12-31',query:'',page:0,size:10,sort:'seq',dir:1});
+ const state=allFilters[route+'58']||(allFilters[route+'58']={entity:'',item:'',kind:'',mode:'monthly',date:'2026-12-01',to:'2026-12-31',query:'',page:0,size:10,sort:'seq',dir:1});
  const wrap=node('section','bd-users bd-purchase54 bd-adjust58 '+(cash?'bd-adjust58-cash':'bd-adjust58-item')),toolbar=node('div','bd-users-toolbar'),tools=node('div','bd-purchase54-tools'),panel=node('section','bd-users-panel'),filters=node('form','bd-purchase54-filters'),host=node('div','bd-users-table'),pager=node('div','bd-purchase54-pager'),totals=node('div','bd-purchase54-totals'),status=node('p','bd-feedback'),group=node('section','bd-adjust58-group');
  status.setAttribute('role','status');totals.setAttribute('role','status');
  const search=control('input',W.search);search.type='search';search.maxLength=80;search.autocomplete='off';search.placeholder=W.search;search.value=state.query;
