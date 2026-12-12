@@ -7,6 +7,7 @@ import {prepareM004LedgerAssociation} from './mmhvault-nested-ledger-association
 import {exactTransactionId} from './mmhvault-nested-atomic-save-m004.mjs';
 import {changeNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
 import {requireM004Assurance} from './mmhvault-m004-assurance.mjs?v=m004-r3-cloud';
+import {buildUnusedLeafDraft} from './mmhvault-m004-delete-client-candidate.mjs?v=m004-r8-delete1';
 const fields='user_id,config,updated_at,subcategories_m004';
 const fail=m=>{throw Error(m)};
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -18,7 +19,7 @@ function sameWrittenStamp(actual,expected){
  const m=actual.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}:?\d{2})$/i);
  return !!m&&!/[1-9]/.test((m[1]||'').slice(3))&&Number.isFinite(Date.parse(actual))&&Date.parse(actual)===Date.parse(expected);
 }
-export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,syntheticAssociation=null,requireAal2=false}={}){
+export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,syntheticAssociation=null,requireAal2=false,deleteEnabled=false}={}){
  if(enabled!==true)return Object.freeze({enabled:false});
  if(typeof scope!=='function'||typeof now!=='function'||typeof db?.from!=='function'||typeof db?.auth?.getUser!=='function')fail('Missing existing client');
  if(![false,true,'if-enrolled'].includes(requireAal2))fail('Invalid MFA policy');
@@ -100,13 +101,28 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
   }finally{busy=false}
  }
  async function manage({expectedStamp,expectedRevision,ids,action}={}){
+  if(action?.kind==='delete'&&deleteEnabled!==true)fail('Category deletion closed');
   if(busy)fail('Operation in progress');const s=identity();
   if(pendingByOwner.has(s.owner)||pendingByOwner.size>=8)fail('Resolve previous operation first');
+  // Capture input before the first await. Never accept an arbitrary patch.
+  const request=copy({expectedStamp,expectedRevision,ids,action});
   busy=true;
   try{
    await authenticate(s);const row=await read(s);
    const current=readM004Column(row,s.owner,{legacyHistory:s.legacyHistory});
+   ({expectedStamp,expectedRevision,ids,action}=request);
    if(current.stamp!==expectedStamp||current.nested.revision!==expectedRevision)return {status:'conflict'};
+   if(action?.kind==='delete'){
+    if(deleteEnabled!==true)fail('Category deletion closed');
+    const next=buildUnusedLeafDraft({owner:s.owner,current,ids,nodeId:action.id,expectedRevision,expectedStamp});
+    const patch={subcategories_m004:next};
+    const verified=readM004Column({...row,...patch},s.owner,{legacyHistory:s.legacyHistory});
+    if(stable(verified.nested)!==stable(next))fail('Invalid deletion draft');
+    const prepared={owner:s.owner,expectedStamp,expectedRevision,expectedNull:false,patch,baseConfig:copy(row.config)};
+    // Reuse the existing authenticated CAS, pending receipt and exact readback.
+    // Only the server-side trigger can authorize deletion; no UI flag is proof.
+    return await writePrepared(s,prepared,'manage');
+   }
    const next=changeNestedConfig(current.nested,s.owner,current.graph,ids,action);
    const prepared=prepareM004ColumnChange({owner:s.owner,row,expectedStamp,expectedRevision,candidate:next,legacyHistory:s.legacyHistory});
    return await writePrepared(s,prepared);
@@ -142,5 +158,5 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
    pendingByOwner.delete(s.owner);return {status:'reconciled',row,operationKind:p.kind};
   }catch{p.review=null;return {status:'unverified'}}finally{busy=false}
  }
- return Object.freeze({enabled:true,load,manage,associateConfirmed,recover,acceptCurrent,hasPending:ownPending});
+ return Object.freeze({enabled:true,deleteEnabled:deleteEnabled===true,load,manage,associateConfirmed,recover,acceptCurrent,hasPending:ownPending});
 }
