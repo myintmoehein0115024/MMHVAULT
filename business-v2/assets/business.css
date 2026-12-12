@@ -532,3 +532,20 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-incomes .bd-other-income-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--border)}
 #business-v21 .bd-incomes .bd-other-income-filters .bd-field{flex:1 1 150px;min-width:0;max-width:240px}
 @media(max-width:680px){#business-v21 .bd-income-categories .bd-users-table .bd-table{min-width:560px}#business-v21 .bd-incomes .bd-users-table .bd-table{min-width:820px}#business-v21 .bd-incomes .bd-other-income-filters .bd-field{max-width:none}#business-v21 .bd-incomes .bd-other-income-filters .bm-button{min-height:44px}}
+
+/* Finance 42: product taxonomy only */
+#business-v21 .bd-product-directory .bd-users-table .bd-table{min-width:620px}
+#business-v21 .bd-product-simple .bd-users-table th:nth-child(1){width:22%}
+#business-v21 .bd-product-simple .bd-users-table th:nth-child(2){width:38%}
+#business-v21 .bd-product-simple .bd-users-table th:nth-child(3){width:20%}
+#business-v21 .bd-product-simple .bd-users-table th:nth-child(4){width:20%}
+#business-v21 .bd-product-sub .bd-users-table .bd-table{min-width:760px}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(1){width:17%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(2){width:28%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(3){width:25%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(4){width:15%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(5){width:15%}
+#business-v21 #businessMenu .bd-product-directory .bd-users-search input{padding-inline-start:12px}
+#business-v21 .bd-product-directory .bd-product-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--border)}
+#business-v21 .bd-product-directory .bd-product-filters .bd-field{flex:1 1 150px;min-width:0;max-width:280px}
+@media(max-width:680px){#business-v21 .bd-product-directory .bd-product-filters .bm-button{min-height:44px}#business-v21 .bd-product-sub .bd-users-table .bd-table{min-width:800px}}
