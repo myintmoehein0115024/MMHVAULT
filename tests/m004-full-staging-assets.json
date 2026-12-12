@@ -355,5 +355,6 @@
   "js/mmhvault-v11-manage-hierarchy-sync.mjs": "711896a50dcf4adff59c117e93b5f9c12f2988b7",
   "js/mmhvault-v4.js": "9a64862053178104523e7fed389bdf74b79ecd2d",
   "js/vendor/qrcode-1.0.0.min.js": "993e88f396640f881b69f98db7a4d17401ef83ca",
-  "js/vendor/qrcode-MIT-LICENSE.txt": "93c33233fa538ff9af27374eb13c6ea5147f7a3e"
+  "js/vendor/qrcode-MIT-LICENSE.txt": "93c33233fa538ff9af27374eb13c6ea5147f7a3e",
+  "login.html": "ded86fd85675b6e5fd8d75b286b58e3a505ad3b8"
 }

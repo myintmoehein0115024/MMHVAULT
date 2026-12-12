@@ -20,7 +20,7 @@ function main(){
  ensure(!fs.existsSync(out),'Output already exists');
  const files=new Map();
  for(const [name,pin] of Object.entries(pins)){
-  ensure(name==='app.html'||/^(?:js|css|images|exchange-v2|assets\/personal-fonts-v265)\/[\w./-]+$/.test(name),'Unexpected asset path');
+  ensure((name==='app.html'||name==='login.html')||/^(?:js|css|images|exchange-v2|assets\/personal-fonts-v265)\/[\w./-]+$/.test(name),'Unexpected asset path');
   ensure(!name.split('/').includes('..'),'Unexpected parent path');
   const f=path.join(root,name);ensure(fs.lstatSync(f).isFile(),'Not a regular file');
   const b=fs.readFileSync(f);const hash=crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
@@ -38,8 +38,22 @@ function main(){
  ensure(html.includes('const SUPABASE_URL="'+stage+'";')&&!html.includes(old[0]),'Unsafe client configuration');
  const guard=files.get('js/mmhvault-v11-manage-hierarchy-live.mjs').toString('utf8');ensure(guard.includes("const M004_NATIVE_BUILD_TARGET='staging';"),'Wrong M004 target');
  files.set('app.html',Buffer.from(html));
+ // Existing native email/MFA sign-in page, restricted to this staging origin.
+ let login=files.get('login.html').toString('utf8');
+ login=replaceOne(login,"const SUPABASE_URL='"+prod+"';","const SUPABASE_URL='"+stage+"';");
+ const loginKey=login.match(/const SUPABASE_KEY='sb_publishable_[A-Za-z0-9_-]+';/g);
+ ensure(loginKey?.length===1&&!loginKey[0].includes(key),'Login key source mismatch');
+ login=replaceOne(login,loginKey[0],'const SUPABASE_KEY='+JSON.stringify(key)+';');
+ login=replaceOne(login,'const db=window.supabase?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;','if(location.origin!=='+JSON.stringify(origin)+'||SUPABASE_URL!=='+JSON.stringify(stage)+')throw Error("Staging login origin required");\nconst db=window.supabase?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;');
+ login=replaceOne(login,'<head>','<head>\n<script>if(location.origin!=='+JSON.stringify(origin)+'){location.replace("about:blank");throw Error("Staging login origin required")}</script>');
+ login=login.replace(/<link[^>]*rel=["']manifest["'][^>]*>/gi,'');
+ // The separate username pilot invokes a production endpoint. Never load it in the staging acceptance build.
+ login=replaceOne(login,'<script src="./js/mmhvault-n10-a7-69-username.js?v=login-v2-visual-20261125"></script>','');
+ login=replaceOne(login,"function nextTargetV160(){const next=new URLSearchParams(location.search).get('next');return next==='business.html'||next==='username-setup.html'?next:'app.html'}","function nextTargetV160(){return 'app.html'}");
+ ensure(!login.includes(prod)&&!login.includes('mmhvault-n10-a7-69-username.js'),'Production login path remains');
+ files.set('login.html',Buffer.from(login));
  // Index contains no login or external redirect. The operator navigates to the staged app.
- files.set('index.html',Buffer.from('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>M004 isolated acceptance</title><h1>MMHVAULT M004 — Auth-Staging only</h1><p>Authorized synthetic test members only. Do not use a production account.</p><a href="./app.html">Open isolated APP</a>'));
+ files.set('index.html',Buffer.from('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>M004 isolated acceptance</title><h1>MMHVAULT M004 — Auth-Staging only</h1><p>Authorized synthetic test members only. Do not use a production account.</p><a href="./login.html">Open isolated APP</a>'));
  files.set('_headers',Buffer.from('/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  Content-Security-Policy: connect-src \'self\' '+stage+' wss://ldivswlhtgmznzwhzsoi.supabase.co; worker-src \'none\'; object-src \'none\'; frame-ancestors \'none\'; form-action \'self\'; base-uri \'self\'\n'));
  ensure(!fs.existsSync(out),'Output already exists');
  fs.mkdirSync(out,{recursive:true});
