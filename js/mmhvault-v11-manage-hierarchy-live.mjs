@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r4-r4';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r5-visual1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -562,7 +562,7 @@ function manager(){
     const items=field==='subcategory'?null:graph?.[field==='transaction'?'transactions':'categories']||[];
     const title=field==='subcategory'?'Subcategory':label(field)+' ('+items.filter(x=>!x.archived).length+')';
     const tab=btn(title,()=>{if(!root.isConnected||owner()!==buildOwner)return;if(m004R4Tab!==field){m004R4Inline=null;m004R4Search='';m004R4Filter='all'}m004R4Tab=field;manager()},'mmh-hier-btn');
-    tab.setAttribute('aria-pressed',String(m004R4Tab===field));tabs.append(tab);
+    tab.dataset.m004Tab=field;tab.setAttribute('aria-pressed',String(m004R4Tab===field));tabs.append(tab);
   }
   root.append(tabs);
   const overview=m004Live.manageOverview?.();
@@ -1709,6 +1709,7 @@ function boot(){
     const compact=elt('style');compact.id='mmhCompactEntryV2';
     const root='html body.mmh-workspace-active #transactions#transactions#transactions#transactions#transactions#transactions';
     const form=root+' #txForm#txForm';
+    const manageScope=root+'#transactions#transactions#transactions:has(#txManagePanel:not([hidden])) #mmhHierarchyManage#mmhHierarchyManage';
     compact.textContent=`
       ${form} .formgrid>label[data-mmh-compact-type]{display:none!important}
       ${form} #mmhHierarchyBalanceHint,${form} #mmhHierarchyDirection .mmh-direction-help{display:none!important}
@@ -1783,10 +1784,8 @@ function boot(){
       ${form} .formgrid>#mmhM004LiveEntry:not([hidden]),${form} #mmhM004LiveEntry .m004-v2-fields:not([hidden]){display:contents!important}
       ${form} #mmhM004LiveEntry .m004-r4-select-field{position:relative;min-width:0;width:100%;grid-column:auto!important;order:6!important;align-self:start}
       ${form} #mmhM004LiveEntry .m004-r4-select-field .m004-v2-field{margin:0;min-width:0;width:100%;gap:6px}
-      ${form} #mmhM004LiveEntry .m004-r4-select-field .m004-v2-field>span{padding-inline-end:28px}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field .m004-v2-field>span{padding-inline-end:0!important}
       ${form} #mmhM004LiveEntry .m004-r4-select-hint{position:absolute;inset-inline-start:12px;bottom:0;height:46px;display:flex;align-items:center;max-width:calc(100% - 42px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;pointer-events:none;color:var(--tv-muted,inherit);font-size:14px}
-      ${form} #mmhM004LiveEntry .m004-r4-clear{position:absolute;inset-inline-end:0;top:-5px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--tv-muted,inherit);font:600 18px/1 system-ui;cursor:pointer}
-      ${form} #mmhM004LiveEntry .m004-r4-clear:focus-visible{outline:2px solid var(--tv-accent,#9bb7fb);outline-offset:1px}
       ${form} #mmhM004LiveEntry>div:not(.m004-v2-fields):not([hidden]):not(:empty){grid-column:1/-1!important;order:6!important;min-width:0}
       ${form} #mmhM004LiveEntry>div:empty{display:none!important}
       ${form} #mmhM004LiveEntry .m004-v2-fields>.m004-v2-status{grid-column:1/-1!important;order:6!important}
@@ -1853,6 +1852,24 @@ function boot(){
       #mmhM004LiveManage .m004-r3-node{gap:4px}
       #mmhM004LiveManage .m004-r3-node-name{min-width:0}
       #mmhM004LiveManage .m004-r3-node>.m004-v2-action:not(.m004-r3-node-name){flex-shrink:0}
+      /* R5: override legacy V2 specificity only for the classification tabs and actions. */
+      ${manageScope} .m004-r4-manage-tabs>button{box-sizing:border-box!important;min-height:40px!important;font-weight:650!important;white-space:normal!important}
+      ${manageScope} .m004-r4-manage-tabs>button[data-m004-tab=transaction]{--m004-tab-fill:#9bb7fb;--m004-tab-ink:#14213a}
+      ${manageScope} .m004-r4-manage-tabs>button[data-m004-tab=category]{--m004-tab-fill:#8ed9cd;--m004-tab-ink:#102e2b}
+      ${manageScope} .m004-r4-manage-tabs>button[data-m004-tab=subcategory]{--m004-tab-fill:#c5b4f5;--m004-tab-ink:#30234c}
+      body.light ${manageScope.replace('html body.mmh-workspace-active','')} .m004-r4-manage-tabs>button[data-m004-tab=transaction]{--m004-tab-fill:#365fae;--m004-tab-ink:#fff}
+      body.light ${manageScope.replace('html body.mmh-workspace-active','')} .m004-r4-manage-tabs>button[data-m004-tab=category]{--m004-tab-fill:#246b62;--m004-tab-ink:#fff}
+      body.light ${manageScope.replace('html body.mmh-workspace-active','')} .m004-r4-manage-tabs>button[data-m004-tab=subcategory]{--m004-tab-fill:#68519e;--m004-tab-ink:#fff}
+      ${manageScope} .m004-r4-manage-tabs>button[aria-pressed=true]{background:var(--m004-tab-fill)!important;background-image:none!important;color:var(--m004-tab-ink)!important;border-color:var(--m004-tab-fill)!important;font-weight:750!important}
+      ${manageScope} .m004-r4-filter>button[aria-pressed=true]{background:var(--m004-manage-accent)!important;color:var(--m004-manage-surface)!important;font-weight:700!important}
+      ${manageScope} .m004-r4-actions>button.m004-r4-icon-action{display:inline-grid!important;place-items:center!important;box-sizing:border-box!important;padding:0!important;font-size:0!important;line-height:0!important;min-width:36px!important;width:36px!important;min-height:36px!important;height:36px!important;overflow:hidden!important}
+      @media(pointer:coarse){${manageScope} .m004-r4-actions>button.m004-r4-icon-action{flex-basis:44px;min-width:44px!important;width:44px!important;min-height:44px!important;height:44px!important}}
+      /* R5: a picker shell is also a span; never reserve clear-button space on it. */
+      ${form} #mmhM004LiveEntry .m004-r4-select-field{box-sizing:border-box!important;min-width:0!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;justify-self:stretch!important}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field .m004-v2-field{box-sizing:border-box!important;min-width:0!important;width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;gap:6px!important;color:var(--tv-text)!important;font-size:13px!important}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field .m004-v2-field>.mmh-p25-picker-shell{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;padding:0!important;margin:0!important}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field .mmh-p25-picker-trigger{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:9px 12px!important;min-height:46px!important;height:46px!important;max-height:46px!important}
+      @media(max-width:767px){${form} #mmhM004LiveEntry .m004-r4-select-field .mmh-p25-picker-trigger{font-size:16px!important}}
       /* R4 mobile: keep deep branch controls within narrow touch viewports. */
       @media(max-width:480px){#mmhM004LiveManage .m004-r3-node{flex-wrap:wrap}#mmhM004LiveManage .m004-r3-node-name{flex:1 1 100px;width:auto;min-width:0;max-width:100%;box-sizing:border-box}#mmhM004LiveManage .m004-r3-node>.m004-v2-action{box-sizing:border-box}}
       #mmhHierarchyManage .m004-r4-child-row .m004-r4-actions{flex:0 0 auto}
