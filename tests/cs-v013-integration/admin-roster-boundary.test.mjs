@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {createAdminRosterBoundary} from './admin-roster-boundary.mjs';
+import {createAdminRoster} from './admin-roster.mjs';
+const origin='https://fixture.invalid',path='/staff/admin/roster',token='fixture.claim.signature';
+const id=n=>'22222222-2222-4222-8222-'+String(n).padStart(12,'0');
+const row=n=>({id:id(n),account:'fixture_'+n,enabled:false,epoch:1,revision:0,resetPending:false});
+const input={after:null,limit:2};let calls=0,last,passed=0,mode='';const ck=(a,b)=>{assert.deepEqual(a,b);passed++};
+const list=async(i,c)=>{calls++;last={i,c};if(mode==='throw')throw Error('private');if(mode==='denied')return {ok:false,error:'private'};if(mode==='extra')return {ok:true,items:[{...row(1),secret:'private'}],next:null};if(mode==='outerExtra')return {ok:true,items:[],next:null,secret:'private'};if(mode==='order')return {ok:true,items:[row(2),row(1)],next:null};if(mode==='cursor')return {ok:true,items:[row(1)],next:id(1)};if(mode==='count')return {ok:true,items:[row(1),row(2),row(3)],next:null};if(mode==='empty')return {ok:true,items:[],next:null};return {ok:true,items:[row(1),row(2)],next:id(2)}};
+const opts={enabled:true,approvedRuntime:true,reviewedIsolation:true,approvedAdmin:true,origin,list};
+const req=(body=input,headers={},url=origin+path,method='POST')=>new Request(url,{method,headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token,...headers},...(method==='GET'?{}:{body:typeof body==='string'?body:JSON.stringify(body)})});
+for(const flag of ['enabled','approvedRuntime','reviewedIsolation','approvedAdmin']){const r=req();ck((await createAdminRosterBoundary({...opts,[flag]:false})(r)).status,503);ck(r.bodyUsed,false)}ck(calls,0);
+const run=createAdminRosterBoundary(opts);
+for(const url of [origin+'/staff/api/login',origin+path+'?x=1',origin+path+'/','https://wrong.invalid'+path])ck((await run(req(input,{},url))).status,404);
+ck((await run(req(input,{},undefined,'GET'))).status,405);
+for(const h of [{Origin:'https://wrong.invalid'},{Origin:''},{Authorization:''},{Authorization:'Bearer bad'}])ck((await run(req(input,h))).status,403);
+for(const h of [{'Content-Type':'text/plain'},{'Content-Encoding':'gzip'},{'Content-Length':'257'},{'Content-Length':'1'}])ck((await run(req(input,h))).status,400);
+for(const body of [{...input,adminId:id(9)},{...input,accessToken:token},{after:null,limit:0},{after:null,limit:21},{after:'bad',limit:2},'null','[1,2]','not json','x'.repeat(257)])ck((await run(req(body))).status,400);ck(calls,0);
+const response=await run(req(input,{'Cookie':'fixture=private','X-Forwarded-For':'192.0.2.1'}));ck(response.status,200);ck(await response.json(),{ok:true,items:[row(1),row(2)],next:id(2)});ck(last.i,input);ck(last.c,{trustedBoundary:true,accessToken:token});ck(Object.isFrozen(last.c),true);ck(response.headers.get('Cache-Control'),'no-store');ck(response.headers.has('Set-Cookie'),false);ck(response.headers.has('Access-Control-Allow-Origin'),false);
+for(const m of ['extra','outerExtra','order','cursor','count','throw']){mode=m;const r=await run(req());ck(r.status,503);ck(await r.json(),{ok:false,error:'admin_roster_unavailable'})}
+mode='denied';const denied=await run(req());ck(denied.status,403);ck(await denied.json(),{ok:false,error:'admin_roster_denied'});
+mode='empty';ck(await (await run(req())).json(),{ok:true,items:[],next:null});
+mode='';ck((await run(req({after:id(1),limit:2}))).status,503);
+let connects=0;const closed=createAdminRoster({connect:async()=>{connects++;throw Error('must not connect')}});const combined=createAdminRosterBoundary({...opts,list:closed});ck((await combined(req())).status,403);ck(connects,0);
+console.log(JSON.stringify({passed,node:process.version,adminService:'mock',closedRealAdapter:true,network:false}));
