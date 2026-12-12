@@ -46,6 +46,7 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
   const row=await transport.load();put(row,s,e,'ready')
  })}
  async function change({ids,action,expectedStamp,expectedRevision,expectedTicket}={}){
+  if(action?.kind==='delete'&&transport.deleteEnabled!==true)fail();
   const v=view();if(!v.editable||expectedTicket!==v.snapshot.ticket||expectedStamp!==v.snapshot.stamp||expectedRevision!==v.snapshot.revision||!ids||!v.snapshot.roots.some(r=>key(r.ids)===key(ids)))fail();
   // Capture the requested action before any asynchronous work.
   const request=copy({ids,action,expectedStamp,expectedRevision});
@@ -76,5 +77,5 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
   if(!v.editable||!current||!s||current.nested.links.length!==0)return null;
   return {owner:s.owner,generation:s.generation,stamp:current.stamp,revision:current.nested.revision,graph:copy(current.graph),nested:copy(current.nested)};
  }
- return Object.freeze({enabled:true,view,refresh,change,recover,acceptReviewed,financialConfig});
+ return Object.freeze({enabled:true,deleteEnabled:transport.deleteEnabled===true,view,refresh,change,recover,acceptReviewed,financialConfig});
 }
