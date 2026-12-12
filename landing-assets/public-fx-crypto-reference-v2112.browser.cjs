@@ -31,6 +31,7 @@ let cases=0;
   const packet=c=>({symbol:c,currency:'USD',price:values[c],updatedAt:mode==='mixed-times'&&c==='ETH'?olderStamp:stamp});
   try{
    if(cached||mode==='overdue')await context.addInitScript(({goldKey,fxKey,coinKey,rows,historic,stamp,values,mode})=>{
+    if(sessionStorage.getItem(fxKey))return;
     if(mode.startsWith('cache'))localStorage.setItem(goldKey,JSON.stringify({price:values.XAU,updatedAt:stamp}));
     sessionStorage.setItem(fxKey,JSON.stringify({fetchedAt:Date.now()-(mode==='overdue'?3601000:1000),raw:rows,...(mode==='cache-pairs'?{history:historic,historyAttemptAt:Date.now()-1000}:mode==='cache-history-failed'?{history:[],historyAttemptAt:Date.now()-1000}:{})}));
     sessionStorage.setItem(coinKey,JSON.stringify({fetchedAt:Date.now()-(mode==='overdue'?61000:1000),raw:Object.fromEntries(['BTC','ETH'].map(c=>[c,{symbol:c,currency:'USD',price:values[c],updatedAt:stamp}]))}));
@@ -98,6 +99,9 @@ let cases=0;
     assert.ok(Number.isFinite(stored.historyAttemptAt));assert.ok(stored.historyAttemptAt>=stored.fetchedAt);
     assert.equal(stored.history.length,mode==='cache-history-failure'?0:14);
     assert.ok(stored.fetchedAt<Date.now());
+    if(mode==='cache-history-failure'||mode==='cache'){
+     const before={...calls};await page.reload({waitUntil:'load'});await page.locator('#landing-market-fx').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('#landing-market-fx [data-lm-reference-status]').textContent.includes('Saved reference'));await page.waitForTimeout(300);assert.deepEqual(calls,before,'reload must not repeat reference requests');
+    }
    }
    if(mode==='overdue'){
     const stored=await page.evaluate(({fxKey,coinKey})=>({fx:JSON.parse(sessionStorage.getItem(fxKey)),coin:JSON.parse(sessionStorage.getItem(coinKey))}),{fxKey,coinKey});
