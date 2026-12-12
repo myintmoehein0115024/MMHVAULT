@@ -31,7 +31,7 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
   rendered={ticket:oldTicket,root:oldRoot,ids:oldIds};
   if(!data.levels.length){host.hidden=true;return}
   data.levels.forEach((level,i)=>{
-   const wrapper=el('div'),label=el('label'),select=el('select');wrapper.className='m004-r4-select-field';
+   const wrapper=el('div'),label=el('label'),select=el('select');wrapper.className='m004-r4-select-field'+(data.levels.length%2===1&&i===data.levels.length-1?' m004-r4-odd-last':'');
    for(const n of level.options){const o=el('option',n.name);o.value=n.id;select.append(o)}
    select.value=level.value;if(!level.value)select.selectedIndex=-1;select.setAttribute('aria-label',i===0?'Subcategory (optional)':'Subcategory '+(i+1));label.className='m004-v2-field';label.append(el('span',i===0?'Subcategory (optional)':'Subcategory '+(i+1)),select);wrapper.append(label);host.append(wrapper);if(!level.value){const hint=el('span','Select subcategory');hint.className='m004-r4-select-hint';hint.setAttribute('aria-hidden','true');wrapper.append(hint)}
    if(level.value){const clear=el('button','×');clear.type='button';clear.className='m004-r4-clear';clear.setAttribute('aria-label','Clear subcategory level '+(i+1));clear.title='Clear subcategory';clear.addEventListener('click',()=>{if(!active||e!==epoch)return;let fresh;try{fresh=inspect()}catch{fresh=null}if(!fresh||ticket!==oldTicket||rootKey!==oldRoot||JSON.stringify(ids)!==oldIds){render();return}ids=ids.slice(0,i);render()});wrapper.append(clear)}

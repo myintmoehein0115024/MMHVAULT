@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r4-draft';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r4-r2';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -374,14 +374,15 @@ function drawDelete(item){
   footer.append(btn(tr('Delete','确认删除','ဖျက်'),()=>attempt(()=>controller.delete(modalField,item.id),drawModal),'mmh-hier-btn mmh-hier-danger'));
   dialog.append(footer);footer.querySelector('button')?.focus();
 }
-function drawEditor(item){
-  if(!overlay||modalField==='type'||cloudConflict)return;
-  const field=modalField,graph=controller.read();
-  const dialog=overlay.querySelector('.mmh-hier-dialog');dialog.replaceChildren();
+function drawEditor(item,inline=null){
+  const field=inline?.field??modalField;
+  if((!overlay&&!inline)||field==='type'||cloudConflict||inline&&(!inline.current()||item))return;
+  const graph=controller.read(),graphKey=inline?JSON.stringify(graph):null;
+  const dialog=inline?.host??overlay.querySelector('.mmh-hier-dialog');dialog.replaceChildren();
   dialog.dataset.mmhCoachMode=item?'edit':'add';
   const title=elt('h3','',tr(item?'Edit ':'Add ',item?'编辑 ':'添加 ',item?'ပြင်ရန် ':'အသစ်ထည့်ရန် ')+label(field));
-  title.id='mmhHierarchyDialogTitle';dialog.append(title);
-  const form=elt('form','mmh-hier-form');
+  if(!inline){title.id='mmhHierarchyDialogTitle';dialog.append(title)}
+  const form=elt('form','mmh-hier-form'+(inline?' m004-r4-inline-form':''));
   const control=(title,node)=>{
     const l=elt('label');l.append(elt('span','',title),node);form.append(l);return node;
   };
@@ -500,6 +501,7 @@ function drawEditor(item){
   }
   form.addEventListener('submit',e=>{
     e.preventDefault();
+    if(inline&&(!form.isConnected||!inline.current()||safe(()=>JSON.stringify(controller.read()))!==graphKey))return;
     const value=name.value.trim();
     if(!value||!form.checkValidity())return;
     // HTML form validity can be bypassed by programmatic submit events.
@@ -517,19 +519,19 @@ function drawEditor(item){
         if(!purpose)throw Error('Select a valid Type before saving');
         controller.addTransaction(value,parentChoice.value,purpose);
       }else controller.addCategory(value,parentChoice.value);
-    },drawModal);
+    },inline?inline.saved:drawModal);
   });
   const footer=elt('div','mmh-hier-footer');
-  footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),drawModal,'mmh-hier-btn'));
-  const save=elt('button','mmh-hier-btn',tr('Save','保存','သိမ်း'));save.type='submit';footer.append(save);
-  form.append(footer);dialog.append(form);name.focus();
+  footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),inline?inline.cancel:drawModal,'mmh-hier-btn'));
+  const save=elt('button','mmh-hier-btn'+(inline?' m004-r4-primary':''),inline?tr('+ Add','+ 添加','+ ထည့်ရန်'):tr('Save','保存','သိမ်း'));save.type='submit';footer.append(save);
+  form.append(footer);dialog.append(form);if(!inline)name.focus();
 }
-let m004R4Tab='category',m004R4Owner='';
+let m004R4Tab='category',m004R4Owner='',m004R4Generation=-1,m004R4Inline=null,m004R4Filter='all',m004R4Search='';
 function manager(){
   const host=$('mmhManagerCategoriesPanelV445');
   if(!host)return;
   if(!owner()||owner()!==configOwner()){
-    host.classList.remove('mmh-hierarchy-active');$('mmhHierarchyManage')?.remove();close();return;
+    host.classList.remove('mmh-hierarchy-active');delete host.dataset.m004R4Tab;m004R4Inline=null;m004R4Owner='';m004R4Generation=-1;m004R4Filter='all';m004R4Search='';$('mmhHierarchyManage')?.remove();close();return;
   }
   style();host.classList.add('mmh-hierarchy-active');
   let root=$('mmhHierarchyManage');
@@ -550,25 +552,49 @@ function manager(){
   }
   root.append(fixed);
   // Shared UI entry. Existing guarded modal editors remain authoritative for legacy items.
-  if(m004R4Owner!==owner()){m004R4Owner=owner();m004R4Tab='category'}
   const buildOwner=owner(),buildGeneration=Number(window.__mmhSessionEpochV1239)||0;
+  if(m004R4Owner!==buildOwner||m004R4Generation!==buildGeneration){m004R4Owner=buildOwner;m004R4Generation=buildGeneration;m004R4Tab='category';m004R4Inline=null;m004R4Filter='all';m004R4Search=''}
   const current=()=>root.isConnected&&owner()===buildOwner&&configOwner()===buildOwner&&ready()&&!cloudConflict&&buildGeneration===(Number(window.__mmhSessionEpochV1239)||0);
   host.dataset.m004R4Tab=m004R4Tab;
   const tabs=elt('div','m004-r4-manage-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Classification level');
   for(const field of ['transaction','category','subcategory']){
     const items=field==='subcategory'?null:graph?.[field==='transaction'?'transactions':'categories']||[];
     const title=field==='subcategory'?'Subcategory':label(field)+' ('+items.filter(x=>!x.archived).length+')';
-    const tab=btn(title,()=>{if(!root.isConnected||owner()!==buildOwner)return;m004R4Tab=field;manager()},'mmh-hier-btn');
+    const tab=btn(title,()=>{if(!root.isConnected||owner()!==buildOwner)return;if(m004R4Tab!==field){m004R4Inline=null;m004R4Search='';m004R4Filter='all'}m004R4Tab=field;manager()},'mmh-hier-btn');
     tab.setAttribute('aria-pressed',String(m004R4Tab===field));tabs.append(tab);
   }
   root.append(tabs);
   if(m004R4Tab!=='subcategory'){
     const field=m004R4Tab,items=graph?.[field==='transaction'?'transactions':'categories']||[];
-    const addBox=elt('section','m004-r4-addbox');addBox.append(elt('h4','','Add New Category'));
-    const add=btn('+ Add New',()=>{if(!current())return;const fresh=safe(()=>controller.read());if(!fresh||!canAddItem(fresh,owner(),field))return;open(field);if(overlay)drawEditor(null)},'mmh-hier-btn m004-r4-primary');
-    add.disabled=!ready()||cloudConflict||!graph||!canAddItem(graph,owner(),field);
-    addBox.append(elt('span','mmh-hier-muted',label(field)),add);root.append(addBox);
-    const list=elt('section','m004-r4-list');list.append(elt('h4','',label(field)+' List'));
+    const addBox=elt('section','m004-r4-addbox');addBox.append(elt('h4','',tr('Add New Category','添加新分类','အုပ်စုအသစ်ထည့်ရန်')));
+    const graphKey=graph?JSON.stringify(graph):'';
+    const canAdd=!!graph&&current()&&!host.closest('form')&&canAddItem(graph,owner(),field);
+    if(canAdd){
+      const cacheKey=JSON.stringify([buildOwner,buildGeneration,field,graphKey]);
+      let editor=m004R4Inline?.key===cacheKey?m004R4Inline.node:null;
+      if(!editor){
+        editor=elt('div','m004-r4-inline-editor');
+        const reset=()=>{if(!current()||m004R4Tab!==field)return;m004R4Inline=null;manager()};
+        drawEditor(null,{field,host:editor,current:()=>current()&&m004R4Tab===field,saved:reset,cancel:reset});
+        m004R4Inline={key:cacheKey,node:editor};
+      }
+      addBox.append(editor);
+    }else{
+      m004R4Inline=null;
+      addBox.append(elt('p','mmh-hier-muted',tr('Complete the linked setup before adding a category.','请先完成关联设置后再添加分类。','ချိတ်ဆက်မှု အရင်ပြီးစီးပါ။')));
+    }
+    root.append(addBox);
+    const list=elt('section','m004-r4-list'),listHead=elt('div','m004-r4-list-head');listHead.append(elt('h4','',label(field)+' List'));
+    const filters=elt('div','m004-r4-filter'),search=elt('input','m004-r4-search');search.type='search';search.placeholder='Search category…';search.setAttribute('aria-label','Search category');search.value=m004R4Search;
+    const filterButtons=[];
+    for(const value of ['all','Income','Expense','Transfer']){
+      const b=btn(value==='all'?'All Types':value,()=>{if(!current()||!list.isConnected)return;m004R4Filter=value;applyFilter()},'mmh-hier-btn');b.dataset.direction=value;filterButtons.push(b);filters.append(b);
+    }
+    listHead.append(filters,search);list.append(listHead);
+    const rows=[];
+    const noMatches=elt('p','mmh-hier-muted','No matching items');noMatches.hidden=true;
+    function applyFilter(){let count=0;const q=m004R4Search.trim().toLowerCase();for(const r of rows){const show=(m004R4Filter==='all'||r.direction===m004R4Filter)&&(!q||r.name.includes(q));r.node.hidden=!show;if(show)count++}for(const b of filterButtons)b.setAttribute('aria-pressed',String(b.dataset.direction===m004R4Filter));noMatches.hidden=count!==0}
+    search.addEventListener('input',()=>{if(!current()||!list.isConnected)return;m004R4Search=search.value;applyFilter()});
     for(const item of items){
       const row=elt('div','m004-r4-row'),info=elt('div','m004-r4-row-info'),actions=elt('div','m004-r4-actions');
       const group=field==='transaction'?graph.types.find(x=>x.id===item.parentId):graph.transactions.find(x=>x.id===item.parentId);
@@ -584,10 +610,10 @@ function manager(){
       actions.append(btn(item.archived?'Restore':'Archive',()=>act('archive'),'mmh-hier-btn'));
       if(used==='unused'&&!children)actions.append(btn('Delete',()=>act('delete'),'mmh-hier-btn mmh-hier-danger'));
       for(const b of actions.children)b.disabled=!ready()||cloudConflict;
-      row.append(info,actions);list.append(row);
+      const direction=field==='transaction'?group?.ledgerType:graph.types.find(x=>x.id===group?.parentId)?.ledgerType;
+      row.append(info,actions);list.append(row);rows.push({node:row,direction,name:[item.label,group?.label].filter(Boolean).join(' ').toLowerCase()});
     }
-    if(!items.length)list.append(elt('p','mmh-hier-muted','No items yet'));
-    root.append(list);
+    list.append(noMatches);applyFilter();root.append(list);
   }
   root.append(elt('p','mmh-hier-muted',tr(
     'Type sets account balance direction (+ / − / transfer). Transaction inherits it; Category is only a name.',
@@ -1736,6 +1762,24 @@ function boot(){
       :is(#mmhHierarchyManage,#mmhM004LiveManage) .m004-r4-actions button{font-size:12px!important;padding:6px 9px!important;min-height:36px!important;border-radius:7px!important}
       #mmhHierarchyManage .m004-r4-actions .mmh-hier-danger{color:var(--tv-negative,#efa6aa)!important}
       @media(max-width:420px){#mmhHierarchyManage .m004-r4-row{align-items:start;flex-direction:column}#mmhHierarchyManage .m004-r4-actions{justify-content:flex-start}}
+
+      /* R4 R2: one inline editor, compact filter and branch control. */
+      #mmhHierarchyManage .m004-r4-inline-form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;padding-top:0;gap:10px}
+      #mmhHierarchyManage .m004-r4-inline-form>label{min-width:0;color:var(--m004-manage-text)}
+      #mmhHierarchyManage .m004-r4-inline-form :is(input:not([type=checkbox]),select),#mmhHierarchyManage .m004-r4-search{width:100%;min-width:0;box-sizing:border-box;min-height:46px;height:46px;border:1px solid var(--m004-manage-line)!important;border-radius:7px;background:var(--m004-manage-raised)!important;color:var(--m004-manage-text)!important;padding:0 12px;font:500 14px/1.4 system-ui,sans-serif}
+      #mmhHierarchyManage .m004-r4-inline-form>.mmh-hier-help,#mmhHierarchyManage .m004-r4-inline-form>.mmh-hier-toggle,#mmhHierarchyManage .m004-r4-inline-form>.mmh-hier-footer{grid-column:1/-1}
+      #mmhHierarchyManage .m004-r4-inline-form>.mmh-hier-help{color:var(--m004-manage-muted)}
+      #mmhHierarchyManage .m004-r4-inline-form [hidden],#mmhHierarchyManage .m004-r4-list [hidden]{display:none!important}
+      #mmhHierarchyManage .m004-r4-list-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+      #mmhHierarchyManage .m004-r4-list-head>h4{flex:1 0 100%}
+      #mmhHierarchyManage .m004-r4-filter{display:flex;flex-wrap:wrap;gap:6px}
+      #mmhHierarchyManage .m004-r4-filter button{min-height:34px!important;font-size:12px;padding:6px 10px!important}
+      #mmhHierarchyManage .m004-r4-filter button[aria-pressed=true]{background:var(--m004-manage-accent)!important;color:#14213a!important}
+      #mmhHierarchyManage .m004-r4-search{flex:1 1 180px}
+      #mmhM004LiveManage .m004-r4-tree-toggle{flex:0 0 34px;width:34px;padding:0!important}
+      ${form}:not(:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true])) #mmhM004LiveEntry .m004-r4-odd-last{grid-column:1/-1!important}
+      @media(max-width:767px){#mmhHierarchyManage .m004-r4-inline-form :is(input:not([type=checkbox]),select),#mmhHierarchyManage .m004-r4-search{font-size:16px}}
+      @media(max-width:340px){#mmhHierarchyManage .m004-r4-inline-form{grid-template-columns:1fr}}
       ${form} #receiptDropzoneV3300{min-height:54px!important}
       ${form} .actions{margin-top:12px!important}
       ${root} #mmhRecentEntryV2{display:flex!important;flex-direction:column;min-width:0;flex:1 1 auto;margin-top:32px!important;padding-top:16px!important;border-top:1px solid var(--tv-line);color:var(--tv-text)}
