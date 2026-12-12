@@ -762,3 +762,22 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-transfers50-balance{font-size:12px;margin:-8px 0 0}
 #business-v21 .bd-transfers50-balance:empty{display:none}
 @media(max-width:680px){#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table{min-width:920px}#business-v21 #businessMenu .bd-transfers50 .bd-transfers50-tools{flex:1 1 100%}#business-v21 #businessMenu .bd-transfers50 .bd-transfers50-tools>.bd-users-search{flex:1 1 140px;width:auto}#business-v21 #businessMenu .bd-transfers50 .bd-users-toolbar .bm-button{min-height:44px}}
+
+/* Finance 51 — scoped adjustment directories and entry dialog */
+#business-v21 #businessMenu .bd-adjustments51 .bd-users-toolbar{justify-content:space-between;gap:8px}
+#business-v21 #businessMenu .bd-adjustments51 .bd-users-search{flex:0 1 240px;min-width:120px;max-width:100%}
+#business-v21 #businessMenu .bd-adjustments51 .bd-adjustments51-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
+#business-v21 #businessMenu .bd-adjustments51 .bd-adjustments51-filters>.bd-control{flex:0 1 220px;min-width:0;max-width:100%}
+#business-v21 #businessMenu .bd-adjustments51 .bd-adjustments51-filters>.bm-button{margin-left:auto}
+#business-v21 #businessMenu .bd-adjustments51 .bd-users-table>.bd-table-wrap{max-width:100%;min-width:0;overflow-x:auto}
+#business-v21 #businessMenu .bd-adjustments51 .bd-table{width:100%;min-width:540px;table-layout:fixed}
+#business-v21 #businessMenu .bd-adjustments51-stock .bd-table{min-width:790px}
+#business-v21 #businessMenu .bd-adjustments51 .bd-table th,#business-v21 #businessMenu .bd-adjustments51 .bd-table td{padding:9px 8px;min-width:0;max-width:none;white-space:normal;word-break:normal;overflow-wrap:anywhere}
+#business-v21 #businessMenu .bd-adjustments51 .bd-table th:first-child{width:8%}
+#business-v21 #businessMenu .bd-adjustments51 .bd-table th:last-child{width:13%}
+#business-v21 #businessMenu .bd-adjustments51 .bd-users-sort{white-space:normal;word-break:normal;overflow-wrap:normal;padding:0}
+#business-v21 #businessMenu .bd-adjustments51 .bd-users-current[hidden]{display:none}
+#business-v21 .bd-adjustments51-dialog>.bd-entry-footer{flex:none;position:static;padding:12px 20px 16px;margin:0;border-top:1px solid var(--border)}
+#business-v21 .bd-adjustments51-dialog .bd-entry-content{flex:0 1 auto;min-height:0;overflow:auto}
+#business-v21 .bd-adjustments51-info{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0}
+@media(max-width:680px){#business-v21 #businessMenu .bd-adjustments51 .bd-users-search{flex:1 1 140px}#business-v21 #businessMenu .bd-adjustments51 .bd-adjustments51-filters>.bd-control{flex:1 1 140px}#business-v21 #businessMenu .bd-adjustments51 .bm-button{min-height:44px}}
