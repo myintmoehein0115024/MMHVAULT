@@ -106,7 +106,7 @@ const notify=(msg)=>{
 const ready=()=>owner()&&owner()===configOwner()&&loadedOwner===owner()&&historyReady;
 // Reviewed build target only; closed until a separate activation approval.
 // Never derive this from URL parameters, browser storage or user input.
-const M004_NATIVE_BUILD_TARGET='closed';
+const M004_NATIVE_BUILD_TARGET='production';
 const M004_NATIVE_BUILD_ENABLED=M004_NATIVE_BUILD_TARGET==='staging'||M004_NATIVE_BUILD_TARGET==='production';
 // Phase 2 must be reviewed separately; Phase 1 does not activate financial features.
 const M004_FINANCIAL_BUILD_ENABLED=false;
