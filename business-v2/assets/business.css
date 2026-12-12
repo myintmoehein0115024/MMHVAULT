@@ -939,3 +939,31 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 #businessMenu .bd-sale55.bd-sale55-returns>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(6){width:12%}
 #business-v21 #businessMenu .bd-sale55.bd-sale55-returns>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(7){width:12%}
 #business-v21 #businessMenu .bd-sale55.bd-sale55-returns>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(8){width:9%}
+
+/* Finance 56: scoped transaction reports. */
+#business-v21 #businessMenu .bd-txn56>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th[aria-sort]{background:var(--surface);color:var(--text)}
+#business-v21 #businessMenu .bd-txn56>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th[aria-sort]>.bd-users-sort{background:transparent;color:inherit}
+#business-v21 #businessMenu .bd-txn56>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>tbody>tr>td.bd-table-empty{background:var(--surface);color:var(--muted);padding:12px 8px;text-align:center}
+#business-v21 #businessMenu .bd-txn56>.bd-purchase54-totals>.bd-purchase54-total{background:var(--surface);color:var(--text);font-weight:600;max-width:100%;overflow-wrap:break-word;line-height:1.4}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table{min-width:1100px}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(1){width:7%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(2){width:15%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(3){width:17%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(4){width:12%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(5){width:12%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(6){width:10%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(7){width:11%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(8){width:8%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-cash>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(9){width:8%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table{min-width:1320px}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(1){width:7%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(2){width:12%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(3){width:12%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(4){width:12%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(5){width:8%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(6){width:7%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(7){width:8%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(8){width:10%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(9){width:8%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(10){width:8%}
+#business-v21 #businessMenu .bd-txn56.bd-txn56-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(11){width:8%}
