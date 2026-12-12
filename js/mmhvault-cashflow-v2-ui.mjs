@@ -14,6 +14,15 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs';
 const D={
+ m004Daily:['Daily subcategory budget','每日子分类预算','နေ့စဉ် အမျိုးအစားခွဲ ဘတ်ဂျက်'],
+ m004DailyGuide:['Current month, all accounts · daily guide, no rollover','本月全部账户 · 每日参考额度，不结转','ယခုလ အကောင့်အားလုံး · နေ့စဉ် သတ်မှတ်ချက်၊ လက်ကျန် မလွှဲပါ'],
+ m004DailyLimit:['Daily limit','每日额度','နေ့စဉ် သတ်မှတ်ချက်'],
+ m004TodaySpent:['Spent today','今日消费','ယနေ့ အသုံးစရိတ်'],
+ m004TodayRemaining:['Today remaining','今日剩余','ယနေ့ ကျန်ငွေ'],
+ m004MonthRemaining:['Monthly remaining','本月剩余','ယခုလ ကျန်ငွေ'],
+ m004Subcategory:['Subcategory spending','子分类消费','အမျိုးအစားခွဲ အသုံးစရိတ်'],
+ m004NonAdditive:['Parent amounts include their children. Existing totals are unchanged.','父分类金额包含下级分类，不重复计入原有总额。','မိခင်အမျိုးအစားတွင် အမျိုးအစားခွဲများ ပါဝင်ပြီး မူလစုစုပေါင်း မပြောင်းလဲပါ။'],
+ m004Archived:['Archived','已归档','သိမ်းဆည်းထားသော'],
  currentCash:['Recorded cash balance','当前账面资金','လက်ရှိ စာရင်းလက်ကျန်'],currentCashNote:['Active cash, bank and ordinary wallet accounts · excludes investment and credit accounts · recorded balance, not live bank balance','正常使用的现金、银行及普通钱包账户 · 不含投资及信用账户 · 账面余额，非银行实时余额','ငွေသား၊ ဘဏ်နှင့် ပုံမှန် ပိုက်ဆံအိတ်အကောင့်များ · ရင်းနှီးမြှုပ်နှံမှုနှင့် ခရက်ဒစ်အကောင့် မပါ · စာရင်းလက်ကျန်'],
  dailyBudget:['Daily budget check','每日预算提醒','နေ့စဉ် အသုံးစရိတ် သတိပေးချက်'],dailyLimit:['Daily allowance','每日参考额度','နေ့စဉ် သတ်မှတ်ငွေ'],spentToday:['Spent today','今日已支出','ယနေ့ အသုံးစရိတ်'],dailyOver:['Above daily allowance','超过每日额度','နေ့စဉ် သတ်မှတ်ငွေ ကျော်လွန်သည်'],dailyNote:['Current month · all accounts · budget currency · monthly limit ÷ calendar days','当前月 · 全部账户 · 预算原币 · 月预算 ÷ 当月天数','ယခုလ · အကောင့်အားလုံး · ဘတ်ဂျက်ငွေကြေး · လစဉ် သတ်မှတ်ငွေ ÷ ရက်အရေအတွက်'],spendDetails:['Spending details','消费明细','အသုံးစရိတ် အသေးစိတ်'],spendingShareNote:['Share of total spending · expand a category for records','占总支出的比例 · 展开分类查看记录','စုစုပေါင်း အသုံးစရိတ်အချိုး · အမျိုးအစားကို ဖွင့်ကြည့်ပါ'],currentBalanceNote:['Current account balance is not the period net. View verified balances in Accounts.','当前账户余额不等于本期结余，请在 Accounts 查看实际余额。','လက်ရှိ အကောင့်လက်ကျန်သည် ကာလအတွင်း အသားတင်ငွေနှင့် မတူပါ။ Accounts တွင် ကြည့်ပါ။'],balanceUnavailable:['Current account balance unavailable here','当前账户余额暂不可用','လက်ရှိ အကောင့်လက်ကျန် မရရှိသေးပါ'],
 
@@ -154,8 +163,11 @@ export function mountCashflowV2(root,adapter){
   }
   let reportModel=null;
   if(dialog==='report'){const sel={month:today.slice(0,7),year:today.slice(0,4),start:range.start,end:range.end,...reportSelection};try{const rc=codes.includes(reportCurrency)?reportCurrency:currency,rr=actualRange(reportRange(reportType,sel,range,today),today),rs={...scope,...rr,currency:rc},rd=summarize({...args,scope:rs}),ra=analyze(rd,{fixedOf:source.fixedOf}),rb=source.balances?.(rs)||{};const reportActual=(period,key,c)=>{const r=planKit.bounds(period,key);if(!r||r.start>today)return null;return summarize({...args,scope:{...actualRange(r,today),currency:c,accounts:[],categories:[],originalCurrencies:[]}})};const context=reportContext({scope:rs,today,plan:source.planning?.(rc)||null,actual:reportActual,prior:summarize({...args,scope:{...rs,...previousRange(rs)}}),currentAssets:source.currentAssets?.(rc)??null,healthInputs:source.healthInputs?.(rc)});reportModel=makeReport({context,investment:investmentReport({owner:uid,source:investmentSource,scope:rs,today}),movements:summarizeMovements({...args,scope:rs}),type:reportType,scope:rs,data:rd,analytics:ra,balances:reconcile({...rb,net:rd.totals.net}),history:history({rows:source.verifiedHistory?.(),owner:uid,currency:rc,rate:source.displayRate(rc)}),label:tr});}catch{reportModel=null}}
+  let m004Analysis=null,m004Daily=null;
+  if(tab==='analysis'&&data.complete===true)try{m004Daily=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Daily?.(source,today,currency)??null}catch{}
+  if(tab==='analysis'&&data.complete===true)try{m004Analysis=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Analysis?.(source,scope,data)??null}catch{}
   if(adapter.owner()!==uid||source.isCurrent?.()===false)return null;
-  return {source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
+  return {m004Analysis,m004Daily,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
  }
  function chart(series){
   if(!series.length)return empty('noData');
@@ -231,9 +243,17 @@ export function mountCashflowV2(root,adapter){
   const insight='<div class="cfv2-metrics cfv2-spend-insights">'+metric('expenseCount',String(count))+metric('topThreeShare',ratioPercent(topShare,locale()))+'</div>';
   return card('categories',insight+'<p class="cfv2-muted">'+e(tr('spendingShareNote'))+'</p><div class="cfv2-expense-details">'+groups.map(g=>'<details data-expense-group="'+e(g.category)+'"><summary><span>'+e(g.category)+' <small>· '+e(String(g.rows.length))+'</small></span><strong class="cfv2-tone negative">'+e(fmt(g.amount))+' <small>· '+e(ratioPercent(g.share,locale()))+'</small></strong><progress aria-hidden="true" max="100" value="'+ratioFill(g.share)+'"></progress></summary>'+detailTable(['date','account','amount'],g.rows.map(row=>[e(row.date),e(row.account),amountCell(row.amount,'negative')]))+'</details>').join('')+'</div>','spending');
  }
+ function m004DailyPanel(s){
+  const r=s.m004Daily;if(r?.status!=='ready'||!r.nonAdditive||!Array.isArray(r.rows)||!r.rows.length)return '';
+  return card('m004Daily','<p class="cfv2-muted">'+e(r.date+' · '+tr('m004DailyGuide'))+'</p>'+detailTable(['category','m004DailyLimit','m004TodaySpent','m004TodayRemaining','m004MonthRemaining'],r.rows.map(x=>[e([x.group,...x.path].join(' / ')),amountCell(x.limit),amountCell(x.spent,'negative'),amountCell(x.remaining,tone(x.remaining)),amountCell(x.monthlyRemaining,tone(x.monthlyRemaining))])));
+ }
+ function m004AnalysisPanel(s){
+  if(!Array.isArray(s.m004Analysis)||!s.m004Analysis.length)return '';
+  return card('m004Subcategory','<p class="cfv2-muted">'+e(tr('m004NonAdditive'))+'</p>'+detailTable(['category','amount'],s.m004Analysis.map(r=>[e([r.group,r.category,...r.path].join(' / ')+(r.archived?' · '+tr('m004Archived'):'')),amountCell(r.total,'negative')])));
+ }
  function analysisPage(s){
   const bal=s.bal;
-  return (s.data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+card('allocation',incomeAllocationPanel(s))+card('currentCash',metric('currentCash',fmt(s.currentCashBalance),safeNum(s.currentCashBalance)?tone(s.currentCashBalance):'')+'<p class="cfv2-muted">'+e(tr('currentCashNote'))+'</p>'+(!safeNum(s.currentCashBalance)?empty('currentBalanceNote'):''))+dailyBudgetPanel(s)+expenseDetailsPanel(s)+'<div class="cfv2-overview-grid">'+card('comparison',comparePanel(s))+card('sources',items(s.data.incomeSources,'positive'))+'</div>'+analysisPanel(s)+configuredPlanning(s)+
+  return (s.data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+card('allocation',incomeAllocationPanel(s))+card('currentCash',metric('currentCash',fmt(s.currentCashBalance),safeNum(s.currentCashBalance)?tone(s.currentCashBalance):'')+'<p class="cfv2-muted">'+e(tr('currentCashNote'))+'</p>'+(!safeNum(s.currentCashBalance)?empty('currentBalanceNote'):''))+dailyBudgetPanel(s)+m004DailyPanel(s)+expenseDetailsPanel(s)+m004AnalysisPanel(s)+'<div class="cfv2-overview-grid">'+card('comparison',comparePanel(s))+card('sources',items(s.data.incomeSources,'positive'))+'</div>'+analysisPanel(s)+configuredPlanning(s)+
    '<div class="cfv2-pair">'+card('movements',movementPanel(s.movements),'movements')+card('investmentReport',s.investment?investmentPanel(s.investment):empty(['accounts','categories','originalCurrencies'].some(k=>s.scope[k]?.length)?'investmentFiltered':'investmentUnavailable'),s.investment?'investmentReport':'')+'</div>'+
    ([bal.opening,bal.closing,bal.change,bal.nonCashflowChange,s.currentAssets].some(safeNum)||s.historyData?.length?card('balance','<div class="cfv2-metrics">'+metric('opening',fmt(bal.opening))+metric('closing',fmt(bal.closing))+metric('change',fmt(bal.change),tone(bal.change))+metric('other',fmt(bal.nonCashflowChange))+'</div>'+metric('current',fmt(s.currentAssets)),'balance','history'):'');
  }
@@ -479,7 +499,7 @@ export function mountCashflowV2(root,adapter){
   return !disposed&&!dialog&&preset==='custom'&&!!owner&&adapter.owner()===owner&&last?.source.owner===owner&&last.source.isCurrent?.()!==false&&root.querySelector('[data-cfv2-range]')===form&&root.contains(form);
  }
  function submit(ev){if(ev.target.matches('[data-cfv2-plan]')){submitPlan(ev);return}if(!ev.target.matches('[data-cfv2-range]'))return;ev.preventDefault();if(!canSubmitCustomRange(ev.target))return;const f=new win.FormData(ev.target),next={start:f.get('start'),end:f.get('end')};try{dateRange('custom',adapter.today(),null,next)}catch{if(!canSubmitCustomRange(ev.target))return;const form=ev.target,end=form.querySelector('[name=end]');end.setCustomValidity(tr('invalid'));const clear=event=>{if(!event.target.matches('[name=start],[name=end]'))return;end.setCustomValidity('');form.removeEventListener('input',clear);form.removeEventListener('change',clear)};form.addEventListener('input',clear);form.addEventListener('change',clear);end.reportValidity();return}if(!canSubmitCustomRange(ev.target))return;custom=next;paint()}
- const events=['mmhvault-language-change','mmhvault:config-owner-changed','mmhvault:data-state','mmhvault:data-loading','mmhvault:data-error','mmhvault:data-loaded','mmhvault:data-change','mmhvault:exchange-reference-updated','mmhvault:theme-mode-changed','mmhvault:budget-changed','mmhvault:market-updated'];
+ const events=['mmhvault:m004-config-state','mmhvault-language-change','mmhvault:config-owner-changed','mmhvault:data-state','mmhvault:data-loading','mmhvault:data-error','mmhvault:data-loaded','mmhvault:data-change','mmhvault:exchange-reference-updated','mmhvault:theme-mode-changed','mmhvault:budget-changed','mmhvault:market-updated'];
  function closeToolbarFilters(){
   filtersOpen=false;
   const panel=root.querySelector('#cfv2-advanced-filters'),button=root.querySelector('[data-action="filters"]');
