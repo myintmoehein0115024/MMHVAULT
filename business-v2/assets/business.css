@@ -843,3 +843,46 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-purchase54-dialog .bd-entry-content{min-height:0;overflow:auto}
 #business-v21 .bd-purchase54 [hidden]{display:none!important}
 @media(max-width:680px){#business-v21 #businessMenu .bd-purchase54-tools{flex:1 1 220px}#business-v21 #businessMenu .bd-purchase54-filters>.bd-control{flex:1 1 140px}#business-v21 #businessMenu .bd-purchase54 .bm-button{min-height:44px}}
+
+/* Finance 54.1: explicit column budgets for credit and purchase report tables; never inherit six-column widths. */
+#business-v21 #businessMenu :is(.bd-credit53,.bd-purchase54) .bd-users-table{min-width:0;max-width:100%}
+#business-v21 #businessMenu :is(.bd-credit53,.bd-purchase54) .bd-users-table>.bd-table-wrap{display:block;min-width:0;max-width:100%;overflow-x:auto}
+#business-v21 #businessMenu :is(.bd-credit53,.bd-purchase54) .bd-users-table>.bd-table-wrap>.bd-table{width:100%;table-layout:fixed}
+#business-v21 #businessMenu :is(.bd-credit53,.bd-purchase54) .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th{box-sizing:border-box;min-width:0;max-width:none;height:40px;padding:9px 8px;line-height:1.35;vertical-align:middle;white-space:normal;word-break:normal;overflow-wrap:break-word}
+#business-v21 #businessMenu :is(.bd-credit53,.bd-purchase54) .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th>.bd-users-sort{display:block;width:100%;min-width:0;max-width:100%;padding:0;line-height:inherit;white-space:normal;word-break:normal;overflow-wrap:break-word}
+#business-v21 #businessMenu :is(.bd-credit53,.bd-purchase54) .bd-users-table>.bd-table-wrap>.bd-table>tbody>tr>td{height:auto;min-width:0;max-width:none;padding:9px 8px;line-height:1.4;vertical-align:middle;white-space:normal;word-break:normal;overflow-wrap:break-word}
+#business-v21 #businessMenu :is(.bd-credit53,.bd-purchase54) .bd-users-table>.bd-table-wrap>.bd-table>tbody>tr>td[colspan]{padding:14px 8px;text-align:center}
+#business-v21 #businessMenu .bd-credit53 .bd-users-table>.bd-table-wrap>.bd-table{min-width:700px}
+#business-v21 #businessMenu .bd-credit53 .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(1){width:26%}
+#business-v21 #businessMenu .bd-credit53 .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(2){width:31%}
+#business-v21 #businessMenu .bd-credit53 .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(3){width:17%}
+#business-v21 #businessMenu .bd-credit53 .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(4){width:18%}
+#business-v21 #businessMenu .bd-credit53 .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(5){width:8%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table{min-width:1120px}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(1){width:5%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(2){width:10%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(3){width:15%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(4){width:14%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(5){width:10%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(6){width:10%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(7){width:11%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(8){width:11%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(9){width:9%}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(10){width:5%}
+#business-v21 #businessMenu .bd-purchase54-payment .bd-users-table>.bd-table-wrap>.bd-table{min-width:800px}
+#business-v21 #businessMenu .bd-purchase54-payment .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(1){width:6%}
+#business-v21 #businessMenu .bd-purchase54-payment .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(2){width:24%}
+#business-v21 #businessMenu .bd-purchase54-payment .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(3){width:17%}
+#business-v21 #businessMenu .bd-purchase54-payment .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(4){width:15%}
+#business-v21 #businessMenu .bd-purchase54-payment .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(5){width:13%}
+#business-v21 #businessMenu .bd-purchase54-payment .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(6){width:17%}
+#business-v21 #businessMenu .bd-purchase54-payment .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(7){width:8%}
+#business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table{min-width:920px}
+#business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(1){width:5%}
+#business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(2){width:12%}
+#business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(3){width:20%}
+#business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(4){width:16%}
+#business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(5){width:14%}
+#business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(6){width:13%}
+#business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(7){width:12%}
+#business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(8){width:8%}
