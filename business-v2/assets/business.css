@@ -513,3 +513,22 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-accounts .bd-users-dialog .bd-table{min-width:0;table-layout:auto}
 #business-v21 .bd-accounts .bd-users-dialog .bd-table td{overflow-wrap:anywhere}
 @media(max-width:680px){#business-v21 .bd-accounts .bd-users-table .bd-table{min-width:650px}#business-v21 .bd-accounts .bd-users-table th:nth-child(4){width:26%}#business-v21 .bd-accounts .bd-users-table th:nth-child(1){width:31%}}
+
+/* Finance 41: Other Incomes only */
+#business-v21 .bd-income-categories .bd-users-table .bd-table{min-width:520px}
+#business-v21 .bd-income-categories .bd-users-table th:nth-child(1){width:39%}
+#business-v21 .bd-income-categories .bd-users-table th:nth-child(2){width:16%}
+#business-v21 .bd-income-categories .bd-users-table th:nth-child(3){width:25%}
+#business-v21 .bd-income-categories .bd-users-table th:nth-child(4){width:20%}
+#business-v21 .bd-incomes .bd-users-table .bd-table{min-width:760px}
+#business-v21 .bd-incomes .bd-users-table th:nth-child(1){width:12%}
+#business-v21 .bd-incomes .bd-users-table th:nth-child(2){width:16%}
+#business-v21 .bd-incomes .bd-users-table th:nth-child(3){width:19%}
+#business-v21 .bd-incomes .bd-users-table th:nth-child(4){width:21%}
+#business-v21 .bd-incomes .bd-users-table th:nth-child(5){width:18%}
+#business-v21 .bd-incomes .bd-users-table th:nth-child(6){width:14%}
+#business-v21 .bd-incomes .bd-users-table td:nth-child(5),#business-v21 .bd-income-categories .bd-users-table td:nth-child(3){text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+#business-v21 #businessMenu .bd-income-categories .bd-users-search input,#business-v21 #businessMenu .bd-incomes .bd-users-search input{padding-inline-start:12px}
+#business-v21 .bd-incomes .bd-other-income-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--border)}
+#business-v21 .bd-incomes .bd-other-income-filters .bd-field{flex:1 1 150px;min-width:0;max-width:240px}
+@media(max-width:680px){#business-v21 .bd-income-categories .bd-users-table .bd-table{min-width:560px}#business-v21 .bd-incomes .bd-users-table .bd-table{min-width:820px}#business-v21 .bd-incomes .bd-other-income-filters .bd-field{max-width:none}#business-v21 .bd-incomes .bd-other-income-filters .bm-button{min-height:44px}}
