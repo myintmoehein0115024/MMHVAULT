@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {createCloudflareStaffTransport} from './cloudflare-staff-transport.mjs';
+const project='ldivswlhtgmznzwhzsoi',endpoint='https://'+project+'.supabase.co/functions/v1/mmh-cs-v013-staff-qa',origin='https://fixture.invalid';
+const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+const jwt=(claims={},head={})=>enc({alg:'HS256',...head})+'.'+enc({role:'anon',ref:project,exp:10020,...claims})+'.fixture';
+let token=jwt(),calls=0,reads=0,last,mode='',passed=0;
+const ck=(name,v)=>{assert.ok(v,name);passed++};
+const opts={enabled:true,approvedRuntime:true,origin,clock:()=>10000000,readPublicJwt:()=>{reads++;return token},fetcher:async(url,init)=>{calls++;last={url,init};if(mode==='hang')return new Promise(()=>{});if(mode==='redirect')return new Response('',{status:302});if(mode==='error')throw Error('fixture');return new Response('{}',{status:503,headers:{'Content-Type':'application/json'}})}};
+const init=(extra={})=>({method:'POST',headers:new Headers({Origin:origin,'Content-Type':'application/json','X-MMH-Gateway-Proof':'fixture'}),body:Buffer.from('{}'),redirect:'error',signal:new AbortController().signal,...extra});
+const deny=async fn=>{try{await fn();return false}catch(e){return e.message==='staff_transport_unavailable'}};
+for(const flag of ['enabled','approvedRuntime'])ck('closed '+flag,await deny(()=>createCloudflareStaffTransport({...opts,[flag]:false})(endpoint,init())));
+ck('closed never reads or calls',reads===0&&calls===0);
+const run=createCloudflareStaffTransport(opts);
+ck('fixed endpoint',await deny(()=>run(endpoint+'?x=1',init())));ck('method',await deny(()=>run(endpoint,init({method:'GET'}))));ck('redirect mode',await deny(()=>run(endpoint,init({redirect:'follow'}))));ck('oversize',await deny(()=>run(endpoint,init({body:Buffer.alloc(8193)}))));
+const h=init().headers;h.set('Authorization','Bearer browser');ck('caller auth rejected',await deny(()=>run(endpoint,init({headers:h}))));
+for(const t of [jwt({role:'service_role'}),jwt({ref:'other'}),jwt({exp:10000}),jwt({},{alg:'none'}),'invalid']){token=t;ck('invalid configured credential',await deny(()=>run(endpoint,init())))}
+ck('no network for rejected config',calls===0);token=jwt();
+ck('503 preserved',(await run(endpoint,init())).status===503);ck('fixed target and method',last.url===endpoint&&last.init.method==='POST');ck('server-only anon auth',last.init.headers.get('Authorization')==='Bearer '+token&&last.init.headers.get('apikey')===token);ck('no redirects or cache',last.init.redirect==='error'&&last.init.cache==='no-store');
+mode='redirect';ck('redirect rejected',await deny(()=>run(endpoint,init())));mode='error';const count=calls;ck('network failure no retry',await deny(()=>run(endpoint,init()))&&calls===count+1);
+mode='hang';const ctl=new AbortController(),pending=run(endpoint,init({signal:ctl.signal}));setTimeout(()=>ctl.abort(),10);ck('abort bounds noncooperative fetch',await deny(()=>pending));
+const count2=calls;ck('already aborted no network',await deny(()=>run(endpoint,init({signal:ctl.signal})))&&calls===count2);
+console.log(JSON.stringify({passed,node:process.version,transport:'mock',network:false}));
