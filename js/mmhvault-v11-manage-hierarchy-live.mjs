@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r6-default1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r7-manage1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -528,8 +528,12 @@ function drawEditor(item,inline=null){
 }
 let m004R4Tab='category',m004R4Owner='',m004R4Generation=-1,m004R4Inline=null,m004R4Filter='all',m004R4Search='';
 const m004R4Expanded=new Set();
+let m004R7PickerDisposers=[];
+function clearM004ManagePickers(){const old=m004R7PickerDisposers;m004R7PickerDisposers=[];for(const dispose of old)try{dispose()}catch{}}
+function mountM004ManagePickers(editor){for(const select of editor.querySelectorAll('select'))try{const dispose=window.MMHM004PickerR4?.mount(select);if(typeof dispose==='function')m004R7PickerDisposers.push(dispose)}catch{/* Native select fallback */}}
 function manager(){
   const host=$('mmhManagerCategoriesPanelV445');
+  clearM004ManagePickers();
   if(!host)return;
   if(!owner()||owner()!==configOwner()){
     host.classList.remove('mmh-hierarchy-active');delete host.dataset.m004R4Tab;m004R4Inline=null;m004R4Owner='';m004R4Generation=-1;m004R4Filter='all';m004R4Search='';m004R4Expanded.clear();$('mmhHierarchyManage')?.remove();close();return;
@@ -572,7 +576,7 @@ function manager(){
   }
   if(m004R4Tab!=='subcategory'){
     const field=m004R4Tab,items=graph?.[field==='transaction'?'transactions':'categories']||[];
-    const addBox=elt('section','m004-r4-addbox');addBox.append(elt('h4','',tr('Add New Category','添加新分类','အုပ်စုအသစ်ထည့်ရန်')));
+    const addBox=elt('section','m004-r4-addbox');addBox.append(elt('h4','',field==='transaction'?tr('Add New Transaction','添加新交易项目','ငွေစာရင်းအသစ်ထည့်ရန်'):tr('Add New Category','添加新分类','အုပ်စုအသစ်ထည့်ရန်')));
     const graphKey=graph?JSON.stringify(graph):'';
     const canAdd=!!graph&&current()&&!host.closest('form')&&canAddItem(graph,owner(),field);
     if(canAdd){
@@ -590,6 +594,7 @@ function manager(){
       addBox.append(elt('p','mmh-hier-muted',tr('Complete the linked setup before adding a category.','请先完成关联设置后再添加分类。','ချိတ်ဆက်မှု အရင်ပြီးစီးပါ။')));
     }
     root.append(addBox);
+    if(canAdd&&m004R4Inline?.node)mountM004ManagePickers(m004R4Inline.node);
     const list=elt('section','m004-r4-list'),listHead=elt('div','m004-r4-list-head');listHead.append(elt('h4','',label(field)+' List'));
     const filters=elt('div','m004-r4-filter'),search=elt('input','m004-r4-search');search.type='search';search.placeholder='Search category…';search.setAttribute('aria-label','Search category');search.value=m004R4Search;
     const filterButtons=[];
@@ -1873,6 +1878,40 @@ function boot(){
       /* R4 mobile: keep deep branch controls within narrow touch viewports. */
       @media(max-width:480px){#mmhM004LiveManage .m004-r3-node{flex-wrap:wrap}#mmhM004LiveManage .m004-r3-node-name{flex:1 1 100px;width:auto;min-width:0;max-width:100%;box-sizing:border-box}#mmhM004LiveManage .m004-r3-node>.m004-v2-action{box-sizing:border-box}}
       #mmhHierarchyManage .m004-r4-child-row .m004-r4-actions{flex:0 0 auto}
+
+      /* R7: Manage-only V2 surfaces and record hierarchy. */
+      ${manageScope} .m004-r4-inline-form :is(input:not([type=checkbox]),select:not(.mmh-p25-picker-source)),${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage :is(input:not([type=checkbox]),select:not(.mmh-p25-picker-source)){background:var(--m004-manage-raised)!important;background-image:none!important;border:1px solid var(--m004-manage-line)!important;color:var(--m004-manage-text)!important;border-radius:8px!important;box-shadow:none!important;min-height:46px!important;height:46px!important}
+      ${root}#transactions#transactions#transactions :is(#mmhHierarchyManage#mmhHierarchyManage,#mmhM004LiveManage#mmhM004LiveManage) .mmh-p25-picker-source{position:absolute!important;inset:0 auto auto 0!important;inline-size:1px!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;max-height:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important;border:0!important}
+      ${root}#transactions#transactions#transactions :is(#mmhHierarchyManage#mmhHierarchyManage,#mmhM004LiveManage#mmhM004LiveManage) .mmh-p25-picker-shell{display:block!important;position:relative!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important}
+      ${root}#transactions#transactions#transactions :is(#mmhHierarchyManage#mmhHierarchyManage,#mmhM004LiveManage#mmhM004LiveManage) .mmh-p25-picker-trigger{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:8px!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;height:46px!important;min-height:46px!important;border-radius:8px!important;border:1px solid var(--m004-manage-line)!important;background:var(--m004-manage-raised)!important;background-image:none!important;color:var(--m004-manage-text)!important;box-shadow:none!important;padding:0 12px!important;font:500 14px/1.4 system-ui,sans-serif!important;text-align:start!important}
+      ${root}#transactions#transactions#transactions :is(#mmhHierarchyManage,#mmhM004LiveManage) .mmh-p25-picker-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      ${manageScope} .m004-r4-inline-form{align-items:start!important;gap:10px 12px!important}
+      ${manageScope} .m004-r4-inline-form>.mmh-hier-help{margin:0!important;font-size:12px!important;line-height:1.45!important}
+      ${manageScope} .m004-r4-inline-form>.mmh-hier-toggle{min-height:34px!important;margin:0!important;gap:8px!important}
+      ${manageScope} .m004-r4-inline-form>.mmh-hier-footer{margin:4px 0 0!important;padding:0!important}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage{background:var(--m004-manage-surface)!important;background-image:none!important;box-shadow:none!important;border-color:var(--m004-manage-line)!important}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r4-addbox{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px 12px}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r4-addbox>:is(h4,.m004-r3-types,.m004-v2-status,.m004-r4-actions,.m004-v2-primary){grid-column:1/-1}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r4-addbox>label:has(.m004-r3-new-name){grid-column:1/-1}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage :is(.m004-v2-action,.m004-r3-types>button){background:var(--m004-manage-raised)!important;background-image:none!important;border:1px solid var(--m004-manage-line)!important;color:var(--m004-manage-text)!important;box-shadow:none!important;border-radius:7px!important}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage :is(.m004-v2-primary,.m004-r3-types>button[aria-pressed=true]){background:var(--m004-manage-accent)!important;color:var(--m004-manage-surface)!important;border-color:transparent!important}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r7-record-list{display:grid!important;gap:0!important;max-height:none!important;overflow:visible!important;min-width:0!important;padding:12px!important;border:1px solid var(--m004-manage-line)!important;border-radius:9px;background:var(--m004-manage-surface)!important}
+      #mmhM004LiveManage .m004-r7-record-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin-bottom:8px}
+      #mmhM004LiveManage .m004-r7-record-title{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+      #mmhM004LiveManage .m004-r7-record-title h4{margin:0;font-size:14px}
+      #mmhM004LiveManage .m004-r7-record-title span,#mmhM004LiveManage .m004-r7-empty{font-size:12px;color:var(--m004-manage-muted);margin:0}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node{display:grid!important;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:8px!important;min-width:0!important;border-top:1px solid var(--m004-manage-line);padding:8px 0 8px calc(var(--m004-depth,0)*12px)!important;box-sizing:border-box}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node-name{background:transparent!important;background-image:none!important;border:1px solid transparent!important;box-shadow:none!important;min-width:0!important;width:100%!important;text-align:start!important;padding:5px 6px!important;overflow-wrap:anywhere!important;white-space:normal!important;font-weight:650!important;font-size:14px!important}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node-name[aria-pressed=true]{background:var(--m004-manage-raised)!important;border-color:var(--m004-manage-accent)!important;color:var(--m004-manage-accent)!important}
+      #mmhM004LiveManage .m004-r3-node[data-archived=true] .m004-r3-node-name{opacity:.75}
+      #mmhM004LiveManage .m004-r7-tree-spacer{width:32px}
+      #mmhM004LiveManage .m004-r7-row-actions{flex-wrap:nowrap;gap:5px;min-width:0}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage :is(.m004-r7-row-actions>button,.m004-r4-tree-toggle){width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;box-sizing:border-box!important}
+      @media(max-width:620px){${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r4-addbox{grid-template-columns:minmax(0,1fr)}${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node{padding-inline-start:calc(var(--m004-depth,0)*6px)!important;gap:5px!important}}
+      @media(max-width:420px){${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node{grid-template-columns:36px minmax(0,1fr)}#mmhM004LiveManage .m004-r7-row-actions{grid-column:2;justify-content:flex-end}#mmhM004LiveManage .m004-r7-record-head{flex-wrap:wrap}}
+      @media(pointer:coarse){${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage :is(.m004-r7-row-actions>button,.m004-r4-tree-toggle){width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node{grid-template-columns:44px minmax(0,1fr) auto}@media(max-width:420px){${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node{grid-template-columns:44px minmax(0,1fr)}}}
+      @media(max-width:767px){${root}#transactions#transactions#transactions :is(#mmhHierarchyManage#mmhHierarchyManage,#mmhM004LiveManage#mmhM004LiveManage) .mmh-p25-picker-trigger{font-size:16px!important}}
+      html body:has(#transactions.active) .m004-r7-manage-menu>button .mmh-p25-option-label{white-space:normal!important;overflow-wrap:anywhere!important;text-align:start!important}
       .mmh-hier-overlay .mmh-hier-dialog{background:#1c2531!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:12px!important;box-shadow:0 12px 36px #0005!important}
       .mmh-hier-overlay .mmh-hier-dialog>header{background:#273242!important;background-image:none!important;color:inherit!important;border:1px solid #344052!important;border-radius:8px!important;box-shadow:none!important}
       .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#273242!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:7px!important;box-shadow:none!important}
