@@ -14869,6 +14869,17 @@ function setDataLoadingV384(show,sub="Syncing your private cloud records."){
   if(el){el.classList.toggle("mmh-entry-logo-v2113",entry);el.classList.toggle("mmh-refresh-logo-v2115",refresh);el.classList.toggle("show",!!show);el.setAttribute("aria-hidden",show?"false":"true");}
   if(!show)document.documentElement.classList.remove("mmh-v2-first-paint");
 }
+// First-load only. Reuse the existing opaque logo overlay until the actual
+// owner-scoped M004 selector has painted; never start another cloud read here.
+function mmhWaitM004StartupR9(uid,epoch,timeoutMs=12000){
+ return new Promise(resolve=>{
+  let timer=null,done=false;
+  const finish=status=>{if(done)return;done=true;clearTimeout(timer);window.removeEventListener('mmhvault:m004-config-state',check);window.removeEventListener('mmhvault:config-owner-changed',check);resolve(status)};
+  const check=()=>{if(currentSessionUser?.id!==uid||Number(window.__mmhSessionEpochV1239||0)!==epoch){finish('superseded');return}let state;try{state=window.MMHM004StartupR9?.state(uid,epoch)}catch{state='unavailable'}if(['ready','unavailable','superseded'].includes(state))finish(state)};
+  window.addEventListener('mmhvault:m004-config-state',check);window.addEventListener('mmhvault:config-owner-changed',check);
+  timer=setTimeout(()=>finish('timeout'),timeoutMs);check();
+ });
+}
 function setDataErrorV384(message=""){lastLoadErrorV384=message||"";const box=$("dataErrorBannerV384"),msg=$("dataErrorMsgV384");if(msg)msg.textContent=message||"";if(box)box.classList.toggle("show",!!message);}
 function retryLoadAllV384(){setDataErrorV384("");return loadAll({force:true});}
 async function loadAll(opts={}){
@@ -14881,6 +14892,7 @@ async function loadAll(opts={}){
     window.__mmhReportInvestmentSourceV265=null;
     const hadExisting=transactions.length>0||investments.length>0;
     const quietPresentation=opts.quietResume===true&&mmhVaultCanQuietVerifyV1239(loadOwner);
+    const initialM004Boot=!quietPresentation&&document.documentElement.classList.contains("mmh-v2-first-paint");
     setDataErrorV384("");
     if(!quietPresentation)setDataLoadingV384(true,hadExisting?"Refreshing your private cloud records…":"Loading your private cloud records…");
     try{
@@ -14910,11 +14922,17 @@ async function loadAll(opts={}){
       if(r.error){console.warn("Exchange rates load skipped",r.error);optionalErrors.push("Exchange Rates: "+r.error.message);}else if(r.data)rates=r.data;window.rates=rates;
       if(!r.error){window.__mmhExchangeRawRatesV2={owner:loadOwner,row:r.data||null};try{window.MMHExchangeEffectiveFXV2?.recompute(false);}catch(_){}}
       try{loadRateInputs();}catch(e){console.warn("Rate input render skipped",e);}
-      try{render();if(!quietPresentation)window.mmhV2LoadStage?.(100,'complete');}catch(e){console.error("MMHVAULT render failed after cloud load",e);}
+      try{render();if(!quietPresentation&&!initialM004Boot)window.mmhV2LoadStage?.(100,'complete');}catch(e){console.error("MMHVAULT render failed after cloud load",e);}
       if(optionalErrors.length)console.warn("Optional cloud data warning",optionalErrors);
       try{window.transactions=transactions;window.investments=investments;window.rates=rates;}catch(_e){}
       window.__mmhLastCloudLoadAtV1235=Date.now();
       try{window.dispatchEvent(new CustomEvent("mmhvault:data-loaded",{detail:{ok:hardErrors.length===0,at:window.__mmhLastCloudLoadAtV1235}}));}catch(_e){}
+      if(initialM004Boot){
+        const state=await mmhWaitM004StartupR9(loadOwner,loadEpoch);
+        if(currentSessionUser?.id!==loadOwner||Number(window.__mmhSessionEpochV1239)!==loadEpoch||state==='superseded')return {ok:false,errors:['Session changed']};
+        if(state!=='ready')setDataErrorV384('Subcategories could not finish loading. Retry before adding a transaction.');
+        else window.mmhV2LoadStage?.(100,'complete');
+      }
       return {ok:hardErrors.length===0,errors:[...hardErrors,...optionalErrors]};
     }catch(err){
       if(currentSessionUser?.id!==loadOwner||Number(window.__mmhSessionEpochV1239)!==loadEpoch)return {ok:false,errors:['Session changed']};
@@ -37619,7 +37637,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r8-refresh1"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r9-boot1"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
