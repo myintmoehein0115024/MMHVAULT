@@ -13,7 +13,7 @@ export function mountM004ManageView({host,port,newId}={}){
  if(port?.enabled!==true)return Object.freeze({refresh:()=>{},dispose:()=>{}});
  if(!host?.ownerDocument||typeof newId!=='function'||!['view','refresh','change','recover','acceptReviewed'].every(k=>typeof port[k]==='function'))throw Error('Manage host unavailable');
  const d=host.ownerDocument;
- let active=true,renderId=0,running=false,rootKey='',nodeId='',typeId='',groupId='',lastTicket=null,localError=false;
+ let active=true,renderId=0,running=false,rootKey='',nodeId='',typeId='',groupId='',lastTicket=null,lastIdentity=null,localError=false;
  const el=(tag,label)=>{const n=d.createElement(tag);if(label!==undefined)n.textContent=label;return n};
  const field=(label,input)=>{const n=el('label');n.className='m004-v2-field';n.append(el('span',label),input);return n};
  function render(){
@@ -22,7 +22,9 @@ export function mountM004ManageView({host,port,newId}={}){
   host.replaceChildren();
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
   const snap=v.snapshot;
-  if(lastTicket!==v.viewTicket){rootKey='';nodeId='';typeId='';groupId='';lastTicket=v.viewTicket??null;localError=false}
+  const identity=Number.isSafeInteger(v.identityEpoch)?v.identityEpoch:v.viewTicket;
+  if(lastIdentity!==identity){rootKey='';nodeId='';typeId='';groupId='';lastIdentity=identity??null;localError=false}
+  if(lastTicket!==v.viewTicket){lastTicket=v.viewTicket??null;localError=false}
   const details={'mfa-required':'Complete MFA verification and reload.','session-mismatch':'Sign in again to verify your account.','configuration-missing':'Cloud configuration has not loaded. Reload configuration.','configuration-request':'Cloud configuration could not be read. Reload configuration.','hierarchy-missing':'Saved category structure is not available.','hierarchy-invalid':'Saved category structure needs review.','hierarchy-conflict':'Existing classification data needs review.','configuration-invalid':'Cloud configuration could not be verified.'};
   const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategories'));host.append(heading,status);
   const valid=()=>active&&version===renderId&&!running&&!v.busy;

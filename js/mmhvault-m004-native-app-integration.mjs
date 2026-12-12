@@ -3,8 +3,8 @@
  * and separately approved database activation.
  */
 import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r3-auth';
-import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r3-ui';
-import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r3-ui';
+import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r3-nav';
+import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r3-nav';
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r3-ui';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r2-compat';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';

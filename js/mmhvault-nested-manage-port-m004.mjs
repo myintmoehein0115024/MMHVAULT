@@ -31,7 +31,7 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
  function view(){
   const s=sync();const c=review||current;
   const pending=!!s&&transport.hasPending();
-  return {viewTicket:ticket,status,busy,pending,reason,editable:!!s&&!busy&&!pending&&!!current&&['ready','verified','reconciled'].includes(status),snapshot:c?{ticket,stamp:c.stamp,revision:c.nested.revision,roots:roots(c,s.owner)}:null};
+  return {identityEpoch:epoch,viewTicket:ticket,status,busy,pending,reason,editable:!!s&&!busy&&!pending&&!!current&&['ready','verified','reconciled'].includes(status),snapshot:c?{ticket,stamp:c.stamp,revision:c.nested.revision,roots:roots(c,s.owner)}:null};
  }
  async function run(fn){
   const s=sync();if(!s||busy)fail();const e=epoch;busy=true;ticket++;
