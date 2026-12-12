@@ -5,7 +5,7 @@
 import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r3-cloud';
 import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r3-nav';
 import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r7-manage1';
-import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r8-refresh1';
+import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r9-boot1';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r3-cloud';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
 import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
@@ -103,7 +103,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
     }catch{if(present(m))notice('Cloud categories unavailable.')}
     finally{m.refreshing=false;repaint(m);changed()}
    });
-   if(!manage.view().pending&&!manage.view().busy)void facade.refresh().then(()=>{if(present(m))sync()}).catch(()=>{if(present(m))sync()});
+   if(!manage.view().pending&&!manage.view().busy)void facade.refresh().then(()=>{if(present(m)){sync();changed()}}).catch(()=>{if(present(m)){sync();changed()}});
    renderRecovery(m);
   }catch{reset()}
  }
@@ -203,6 +203,20 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    return (kind==='budget'?nativeBudgetRows:nativeFutureRows)({...input,c,current});
   }catch{return null}
  }
+ // Boot readiness is a read-only signal; no network request or mutation here.
+ function startupState(){
+  try{
+   const m=mounted;if(!m||!present(m))return 'waiting';
+   const v=manage.view();
+   if(v.pending||v.status==='review-required')return 'unavailable';
+   if(v.busy||v.status==='unloaded'||m.refreshing)return 'waiting';
+   if(!v.editable)return 'unavailable';
+   const root=readRoot();
+   // A verified account can legitimately have no active root selected.
+   if(!root)return Array.isArray(v.snapshot?.roots)&&m.selectorSlot.hidden===true?'ready':'waiting';
+   return m.selector?.painted()===true?'ready':'waiting';
+  }catch{return 'unavailable'}
+ }
  function manageOverview(){
   try{
    const m=mounted;if(!m||!present(m))return null;
@@ -216,5 +230,5 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    return m.manager?.selectRoot(ids,nodeId,ticket,mode)===true;
   }catch{return false}
  }
- return Object.freeze({enabled:true,sync,reset,capture,save,analysis,manageOverview,focusManage,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>financialEnabled===true&&(!budgetTransport.enabled||budgetTransport.pending()),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
+ return Object.freeze({enabled:true,sync,reset,capture,save,analysis,startupState,manageOverview,focusManage,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>financialEnabled===true&&(!budgetTransport.enabled||budgetTransport.pending()),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
 }

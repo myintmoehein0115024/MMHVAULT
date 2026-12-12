@@ -60,5 +60,5 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
   return {status:'selection-only',ticket,revision:x.s.revision,stamp:x.s.stamp,ids:{...x.root.ids},path:x.selected.map(n=>({id:n.id,name:n.name}))};
  }
  render();
- return Object.freeze({refresh:render,capture,dispose(){active=false;epoch++;ids=[];rendered=null;clearPickers();host.replaceChildren()}});
+ return Object.freeze({refresh:render,capture,painted(){try{const x=inspect();return !!x&&!!rendered&&rendered.ticket===ticket&&rendered.root===rootKey&&rendered.ids===JSON.stringify(ids)}catch{return false}},dispose(){active=false;epoch++;ids=[];rendered=null;clearPickers();host.replaceChildren()}});
 }
