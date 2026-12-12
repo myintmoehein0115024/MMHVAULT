@@ -56,3 +56,8 @@ for(const text of ['Thank you for contacting MMHVAULT. How may I help?','感谢�
 window.addEventListener('pagehide',()=>{api.invalidate();$('password').value='';$('code').value='';$('reply').value='';$('account').value='';$('query').value='';closeTools();render()});
 window.addEventListener('pageshow',e=>{if(RELEASE_ENABLED&&e.persisted)perform(async()=>{const v=await api.status();return v.ok?api.list():v})});
 render();if(RELEASE_ENABLED)perform(async()=>{const v=await api.status();return v.ok?api.list():v});
+
+// UI-only theme preference; never affects release or auth state.
+const themeSelect=$('theme');
+function applyStaffTheme(){const value=themeSelect.value;if(value==='light'||value==='dark')document.documentElement.dataset.theme=value;else delete document.documentElement.dataset.theme;}
+themeSelect.addEventListener('change',applyStaffTheme);applyStaffTheme();
