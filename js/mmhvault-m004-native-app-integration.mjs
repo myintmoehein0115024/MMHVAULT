@@ -2,9 +2,9 @@
  * No runtime/localStorage toggle. Real use requires a reviewed target deployment
  * and separately approved database activation.
  */
-import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r3-cloud';
-import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r3-nav';
-import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r7-manage1';
+import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r9-delete1';
+import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r9-delete1';
+import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r9-delete1';
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r8-refresh1';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r3-cloud';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
@@ -13,6 +13,9 @@ import {nativeSavedDailyBudget} from './mmhvault-m004-native-saved-daily-budget.
 import {createNativeBudgetTransport} from './mmhvault-m004-native-budget-transport.mjs';
 import {nativeSavedFutureBudget} from './mmhvault-m004-native-saved-future-budget.mjs';
 import {isM004NativeTarget} from './mmhvault-m004-native-target.mjs';
+import {createM004DeleteEligibilityReader} from './mmhvault-m004-delete-client-candidate.mjs?v=m004-r9-delete1';
+// Compile-time gate; keep false until database and APP acceptance are approved.
+const M004_DELETE_BUILD_ENABLED=false;
 const key=x=>JSON.stringify(x||null);
 const off=()=>Object.freeze({enabled:false,sync:()=>{},reset:()=>{},capture:()=>true,analysis:()=>null,budget:()=>null,future:()=>null,daily:()=>null,savedFuture:()=>null,budgetContext:()=>null,budgetPending:()=>false,budgetBusy:()=>false,budgetSave:async()=>({status:'closed'}),budgetRecover:async()=>({status:'closed'}),budgetAccept:async()=>({status:'closed'}),save:async()=>({status:'legacy'})});
 const blocked=()=>Object.freeze({enabled:true,sync:()=>{},reset:()=>{},capture:()=>false,analysis:()=>null,budget:()=>null,future:()=>null,daily:()=>null,savedFuture:()=>null,budgetContext:()=>null,budgetPending:()=>true,budgetBusy:()=>false,budgetSave:async()=>({status:'unavailable'}),budgetRecover:async()=>({status:'unavailable'}),budgetAccept:async()=>({status:'unavailable'}),save:async()=>({status:'unavailable'})});
@@ -28,8 +31,9 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
  if(!isM004NativeTarget(target,origin,db?.supabaseUrl)||!doc||typeof scope!=='function'||typeof readRoot!=='function'||typeof newOperationId!=='function'||typeof newCategoryId!=='function'||typeof notice!=='function')return blocked();
  // Release candidate: exact target verified above. Server-side conditional MFA must be installed before production release.
  const allowUnenrolled=target==='staging'||target==='production';
- const config=createM004ColumnTransport({enabled:true,db,scope,requireAal2:allowUnenrolled?'if-enrolled':true});
+ const config=createM004ColumnTransport({enabled:true,db,scope,requireAal2:allowUnenrolled?'if-enrolled':true,deleteEnabled:M004_DELETE_BUILD_ENABLED});
  const manage=createM004ManagePort({enabled:true,transport:config,scope});
+ const deletion=createM004DeleteEligibilityReader({enabled:M004_DELETE_BUILD_ENABLED&&manage.deleteEnabled===true,db,scope,view:()=>manage.view()});
  const storage={getItem:k=>doc.defaultView.sessionStorage.getItem(k),setItem:(k,v)=>doc.defaultView.sessionStorage.setItem(k,v),removeItem:k=>doc.defaultView.sessionStorage.removeItem(k)};
  const entry=createM004NativeEntryTransport({enabled:true,db,scope,storage,allowUnenrolled});
  const budgetVersions=new Map();let budgetVersionEpoch=0;
@@ -90,7 +94,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    m.refreshSlot.append(m.refreshButton);
    m.entrySlot.classList.add('m004-v2-entry');m.manageSlot.classList.add('m004-v2-manage','mmh-hier-card');m.selectorSlot.className='m004-v2-fields';
    m.entrySlot.append(m.selectorSlot,m.refreshSlot,m.recoverySlot);mounted=m;a.panel.append(m.manageSlot);a.anchor.after(m.entrySlot);
-   const facade=Object.freeze({enabled:true,view:()=>{if(!present(m))return {status:'unavailable',editable:false,snapshot:null};return manage.view()},...Object.fromEntries(['refresh','change','recover','acceptReviewed'].map(name=>[name,async(...args)=>{if(!present(m))throw Error('Account changed');try{const task=manage[name](...args);changed();return await task}finally{paint(()=>{if(present(m)){m.selector?.refresh();renderRecovery(m)}});changed()}}]))});
+   const facade=Object.freeze({enabled:true,deleteEnabled:M004_DELETE_BUILD_ENABLED&&manage.deleteEnabled===true,deleteEligibility:async ids=>{if(!present(m)||m.saving||m.recovering||entry.pendingOperation())return {status:'unavailable'};const r=await deletion.read(ids);return present(m)?r:{status:'stale'}},view:()=>{if(!present(m))return {status:'unavailable',editable:false,snapshot:null};return manage.view()},...Object.fromEntries(['refresh','change','recover','acceptReviewed'].map(name=>[name,async(...args)=>{if(!present(m))throw Error('Account changed');try{const task=manage[name](...args);changed();return await task}finally{paint(()=>{if(present(m)){m.selector?.refresh();renderRecovery(m)}});changed()}}]))});
    m.manager=mountM004ManageView({host:m.manageSlot,port:facade,newId:()=>{if(!present(m))throw Error('Account changed');return newCategoryId()}});
    m.selector=mountM004TransactionSelect({host:m.selectorSlot,port:facade,readRoot:()=>present(m)?readRoot():null});
    m.refreshButton.addEventListener('click',async()=>{
