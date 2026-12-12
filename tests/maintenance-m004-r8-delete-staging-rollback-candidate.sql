@@ -191,6 +191,50 @@ BEGIN
  EXECUTE patched;
 END $patch$;
 
+-- Read-only UI eligibility hint. This is NOT a deletion authorization.
+-- The RPC is SECURITY INVOKER and stays entirely closed in this rehearsal.
+-- A future approved activation must grant only schema USAGE, registry SELECT,
+-- and EXECUTE on this single RPC, after RLS/conditional MFA testing.
+CREATE POLICY m004_r8_usage_read_owner ON mmh_m004_r8_delete_private.node_usage
+ FOR SELECT TO authenticated
+ USING (owner_id=(SELECT auth.uid()) AND (SELECT mmh_m004_r3_security.session_access_ok()));
+CREATE FUNCTION public.m004_r8_delete_eligible(p_revision bigint,p_root_ids jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $elig$
+DECLARE uid uuid; nested jsonb; part jsonb; eligible jsonb;
+BEGIN
+ uid:=auth.uid();
+ IF uid IS NULL OR auth.jwt()->>'role' IS DISTINCT FROM 'authenticated'
+ OR NOT mmh_m004_r3_security.session_access_ok()
+ THEN RAISE EXCEPTION 'M004 R8 owner/session required' USING ERRCODE='42501'; END IF;
+ IF p_revision IS NULL OR p_revision NOT BETWEEN 1 AND 9007199254740991
+ OR (pg_catalog.jsonb_typeof(p_root_ids)='object' AND p_root_ids ?& ARRAY['type','transaction','category']
+ AND (p_root_ids-ARRAY['type','transaction','category'])='{}'::jsonb) IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'M004 R8 invalid eligibility request' USING ERRCODE='22023'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_catalog.jsonb_each(p_root_ids) j(k,val)
+  WHERE pg_catalog.jsonb_typeof(val)<>'string' OR length(val#>>'{}') NOT BETWEEN 1 AND 180)
+ THEN RAISE EXCEPTION 'M004 R8 invalid root' USING ERRCODE='22023'; END IF;
+ -- Existing configuration RLS still decides whether this row is visible.
+ SELECT pc.subcategories_m004 INTO nested FROM public.personal_configuration pc WHERE pc.user_id=uid;
+ IF NOT FOUND OR nested IS NULL OR nested->>'owner' IS DISTINCT FROM uid::text
+ OR nested->'revision' IS DISTINCT FROM pg_catalog.to_jsonb(p_revision)
+ THEN RETURN pg_catalog.jsonb_build_object('status','configuration-changed'); END IF;
+ SELECT x INTO part FROM pg_catalog.jsonb_array_elements(nested->'roots') j(x) WHERE x->'ids'=p_root_ids;
+ IF NOT FOUND THEN RETURN pg_catalog.jsonb_build_object('status','configuration-changed'); END IF;
+ -- One bounded query for this root, not one request per row. No transaction
+ -- amounts, budgets, names, references or other users' data are returned.
+ SELECT coalesce(pg_catalog.jsonb_agg(n->>'id' ORDER BY n->>'id'),'[]'::jsonb)
+ INTO eligible
+ FROM pg_catalog.jsonb_array_elements(part#>'{tree,nodes}') j(n)
+ JOIN mmh_m004_r8_delete_private.node_usage u
+ ON u.owner_id=uid AND u.root_ids=p_root_ids AND u.node_id=n->>'id'
+ WHERE NOT u.ever_used AND NOT u.retired AND NOT EXISTS(
+  SELECT 1 FROM pg_catalog.jsonb_array_elements(part#>'{tree,nodes}') c(x) WHERE x->>'parent'=n->>'id');
+ RETURN pg_catalog.jsonb_build_object('status','ready','owner',uid::text,'revision',p_revision,'ids',p_root_ids,'eligible',eligible);
+END $elig$;
+REVOKE ALL ON FUNCTION public.m004_r8_delete_eligible(bigint,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+-- A caller cannot use the hint as a write permit. The existing candidate
+-- config_usage_guard must independently recheck eligibility in the UPDATE.
+
 -- Installation shape assertions only. No test or member data read or mutation.
 DO $assert$
 BEGIN
@@ -207,6 +251,13 @@ BEGIN
      WHERE has_schema_privilege(r.role_name,'mmh_m004_r8_delete_private','USAGE')
         OR has_table_privilege(r.role_name,'mmh_m004_r8_delete_private.node_usage','SELECT,INSERT,UPDATE,DELETE'))
  THEN RAISE EXCEPTION 'M004 R8 registry ACL mismatch'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc p WHERE p.oid=to_regprocedure('public.m004_r8_delete_eligible(bigint,jsonb)') AND NOT p.prosecdef)
+ OR EXISTS(SELECT 1 FROM unnest(ARRAY['anon','authenticated','service_role']) r(role_name)
+    WHERE has_function_privilege(r.role_name,'public.m004_r8_delete_eligible(bigint,jsonb)','EXECUTE'))
+ THEN RAISE EXCEPTION 'M004 R8 eligibility RPC not closed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid='mmh_m004_r8_delete_private.node_usage'::regclass
+    AND p.polname='m004_r8_usage_read_owner' AND p.polcmd='r')
+ THEN RAISE EXCEPTION 'M004 R8 eligibility policy missing'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
      WHERE n.nspname='mmh_m004_r8_delete_private' AND c.relname='node_usage' AND c.relrowsecurity)
  THEN RAISE EXCEPTION 'M004 R8 registry RLS mismatch'; END IF;
