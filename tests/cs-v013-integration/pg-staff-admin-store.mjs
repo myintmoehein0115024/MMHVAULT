@@ -14,11 +14,11 @@ function createPgStaffAdminStore({enabled=false,fixtureOnly=false,reviewedIsolat
   if(!ready)fail();let c,phase='none';
   try{
    c=await connect();if(typeof c?.query!=='function'||typeof c.close!=='function')fail();
-   await c.query('BEGIN',[]);phase='open';
+   phase='opening';if((await c.query('BEGIN',[]))?.command!=='BEGIN')fail();phase='open';
    await c.query("SET LOCAL lock_timeout='2s'",[]);await c.query("SET LOCAL statement_timeout='5s'",[]);await c.query('SET LOCAL search_path=pg_catalog',[]);
    const rr=(await c.query(guard,[]))?.rows,g=rr?.[0];
    if(rr?.length!==1||g.role!==role||g.login!==role||g.restricted!==true||g.no_membership!==true||g.tls!==true)fail();
-   const result=await run(c);phase='committing';await c.query('COMMIT',[]);phase='committed';return result;
+   const result=await run(c);phase='committing';if((await c.query('COMMIT',[]))?.command!=='COMMIT')fail();phase='committed';return result;
   }catch{if(phase==='open')try{await c.query('ROLLBACK',[])}catch{}fail()}
   finally{if(c)try{await c.close({discard:phase!=='committed'})}catch{fail()}}
  }
