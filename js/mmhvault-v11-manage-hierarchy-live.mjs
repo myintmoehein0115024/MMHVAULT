@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r3';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r3-v2';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -536,10 +536,7 @@ function manager(){
   root.replaceChildren();
   const top=elt('div','mmh-hier-top'),heading=elt('div');
   heading.append(elt('h3','',tr('Manage Transaction Fields','管理记账字段','ငွေစာရင်းအကွက်များ စီမံရန်')));
-  heading.append(elt('span','mmh-hier-muted',tr(
-    'Step 1 Type → Step 2 Transaction → Step 3 Category',
-    '第 1 步 类型 → 第 2 步 交易 → 第 3 步 分类',
-    'အမျိုးအစား → ငွေစာရင်း → အုပ်စုခွဲ')));
+  heading.append(elt('span','mmh-hier-muted',tr('Transaction & category settings','交易与分类设置','ငွေစာရင်းနှင့် အုပ်စုခွဲ သတ်မှတ်ချက်များ')));
   top.append(heading,elt('span','mmh-hier-step',ready()?
     tr('Linked setup','关联管理','ချိတ်ဆက်စီမံ'):tr('Loading account','正在加载账号','အကောင့်ပြန်ရယူနေ')));root.append(top);
   const graph=safe(()=>controller.read());
@@ -1655,6 +1652,15 @@ function boot(){
       ${form}:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true]) .formgrid>label:has(#fromAmount){order:7!important}
       ${form}:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true]) .formgrid>label:has(#toAmount){order:8!important}
       #mmhM004LiveManage{margin-top:14px!important;padding:16px!important;display:grid;gap:12px;min-width:0;border:1px solid var(--tv-line,#344052);border-radius:10px;background:var(--tv-card,#1c2531);color:var(--tv-text,inherit)}
+      /* Scoped Manage V2 surfaces: leave the rest of Settings untouched. */
+      #mmhManagerCategoriesPanelV445.mmh-hierarchy-active{--m004-manage-surface:#1c2531;--m004-manage-raised:#273242;--m004-manage-line:#344052;--m004-manage-text:#edf0f6;--m004-manage-muted:#aab7ca;--m004-manage-accent:#9bb7fb;--tv-card:var(--m004-manage-surface);--tv-raised:var(--m004-manage-raised);--tv-line:var(--m004-manage-line);--tv-text:var(--m004-manage-text);--tv-muted:var(--m004-manage-muted);--tv-accent:var(--m004-manage-accent)}
+      body.light #mmhManagerCategoriesPanelV445.mmh-hierarchy-active{--m004-manage-surface:#fff;--m004-manage-raised:#eef2f8;--m004-manage-line:#d8dfe9;--m004-manage-text:#202a3a;--m004-manage-muted:#5f7084;--m004-manage-accent:#365fae}
+      #mmhHierarchyManage{background:var(--m004-manage-surface)!important;border-color:var(--m004-manage-line)!important;color:var(--m004-manage-text)!important;border-radius:10px!important;padding:clamp(12px,2vw,20px)!important;min-width:0!important}
+      #mmhHierarchyManage .mmh-hier-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+      #mmhHierarchyManage :is(.mmh-hier-card,.mmh-hier-fixed-v2){background:var(--m004-manage-raised)!important;border:1px solid var(--m004-manage-line)!important;color:var(--m004-manage-text)!important;border-radius:9px!important;min-width:0;overflow-wrap:anywhere}
+      #mmhHierarchyManage :is(.mmh-hier-muted,.mmh-hier-examples){color:var(--m004-manage-muted)!important;font-size:12px;line-height:1.5}
+      #mmhHierarchyManage .mmh-hier-btn{background:var(--m004-manage-surface)!important;color:var(--m004-manage-accent)!important;border:1px solid var(--m004-manage-line)!important;border-radius:7px!important;min-height:40px!important;white-space:normal}
+      @media(max-width:480px){#mmhHierarchyManage .mmh-hier-cards{grid-template-columns:1fr}#mmhM004LiveManage .m004-r3-tree{max-height: min(320px,42dvh)}#mmhM004LiveManage .m004-v2-field :is(input,select){font-size:16px!important}}
       #mmhM004LiveManage .m004-v2-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
       #mmhM004LiveManage .m004-v2-heading h4{margin:0;font-size:14px;font-weight:650}
       #mmhM004LiveManage .m004-v2-heading span{font-size:11px;color:var(--tv-muted,inherit)}

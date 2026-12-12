@@ -2,7 +2,7 @@
  * No runtime/localStorage toggle. Real use requires a reviewed target deployment
  * and separately approved database activation.
  */
-import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r2-compat';
+import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r3-auth';
 import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r3-ui';
 import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r3-ui';
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r3-ui';

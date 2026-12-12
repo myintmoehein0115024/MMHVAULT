@@ -41,6 +41,7 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
    // factor may proceed at AAL1. Server authorization remains authoritative.
    if(a?.error||!['aal1','aal2'].includes(current)||!['aal1','aal2'].includes(next))fail('MFA required');
    if(current!=='aal2'&&(requireAal2===true||next!=='aal1'))fail('MFA required');
+   if(requireAal2==='if-enrolled'&&current==='aal2'&&next!=='aal2')fail('MFA required');
   }
  }
  async function read(s){
