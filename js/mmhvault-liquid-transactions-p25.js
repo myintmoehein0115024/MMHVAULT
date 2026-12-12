@@ -35,10 +35,11 @@
   }
   function open(select, trigger) {
     dismiss();
-    if (select.disabled || !select.isConnected || !trigger.isConnected || !select.options.length) return;
+    if (select.disabled || !select.isConnected || !trigger.isConnected || !select.options.length || !trigger.getClientRects().length) return;
     document.dispatchEvent(new Event('mmh:tx-picker-open'));
     const menu = document.createElement('div');
     menu.className = 'mmh-p25-picker-menu';
+    if(select.closest('#mmhHierarchyManage,#mmhM004LiveManage'))menu.classList.add('m004-r7-manage-menu');
     const menuId = `mmhP25List${++serial}`;
     menu.id = menuId;
     menu.setAttribute('role','listbox');
@@ -61,7 +62,7 @@
       entry.append(title,tick);
       entry.addEventListener('click',e => {
         e.preventDefault();e.stopPropagation();
-        if(openState?.select!==select || entry.disabled || select.disabled || !select.isConnected || !trigger.isConnected || option.hidden || option.disabled || select.options[index]!==option){dismiss();return;}
+        if(openState?.select!==select || entry.disabled || select.disabled || !select.isConnected || !trigger.isConnected || !trigger.getClientRects().length || option.hidden || option.disabled || select.options[index]!==option){dismiss();return;}
         const different = select.selectedIndex !== index;
         select.selectedIndex = index;
         dismiss(true);
@@ -112,7 +113,7 @@
     trigger.type='button';trigger.className='mmh-p25-picker-trigger';
     trigger.setAttribute('aria-haspopup','listbox');
     trigger.setAttribute('aria-expanded','false');
-    if(dynamic)trigger.setAttribute('aria-label',select.getAttribute('aria-label')||'Select subcategory');
+    if(dynamic)trigger.setAttribute('aria-label',select.getAttribute('aria-label')||select.closest('label')?.firstChild?.textContent?.trim()||'Select subcategory');
     const name=document.createElement('span');name.className='mmh-p25-picker-value';
     const chev=document.createElement('span');chev.className='mmh-p25-picker-chevron';chev.textContent='⌄';chev.setAttribute('aria-hidden','true');
     trigger.append(name,chev);shell.appendChild(trigger);
@@ -123,6 +124,8 @@
     });
     const onChange=()=>refresh(select);
     select.addEventListener('change',onChange);
+    const onInvalid=()=>{if(dynamic&&trigger.getClientRects().length)trigger.focus({preventScroll:true})};
+    if(dynamic)select.addEventListener('invalid',onInvalid);
     const observer=new MutationObserver(onChange);observer.observe(select,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','selected','label','hidden']});
     refresh(select);
     if(!dynamic)return;
@@ -130,7 +133,7 @@
     return ()=>{
       if(disposed)return;disposed=true;
       if(openState?.select===select)dismiss();
-      observer.disconnect();select.removeEventListener('change',onChange);enhanced.delete(select);
+      observer.disconnect();select.removeEventListener('change',onChange);select.removeEventListener('invalid',onInvalid);enhanced.delete(select);
       delete select.dataset.mmhP25Enhanced;delete select.dataset.mmhP25Dynamic;
       select.classList.remove('mmh-p25-picker-source');
       if(originalTabIndex===null)select.removeAttribute('tabindex');else select.setAttribute('tabindex',originalTabIndex);
@@ -166,7 +169,7 @@
     document.addEventListener('mmhvault:list-rendered',()=>fields.forEach(id=>{const s=document.getElementById(id);if(s)refresh(s);}));
   }
   window.MMHM004PickerR4=Object.freeze({mount(select){
-    if(select?.tagName!=='SELECT'||!select.isConnected||!select.closest('#mmhM004LiveEntry .m004-r4-select-field'))return null;
+    if(select?.tagName!=='SELECT'||!select.isConnected||!select.closest('#mmhM004LiveEntry .m004-r4-select-field,#mmhHierarchyManage .m004-r4-inline-form,#mmhM004LiveManage .m004-r7-picker-field'))return null;
     return install(select,true);
   }});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
