@@ -804,3 +804,23 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-expenses52-dialog .bd-entry-content{flex:0 1 auto;min-height:0;overflow:auto}
 #business-v21 .bd-expenses52-dialog textarea.bd-control{min-height:74px;resize:vertical}
 @media(max-width:680px){#business-v21 #businessMenu .bd-expenses52 .bm-button{min-height:44px}#business-v21 #businessMenu .bd-expenses52-records .bd-table{min-width:980px}}
+
+/* Finance 53 — credit payments directories */
+#business-v21 #businessMenu .bd-credit53 .bd-users-toolbar{justify-content:space-between;flex-wrap:wrap;gap:8px}
+#business-v21 #businessMenu .bd-credit53-tools{display:flex;align-items:center;gap:8px;flex:0 1 300px;min-width:0}
+#business-v21 #businessMenu .bd-credit53-tools .bd-users-search{flex:1;min-width:100px}
+#business-v21 #businessMenu .bd-credit53 .bd-table{width:100%;table-layout:fixed;min-width:720px}
+#business-v21 #businessMenu .bd-credit53 .bd-table th,#business-v21 #businessMenu .bd-credit53 .bd-table td{padding:9px 8px;min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+#business-v21 #businessMenu .bd-credit53 .bd-table th:last-child{width:12%}
+#business-v21 #businessMenu .bd-credit53 .bd-table th:nth-child(4){width:26%}
+#business-v21 #businessMenu .bd-credit53 .bd-users-table>.bd-table-wrap{overflow-x:auto;max-width:100%;min-width:0}
+#business-v21 #businessMenu .bd-credit53-totals{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0}
+#business-v21 #businessMenu .bd-credit53-total{border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-variant-numeric:tabular-nums}
+#business-v21 #businessMenu .bd-credit53-amount{display:flex;flex-direction:column;gap:4px;align-items:flex-start;font-variant-numeric:tabular-nums}
+#business-v21 .bd-credit53-dialog .bd-entry-content{flex:0 1 auto;min-height:0;overflow:auto}
+#business-v21 .bd-credit53-dialog>.bd-entry-footer{flex:none;position:static;padding:12px 20px 16px;margin:0;border-top:1px solid var(--border)}
+#business-v21 .bd-credit53-dialog .bd-table-wrap{overflow-x:auto;max-width:100%}
+#business-v21 .bd-credit53-dialog .bd-table{min-width:640px}
+#business-v21 .bd-credit53-dialog [hidden]{display:none!important}
+#business-v21 .bd-credit53-dialog .bd-credit53-balance{font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:680px){#business-v21 #businessMenu .bd-credit53-tools{flex:1 1 220px}#business-v21 #businessMenu .bd-credit53 .bm-button{min-height:44px}}
