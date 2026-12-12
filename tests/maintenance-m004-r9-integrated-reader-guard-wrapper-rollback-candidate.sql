@@ -128,6 +128,12 @@ BEGIN
 END $elig$;
 REVOKE ALL ON FUNCTION mmh_m004_r9_private.current_reference_guard() FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION mmh_m004_r9_private.delete_eligible(bigint,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+-- Install while postgres still owns the closed function. PostgreSQL checks
+-- EXECUTE privilege at trigger creation; the final trigger executes with
+-- the restricted reader's privileges after ownership transfer. No grant to
+-- authenticated, anon, service_role or postgres is added for this repair.
+CREATE TRIGGER m004_r9_current_reference AFTER UPDATE OF subcategories_m004 ON public.personal_configuration
+ FOR EACH ROW EXECUTE FUNCTION mmh_m004_r9_private.current_reference_guard();
 ALTER FUNCTION mmh_m004_r9_private.current_reference_guard() OWNER TO mmh_m004_r9_reference_reader;
 ALTER FUNCTION mmh_m004_r9_private.delete_eligible(bigint,jsonb) OWNER TO mmh_m004_r9_reference_reader;
 REVOKE CREATE ON SCHEMA mmh_m004_r9_private FROM mmh_m004_r9_reference_reader;
@@ -168,10 +174,7 @@ DO $closed$ BEGIN
 END $closed$;
 RESET ROLE;
 
--- Only the existing postgres owner installs the private trigger. Its body runs
--- as the restricted NOLOGIN reader. Install before relaxing historical guard.
-CREATE TRIGGER m004_r9_current_reference AFTER UPDATE OF subcategories_m004 ON public.personal_configuration
- FOR EACH ROW EXECUTE FUNCTION mmh_m004_r9_private.current_reference_guard();
+-- Private trigger already installed before ownership transfer; historical guard may now be patched.
 
 DO $patch_config$
 DECLARE def text; old_clause text; new_clause text;
@@ -239,6 +242,8 @@ DO $integrated_assert$
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_trigger t WHERE t.tgrelid='public.personal_configuration'::regclass AND t.tgname='m004_r9_current_reference' AND t.tgfoid=to_regprocedure('mmh_m004_r9_private.current_reference_guard()') AND t.tgenabled='O')
  THEN RAISE EXCEPTION 'R9 integrated trigger missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('mmh_m004_r9_private.current_reference_guard()') AND p.prosecdef AND pg_get_userbyid(p.proowner)='mmh_m004_r9_reference_reader')
+ THEN RAISE EXCEPTION 'R9 final trigger function owner mismatch'; END IF;
  IF (SELECT count(*) FROM pg_proc p WHERE p.oid IN (to_regprocedure('public.m004_config_guard()'),to_regprocedure('public.m004_native_entry_guard()'),to_regprocedure('public.m004_r9_delete_eligible(bigint,jsonb)')) AND NOT p.prosecdef)<>3
  THEN RAISE EXCEPTION 'R9 invoker function mismatch'; END IF;
  IF EXISTS(SELECT 1 FROM unnest(ARRAY['anon','authenticated','service_role']) a(r) WHERE has_function_privilege(a.r,'public.m004_r9_delete_eligible(bigint,jsonb)','EXECUTE') OR has_schema_privilege(a.r,'mmh_m004_r9_private','USAGE') OR has_function_privilege(a.r,'mmh_m004_r9_private.delete_eligible(bigint,jsonb)','EXECUTE') OR has_function_privilege(a.r,'mmh_m004_r9_private.current_reference_guard()','EXECUTE'))
