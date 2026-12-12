@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r7-manage1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r8-refresh1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -1107,6 +1107,8 @@ function renderRecentEntry(){
   }
   fitRecentEntry();
 }
+// Display-only, owner-scoped access to the exact historical path used by History.
+window.MMHNativeHistoryPathR8=Object.freeze({label(row){try{const current=owner();if(!m004Live.enabled||!current||window.mmhWalletDataOwnerV191!==current||row?.user_id!==current)return '';const saved=nativeHistoryLabel({enabled:true,owner:current,row,currentGroup:safe(()=>typeof inferTxGroup==='function'?inferTxGroup(row):null,null)});return ['verified','historical-only'].includes(saved.status)?saved.label:''}catch{return ''}}});
 window.addEventListener('mmhvault:m004-config-state',()=>schedule());
 function schedule(){
   if(queued)return;queued=true;
