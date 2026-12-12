@@ -14869,6 +14869,17 @@ function setDataLoadingV384(show,sub="Syncing your private cloud records."){
   if(el){el.classList.toggle("mmh-entry-logo-v2113",entry);el.classList.toggle("mmh-refresh-logo-v2115",refresh);el.classList.toggle("show",!!show);el.setAttribute("aria-hidden",show?"false":"true");}
   if(!show)document.documentElement.classList.remove("mmh-v2-first-paint");
 }
+// First-load only. Reuse the existing opaque logo overlay until the actual
+// owner-scoped M004 selector has painted; never start another cloud read here.
+function mmhWaitM004StartupR9(uid,epoch,timeoutMs=12000){
+ return new Promise(resolve=>{
+  let timer=null,done=false;
+  const finish=status=>{if(done)return;done=true;clearTimeout(timer);window.removeEventListener('mmhvault:m004-config-state',check);window.removeEventListener('mmhvault:config-owner-changed',check);resolve(status)};
+  const check=()=>{if(currentSessionUser?.id!==uid||Number(window.__mmhSessionEpochV1239||0)!==epoch){finish('superseded');return}let state;try{state=window.MMHM004StartupR9?.state(uid,epoch)}catch{state='unavailable'}if(['ready','unavailable','superseded'].includes(state))finish(state)};
+  window.addEventListener('mmhvault:m004-config-state',check);window.addEventListener('mmhvault:config-owner-changed',check);
+  timer=setTimeout(()=>finish('timeout'),timeoutMs);check();
+ });
+}
 function setDataErrorV384(message=""){lastLoadErrorV384=message||"";const box=$("dataErrorBannerV384"),msg=$("dataErrorMsgV384");if(msg)msg.textContent=message||"";if(box)box.classList.toggle("show",!!message);}
 function retryLoadAllV384(){setDataErrorV384("");return loadAll({force:true});}
 async function loadAll(opts={}){
@@ -14881,6 +14892,7 @@ async function loadAll(opts={}){
     window.__mmhReportInvestmentSourceV265=null;
     const hadExisting=transactions.length>0||investments.length>0;
     const quietPresentation=opts.quietResume===true&&mmhVaultCanQuietVerifyV1239(loadOwner);
+    const initialM004Boot=!quietPresentation&&document.documentElement.classList.contains("mmh-v2-first-paint");
     setDataErrorV384("");
     if(!quietPresentation)setDataLoadingV384(true,hadExisting?"Refreshing your private cloud records…":"Loading your private cloud records…");
     try{
@@ -14910,11 +14922,17 @@ async function loadAll(opts={}){
       if(r.error){console.warn("Exchange rates load skipped",r.error);optionalErrors.push("Exchange Rates: "+r.error.message);}else if(r.data)rates=r.data;window.rates=rates;
       if(!r.error){window.__mmhExchangeRawRatesV2={owner:loadOwner,row:r.data||null};try{window.MMHExchangeEffectiveFXV2?.recompute(false);}catch(_){}}
       try{loadRateInputs();}catch(e){console.warn("Rate input render skipped",e);}
-      try{render();if(!quietPresentation)window.mmhV2LoadStage?.(100,'complete');}catch(e){console.error("MMHVAULT render failed after cloud load",e);}
+      try{render();if(!quietPresentation&&!initialM004Boot)window.mmhV2LoadStage?.(100,'complete');}catch(e){console.error("MMHVAULT render failed after cloud load",e);}
       if(optionalErrors.length)console.warn("Optional cloud data warning",optionalErrors);
       try{window.transactions=transactions;window.investments=investments;window.rates=rates;}catch(_e){}
       window.__mmhLastCloudLoadAtV1235=Date.now();
       try{window.dispatchEvent(new CustomEvent("mmhvault:data-loaded",{detail:{ok:hardErrors.length===0,at:window.__mmhLastCloudLoadAtV1235}}));}catch(_e){}
+      if(initialM004Boot){
+        const state=await mmhWaitM004StartupR9(loadOwner,loadEpoch);
+        if(currentSessionUser?.id!==loadOwner||Number(window.__mmhSessionEpochV1239)!==loadEpoch||state==='superseded')return {ok:false,errors:['Session changed']};
+        if(state!=='ready')setDataErrorV384('Subcategories could not finish loading. Retry before adding a transaction.');
+        else window.mmhV2LoadStage?.(100,'complete');
+      }
       return {ok:hardErrors.length===0,errors:[...hardErrors,...optionalErrors]};
     }catch(err){
       if(currentSessionUser?.id!==loadOwner||Number(window.__mmhSessionEpochV1239)!==loadEpoch)return {ok:false,errors:['Session changed']};
@@ -15647,6 +15665,7 @@ function editTx(id){
       <label>Transaction<select id="eGroup"></select></label>
       <label>Category<select id="eCat"></select></label>
       ${savedPathR8&&savedPathR8!==t.category?`<label class="full">Saved classification<input readonly value="${esc(savedPathR8)}" aria-label="Saved subcategory path"></label>`:''}
+      <div id="mmhPathEditR9" class="full" hidden></div>
       <div class="mmh-form-section-v1 full"><span data-en="Accounts & amounts" data-zh="账户与金额">Accounts & amounts</span></div>
       <label>From Account<select id="eFrom">${mmhVaultAllAccountNames().map(a=>`<option ${t.from_account===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
       <label>From Amount<input id="eFromAmt" type="number" step="0.000001" value="${n(t.from_amount)||''}"></label>
@@ -15722,6 +15741,10 @@ function editTx(id){
     editCategoryV11.value=String(t.category);
   }
   window.MMHV11TxFieldPrefs?.attachEdit?.();
+  const pathHostR9=$('mmhPathEditR9');
+  const pathViewR9=window.MMHM004PathEditR9?.mount?.({host:pathHostR9,form:editFormV11,row:t,readCanonical:()=>({type:$('eType')?.value,group:$('eGroup')?.value,category:$('eCat')?.value})});
+  if(pathViewR9&&pathHostR9)pathHostR9.hidden=false;
+  let pathBusyR9=false,pathOutcomeUnknownR9=false;
 
   const receiptManageTxV3309=$('editReceiptManageV3309');
   const renderTransactionReceiptManageV3309=async()=>{
@@ -15779,6 +15802,10 @@ function editTx(id){
     e.stopImmediatePropagation();
     const form=$('editTxForm');
     const saveBtn=form?.querySelector('button.primary');
+    if(pathViewR9&&(pathBusyR9||pathOutcomeUnknownR9))return;
+    if(pathViewR9)pathBusyR9=true;
+    const pathEpochR9=Number(window.__mmhSessionEpochV1239||0),pathOwnerR9=currentSessionUser?.id;
+    const pathGroupR9=$('eGroup')?.value;
     if(saveBtn)saveBtn.disabled=true;
 
     const receiptFile=$('editReceiptFile')?.files?.[0]||null;
@@ -15797,8 +15824,26 @@ function editTx(id){
       const owner=(await db.auth.getUser()).data.user;
       const actionOwner=currentSessionUser?.id;
       if(!owner||!actionOwner||owner.id!==actionOwner)throw new Error('Please sign in again.');
-      const r=await db.from('transactions').update(row).eq('id',id).eq('user_id',owner.id).select('id').single();
-      if(r.error)throw r.error;
+      const pathCurrentR9=()=>currentSessionUser?.id===pathOwnerR9&&Number(window.__mmhSessionEpochV1239||0)===pathEpochR9&&form?.isConnected&&$('editTxForm')===form;
+      if(pathViewR9&&!pathCurrentR9())return;
+      const preparedR9=pathViewR9?await window.MMHM004PathEditR9.prepare({form,canonical:{type:row.type,group:pathGroupR9,category:row.category}}):{status:'unchanged'};
+      if(pathViewR9&&!pathCurrentR9())return;
+      if(preparedR9?.status==='prepared'){
+        preparedR9.guard();
+        if(preparedR9.expected.user_id!==owner.id||preparedR9.recordId!==String(id))throw Error('Review the transaction before saving.');
+        pathOutcomeUnknownR9=true;
+        const changedR9=await db.from('transactions').update({...row,...preparedR9.patch}).eq('id',preparedR9.recordId).eq('user_id',owner.id).eq('m004_entry',JSON.stringify(preparedR9.expected.m004_entry)).select('id::text,user_id,type,category,m004_entry').maybeSingle();
+        if(!pathCurrentR9())return;
+        if(changedR9?.error||!window.MMHM004PathEditR9.verify({prepared:preparedR9,row:changedR9?.data}))throw Error('Save could not be confirmed. Close and reload the transaction before trying again.');
+        const readR9=await db.from('transactions').select('id::text,user_id,type,category,m004_entry').eq('id',preparedR9.recordId).eq('user_id',owner.id).maybeSingle();
+        if(!pathCurrentR9())return;
+        if(readR9?.error||!window.MMHM004PathEditR9.verify({prepared:preparedR9,row:readR9?.data}))throw Error('Save could not be confirmed. Close and reload the transaction before trying again.');
+        Object.assign(row,preparedR9.patch);
+      }else{
+        if(preparedR9?.status!=='unchanged')throw Error('Review the subcategory selection before saving.');
+        const r=await db.from('transactions').update(row).eq('id',id).eq('user_id',owner.id).select('id').single();
+        if(r.error)throw r.error;
+      }
       if(currentSessionUser?.id!==actionOwner)return;
 
       let receiptWarning='';
@@ -15831,8 +15876,8 @@ function editTx(id){
     }catch(err){
       console.error(err);
       window.mmhEditDeleteUI.inline(err?.message||'Unable to save the transaction.',form);
-      if(saveBtn&&document.body.contains(saveBtn))saveBtn.disabled=false;
-    }
+      if(saveBtn&&document.body.contains(saveBtn))saveBtn.disabled=pathOutcomeUnknownR9;
+    }finally{pathBusyR9=false}
   };
 
 }
@@ -37619,7 +37664,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r8-refresh1"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r9-merged1"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -37742,6 +37787,15 @@ html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-savin
 html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #txForm[data-mmh-entry-saving-v2113] .v321-form-status.warn,html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #invForm[data-mmh-entry-saving-v2113] .v321-form-status.warn{visibility:hidden}
 #mmhEntrySpinnerV2113::after,html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .data-load-card-v384::after{content:"";display:block!important;position:absolute!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;width:62px!important;height:62px!important;margin:-31px 0 0 -31px!important;box-sizing:border-box!important;border:2px solid var(--uv-line,#344052)!important;border-top-color:var(--uv-accent,#9bb7fb)!important;border-right-color:var(--uv-accent,#9bb7fb)!important;border-radius:50%!important;background:transparent!important;box-shadow:none!important;pointer-events:none!important;animation:mmhEntrySpinV2113 .95s linear infinite!important}
 @media(prefers-reduced-motion:reduce){#mmhEntrySpinnerV2113::after,html:not(.mmh-v2-first-paint) body.mmh-workspace-active:is([data-mmh-entry-saving-v2113="txForm"]:has(#transactions.active #txTabAdd.active),[data-mmh-entry-saving-v2113="invForm"]:has(#invest.active.mmh-invest-entry-nav-active),[data-mmh-entry-saving-v2113="mmhWalletFormV172"]:has(#invest.active.mmh-invest-entry-nav-active)):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-entry-logo-v2113.show .data-load-card-v384::after{animation:none!important}}
+</style>
+<style id="mmh-m004-first-load-r9">
+/* One opaque surface while the first owner-scoped load and child selectors settle. */
+html.mmh-v2-first-paint body #dataLoadOverlayV384#dataLoadOverlayV384.show{pointer-events:auto!important}
+html.mmh-v2-first-paint body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384{position:relative!important;width:62px!important;min-width:0!important;max-width:62px!important;height:62px!important;padding:0!important;display:grid!important;place-items:center!important;overflow:visible!important}
+html.mmh-v2-first-paint body #dataLoadOverlayV384#dataLoadOverlayV384.show .mmh-v2-transition-logo{margin:0!important;animation:none!important;transform:none!important}
+html.mmh-v2-first-paint body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384::after{content:"";position:absolute;inset:0;width:62px;height:62px;box-sizing:border-box;border:2px solid var(--mmh-v2-load-muted);border-top-color:var(--mmh-v2-load-accent);border-right-color:var(--mmh-v2-load-accent);border-radius:50%;background:transparent!important;animation:mmhEntrySpinV2113 .95s linear infinite!important;pointer-events:none}
+html.mmh-v2-first-paint body #dataLoadOverlayV384#dataLoadOverlayV384.show :is(.mmh-data-progress-row-v2,.data-load-title-v384,.data-load-sub-v384){position:absolute!important;width:1px!important;min-width:0!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;margin:0!important;padding:0!important}
+@media(prefers-reduced-motion:reduce){html.mmh-v2-first-paint body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384::after{animation:none!important}}
 </style>
 <style id="mmh-personal-refresh-loading-v2115">
 /* Reuse the approved entry ring on same-owner workspace refreshes, never on the privacy guard. */
