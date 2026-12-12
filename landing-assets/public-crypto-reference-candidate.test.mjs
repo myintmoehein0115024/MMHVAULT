@@ -5,7 +5,7 @@ const fixture=()=>({data:Object.fromEntries(Object.entries(ids).map(([symbol,[id
 let checks=0;const test=fn=>{fn();checks++};const read=f=>validatePublicReference(f,now);
 test(()=>assert.equal(Object.keys(read(fixture())).length,6));
 for(const [symbol,[id,slug]] of Object.entries(ids)){test(()=>assert.equal(read(fixture())[symbol].price,12.3456));test(()=>{const f=fixture();f.data[slug].id='wrong';assert.equal(read(f)[symbol],undefined)});test(()=>{const f=fixture();f.meta.not_found=[id];assert.equal(read(f)[symbol],undefined)})}
-for(const value of ['','NaN','Infinity','0','-1','1e3',' 12',null,12])test(()=>{const f=fixture();f.data.bitcoin.prices.USD=value;assert.equal(read(f).BTC,undefined)});
+for(const value of ['','NaN','Infinity','0','-1',' 12',null,12])test(()=>{const f=fixture();f.data.bitcoin.prices.USD=value;assert.equal(read(f).BTC,undefined)});
 for(const value of ['','-101','Infinity',null,1])test(()=>{const f=fixture();f.data.bitcoin.percent_change_24h=value;assert.equal(read(f).BTC.change,null)});
 for(const value of ['0','-100','1.25'])test(()=>{const f=fixture();f.data.bitcoin.percent_change_24h=value;assert.equal(read(f).BTC.change,Number(value))});
 for(const value of ['2026-12-12T01:00:01Z','2026-12-12T00:45:00Z','2026-11-31T00:59:00Z','invalid'])test(()=>{const f=fixture();f.meta.synced_at=value;assert.equal(Object.keys(read(f)).length,0)});
@@ -35,5 +35,12 @@ test(()=>assert.equal(model(read(fixture()),'unknown').source,'Data provided by 
 test(()=>assert.equal(model(read(fixture()),'constructor').source,'Data provided by CoinLore'));
 test(()=>assert.equal(model(null).status,'Reference unavailable or expired'));
 test(()=>assert.equal(model(Object.create({BTC:read(fixture()).BTC})).source,null));
+
+
+for(const [value,expected] of [['1e3',1000],['1.25E-7',1.25e-7],['2.5e+1',25],['5e-324',5e-324],['1e-8',1e-8]])test(()=>{const f=fixture();f.data.bitcoin.prices.USD=value;assert.equal(read(f).BTC.price,expected)});
+for(const value of ['1e309','1e-324','1e9999','1e-9999','1e','e3','01e3','1.e3','1e+','1e3\n','1e3 ','0x10','+1e2','-1e-3','1e12','1e+325','1e-325','1.2.3e1'])test(()=>{const f=fixture();f.data.bitcoin.prices.USD=value;assert.equal(read(f).BTC,undefined)});
+for(const [value,expected] of [['-2.5e-1',-0.25],['0e3',0],['1e2',100]])test(()=>{const f=fixture();f.data.bitcoin.percent_change_24h=value;assert.equal(read(f).BTC.change,expected)});
+for(const value of ['1e-324','-1e-324','1e309','-1.01e2','1e10'])test(()=>{const f=fixture();f.data.bitcoin.percent_change_24h=value;assert.equal(read(f).BTC.change,null)});
+for(const [change,expected,state] of [[-0.005,'-0.01%','down'],[0.005,'+0.01%','up'],[-1.005,'-1.01%','down'],[1.005,'+1.01%','up'],[-0.0049,'0.00%','flat']])test(()=>{const rows=read(fixture());rows.BTC.change=change;const e=entry(model(rows),'BTC');assert.equal(e.change,expected);assert.equal(e.state,state)});
 
 console.log(JSON.stringify({checks,scope:'offline synthetic only'}));
