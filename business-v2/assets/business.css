@@ -738,3 +738,27 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-sales49-dialog .bd-entry-content{flex:0 1 auto;overflow:auto;min-height:0}
 @media(max-width:1100px){#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49.bd-sales49-pos{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-search{flex:1 1 100%}#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-search>.bd-control{min-height:44px}#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-tabs>.bm-button,#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-tab>.bm-button{min-height:44px}}
+
+/* Finance 50: Transfers-only compact layout */
+#business-v21 #businessMenu .bd-transfers50 .bd-transfers50-tools{flex:1 1 320px;align-items:center;min-width:0;gap:8px}
+#business-v21 #businessMenu .bd-transfers50 .bd-transfers50-tools>.bd-users-search{flex:0 1 240px;min-width:120px;max-width:100%}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table>.bd-table-wrap{max-width:100%;min-width:0;overflow-x:auto}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table{width:100%;min-width:800px;table-layout:fixed}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table th,#business-v21 #businessMenu .bd-transfers50 .bd-users-table td{padding:9px 8px;line-height:1.4;min-width:0;max-width:none;word-break:normal;overflow-wrap:normal;white-space:normal}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table td{overflow-wrap:anywhere}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table td:nth-child(3){white-space:nowrap}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-sort{white-space:normal;word-break:normal;overflow-wrap:normal;padding:0}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-current[hidden]{display:none}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-actions{flex-wrap:nowrap;justify-content:flex-start}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table th:nth-child(1){width:5%}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table th:nth-child(2){width:12%}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table th:nth-child(3){width:14%}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table th:nth-child(4){width:20%}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table th:nth-child(5){width:20%}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table th:nth-child(6){width:15%}
+#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table th:nth-child(7){width:14%}
+#business-v21 .bd-transfers50-dialog>.bd-entry-footer{flex:none;position:static;padding:12px 20px 16px;margin:0;border-top:1px solid var(--border)}
+#business-v21 .bd-transfers50-dialog .bd-entry-content{flex:0 1 auto;min-height:0;overflow:auto}
+#business-v21 .bd-transfers50-balance{font-size:12px;margin:-8px 0 0}
+#business-v21 .bd-transfers50-balance:empty{display:none}
+@media(max-width:680px){#business-v21 #businessMenu .bd-transfers50 .bd-users-table .bd-table{min-width:920px}#business-v21 #businessMenu .bd-transfers50 .bd-transfers50-tools{flex:1 1 100%}#business-v21 #businessMenu .bd-transfers50 .bd-transfers50-tools>.bd-users-search{flex:1 1 140px;width:auto}#business-v21 #businessMenu .bd-transfers50 .bd-users-toolbar .bm-button{min-height:44px}}
