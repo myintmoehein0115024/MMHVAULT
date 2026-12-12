@@ -11,7 +11,7 @@ const ck=(name,value)=>{assert.ok(value,name);passed++};
 const used=new Set();
 const connectReplay=async()=>{let claim=null;return {async query(sql,args){
  if(sql.includes('FROM pg_roles'))return {rows:[{role:'cs_v013_replay_worker',login:'cs_v013_replay_worker',restricted:true,isolated:true}]};
- if(sql.includes('.consume(')){const [nonce,expires_at]=args,consumed=!used.has(nonce);if(consumed)claim=nonce;return {rows:[{consumed,nonce,expires_at}]};}
+ if(sql==='SELECT consumed, nonce, expires_at::text AS expires_at FROM cs_v013_replay_private.claim($1::text,$2::bigint)'){const [nonce,expires_at]=args,consumed=!used.has(nonce);if(consumed)claim=nonce;return {rows:[{consumed,nonce,expires_at}]};}
  if(sql==='COMMIT'&&claim)used.add(claim);return {command:sql};
  },async close(){}}};
 const valid=(s,ip)=>s===session&&sessionEpoch===epoch&&ip===allow;
