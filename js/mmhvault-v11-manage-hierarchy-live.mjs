@@ -5,6 +5,14 @@
 import {createHierarchyController} from './mmhvault-v11-manage-hierarchy-controller.mjs?v=0.16.2';
 import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hierarchy-model.mjs?v=0.16.2';
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
+import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
+import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs';
+import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
+import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
+import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
+import {mountNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor-host.mjs';
+import {createM004BudgetReferenceHost} from './mmhvault-m004-native-budget-reference-host.mjs';
 (()=>{
 'use strict';
 if(window.MMHV11HierarchyLive)return;
@@ -83,6 +91,11 @@ const host={
   changed:()=>{schedule();window.dispatchEvent(new Event('mmhvault:category-config-changed'))}
 };
 const controller=createHierarchyController(host);
+// M004 review only: no transport, no real data access, no synthetic mode in the live app.
+// Activation requires a separately reviewed real endpoint and host lifecycle adapter.
+const nestedM004=createNestedAppBridge();
+// Default closed: no document or owner/session port is supplied in live APP.
+const nestedNativeHost=createM004NativeHost({bridge:nestedM004});
 const safe=(fn,fallback=null)=>{try{return fn()}catch(error){console.warn('[MMHVAULT] Manage safety guard',error);return fallback}};
 const notify=(msg)=>{
   try{if(typeof mmhVaultCustomMessageV449==='function'){
@@ -91,6 +104,60 @@ const notify=(msg)=>{
   const target=$('mmhHierarchyNotice');if(target){target.textContent=msg;target.hidden=!msg}
 };
 const ready=()=>owner()&&owner()===configOwner()&&loadedOwner===owner()&&historyReady;
+// Reviewed build target only; closed until a separate activation approval.
+// Never derive this from URL parameters, browser storage or user input.
+const M004_NATIVE_BUILD_TARGET='production';
+const M004_NATIVE_BUILD_ENABLED=M004_NATIVE_BUILD_TARGET==='staging'||M004_NATIVE_BUILD_TARGET==='production';
+// Phase 2 must be reviewed separately; Phase 1 does not activate financial features.
+const M004_FINANCIAL_BUILD_ENABLED=false;
+const m004Live=createM004NativeAppIntegration(M004_NATIVE_BUILD_ENABLED?{
+  enabled:true,financialEnabled:M004_FINANCIAL_BUILD_ENABLED,target:M004_NATIVE_BUILD_TARGET,db,document,origin:location.origin,
+  scope:()=>({owner:owner(),configOwner:configOwner(),ready:!!ready(),conflict:cloudConflict,generation:Number(window.__mmhSessionEpochV1239)||0}),
+  readRoot:()=>valid()?{...selection}:null,newOperationId:()=>crypto.randomUUID(),newCategoryId:uid,notice:notify,financialChanged:()=>window.dispatchEvent(new Event('mmhvault:m004-config-state')),budgetChanged:()=>window.dispatchEvent(new Event('mmhvault:budget-changed'))
+}:{});
+const m004FinancialEnabled=m004Live.enabled&&M004_FINANCIAL_BUILD_ENABLED===true;
+const budgetAdapterM004=m004FinancialEnabled?buildAdapter(makeLegacyPorts(window,{owner,configOwner,config,currencies:()=>typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140),groupOf:t=>typeof inferTxGroup==='function'?inferTxGroup(t):'',isLinkedInvestment:t=>typeof isLinkedInvestmentTx!=='function'||isLinkedInvestmentTx(t)})):null;
+function savedBudgetContextM004(month){
+ if(!m004FinancialEnabled)return null;
+ const st=window.MMHBudgetV110?.state,uid=owner(),currency=st?.currency,row=st?.row??null,request=st?.request,generation=Number(window.__mmhSessionEpochV1239)||0,configuration=config();
+ const current=()=>!!uid&&owner()===uid&&configOwner()===uid&&ready()&&!cloudConflict&&generation===(Number(window.__mmhSessionEpochV1239)||0)&&st===window.MMHBudgetV110?.state&&st?.loadedOwner===uid&&st.loadedMonth===month&&st.month===month&&st.currency===currency&&st.request===request&&!st.loading&&!st.saveBusy&&!st.currencyDraft&&(st.row??null)===row&&configuration===config();
+ if(!current())return null;
+ const snapshot=budgetAdapterM004?.read();if(!snapshot)return null;
+ return {owner:uid,snapshot,configuration,month,currency,budget:row,isCurrent:current};
+}
+const budgetReferenceM004=createM004BudgetReferenceHost({enabled:m004FinancialEnabled,document,translate:tr,read:()=>{
+ const input=savedBudgetContextM004(window.MMHBudgetV110?.state?.month);return input?m004Live.budget(input):null;
+}});
+function activeBudgetContextM004(){
+ const input=savedBudgetContextM004(window.MMHBudgetV110?.state?.month);
+ return input?m004Live.budgetContext(input):null;
+}
+let childBudgetMount=null,childBudgetKey='',childBudgetSlot=null;
+function refreshChildBudgetM004(){
+ if(!m004FinancialEnabled)return;
+ const page=$('budget'),list=$('budgetCategoryListV110'),ctx=activeBudgetContextM004();
+ const dispose=()=>{childBudgetMount?.dispose();childBudgetMount=null;childBudgetSlot?.remove();childBudgetSlot=null;childBudgetKey=''};
+ const uid=owner(),generation=Number(window.__mmhSessionEpochV1239)||0,pending=m004Live.budgetPending();
+ const validIdentity=()=>!!uid&&owner()===uid&&configOwner()===uid&&ready()&&!cloudConflict&&(Number(window.__mmhSessionEpochV1239)||0)===generation;
+ if(!page?.classList.contains('active')||!list?.isConnected||!validIdentity()||(!pending&&(!ctx||!Object.hasOwn(ctx.input.budget||{},'m004_child_budget')))){dispose();return}
+ const key=JSON.stringify(pending?[uid,generation,'pending']:[uid,generation,ctx.stamp,ctx.input.month,ctx.input.currency,ctx.input.budget.budget_write_token,false]);
+ if(key===childBudgetKey&&childBudgetSlot?.isConnected)return;
+ dispose();childBudgetKey=key;childBudgetSlot=elt('section','budget-panel-v110');childBudgetSlot.id='mmhM004ChildBudgetEditor';list.after(childBudgetSlot);
+ const editor=createNativeChildBudgetEditor({enabled:true,readInput:()=>activeBudgetContextM004()?.input,newToken:()=>crypto.randomUUID(),newOperationId:()=>crypto.randomUUID()});
+ const reload=async()=>{if(!validIdentity())return;const budget=window.MMHBudgetV110,month=budget?.state?.month;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||''))return;await budget.load(month);if(validIdentity())window.dispatchEvent(new Event('mmhvault:budget-changed'))};
+ childBudgetMount=mountNativeChildBudgetEditor({enabled:true,host:childBudgetSlot,editor,translate:tr,pending:()=>m004Live.budgetPending(),
+  save:async intent=>{const fresh=activeBudgetContextM004();if(!ctx||!validIdentity()||!fresh||fresh.generation!==ctx.generation||fresh.stamp!==ctx.stamp||fresh.input.budget.budget_write_token!==ctx.input.budget.budget_write_token)return {status:'conflict'};const r=await m004Live.budgetSave({...fresh,kind:'child',request:intent});if(r.status==='confirmed')try{await reload()}catch{}return r},
+  rebase:async()=>{const fresh=activeBudgetContextM004();if(!ctx||!validIdentity()||!fresh||fresh.generation!==ctx.generation||fresh.stamp!==ctx.stamp)return {status:'conflict'};const r=await m004Live.budgetSave({...fresh,kind:'category-rebase',request:{expectedRevision:fresh.input.budget.m004_child_budget?.revision,expectedCategoryRevision:fresh.input.nested.revision,confirm:true}});if(r.status==='confirmed')try{await reload()}catch{}return r},
+  recover:async()=>{if(!validIdentity())return {status:'unavailable'};const r=await m004Live.budgetRecover();if(r.status==='confirmed')try{await reload()}catch{}return validIdentity()?r:{status:'unavailable'}},accept:async reviewId=>{if(!validIdentity())return {status:'unavailable'};const r=await m004Live.budgetAccept({reviewId,acknowledge:true});if(r.status==='reconciled')try{await reload()}catch{}return validIdentity()?r:{status:'unavailable'}}
+ });
+}
+function savedDailyM004(source,today,currency){
+ try{
+  const input=savedBudgetContextM004(today.slice(0,7));
+  if(!input||source?.owner!==input.owner||source.isCurrent?.()!==true||!Object.hasOwn(input.budget||{},'m004_child_budget'))return null;
+  return m004Live.daily({...input,snapshot:source,today,currency,isCurrent:()=>input.isCurrent()&&source.isCurrent?.()===true});
+ }catch{return null}
+}
 const attempt=(action,success)=>{
   if(!ready()){notify(tr('Finish loading your account first.','请等账号数据加载完成后再操作。','အကောင့်ဒေတာ ပြည့်စုံအောင် စောင့်ပါ။'));return false;}
   try{action();if(success)success();schedule();return true}
@@ -928,10 +995,12 @@ function renderRecentEntry(){
     const income=t.type==='Income',expense=t.type==='Expense';
     const row=elt('div','mmh-recent-row');row.dataset.direction=t.type;
     const glyph=elt('span','mmh-recent-icon',income?'↙':expense?'↗':'⇄');glyph.setAttribute('aria-hidden','true');
-    const primary=elt('div','mmh-recent-primary',String(t.category||t.type));
+    const savedPath=nativeHistoryLabel({enabled:m004Live.enabled,owner:current,row:t,currentGroup:m004Live.enabled?safe(()=>typeof inferTxGroup==='function'?inferTxGroup(t):null,null):undefined});
+    const primary=elt('div','mmh-recent-primary',savedPath.status==='verified'?savedPath.label:String(t.category||t.type));
     const account=income?t.to_account:expense?t.from_account:[t.from_account,t.to_account].filter(Boolean).join(' → ');
     const secondary=elt('div','mmh-recent-secondary');
     secondary.append(elt('span','mmh-recent-account',account||'—'),elt('span','mmh-recent-date',String(t.tx_date||'—')));
+    if(savedPath.status==='historical-only')secondary.append(elt('span','mmh-recent-account',tr('Original classification: ','原分类：','မူလအမျိုးအစား: ')+savedPath.label));
     const total=elt('div','mmh-recent-amount',income?'+'+amount(t.to_amount,t.to_account):expense?'−'+amount(t.from_amount,t.from_account):amount(t.from_amount,t.from_account)+' → '+amount(t.to_amount,t.to_account));
     row.append(glyph,primary,secondary,total);list.append(row);
   }
@@ -939,7 +1008,7 @@ function renderRecentEntry(){
 }
 function schedule(){
   if(queued)return;queued=true;
-  queueMicrotask(()=>{queued=false;manager();form();renderRecentEntry()});
+  queueMicrotask(()=>{queued=false;manager();form();nestedNativeHost.sync();m004Live.sync();renderRecentEntry()});
 }
 function retryConfirmedLink(target){
   if(!target||linkSync!==target||!ready()||target.state!=='needs-link')return;
@@ -1509,7 +1578,11 @@ function renderHistoryReference(){
       const nativeEdit=list.querySelector('[data-action="edit-tx"][data-id="'+CSS.escape(String(t.id))+'"]');nativeEdit?.click();
     },'mh-row');
     button.dataset.direction=t.type;
-    const desc=elt('span','mh-cell mh-description',String(t.category||type));desc.append(elt('small','',[account,t.transaction_group||type].filter(Boolean).join(' · ')));
+    const savedPath=nativeHistoryLabel({enabled:m004Live.enabled,owner:current,row:t,currentGroup:m004Live.enabled?safe(()=>typeof inferTxGroup==='function'?inferTxGroup(t):null,null):undefined});
+    const nestedLabel=savedPath.status==='legacy'||savedPath.status==='closed'?nestedM004.historyLabel(t):null;
+    const desc=elt('span','mh-cell mh-description',savedPath.status==='verified'?savedPath.label:nestedLabel?.status==='verified'?nestedLabel.label:String(t.category||type));
+    desc.append(elt('small','',[account,t.transaction_group||type].filter(Boolean).join(' · ')));
+    if(savedPath.status==='historical-only')desc.append(elt('small','',tr('Original classification: ','原分类：','မူလအမျိုးအစား: ')+savedPath.label));
     const value=income?'+'+amount(t.to_amount,t.to_account):expense?'−'+amount(t.from_amount,t.from_account):amount(t.from_amount,t.from_account)+' → '+amount(t.to_amount,t.to_account);
     button.append(elt('span','mh-cell mh-date',String(t.tx_date||'—')),desc,elt('span','mh-cell mh-account',account||'—'),elt('span','mh-cell mh-type',type),elt('span','mh-cell mh-amount',value),elt('span','mh-chevron','›'));view.append(button);
   }
@@ -1654,9 +1727,14 @@ function boot(){
         }else selection={type:'',transaction:'',category:''};
       }
       else selection.category=selected(e.target);
-      form();
+      form();nestedNativeHost.sync();m004Live.sync();
     },true);
     f.addEventListener('submit',e=>{
+      // Never let the native ledger path silently discard a nested selection.
+      if(nestedM004.blocksNativeSubmit()||nestedNativeHost.blocksNativeSubmit()){
+        e.preventDefault();e.stopImmediatePropagation();
+        notify(tr('Nested saving is not available yet.','多层分类保存尚未开放。','အဆင့်ဆင့် အုပ်စုခွဲ သိမ်းရန် မရသေးပါ။'));return;
+      }
       // The native V321 wrapper rejects a second submit while busy. Its
       // capture listener must agree: otherwise a rejected second click can
       // overwrite the first confirmed INSERT's pending Manage path.
@@ -1673,6 +1751,10 @@ function boot(){
         notify(tr('Configure Type, Transaction and Category in Manage first.',
           '请先在管理页面完成类型、交易、分类的关联设置。',
           'စီမံရန် စာမျက်နှာတွင် အမျိုးအစား၊ ငွေစာရင်းနှင့် အုပ်စုခွဲကို ချိတ်ဆက်ပါ။'));return;
+      }
+      if(!m004Live.capture(e)){
+        e.preventDefault();e.stopImmediatePropagation();
+        notify(tr('Review subcategories or the previous save before submitting.','请先确认子分类或上次保存结果。','အုပ်စုခွဲနှင့် ယခင်မှတ်တမ်းကို ပြန်စစ်ပါ။'));return;
       }
       const path=controller.path(selection.type,selection.transaction,selection.category);
       pendingSave={owner:owner(),path,ids:{...selection}};
@@ -1733,13 +1815,22 @@ function boot(){
   }
   for(const event of ['mmhvault:rendered','mmhvault:list-rendered','mmhvault:data-loaded','mmhvault:page-visible','mmhvault-language-change','mmhvault:config-owner-changed'])
     window.addEventListener(event,decorateHistoryPresentation);
+  window.addEventListener('mmhvault:config-owner-changed',()=>{nestedNativeHost.dispose();nestedM004.reset();m004Live.reset()});
   window.addEventListener('mmhvault:config-owner-changed',()=>{const view=$('mmhHistoryRecordsV2');if(view){view.hidden=true;view.replaceChildren();}historyKeyV2='';historyPageV2=0;});
   // Update after existing ledger rendering; never fetch or mutate transactions here.
   for(const event of ['mmhvault:data-change','mmhvault:rendered','mmhvault:list-rendered'])
     window.addEventListener(event,renderRecentEntry);
+  if(m004FinancialEnabled){
+    const refreshBudget=()=>{budgetReferenceM004.sync();refreshChildBudgetM004()};
+    for(const name of ['mmhvault:m004-config-state','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loading','mmhvault:data-loaded','mmhvault:data-change','mmhvault:budget-changed','mmhvault-language-change','mmhvault:exchange-reference-updated'])window.addEventListener(name,refreshBudget);
+    const list=$('budgetCategoryListV110'),page=$('budget');
+    if(typeof MutationObserver==='function'&&list)new MutationObserver(refreshBudget).observe(list,{childList:true});
+    if(typeof MutationObserver==='function'&&page)new MutationObserver(refreshBudget).observe(page,{attributes:true,attributeFilter:['class']});
+    refreshBudget();
+  }
   schedule();
 }
-window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted};
+window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted,saveM004Entry:(event,id,row,group)=>m004Live.save(event,id,row,group),readM004Analysis:(snapshot,bounds,canonical)=>m004Live.analysis(snapshot,bounds,canonical),readM004Budget:input=>m004Live.budget(input),readM004Future:input=>m004Live.future(input),readM004Daily:savedDailyM004,readM004SavedFuture:input=>m004Live.savedFuture(input),/* Compatibility: existing Budget and Forecast consumers use this flag. */m004NativeEnabled:m004FinancialEnabled,m004TransactionsEnabled:m004Live.enabled,m004FinancialEnabled,m004BudgetPending:()=>m004Live.budgetBusy()||m004Live.budgetPending(),saveM004ParentBudget:async draft=>{const c=activeBudgetContextM004();if(!c)return {status:'unavailable'};return m004Live.budgetSave({...c,kind:'parent-rebase',request:{draft,expectedRevision:c.input.budget?.m004_child_budget?.revision}})}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
 else boot();
 })();
