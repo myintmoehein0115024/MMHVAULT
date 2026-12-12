@@ -1078,3 +1078,29 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 /* Finance 61 · reuse corrected report60.1 table widths, scope note. */
 #business-v21 #businessMenu .bd-report61-note{flex:1 0 100%;margin:0;padding:4px 10px;line-height:1.5}
 #business-v21 #businessMenu .bd-report61 .bd-report60-section-head>.bd-report61-note{padding:0}
+
+/* Finance 62 · isolated settings and document preview layout. */
+#business-v21 #businessMenu .bd-settings62{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;padding:0}
+#business-v21 #businessMenu .bd-settings62>.bd-feedback:empty{display:none}
+#business-v21 #businessMenu .bd-settings62 .bd-users-toolbar{padding:8px 12px}
+#business-v21 #businessMenu .bd-settings62 .bd-users-toolbar .bm-button{min-height:44px}
+#business-v21 #businessMenu .bd-settings62-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px}
+#business-v21 #businessMenu .bd-settings62-controls>.bd-field{flex:1 1 340px;max-width:100%;min-width:0}
+#business-v21 #businessMenu .bd-settings62-controls>.bd-field>.bd-control{min-height:44px;text-overflow:ellipsis}
+#business-v21 #businessMenu .bd-settings62-controls>p{flex:1 1 100%;margin:0}
+#business-v21 #businessMenu .bd-settings62-voucher{width:100%;max-width:760px;justify-self:center;background:var(--surface);margin:0;padding:18px}
+#business-v21 #businessMenu .bd-settings62-voucher[hidden]{display:none!important}
+#business-v21 #businessMenu .bd-settings62-fields{display:grid;gap:0;margin:0;padding:0;min-width:0}
+#business-v21 #businessMenu .bd-settings62-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;padding:8px 10px;border-bottom:1px solid var(--border);min-width:0;break-inside:avoid}
+#business-v21 #businessMenu .bd-settings62-field:last-child{border-bottom:0}
+#business-v21 #businessMenu .bd-settings62-field dt{color:var(--muted);font-size:13px}
+#business-v21 #businessMenu .bd-settings62-field dd{margin:0;font-weight:550;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#business-v21 #businessMenu .bd-settings62-block{min-width:0;overflow:hidden}
+#business-v21 #businessMenu .bd-settings62-block .bd-table-wrap{max-width:100%;margin:0;border:0;border-radius:0;overflow-x:auto}
+#business-v21 #businessMenu .bd-settings62-block .bd-table{table-layout:auto;min-width:100%;width:100%}
+#business-v21 #businessMenu .bd-settings62-block .bd-table th{min-width:100px;white-space:nowrap;padding:9px 10px;line-height:1.35}
+#business-v21 #businessMenu .bd-settings62-block .bd-table td{padding:9px 10px;line-height:1.4}
+#business-v21 #businessMenu .bd-settings62-message{padding:12px;margin:0}
+#business-v21 #businessMenu .bd-settings62 .bd-entry-launch{justify-self:start;margin:0;min-height:44px}
+@media(max-width:680px){#business-v21 #businessMenu .bd-settings62-voucher{padding:12px}#business-v21 #businessMenu .bd-settings62-field{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);padding:8px 4px;gap:8px}#business-v21 #businessMenu .bd-settings62-controls>.bd-field{flex-basis:100%}}
+@media print{#business-v21 #businessMenu .bd-settings62-voucher{max-width:none!important;width:auto!important;border:1px solid #999!important;padding:12px!important;break-inside:auto!important}#business-v21 #businessMenu .bd-settings62-field{border-color:#bbb!important}}
