@@ -562,3 +562,22 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-product-choice{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
 #business-v21 .bd-product-low>td:not(:last-child){color:var(--bd-negative,#dc2626)}
 @media(max-width:680px){#business-v21 .bd-product-head-controls{width:100%}#business-v21 .bd-product-head-controls>.bd-control{max-width:100%}#business-v21 .bd-product-select-row>.bm-button{min-width:44px;min-height:44px}}
+
+/* Finance 45: purchase routes only */
+#business-v21 .bd-purchase-workspace .bd-users-table .bd-table{min-width:920px;table-layout:auto}
+#business-v21 .bd-purchase-direct{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:10px;align-items:start}
+#business-v21 .bd-purchase-direct>.bd-feedback{grid-column:1/-1}
+#business-v21 .bd-purchase-catalog,#business-v21 .bd-purchase-cart{min-width:0}
+#business-v21 .bd-purchase-catalog .bd-users-table .bd-table{min-width:420px}
+#business-v21 .bd-purchase-cart .bd-users-table .bd-table{min-width:720px}
+#business-v21 .bd-purchase-search-tools{display:grid;gap:8px;min-width:0}
+#business-v21 .bd-purchase-selectors{display:grid;gap:12px;padding:12px}
+#business-v21 .bd-purchase-selectors select{width:100%}
+#business-v21 .bd-purchase-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px;border-bottom:1px solid var(--border)}
+#business-v21 .bd-purchase-filters .bd-control{flex:1 1 150px;max-width:240px;min-width:0}
+#business-v21 .bd-purchase-filters>.bm-button{margin-inline-start:auto}
+#business-v21 .bd-purchase-item{font:inherit;color:inherit;background:none;border:0;padding:4px 0;text-align:start;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#business-v21 .bd-purchase-workspace .bd-township-tools input{min-width:0;max-width:280px}
+#business-v21 .bd-purchase-hint{font-size:12px;padding:4px 8px}
+@media(max-width:1100px){#business-v21 .bd-purchase-direct{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){#business-v21 .bd-purchase-filters .bd-control{max-width:none}#business-v21 .bd-purchase-workspace .bd-township-tools input{max-width:100%}}
