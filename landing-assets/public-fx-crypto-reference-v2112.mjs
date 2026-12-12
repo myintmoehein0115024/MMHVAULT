@@ -22,14 +22,48 @@ export function validateFx(raw,now=Date.now()){
  for(const code of duplicates)delete out[code];
  return out;
 }
+// Public reference change between distinct published dates, not intraday trading movement.
+export function fxDailyChanges(history,current,now=Date.now()){
+ const out=Object.create(null);
+ if(!Array.isArray(history)||history.length>100||!current||!Number.isFinite(now))return out;
+ for(const code of FX_CODES){
+  const q=current[code];
+  if(!q||!positive(q.price)||dateOnly(q.date,now)!==q.at)continue;
+  const dated=new Map();
+  for(const row of history){
+   if(!row||row.quote!==code||typeof row.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(row.date))continue;
+   const at=Date.parse(row.date+'T00:00:00Z');
+   if(!Number.isFinite(at)||new Date(at).toISOString().slice(0,10)!==row.date||at>q.at||q.at-at>7*DAY)continue;
+   if(dated.has(at)){dated.set(at,null);continue;}
+   dated.set(at,row.base==='USD'&&positive(row.rate)?row:null);
+  }
+  const latest=dated.get(q.at);
+  if(!latest||latest.rate!==q.price)continue;
+  const prevAt=[...dated.keys()].filter(at=>at<q.at).sort((a,b)=>b-a)[0],prev=dated.get(prevAt);
+  if(!prev)continue;
+  const percent=(q.price/prev.rate-1)*100;
+  if(!Number.isFinite(percent))continue;
+  out[code]={percent,date:q.date,previousDate:prev.date,price:q.price,previousPrice:prev.rate};
+ }
+ return out;
+}
+export function fxHistoryURL(current,now=Date.now()){
+ const dates=FX_CODES.map(c=>current?.[c]).filter(q=>q&&positive(q.price)&&dateOnly(q.date,now)===q.at).map(q=>q.at);
+ if(!dates.length)return null;
+ const from=new Date(Math.min(...dates)-7*DAY).toISOString().slice(0,10),to=new Date(Math.max(...dates)).toISOString().slice(0,10);
+ return FX_URL+'&from='+from+'&to='+to;
+}
+export function fxHistoryPairs(changes){
+ return FX_CODES.flatMap(quote=>{const c=changes[quote];return c?[{base:'USD',quote,date:c.date,rate:c.price},{base:'USD',quote,date:c.previousDate,rate:c.previousPrice}]:[]});
+}
 export function coinURL(code){return COIN_CODES.includes(code)?GOLD_ORIGIN+code:null;}
 export function validateCoin(raw,code,now=Date.now()){
  if(!COIN_CODES.includes(code)||!raw||raw.symbol!==code||(raw.currency!==undefined&&raw.currency!=='USD')||!positive(raw.price)||typeof raw.updatedAt!=='string'||!/(Z|[+-]\d{2}:\d{2})$/.test(raw.updatedAt))return null;
  const at=Date.parse(raw.updatedAt);
  return Number.isFinite(now)&&Number.isFinite(at)&&at>0&&at<=now&&now-at<COIN_AGE?{price:raw.price,at}:null;
 }
-export async function readJson(url,fetcher){
- if(url!==FX_URL&&!COIN_CODES.some(c=>coinURL(c)===url))return null;
+export async function readJson(url,fetcher,historyRows=null,now=Date.now()){
+ if(url!==FX_URL&&!COIN_CODES.some(c=>coinURL(c)===url)&&(!url||url!==fxHistoryURL(historyRows,now)))return null;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
  try{
   const r=await fetcher(url,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:controller.signal});
@@ -63,28 +97,30 @@ export function referenceTimeText(codes,rows,fx,lang,now){
  return [...groups].map(([key,group])=>((fx&&group.length===codes.length)?'':group.join('/')+' ')+(fx?key:new Date(key).toLocaleString(lang))).join(' · ');
 }
 const COPY={
- en:{daily:'Daily reference',price:'Public USD reference',fxTime:'FX date',coinTime:'Crypto updated',missing:'Reference unavailable or expired',loading:'Loading public reference…',cached:'Saved reference included',pending:'Other assets and changes not connected'},
- zh:{daily:'每日参考汇率',price:'美元公开参考价',fxTime:'汇率日期',coinTime:'加密货币更新',missing:'参考报价不可用或已过期',loading:'正在获取公开参考报价…',cached:'含缓存参考价',pending:'其他资产及涨跌幅尚未接入'},
- my:{daily:'နေ့စဉ် ရည်ညွှန်းငွေလဲနှုန်း',price:'USD ရည်ညွှန်းဈေး',fxTime:'ငွေလဲနှုန်း ရက်စွဲ',coinTime:'ခရစ်ပတို အပ်ဒိတ်ချိန်',missing:'ရည်ညွှန်းဈေး မရရှိနိုင်ပါ သို့မဟုတ် သက်တမ်းကုန်နေပါသည်',loading:'အများသုံး ရည်ညွှန်းဈေး ရယူနေပါသည်…',cached:'သိမ်းဆည်းထားသော ရည်ညွှန်းဈေး ပါဝင်သည်',pending:'အခြားပိုင်ဆိုင်မှုများနှင့် ပြောင်းလဲမှု မချိတ်ဆက်ရသေးပါ'}
+ en:{daily:'Daily reference · vs previous published date',price:'Public USD reference',fxTime:'FX date',coinTime:'Crypto updated',missing:'Reference unavailable or expired',loading:'Loading public reference…',cached:'Saved reference included',pending:'Other assets and changes not connected'},
+ zh:{daily:'每日参考汇率 · 对比上一公布日期',price:'美元公开参考价',fxTime:'汇率日期',coinTime:'加密货币更新',missing:'参考报价不可用或已过期',loading:'正在获取公开参考报价…',cached:'含缓存参考价',pending:'其他资产及涨跌幅尚未接入'},
+ my:{daily:'နေ့စဉ် ရည်ညွှန်းငွေလဲနှုန်း · ယခင် ထုတ်ပြန်ရက်နှင့် နှိုင်းယှဉ်',price:'USD ရည်ညွှန်းဈေး',fxTime:'ငွေလဲနှုန်း ရက်စွဲ',coinTime:'ခရစ်ပတို အပ်ဒိတ်ချိန်',missing:'ရည်ညွှန်းဈေး မရရှိနိုင်ပါ သို့မဟုတ် သက်တမ်းကုန်နေပါသည်',loading:'အများသုံး ရည်ညွှန်းဈေး ရယူနေပါသည်…',cached:'သိမ်းဆည်းထားသော ရည်ညွှန်းဈေး ပါဝင်သည်',pending:'အခြားပိုင်ဆိုင်မှုများနှင့် ပြောင်းလဲမှု မချိတ်ဆက်ရသေးပါ'}
 };
 function mount(kind){
  const fx=kind==='fx',card=document.getElementById('landing-market-'+kind);if(!card)return;
  const codes=fx?FX_CODES:COIN_CODES,status=card.querySelector('[data-lm-reference-status]');
  const summary=document.querySelector('[data-lm-source-time="'+kind+'"]');
  if(!status)return;
- const entries=codes.map(code=>({code,price:card.querySelector('[data-lm-quote="'+code+'"]'),legacyDate:card.querySelector('[data-lm-reference-time="'+code+'"]')}));
+ const entries=codes.map(code=>({code,price:card.querySelector('[data-lm-quote="'+code+'"]'),legacyDate:card.querySelector('[data-lm-reference-time="'+code+'"]'),change:fx?card.querySelector('[data-lm-fx-change="'+code+'"]'):null}));
  if(entries.some(e=>!e.price||(!summary&&!e.legacyDate)))return;
- let rows=Object.create(null),visible=false,busy=false,next=0,saved=false,hydrated=false;
+ let rows=Object.create(null),history=[],visible=false,busy=false,next=0,saved=false,hydrated=false;
  const interval=fx?FX_INTERVAL:COIN_INTERVAL,key='mmhvault.landing.public.reference.v2112.'+kind;
  const fetcher=(...args)=>fetch(...args);
  function validRow(row,now){return row&&positive(row.price)&&Number.isFinite(row.at)&&row.at<=now&&now-row.at<(fx?5*DAY:COIN_AGE);}
  function paint(){
   const now=Date.now(),lang=document.documentElement.lang||'en',l=lang.startsWith('zh')?'zh':lang.startsWith('my')?'my':'en',t=COPY[l];
   const fmt=new Intl.NumberFormat(lang,{minimumFractionDigits:fx?3:2,maximumFractionDigits:fx?6:2});let count=0;
+  const changes=fx?fxDailyChanges(history,rows,now):{},changeFmt=new Intl.NumberFormat(lang,{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
   for(const e of entries){
    const row=rows[e.code],q=validRow(row,now)?row:null;if(q)count++;
    e.price.textContent=q?fmt.format(q.price):'—';
    if(e.legacyDate)e.legacyDate.textContent=q?(fx?q.date:new Date(q.at).toLocaleString(lang)):'—';
+   if(e.change){const c=q?changes[e.code]:null,rounded=c?Math.round(c.percent*100)/100:0;e.change.textContent=c?changeFmt.format(rounded/100):'—';e.change.dataset.lmChangeState=c?(rounded>0?'up':rounded<0?'down':'flat'):'missing';e.change.title=c?c.previousDate+' → '+c.date:'';}
 
   }
   if(summary){const time=referenceTimeText(codes,rows,fx,lang,now);summary.textContent=(fx?t.fxTime:t.coinTime)+': '+time;summary.dataset.lmTimeState=time==='—'?'missing':'valid';}
@@ -95,7 +131,7 @@ function mount(kind){
    if(!packet||!Number.isFinite(packet.fetchedAt)||packet.fetchedAt>now||packet.fetchedAt<0)return false;
    const restored=fx?validateFx(packet.raw,now):Object.fromEntries(codes.map(c=>[c,validateCoin(packet.raw?.[c],c,now)]).filter(([,q])=>q));
    if(!Object.keys(restored).length)return false;
-   rows=restored;saved=true;next=packet.fetchedAt+interval;return true;
+   rows=restored;if(fx)history=fxHistoryPairs(fxDailyChanges(packet.history,rows,now));saved=true;next=packet.fetchedAt+interval;return true;
   }catch(_){return false;}
  }
  async function refresh(){
@@ -111,8 +147,18 @@ function mount(kind){
    // Keep only validated public fields, never persist raw upstream payload.
    const merged=mergeReferenceRows(codes,rows,valid,Date.now(),fx?5*DAY:COIN_AGE);
    rows=merged.rows;saved=merged.retained;
+   if(fx){
+    const existing=fxDailyChanges(history,rows,Date.now());
+    const url=fxHistoryURL(rows,Date.now());
+    // Only when a displayed quote lacks a matching comparison, at most one extra request per hourly refresh.
+    if(url&&Object.keys(existing).length<Object.keys(rows).length&&visible&&!document.hidden&&Object.keys(valid).length){
+     paint();const raw=await readJson(url,fetcher,rows,Date.now());
+     const incoming=fxDailyChanges(raw,rows,Date.now());
+     history=fxHistoryPairs({...existing,...incoming});
+    }else history=fxHistoryPairs(existing);
+   }
    if(Object.keys(rows).length){const safe=fx?Object.entries(rows).map(([quote,q])=>({base:'USD',quote,rate:q.price,date:q.date})):Object.fromEntries(Object.entries(rows).map(([code,q])=>[code,{symbol:code,currency:'USD',price:q.price,updatedAt:new Date(q.at).toISOString()}]));
-    try{sessionStorage.setItem(key,JSON.stringify({fetchedAt:now,raw:safe}));}catch(_){}
+    try{sessionStorage.setItem(key,JSON.stringify({fetchedAt:now,raw:safe,...(fx?{history}:{})}));}catch(_){}
    }
   }finally{busy=false;paint();}
  }
