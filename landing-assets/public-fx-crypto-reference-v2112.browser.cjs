@@ -9,7 +9,10 @@ const fxCodes=['THB','CNY','SGD','JPY','MYR','EUR','GBP'];
 const codes=[...fxCodes,'BTC','ETH','XAU'];
 const fxURL='https://api.frankfurter.dev/v2/rates?base=USD&quotes='+fxCodes.join(',');
 const goldOrigin='https://api.gold-api.com/price/';
-const html=fs.readFileSync('index.html','utf8');
+// Exercise the preserved legacy mode independently of the selected candidate source.
+const html=fs.readFileSync('index.html','utf8')
+ .replace('data-lm-reference-source="coinlore-v2"','data-lm-reference-source="legacy"')
+ .replace('<script type="module" src="/landing-assets/public-crypto-reference-landing-v2112.mjs?v=reference-prep-r4"></script>','');
 const modules=['public-gold-reuse-v2112.mjs','public-fx-crypto-reference-v2112.mjs'];
 const values={BTC:100,ETH:200,XAU:2000};
 const goldKey='mmhvault_xau_usd_spot_v1';
