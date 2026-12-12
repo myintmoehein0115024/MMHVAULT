@@ -342,9 +342,12 @@ function renderCommerce(root,route,lang,refresh){
  const d=root.ownerDocument,L=dictionary[lang]||dictionary.en,i=lang==='zh'?1:lang==='my'?2:0;
  const node=(tag,cls,text)=>{const e=d.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
  const button=(label,fn,cls='bm-button')=>{const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
- const panel=node('section','bm-panel bd-panel'),head=node('div','bd-head'),status=node('p','bd-feedback');status.setAttribute('role','status');
+ const advancedLayout=route==='rAdvancedItems',A=({en:['Report notes & demo settings','Quantity by warehouse and item','Demo only · Dates are record labels, not historical balances. Gross amounts are not cash flow or profit.'],zh:['报表说明与模拟设置','按仓库与商品汇总数量','仅模拟 · 日期为记录标签，不代表历史余额。毛额不代表现金流或利润。'],my:['အစီရင်ခံစာ မှတ်ချက်နှင့် နမူနာဆက်တင်','ဂိုဒေါင်နှင့် ပစ္စည်းအလိုက် အရေအတွက်','နမူနာသာ · ရက်စွဲသည် မှတ်တမ်းအမှတ်အသားသာဖြစ်ပြီး အတိတ်လက်ကျန် မဟုတ်ပါ။ စုစုပေါင်းငွေသည် ငွေစီးဆင်းမှု သို့မဟုတ် အမြတ် မဟုတ်ပါ။']})[lang]||['Report notes & demo settings','Quantity by warehouse and item','Demo only · Dates are record labels, not historical balances. Gross amounts are not cash flow or profit.'];
+ const panel=node('section',advancedLayout?'bd-advanced57':'bm-panel bd-panel'),head=node('div','bd-head'),status=node('p','bd-feedback');status.setAttribute('role','status');
  head.append(node('span','bd-demo',L.stockDemo),button(L.reset,async ()=>{if(await confirmBusiness(root,lang,L.resetConfirm)){ledger.reset();stockDemo.reset();allFilters=freshFilters();voucherId='';refresh();}}));
- panel.append(head,node('p','bm-muted bd-hint',L.stockScopeCurrent));
+ const advancedNotes=advancedLayout?node('details','bd-advanced57-notes'):null;
+ if(advancedNotes){advancedNotes.append(node('summary','',A[0]),node('p','bm-muted bd-hint',L.stockScopeCurrent),node('p','bm-muted bd-hint',L.advancedItemHint),node('p','bm-muted bd-hint',L.noMixedTotal),head);}
+ else panel.append(head,node('p','bm-muted bd-hint',L.stockScopeCurrent));
  const items=stockDemo.items(),warehouses=stockDemo.warehouses(),records=stockDemo.records(),stock=stockDemo.stock(),name=(xs,id)=>xs.find(x=>x.id===id)?.name[i]||'—';
  function table(headers,data){return renderDemoTable(d,L,headers,data);}
  const select=xs=>{const s=node('select','bd-control');for(const x of xs){const o=node('option','',x.name[i]);o.value=x.id;s.append(o);}return s;};
@@ -505,17 +508,20 @@ function renderCommerce(root,route,lang,refresh){
  form.append(field(L.reportFrom,from),field(L.reportTo,to),field(L.warehouse,warehouse),field(L.item,item),...(detailed?[field(L.movementType,movement)]:[]),save,button(L.clearRange,()=>{delete allFilters.stockReports[route];refresh();}));
  form.addEventListener('submit',e=>{e.preventDefault();if(!validDate(from.value)||!validDate(to.value)||from.value>to.value||(warehouse.value&&!warehouses.some(w=>w.id===warehouse.value))||(item.value&&!items.some(p=>p.id===item.value))||(detailed&&movement.value&&!kinds.includes(movement.value))){status.textContent=L.rangeInvalid;return;}allFilters.stockReports[route]={from:from.value,to:to.value,warehouse:warehouse.value,item:item.value,kind:detailed?movement.value:''};refresh();});
  selected=selected.filter(r=>r.date>=f.from&&r.date<=f.to&&(!f.warehouse||r.warehouse===f.warehouse)&&(!f.item||r.item===f.item)&&(!detailed||!f.kind||r.kind===f.kind));
- const totals=node('div','bd-transfer-metrics'),gross=kinds=>selected.filter(r=>kinds.includes(r.kind)).reduce((n,r)=>n+r.amount,0);
- totals.append(node('span','',L.movementCount+': '+selected.length));
+ const totals=node('div',advancedLayout?'bd-advanced57-metrics':'bd-transfer-metrics'),gross=kinds=>selected.filter(r=>kinds.includes(r.kind)).reduce((n,r)=>n+r.amount,0);
+ const metric=(label,value)=>{const card=node('div','bm-kpi');card.append(node('span','bm-muted',label),node('strong','',String(value)));totals.append(card);};
+ if(advancedLayout)metric(L.movementCount,selected.length);else totals.append(node('span','',L.movementCount+': '+selected.length));
  const metrics=route==='rPurchases'?[[L.purchaseGross,['purchase']]]:route==='rSales'?[[L.saleGross,['retail','wholesale']]]:returnKind?[[returnKind==='saleReturn'?L.saleReturnGross:L.purchaseReturnGross,[returnKind]]]:[[L.purchaseGross,['purchase']],[L.saleGross,['retail','wholesale']],[L.purchaseReturnGross,['purchaseReturn']],[L.saleReturnGross,['saleReturn']]];
- if(!adjustmentReport)for(const [label,kinds] of metrics)totals.append(node('strong','',label+': '+money(gross(kinds))));
- panel.append(node('p','bm-muted bd-hint',adjustmentReport?L.stockAdjustReportHint:advanced?L.advancedItemHint:L.stockReportHint),form,status,totals);
- if(!adjustmentReport)panel.append(node('p','bm-muted bd-hint',L.noMixedTotal));
+ if(!adjustmentReport)for(const [label,kinds] of metrics){if(advancedLayout)metric(label,money(gross(kinds)));else totals.append(node('strong','',label+': '+money(gross(kinds))));}
+ if(advancedLayout){const filterPanel=node('section','bd-advanced57-filter');filterPanel.append(form,status);panel.append(filterPanel,totals,node('p','bm-muted bd-advanced57-scope',A[2]));}
+ else{panel.append(node('p','bm-muted bd-hint',adjustmentReport?L.stockAdjustReportHint:advanced?L.advancedItemHint:L.stockReportHint),form,status,totals);if(!adjustmentReport)panel.append(node('p','bm-muted bd-hint',L.noMixedTotal));}
  if(detailed){const grouped=new Map();for(const r of selected){const key=r.warehouse+'/'+r.item;if(!grouped.has(key))grouped.set(key,{warehouse:r.warehouse,item:r.item,in:0,out:0});const g=grouped.get(key);g[['purchase','saleReturn','adjustIn'].includes(r.kind)?'in':'out']+=r.qty;}
+ if(advancedLayout)panel.append(node('h2','bd-report-heading',A[1]));
  panel.append(table([L.warehouse,L.item,L.uom,L.selectedIn,L.selectedOut,L.selectedNet],[...grouped.values()].map(g=>[name(warehouses,g.warehouse),name(items,g.item),itemUnit(g.item),g.in,g.out,g.in-g.out])));}
  }
  if(route==='rItemAdjustments')panel.append(node('h2','bd-report-heading',L.stockAdjustReport),table(['ID',L.date,L.movementType,L.warehouse,L.item,L.uom,L.qty,L.adjustmentReason],selected.map(r=>[r.id,r.date,L[r.kind],name(warehouses,r.warehouse),name(items,r.item),itemUnit(r.item),r.qty,reasonLabel(r)])));
  else panel.append(node('h2','bd-report-heading',L.movements),table(['ID',L.date,L.movementType,L.originalRecord,L.orderId,L.partyId,L.warehouse,L.item,L.uom,L.qty,L.unit,L.gross,L.adjustmentReason],selected.map(r=>[r.id,r.date,L[r.kind],r.original||'—',r.order||'—',r.party||'—',name(warehouses,r.warehouse),name(items,r.item),itemUnit(r.item),r.qty,r.unit===undefined?'—':money(r.unit),r.amount===undefined?'—':money(r.amount),reasonLabel(r)])));
+ if(advancedNotes)panel.append(advancedNotes);
  root.append(panel);
 }
 // Business-only native entry dialogs. The existing submit handlers remain the mutation path.

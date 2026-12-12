@@ -1,0 +1,7 @@
+# Business Development Handoff
+
+- Latest merged version: Finance 56, PR #280, main 3bfb8778ab3129458903f19077cf168774eba4ce. User screenshot confirms Finance 56 Advanced Item Transactions still used legacy layout.
+- Candidate: Finance 57 Advanced Items; branch business-demo-finance-57-advanced-items. Candidate commit and PR are recorded in the PR metadata (not self-referenced here).
+- Scope: only Advanced Item Transactions presentation; existing five filters, quantities grouped by item and warehouse, four separate gross amounts, record columns, demo reset confirmation and original calculations preserved. Notes and demo settings are collapsed; concise scope remains visible. Three languages, responsive CSS using existing theme tokens, cache version updated. No real data access, database, auth, Personal, production configuration, paid service or production publication changes.
+- Validation before commit: JavaScript parse and 78 static/synthetic assertions, including 3 languages with mock labels, 4 filter scenarios, previous/current table and total parity, invalid/valid filter and reset filter, adjustment route isolation, no mock record mutation. Not a real browser, no actual mobile/light/dark visual test, no Personal runtime test. No Actions manually started. Candidate subject to actual status checks and explicit release approval.
+- Next: review PR and preview availability; verify exact candidate and latest main before approval/merge. Then Adjustment Reports.
