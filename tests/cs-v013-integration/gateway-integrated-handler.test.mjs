@@ -8,7 +8,7 @@ const ck=(name,value)=>{assert.ok(value,name);passed++;};
 // PostgreSQL driver double only. Actual crypto, request bytes and HTTP boundary.
 const connectReplay=async()=>{opened++;let pending=null;return {async query(sql,args){
  if(sql.includes('FROM pg_roles'))return {rows:[{role:'cs_v013_replay_worker',login:'cs_v013_replay_worker',restricted:fault!=='role',isolated:true}]};
- if(sql.includes('.consume(')){const [nonce,expires_at]=args;const consumed=!used.has(nonce);if(consumed)pending=nonce;return {rows:[{consumed,nonce,expires_at}]};}
+ if(sql==='SELECT consumed, nonce, expires_at::text AS expires_at FROM cs_v013_replay_private.claim($1::text,$2::bigint)'){const [nonce,expires_at]=args;const consumed=!used.has(nonce);if(consumed)pending=nonce;return {rows:[{consumed,nonce,expires_at}]};}
  if(sql==='COMMIT'){if(pending)used.add(pending);if(fault==='commit')throw Error('fixture response lost');return {command:'COMMIT'};}
  return {command:sql};
  },async close(){}};};
