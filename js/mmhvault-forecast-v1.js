@@ -578,6 +578,7 @@
  }
  function renderBudgetReferenceM002(out){
   if(!el('fc-budget-reference-m002'))return;
+  el('fc-m004-category-reference')?.remove();
   const t=budgetTextM002,set=(key,value)=>{const node=el('fc-budget-'+key+'-m002');if(node)node.textContent=value};
   const pct=n=>Number.isFinite(n)?(n*100).toFixed(1)+'%':'—';
   for(const key of ['income','personal','budget','difference']){set(key,'—');set(key+'-share','')}
@@ -590,7 +591,7 @@
    const ref={owner:activeOwner,month,state,status:'loading',row:null,helpers:null};budgetRefM002=ref;
    Promise.resolve().then(async()=>{
     if(!budgetCurrentM002(ref)||typeof db==='undefined')throw Error('Unavailable');
-    const fields='user_id,budget_month,currency,monthly_amount',read=columns=>db.from('budgets').select(columns).eq('user_id',ref.owner).eq('budget_month',ref.month+'-01').maybeSingle();
+    const fields='user_id,budget_month,currency,monthly_amount'+(window.MMHV11HierarchyLive?.m004NativeEnabled===true?',category_budgets,budget_write_token,budget_expected_token,m004_child_budget,updated_at':''),read=columns=>db.from('budgets').select(columns).eq('user_id',ref.owner).eq('budget_month',ref.month+'-01').maybeSingle();
     const [helpers,initial]=await Promise.all([import('./mmhvault-budget-link-m002.mjs?v=m002'),read(fields+',personal_category_budgets')]);
     let result=initial,extended=!initial.error;
     if(initial.error?.code==='42703'&&String(initial.error.message||'').includes('personal_category_budgets')){extended=false;if(!budgetCurrentM002(ref))return;result=await read(fields)}
@@ -619,6 +620,29 @@
   set('budget',displayMoney(result.budget,out.fx));set('budget-share',pct(result.budgetShare));
   set('difference',displaySigned(result.difference,out.fx));
   note(t('Read-only reference · forecast exchange rates · not added to expenses','只读参考 · 按预测汇率换算 · 不重复计入支出','ဖတ်ရန်သာ · ခန့်မှန်းငွေလဲနှုန်း · အသုံးစရိတ်ထဲ ထပ်မထည့်ပါ'));
+  try{
+   const view=window.MMHV11HierarchyLive?.readM004Future?.({owner:ref.owner,budget:ref.row,month,currency:'USD',rate,income:row.incomeU,isCurrent:()=>budgetCurrentM002(ref)});
+   const saved=window.MMHV11HierarchyLive?.readM004SavedFuture?.({owner:ref.owner,budget:ref.row,month,currency:'USD',codes,rate,forecast:{owner:ref.owner,month,incomeUsd:row.incomeU,expenseUsd:row.expenseU},isCurrent:()=>budgetCurrentM002(ref)});
+   if((!view?.rows?.length&&!saved?.rows?.length)||!budgetCurrentM002(ref))return;
+   const panel=document.createElement('div');panel.id='fc-m004-category-reference';panel.className='fc-muted';
+   const add=(parent,tag,value)=>{const n=document.createElement(tag);n.textContent=value;parent.append(n);return n};
+   add(panel,'h3',t('Category budget mapping','分类预算映射','အမျိုးအစား ဘတ်ဂျက် ချိတ်ဆက်မှု'));
+   if(!saved?.rows?.length)add(panel,'p',t('Saved parent limits only; child limits not available. Not added to forecast spending.','仅显示已保存父分类额度；子分类额度暂不可用，不计入预测支出。','မိခင်အမျိုးအစား ကန့်သတ်ချက်သာ၊ အမျိုးအစားခွဲ ဘတ်ဂျက် မရသေးပါ။'));
+   for(const r of view?.rows||[]){
+    const d=add(panel,'details','');add(d,'summary',r.group+' / '+r.category+' · '+(r.planned===null?'—':displayMoney(r.planned,out.fx))+(r.incomeShare===null?'':' · '+pct(r.incomeShare)));
+    const ul=add(d,'ul','');for(const path of r.paths)add(ul,'li',path.join(' / '));
+   }
+   if(saved?.status==='ready'&&saved.nonAdditive){
+    add(panel,'h3',t('Saved subcategory allocations','已保存子分类预算','သိမ်းထားသော အမျိုးအစားခွဲ ဘတ်ဂျက်'));
+    add(panel,'p',t('Included in parent limits, not extra forecast spending.','已包含在父分类额度内，不增加预测支出。','မိခင်ဘတ်ဂျက်တွင် ပါဝင်ပြီး ထပ်မထည့်ပါ။'));
+    for(const r of saved.rows){
+     const d=add(panel,'details','');add(d,'summary',r.group+' / '+r.category+' · '+displayMoney(r.allocated,out.fx)+' · '+pct(r.incomeShare));
+     add(d,'p',t('Unallocated','未分配','မခွဲဝေရသေးသော')+' '+displayMoney(r.unallocated,out.fx));
+     const ul=add(d,'ul','');for(const p of r.paths)add(ul,'li',p.path.join(' / ')+' · '+displayMoney(p.planned,out.fx)+' · '+pct(p.incomeShare));
+    }
+   }
+   if(budgetCurrentM002(ref))el('fc-budget-reference-m002')?.append(panel);
+  }catch{}
  }
  function invalidateBudgetReferenceM002(){budgetRefM002=null;if(active()&&state&&el('fc-budget-reference-m002'))renderBudgetReferenceM002(calculate())}
 
@@ -911,6 +935,7 @@
    window.addEventListener(name,()=>{if(active()){if(['mmhvault-language-change','languagechange','mmhvault:config-owner-changed'].includes(name))onVisible();else dateChanged()}else{if(name==='mmhvault:config-owner-changed')syncOwner();if(name==='mmhvault:page-visible'){onVisible()}if(el('dashboard')?.classList.contains('active')){if(['mmhvault-language-change','languagechange'].includes(name)){el('mmhDailyDashboardV13')?.remove()}watchDashboard();scheduleMidnight()}}},{passive:true});
   }
   window.addEventListener('mmhvault:budget-changed',invalidateBudgetReferenceM002,{passive:true});
+  window.addEventListener('mmhvault:m004-config-state',()=>{if(active()&&state&&el('fc-budget-reference-m002'))renderBudgetReferenceM002(calculate())},{passive:true});
   window.addEventListener('mmhvault:personal-display-currency-changed',()=>{syncOwner();if(active())layout()},{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMidnight();else onVisible()},{passive:true});
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
