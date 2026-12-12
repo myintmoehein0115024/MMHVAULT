@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {createGatewayBoundIngress} from './gateway-bound-ingress.mjs';
+let passed=0,calls=0,served=0,reads=0,observed;
+const ck=x=>{assert.ok(x);passed++};
+const origin='https://fixture.invalid';
+const req=(body='{}',headers={},path='/staff/api/login')=>new Request(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body});
+const service=async x=>{served++;return {status:200,...x}};
+// Boundary contract double: the deployed boundary itself is not exercised here.
+const buildBoundary=({attestTransport,readBody,service})=>async(r,c)=>{const a=await attestTransport(r,c);if(!a.trusted)return {status:403};const b=await readBody(r,8192);const second=await readBody(r,8192);return service({a,b,second});};
+const readProof=async c=>{reads++;return c?.proof};
+const verifyProof=async x=>{calls++;observed=x;return x.proof?.valid===true?{trusted:true,ipKey:x.proof.ip}:{trusted:false}};
+const opts={enabled:true,approvedRuntime:true,origin,service,buildBoundary,readProof,verifyProof};
+const proof=(ip='192.0.2.10')=>({proof:{valid:true,ip}});
+const run=createGatewayBoundIngress(opts);
+ck((await createGatewayBoundIngress({...opts,enabled:false})(req(),proof())).status===503);ck(calls===0&&reads===0);
+const good=await run(req('{"x":1}',{Cookie:'a=1'}),proof());ck(good.status===200);ck(good.a.ipKey==='192.0.2.10');ck(observed.body.equals(Buffer.from('{"x":1}')));ck(observed.cookie==='a=1');ck(observed.path==='/staff/api/login');ck(good.b.text==='{"x":1}'&&good.b.bytes===7);ck(good.second.ok===false);
+ck((await run(req('{}',{'X-Forwarded-For':'192.0.2.10'}),{})).status===403);ck(served===1);
+ck((await run(req(),proof('2001:0DB8:0:0:0:0:0:1'))).a.ipKey==='2001:db8::1');
+for(const ip of ['::ffff:192.0.2.1','0:0:0:0:0:ffff:c000:201','fe80::1%eth0','999.0.0.1','192.0.2.1,192.0.2.2'])ck((await run(req(),proof(ip))).status===403);
+let before=calls;ck((await run(req('x'.repeat(4097)),proof())).status===403);ck(calls===before);
+ck((await run(req('{}',{},'/staff/api/unknown'),proof())).status===403);ck(calls===before);
+ck((await run(req('{}',{Origin:'https://other.invalid'}),proof())).status===403);
+const bad=new Request(origin+'/staff/api/login',{method:'POST',headers:{Origin:origin},body:Uint8Array.of(0xff)});ck((await run(bad,proof())).status===403);ck(calls===before);
+const concurrent=await Promise.all([run(req('one'),proof()),run(req('two'),proof())]);ck(concurrent[0].b.text==='one'&&concurrent[1].b.text==='two');
+ck((await createGatewayBoundIngress({...opts,verifyProof:async()=>{throw Error('fixture')}})(req(),proof())).status===403);
+console.log(JSON.stringify({passed,node:process.version,boundary:'contract double',proof:'contract double',network:false}));
