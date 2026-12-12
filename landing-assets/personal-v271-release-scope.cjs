@@ -222,9 +222,9 @@ function verifyTime(event,head,baseSha){
 }
 
 // FX daily comparison candidate: exact reviewed scope.
-const fxChangeBase='9b6f8a3115239c397a291d619e66d4a6143cd685',fxChangeBranch='personal/v2.0.112-landing-fx-change-r4';
+const fxChangeBase='bce5a34558fcd487bb15031e2042b0dc1634ef87',fxChangeBranch='personal/v2.0.112-landing-fx-cache-recovery';
 const fxChangePaths=["index.html","landing-assets/public-fx-crypto-reference-v2112.mjs","landing-assets/public-fx-crypto-reference-v2112.test.mjs","landing-assets/public-fx-crypto-reference-v2112.browser.cjs","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","docs/PERSONAL_DEVELOPMENT_HANDOFF.md"];
-const fxChangeBlobs={"index.html":"0dbbe5eaa7fbf96601a7ec843143d4459fb72830","landing-assets/public-fx-crypto-reference-v2112.mjs":"82821b6e1be14c463b69b8e38f044e1a66839829","landing-assets/public-fx-crypto-reference-v2112.test.mjs":"94283ce4886b8a499932186459698736b2222068","landing-assets/public-fx-crypto-reference-v2112.browser.cjs":"15e59f0dc00e13152550a6134630c057388839bd","landing-assets/public-gold-reuse-v2112.mjs":"1258ccd1510aa635d1cc1ad13871c8de5fcb47f1","landing-assets/public-gold-reuse-v2112.test.mjs":"232fb607f153cb51dffe3c597a71cffe1669b466"};
+const fxChangeBlobs={"index.html":"cbadb8737c61da4c252827576b1ca1e099531c8e","landing-assets/public-fx-crypto-reference-v2112.mjs":"710d392d191520a4789095b8ceecc4f858c5fd48","landing-assets/public-fx-crypto-reference-v2112.test.mjs":"147565a045c8f1c0897f69b1bd438fd8479cd7f9","landing-assets/public-fx-crypto-reference-v2112.browser.cjs":"50ba3ac6c4464a494c43bc09654746a2dee46afc","landing-assets/public-gold-reuse-v2112.mjs":"1258ccd1510aa635d1cc1ad13871c8de5fcb47f1","landing-assets/public-gold-reuse-v2112.test.mjs":"232fb607f153cb51dffe3c597a71cffe1669b466"};
 // Only previously existing, isolated Business display files can advance on main.
 // No shared path, file addition/removal, rename, executable or symlink change is accepted.
 const fxChangeBusinessPaths=['business-v2/assets/business.css','business-v2/assets/business.js','business-v2/index.html'];

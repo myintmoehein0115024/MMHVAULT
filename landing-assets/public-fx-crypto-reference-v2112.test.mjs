@@ -65,4 +65,6 @@ const historicalResponse=await readJson(historyURL,async(url,opts)=>{historyCall
 test('canonical historical response',()=>assert.deepEqual(historicalResponse,history));
 for(const u of [historyURL+'&extra=1',historyURL.replace('2026-12-04','2026-01-01'),historyURL.replace('api.frankfurter.dev','example.invalid'),historyURL.replace('base=USD','base=EUR')]){const result=await readJson(u,async()=>{historyCalls++;return response(history)},fx,now);test('invalid history endpoint rejected '+u,()=>assert.equal(result,null))}
 test('exact historical request count',()=>assert.equal(historyCalls,1));
+test('invalid null timestamp never treated as valid',()=>{const invalid={THB:{price:1,date:'invalid',at:null}};assert.equal(fxHistoryURL(invalid,now),null);assert.equal(fxDailyChanges(history,invalid,now).THB,undefined)});
+test('overflowing display percentage rejected',()=>{const tiny={...prevRows[0],rate:1e-307};assert.equal(fxDailyChanges([tiny,rows[0]],fx,now).THB,undefined)});
 console.log(JSON.stringify({checks,scope:'offline synthetic reference quotes and intercepted fetch; no live requests'}));
