@@ -1,0 +1,70 @@
+{
+  "sourceCommit": "5e5afbe2e6a37a0141e42dcce15d51f4fb50b1af",
+  "purpose": "Independent Admin staging preflight; static manifest only; not executable deployment authorization",
+  "entryModule": "staging-admin-runtime.mjs",
+  "modules": {
+    "admin-account-boundary.mjs": "eff0d6c9c5db270d0eb5cfdb21da73aaac45c6a9",
+    "admin-mfa-boundary.mjs": "625012ef582ed1c2ce4d379a6de30f08bf5b714a",
+    "admin-roster-boundary.mjs": "b0a142322b77bdab3fd6a99970edb74936fef031",
+    "admin-roster.mjs": "84a8ea9fff2ea505434cb7526b91d3b3a1f0f106",
+    "admin-runtime.mjs": "a614c49fdbe7ad071c6469bbf79f256fc47adab9",
+    "credential-codec.mjs": "d12ed324c5e99e21482032f36322d0a3f442998e",
+    "credential-worker.mjs": "135409bb898ac8ccc108da7a10de9479844e5da5",
+    "pg-staff-admin-store.mjs": "6c4d27f16b41df83b6097d16a90b00fb4b818f62",
+    "pg-staff-totp-store.mjs": "9358deac45391e9b39261c1562aacdc79d2a09d7",
+    "staff-admin-actions.mjs": "54f961251eb6bcbb6a18eed6b9c22cd0b5dc2e45",
+    "staff-mfa-enrollment.mjs": "f5576f57a6cedb70a5dfef79ca4977ab05c664a1",
+    "staff-totp-verifier.mjs": "3be075a04599ce65eeb9dae2bdf865f37fd4e102",
+    "staging-admin-runtime.mjs": "24bd9b0310ab543efe4e106dbc705b16a80dde10",
+    "staging-admin-service.mjs": "a290416cb80811f8f62525bd9b0e8f90279a29c5",
+    "staging-admin-verifier.mjs": "a66027f0ebadaf179f2b862d27ac05b516db0cce",
+    "staging-connections.mjs": "405d0e92f2d51c6514286fc2d097d9fbc4572974",
+    "staging-live-authority.mjs": "c4fc33b8f2d6ba39400216540d11e36f76b7aab7",
+    "unified-pg-credential-store.mjs": "d0b83d941af77c9a9084f1bdd4a6e0ffb88a1d12"
+  },
+  "externalBuiltins": [
+    "node:crypto",
+    "node:util"
+  ],
+  "routes": [
+    "/staff/admin/roster",
+    "/staff/admin/account",
+    "/staff/admin/mfa"
+  ],
+  "environment": {
+    "provider": "Netlify",
+    "teamPlanObserved": "Free",
+    "proposedSiteName": "mmhvault-cs-admin-staging",
+    "siteCreated": false,
+    "originConfirmed": false,
+    "buildBudgetConfirmed": false,
+    "doNotReuseUnrelatedSites": true,
+    "staffSiteUnchanged": "mmhvault-customer-service",
+    "authProject": "ldivswlhtgmznzwhzsoi"
+  },
+  "preflight": {
+    "staticImportsInspected": 18,
+    "r14MfaTestFilePresent": false,
+    "newTestsRun": false,
+    "liveRuntimeExecuted": false,
+    "deployed": false
+  },
+  "requiredBeforeDeployment": [
+    "Verify available free quota and provider eligibility; no plan changes or paid operations",
+    "Obtain explicit authorization for isolated empty staging site; do not modify other sites",
+    "Resolve missing independently reviewable MFA regression test evidence using ordinary supported workflow",
+    "Prepare a separately reviewed hard-closed hosting entrypoint; do not publish an active admin endpoint",
+    "Pin and verify actual SDK and database driver dependencies",
+    "Use only isolated synthetic staging identity, approved runtime configuration, server-only credentials, live AAL2 verification and separately approved database permissions"
+  ],
+  "rollback": [
+    "Keep R8 staff site and existing Supabase V1 deployment unchanged",
+    "No automatic builds or production deployment",
+    "If staging site is later provisioned, retain disabled state and remove only explicitly authorized temporary resources"
+  ],
+  "notes": [
+    "Proposed site name is not a verified available hostname.",
+    "Static dependency checks do not validate runtime, provider packaging, TLS, authentication, quota or live service.",
+    "No credentials, tokens, private keys, or real member data included."
+  ]
+}
