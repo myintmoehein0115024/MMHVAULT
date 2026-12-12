@@ -3,9 +3,9 @@
  * and separately approved database activation.
  */
 import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r2-compat';
-import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r2-compat';
-import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r2-ui';
-import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r2-ui';
+import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r3-ui';
+import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r3-ui';
+import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r3-ui';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r2-compat';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
 import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
@@ -48,6 +48,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
   if(!present(m))return;
   const v=manage.view();
   m.refreshSlot.hidden=v.editable&&!v.pending;
+  m.entrySlot.hidden=m.selectorSlot.hidden&&m.refreshSlot.hidden&&!entry.pendingOperation();
   m.refreshButton.disabled=!!(m.refreshing||m.saving||m.recovering||v.busy||v.pending||entry.pendingOperation());
  }
  function renderRecovery(m){

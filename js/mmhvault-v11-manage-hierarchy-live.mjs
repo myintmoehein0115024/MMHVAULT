@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r2';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r3';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -1665,6 +1665,13 @@ function boot(){
       :is(#mmhM004LiveManage,#mmhM004LiveEntry) .m004-v2-status{margin:0;font-size:12px;line-height:1.5;color:var(--tv-muted,inherit)}
       :is(#mmhM004LiveManage,#mmhM004LiveEntry) .m004-v2-action{min-height:36px!important;width:fit-content;max-width:100%;white-space:normal;border-radius:7px!important;padding:7px 12px!important;font:600 12px/1.4 system-ui,sans-serif!important}
       #mmhM004LiveManage .m004-v2-primary{background:var(--tv-accent,#9bb7fb)!important;color:#14213a!important;border-color:transparent!important}
+      #mmhM004LiveManage .m004-r3-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+      #mmhM004LiveManage .m004-r3-types button{width:100%;min-width:0}
+      #mmhM004LiveManage .m004-r3-tree{display:grid;gap:6px;min-width:0;max-height:320px;overflow:auto;overscroll-behavior:contain;padding:6px 2px}
+      #mmhM004LiveManage .m004-r3-node{display:flex;align-items:center;gap:6px;min-width:0}
+      #mmhM004LiveManage .m004-r3-node-name{flex:1;text-align:start;overflow-wrap:anywhere;width:100%}
+      #mmhM004LiveManage button[aria-pressed=true]{border-color:var(--tv-accent,#9bb7fb)!important;color:var(--tv-accent,#9bb7fb)!important}
+      #mmhM004LiveManage .m004-r3-types button[aria-pressed=true]{background:var(--tv-accent,#9bb7fb)!important;color:#14213a!important}
       ${form} .formgrid :is(#txDate,#fromAmount,#toAmount,#txNote,button.mmh-p24-account-trigger,button.mmh-p25-picker-trigger,select:not(.mmh-p24-native):not(.mmh-p25-picker-source)){width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;flex:none!important;font-size:14px!important}
       ${form} #receiptDropzoneV3300{min-height:54px!important}
       ${form} .actions{margin-top:12px!important}

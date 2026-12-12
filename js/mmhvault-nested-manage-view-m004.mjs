@@ -13,7 +13,7 @@ export function mountM004ManageView({host,port,newId}={}){
  if(port?.enabled!==true)return Object.freeze({refresh:()=>{},dispose:()=>{}});
  if(!host?.ownerDocument||typeof newId!=='function'||!['view','refresh','change','recover','acceptReviewed'].every(k=>typeof port[k]==='function'))throw Error('Manage host unavailable');
  const d=host.ownerDocument;
- let active=true,renderId=0,running=false,rootKey='',nodeId='',lastTicket=null,localError=false;
+ let active=true,renderId=0,running=false,rootKey='',nodeId='',typeId='',groupId='',lastTicket=null,localError=false;
  const el=(tag,label)=>{const n=d.createElement(tag);if(label!==undefined)n.textContent=label;return n};
  const field=(label,input)=>{const n=el('label');n.className='m004-v2-field';n.append(el('span',label),input);return n};
  function render(){
@@ -22,12 +22,12 @@ export function mountM004ManageView({host,port,newId}={}){
   host.replaceChildren();
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
   const snap=v.snapshot;
-  if(lastTicket!==v.viewTicket){rootKey='';nodeId='';lastTicket=v.viewTicket??null;localError=false}
+  if(lastTicket!==v.viewTicket){rootKey='';nodeId='';typeId='';groupId='';lastTicket=v.viewTicket??null;localError=false}
   const details={'mfa-required':'Complete MFA verification and reload.','session-mismatch':'Sign in again to verify your account.','configuration-missing':'Cloud configuration has not loaded. Reload configuration.','configuration-request':'Cloud configuration could not be read. Reload configuration.','hierarchy-missing':'Saved category structure is not available.','hierarchy-invalid':'Saved category structure needs review.','hierarchy-conflict':'Existing classification data needs review.','configuration-invalid':'Cloud configuration could not be verified.'};
-  const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategories'),el('span','Linked setup'));host.append(heading,status);
+  const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategories'));host.append(heading,status);
   const valid=()=>active&&version===renderId&&!running&&!v.busy;
   const button=(label,fn,disabled=false)=>{
-   const n=el('button',label);n.type='button';n.className='mmh-hier-btn m004-v2-action'+(label==='Add subcategory'?' m004-v2-primary':'');n.disabled=disabled||running||v.busy;
+   const n=el('button',label);n.type='button';n.className='mmh-hier-btn m004-v2-action'+((label==='Add subcategory'||label==='Add child category')?' m004-v2-primary':'');n.disabled=disabled||running||v.busy;
    n.addEventListener('click',async()=>{
     if(n.disabled||!valid())return;
     // Old DOM must not act after a session or snapshot transition.
@@ -44,9 +44,29 @@ export function mountM004ManageView({host,port,newId}={}){
   if(!snap)return;
   const roots=snap.roots;
   if(!roots.length){host.append(el('p','No active categories'));if(v.status==='review-required')renderReview();return}
-  let root=roots.find(x=>key(x.ids)===rootKey)||roots[0];rootKey=key(root.ids);
+  const unique=(items,kind)=>[...new Map(items.map(r=>[r.ids[kind],r])).values()];
+  const typeLabel=r=>r.typeLabel??r.label.split(' / ')[0];
+  const groupLabel=r=>r.groupLabel??r.label.split(' / ')[1]??r.label;
+  const categoryLabel=r=>r.categoryLabel??r.label.split(' / ').at(-1);
+  const types=unique(roots,'type').sort((a,b)=>['Income','Expense','Transfer'].indexOf(typeLabel(a))-['Income','Expense','Transfer'].indexOf(typeLabel(b)));
+  if(!types.some(r=>r.ids.type===typeId))typeId=types[0].ids.type;
+  const tabs=el('div');tabs.className='m004-r3-types';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Transaction type');
+  for(const r of types){
+   const n=el('button',typeLabel(r));n.type='button';n.className='mmh-hier-btn m004-v2-action';n.setAttribute('aria-pressed',String(typeId===r.ids.type));n.disabled=running||v.busy;
+   n.addEventListener('click',()=>{if(valid()){typeId=r.ids.type;groupId='';rootKey='';nodeId='';render()}});tabs.append(n);
+  }
+  host.append(tabs);
+  const typeRoots=roots.filter(r=>r.ids.type===typeId),groupRoots=unique(typeRoots,'transaction');
+  if(!groupRoots.some(r=>r.ids.transaction===groupId))groupId=groupRoots[0].ids.transaction;
+  const groupChoose=el('select');
+  for(const r of groupRoots){const o=el('option',groupLabel(r));o.value=r.ids.transaction;groupChoose.append(o)}
+  groupChoose.value=groupId;groupChoose.disabled=running||v.busy;
+  groupChoose.addEventListener('change',()=>{if(valid()){groupId=groupChoose.value;rootKey='';nodeId='';render()}});
+  if(groupRoots.length>1)host.append(field('Transaction',groupChoose));
+  const filtered=typeRoots.filter(r=>r.ids.transaction===groupId);
+  const root=filtered.find(r=>key(r.ids)===rootKey)||filtered[0];rootKey=key(root.ids);
   const choose=el('select');
-  for(const item of roots){const o=el('option',item.label);o.value=key(item.ids);choose.append(o)}
+  for(const item of filtered){const o=el('option',categoryLabel(item));o.value=key(item.ids);choose.append(o)}
   choose.value=rootKey;choose.disabled=running||v.busy;
   choose.addEventListener('change',()=>{if(!valid())return;rootKey=choose.value;nodeId='';render()});
   host.append(field('Category',choose));
@@ -54,14 +74,21 @@ export function mountM004ManageView({host,port,newId}={}){
   for(const n of root.nodes){const a=groups.get(n.parent)||[];a.push(n);groups.set(n.parent,a)}
   for(const a of groups.values())a.sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
   const isActive=n=>{let count=0;for(let x=n;x;x=x.parent===null?null:byId.get(x.parent)){if(x.archived||++count>64)return false}return true};
-  const labels=new Map(),ordered=[];
-  function walk(parent,depth){if(depth>64)return;for(const n of groups.get(parent)||[]){const label='  '.repeat(Math.min(depth,12))+n.name+(isActive(n)?'':' (Archived)');labels.set(n.id,label);ordered.push(n);walk(n.id,depth+1)}}
-  walk(null,0);
-  const select=el('select');const empty=el('option','Category root');empty.value='';select.append(empty);
-  for(const n of ordered){const o=el('option',labels.get(n.id));o.value=n.id;select.append(o)}
   if(!byId.has(nodeId))nodeId='';
-  select.value=nodeId;select.disabled=running||v.busy;select.addEventListener('change',()=>{if(valid()){nodeId=select.value;render()}});
-  host.append(field('Subcategory / parent',select));
+  const tree=el('div');tree.className='m004-r3-tree';tree.setAttribute('role','group');tree.setAttribute('aria-label','Subcategory hierarchy');
+  const rootButton=el('button','+ Add to '+categoryLabel(root));rootButton.type='button';rootButton.className='mmh-hier-btn m004-v2-action';rootButton.setAttribute('aria-pressed',String(!nodeId));rootButton.disabled=running||v.busy||!v.editable;
+  rootButton.addEventListener('click',()=>{if(valid()){nodeId='';render()}});tree.append(rootButton);
+  function walk(parent,depth){
+   if(depth>64)return;
+   for(const n of groups.get(parent)||[]){
+    const row=el('div');row.className='m004-r3-node';row.style.paddingInlineStart=(Math.min(depth,6)*12)+'px';
+    const chooseNode=el('button',n.name+(isActive(n)?'':' (Archived)'));chooseNode.type='button';chooseNode.className='mmh-hier-btn m004-v2-action m004-r3-node-name';chooseNode.setAttribute('aria-pressed',String(nodeId===n.id));chooseNode.disabled=running||v.busy;
+    chooseNode.addEventListener('click',()=>{if(valid()){nodeId=n.id;render()}});row.append(chooseNode);
+    if(isActive(n)&&v.editable&&depth<63){const plus=el('button','+');plus.type='button';plus.className='mmh-hier-btn m004-v2-action';plus.setAttribute('aria-label','Add child to '+n.name);plus.disabled=running||v.busy;plus.addEventListener('click',()=>{if(valid()){nodeId=n.id;render();host.querySelector('.m004-r3-new-name')?.focus()}});row.append(plus)}
+    tree.append(row);walk(n.id,depth+1);
+   }
+  }
+  walk(null,0);host.append(tree);
   const node=byId.get(nodeId);
   function renderReview(){
    host.append(el('p',v.reason==='candidate-state-matches'?'The proposed subcategory data matches the current state; the old save is still unconfirmed.':'The current configuration differs from the proposed change.'));
@@ -72,8 +99,8 @@ export function mountM004ManageView({host,port,newId}={}){
   if(v.status==='review-required'){renderReview();return}
   if(!v.editable)return;
   const change=action=>port.change({ids:{...root.ids},action,expectedStamp:snap.stamp,expectedRevision:snap.revision,expectedTicket:snap.ticket});
-  const name=el('input');name.type='text';name.maxLength=100;host.append(field(node?'New child name':'New subcategory name',name));
-  host.append(button('Add subcategory',()=>change({kind:'add',id:newId(),parent:node?.id??null,name:name.value}),!!node&&!isActive(node)));
+  const name=el('input');name.type='text';name.maxLength=100;name.className='m004-r3-new-name';host.append(field(node?'Add under '+node.name:'New subcategory name',name));
+  host.append(button(node?'Add child category':'Add subcategory',()=>change({kind:'add',id:newId(),parent:node?.id??null,name:name.value}),!!node&&!isActive(node)));
   if(!node)return;
   const rename=el('input');rename.type='text';rename.maxLength=100;rename.value=node.name;host.append(field('Name',rename));
   host.append(button('Save name',()=>change({kind:'rename',id:node.id,name:rename.value}),!isActive(node)));

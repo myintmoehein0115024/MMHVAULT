@@ -25,7 +25,7 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
    const t=c.graph.transactions.find(q=>q.id===n.parentId),p=c.graph.types.find(q=>q.id===t?.parentId);
    if(!t||!p||n.archived||t.archived||p.archived)return [];
    const ids={type:p.id,transaction:t.id,category:n.id};
-   try{pathFor(c.graph,owner,ids.type,ids.transaction,ids.category);return [{ids,label:[p.label,t.label,n.label].join(' / '),nodes:copy(c.nested.roots.find(q=>key(q.ids)===key(ids))?.tree.nodes||[])}]}catch{return []}
+   try{pathFor(c.graph,owner,ids.type,ids.transaction,ids.category);return [{ids,label:[p.label,t.label,n.label].join(' / '),typeLabel:p.label,groupLabel:t.label,categoryLabel:n.label,nodes:copy(c.nested.roots.find(q=>key(q.ids)===key(ids))?.tree.nodes||[])}]}catch{return []}
   });
  }
  function view(){
