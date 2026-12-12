@@ -35,8 +35,8 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
  }
  async function run(fn){
   const s=sync();if(!s||busy)fail();const e=epoch;busy=true;ticket++;
-  try{await fn(s,e)}catch{
-   try{guard(s,e);current=null;review=null;reason='';status=transport.hasPending()?'pending':'unavailable'}catch{}
+  try{await fn(s,e)}catch(error){
+   try{guard(s,e);current=null;review=null;reason=({'MFA required':'mfa-required','Authenticated owner mismatch':'session-mismatch','Configuration row unavailable':'configuration-missing','Cloud configuration request failed':'configuration-request','Verified Manage hierarchy required':'hierarchy-missing','Unsafe or invalid hierarchy configuration':'hierarchy-invalid','Unverified configuration row or column unavailable':'configuration-invalid','Ambiguous legacy extension':'hierarchy-conflict','Configuration owner mismatch':'session-mismatch'})[error?.message]||'configuration-unverified';status=transport.hasPending()?'pending':'unavailable'}catch{}
   }finally{busy=false}
   return view();
  }

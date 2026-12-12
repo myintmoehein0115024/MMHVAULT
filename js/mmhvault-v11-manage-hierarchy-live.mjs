@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r2-ui';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -1647,6 +1647,24 @@ function boot(){
       ${root}#transactions#transactions:has(#txTabAdd.active) #txAddPanel>.panel{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important;max-height:none!important;padding:clamp(14px,1.6vw,24px)!important}
       ${form}:has(#mmhHierarchyDirection){display:block!important;flex:0 0 auto!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important}
       ${form} .formgrid{align-content:start!important;align-items:start!important;grid-auto-rows:auto!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px 18px!important}
+      ${form} .formgrid>#mmhM004LiveEntry{order:6!important;min-width:0;grid-column:auto!important;align-self:start;display:grid;gap:6px}
+      ${form} .formgrid>#mmhM004LiveEntry[hidden],#mmhM004LiveEntry [hidden]{display:none!important}
+      ${form} .formgrid>label:has(#fromAmount){order:7!important}
+      ${form} .formgrid>label:has(#toAmount){order:8!important}
+      ${form}:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true]) .formgrid>label:has(#txCategory){order:5!important}
+      ${form}:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true]) .formgrid>label:has(#fromAmount){order:7!important}
+      ${form}:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true]) .formgrid>label:has(#toAmount){order:8!important}
+      #mmhM004LiveManage{margin-top:14px!important;padding:16px!important;display:grid;gap:12px;min-width:0;border:1px solid var(--tv-line,#344052);border-radius:10px;background:var(--tv-card,#1c2531);color:var(--tv-text,inherit)}
+      #mmhM004LiveManage .m004-v2-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      #mmhM004LiveManage .m004-v2-heading h4{margin:0;font-size:14px;font-weight:650}
+      #mmhM004LiveManage .m004-v2-heading span{font-size:11px;color:var(--tv-muted,inherit)}
+      :is(#mmhM004LiveManage,#mmhM004LiveEntry) .m004-v2-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px;color:var(--tv-text,inherit)}
+      #mmhM004LiveEntry .m004-v2-fields{display:grid;gap:10px;min-width:0}
+      :is(#mmhM004LiveManage,#mmhM004LiveEntry) :is(select,input:not([type=checkbox]),.m004-v2-placeholder){box-sizing:border-box;width:100%!important;min-width:0;height:46px!important;border:1px solid var(--tv-line,#344052)!important;border-radius:7px!important;padding:0 12px!important;background:var(--tv-raised,#273242)!important;color:var(--tv-text,inherit)!important;font:500 14px/1.4 system-ui,sans-serif!important;box-shadow:none!important}
+      #mmhM004LiveEntry .m004-v2-placeholder{display:flex;align-items:center;color:var(--tv-muted,inherit)!important}
+      :is(#mmhM004LiveManage,#mmhM004LiveEntry) .m004-v2-status{margin:0;font-size:12px;line-height:1.5;color:var(--tv-muted,inherit)}
+      :is(#mmhM004LiveManage,#mmhM004LiveEntry) .m004-v2-action{min-height:36px!important;width:fit-content;max-width:100%;white-space:normal;border-radius:7px!important;padding:7px 12px!important;font:600 12px/1.4 system-ui,sans-serif!important}
+      #mmhM004LiveManage .m004-v2-primary{background:var(--tv-accent,#9bb7fb)!important;color:#14213a!important;border-color:transparent!important}
       ${form} .formgrid :is(#txDate,#fromAmount,#toAmount,#txNote,button.mmh-p24-account-trigger,button.mmh-p25-picker-trigger,select:not(.mmh-p24-native):not(.mmh-p25-picker-source)){width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;flex:none!important;font-size:14px!important}
       ${form} #receiptDropzoneV3300{min-height:54px!important}
       ${form} .actions{margin-top:12px!important}

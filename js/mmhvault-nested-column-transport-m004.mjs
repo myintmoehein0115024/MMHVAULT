@@ -39,7 +39,8 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
  }
  async function read(s){
   guard(s);const v=await db.from('personal_configuration').select(fields).eq('user_id',s.owner).maybeSingle();guard(s);
-  if(v?.error||!v?.data)fail('Configuration row unavailable');
+  if(v?.error)fail('Cloud configuration request failed');
+  if(!v?.data)fail('Configuration row unavailable');
   readM004Column(v.data,s.owner);return copy(v.data);
  }
  function nextStamp(old){

@@ -15,7 +15,7 @@ export function mountM004ManageView({host,port,newId}={}){
  const d=host.ownerDocument;
  let active=true,renderId=0,running=false,rootKey='',nodeId='',lastTicket=null,localError=false;
  const el=(tag,label)=>{const n=d.createElement(tag);if(label!==undefined)n.textContent=label;return n};
- const field=(label,input)=>{const n=el('label');n.append(el('span',label),input);return n};
+ const field=(label,input)=>{const n=el('label');n.className='m004-v2-field';n.append(el('span',label),input);return n};
  function render(){
   if(!active)return;
   const version=++renderId;
@@ -23,10 +23,11 @@ export function mountM004ManageView({host,port,newId}={}){
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
   const snap=v.snapshot;
   if(lastTicket!==v.viewTicket){rootKey='';nodeId='';lastTicket=v.viewTicket??null;localError=false}
-  const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':messages[v.status]||messages.unavailable);status.setAttribute('role','status');host.append(el('h4','Subcategories'),status);
+  const details={'mfa-required':'Complete MFA verification and reload.','session-mismatch':'Sign in again to verify your account.','configuration-missing':'Cloud configuration has not loaded. Reload configuration.','configuration-request':'Cloud configuration could not be read. Reload configuration.','hierarchy-missing':'Saved category structure is not available.','hierarchy-invalid':'Saved category structure needs review.','hierarchy-conflict':'Existing classification data needs review.','configuration-invalid':'Cloud configuration could not be verified.'};
+  const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategories'),el('span','Linked setup'));host.append(heading,status);
   const valid=()=>active&&version===renderId&&!running&&!v.busy;
   const button=(label,fn,disabled=false)=>{
-   const n=el('button',label);n.type='button';n.disabled=disabled||running||v.busy;
+   const n=el('button',label);n.type='button';n.className='mmh-hier-btn m004-v2-action'+(label==='Add subcategory'?' m004-v2-primary':'');n.disabled=disabled||running||v.busy;
    n.addEventListener('click',async()=>{
     if(n.disabled||!valid())return;
     // Old DOM must not act after a session or snapshot transition.
@@ -39,7 +40,7 @@ export function mountM004ManageView({host,port,newId}={}){
   };
   const refresh=button('Reload configuration',()=>port.refresh(),v.pending);
   if(v.pending){host.append(button('Check save result',()=>port.recover()));}
-  else host.append(refresh);
+  else if(!v.editable)host.append(refresh);
   if(!snap)return;
   const roots=snap.roots;
   if(!roots.length){host.append(el('p','No active categories'));if(v.status==='review-required')renderReview();return}

@@ -2,10 +2,10 @@
  * No runtime/localStorage toggle. Real use requires a reviewed target deployment
  * and separately approved database activation.
  */
-import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs';
-import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs';
-import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs';
-import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs';
+import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r2-ui';
+import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r2-ui';
+import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r2-ui';
+import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r2-ui';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
 import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
@@ -47,6 +47,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
  function renderRefresh(m){
   if(!present(m))return;
   const v=manage.view();
+  m.refreshSlot.hidden=v.editable&&!v.pending;
   m.refreshButton.disabled=!!(m.refreshing||m.saving||m.recovering||v.busy||v.pending||entry.pendingOperation());
  }
  function renderRecovery(m){
@@ -58,7 +59,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
   const op=entry.pendingOperation();
   m.recoverySlot.replaceChildren();
   if(!op)return;
-  const box=doc.createElement('div');box.setAttribute('data-m004-recover','');const button=doc.createElement('button');button.type='button';button.textContent='Check saved transaction';box.append(button);m.recoverySlot.append(box);
+  const box=doc.createElement('div');box.setAttribute('data-m004-recover','');const button=doc.createElement('button');button.type='button';button.className='mmh-hier-btn m004-v2-action';button.textContent='Check saved transaction';box.append(button);m.recoverySlot.append(box);
   button.addEventListener('click',async()=>{
    if(!present(m)||!m.recoverySlot.contains(button)||entry.pendingOperation()!==op||button.disabled||m.recovering)return;
    m.recovering=true;button.disabled=true;paint(()=>renderRefresh(m));changed();
@@ -81,8 +82,9 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    }
    const slot=id=>{if(doc.getElementById(id))throw Error('M004 slot collision');const n=doc.createElement('section');n.id=id;n.className='m004-native-slot';return n};
    const m={...a,scope:s,manageSlot:slot('mmhM004LiveManage'),entrySlot:slot('mmhM004LiveEntry'),ticket:'',root:'',manager:null,selector:null,selectorSlot:doc.createElement('div'),recoverySlot:doc.createElement('div'),refreshSlot:doc.createElement('div'),refreshButton:doc.createElement('button'),recovering:false,refreshing:false,saving:false};
-   m.refreshButton.type='button';m.refreshButton.textContent='Refresh cloud categories';
+   m.refreshButton.type='button';m.refreshButton.className='mmh-hier-btn m004-v2-action';m.refreshButton.textContent='Refresh cloud categories';
    m.refreshSlot.append(m.refreshButton);
+   m.entrySlot.classList.add('m004-v2-entry');m.manageSlot.classList.add('m004-v2-manage','mmh-hier-card');m.selectorSlot.className='m004-v2-fields';
    m.entrySlot.append(m.selectorSlot,m.refreshSlot,m.recoverySlot);mounted=m;a.panel.append(m.manageSlot);a.anchor.after(m.entrySlot);
    const facade=Object.freeze({enabled:true,view:()=>{if(!present(m))return {status:'unavailable',editable:false,snapshot:null};return manage.view()},...Object.fromEntries(['refresh','change','recover','acceptReviewed'].map(name=>[name,async(...args)=>{if(!present(m))throw Error('Account changed');try{const task=manage[name](...args);changed();return await task}finally{paint(()=>{if(present(m)){m.selector?.refresh();renderRecovery(m)}});changed()}}]))});
    m.manager=mountM004ManageView({host:m.manageSlot,port:facade,newId:()=>{if(!present(m))throw Error('Account changed');return newCategoryId()}});

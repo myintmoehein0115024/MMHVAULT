@@ -26,13 +26,14 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
  function render(){
   if(!active)return;const e=++epoch;rendered=null;host.replaceChildren();
   let data;try{data=inspect()}catch{data=null}
-  if(!data){host.append(el('p','Subcategories unavailable. Reload configuration.'));return}
+  if(!data){const p=el('p','Subcategories unavailable. Reload configuration.');p.className='m004-v2-status';p.setAttribute('role','status');host.append(p);return}
   const oldTicket=ticket,oldRoot=rootKey,oldIds=JSON.stringify(ids);
   rendered={ticket:oldTicket,root:oldRoot,ids:oldIds};
+  if(!data.levels.length){const label=el('label');label.className='m004-v2-field';const placeholder=el('div','No subcategories');placeholder.className='m004-v2-placeholder';label.append(el('span','Subcategory (optional)'),placeholder);host.append(label);}
   data.levels.forEach((level,i)=>{
    const label=el('label'),select=el('select'),blank=el('option','None');blank.value='';select.append(blank);
    for(const n of level.options){const o=el('option',n.name);o.value=n.id;select.append(o)}
-   select.value=level.value;label.append(el('span','Subcategory '+(i+1)),select);host.append(label);
+   select.value=level.value;label.className='m004-v2-field';label.append(el('span',i===0?'Subcategory (optional)':'Subcategory '+(i+1)),select);host.append(label);
    select.addEventListener('change',()=>{
     if(!active||e!==epoch)return;
     let fresh;try{fresh=inspect()}catch{fresh=null}
