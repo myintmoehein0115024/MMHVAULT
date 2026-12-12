@@ -229,7 +229,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
   const req=x.view.request();if(req.status==='unchanged')return req;
   if(req.status!=='selection-only'||!x.current())return {status:'review-required'};
   const s=x.m.scope,owner=s.owner;
-  const guard=()=>{if(!x.current()||!same(s,identity()))throw Error('Edit session changed');const v=manage.view();if(!v.editable||v.snapshot?.ticket!==req.selection.ticket||v.snapshot?.stamp!==req.selection.stamp||v.snapshot?.revision!==req.selection.revision)throw Error('Configuration changed')};
+  const guard=()=>{if(!x.current()||!same(s,identity()))throw Error('Edit session changed');const draft=x.view.request();if(draft.status!=='selection-only'||key(draft.selection)!==key(req.selection))throw Error('Edit selection changed');const v=manage.view();if(!v.editable||v.snapshot?.ticket!==req.selection.ticket||v.snapshot?.stamp!==req.selection.stamp||v.snapshot?.revision!==req.selection.revision)throw Error('Configuration changed')};
   try{
    guard();const user=await db.auth.getUser();guard();if(user?.error||user?.data?.user?.id!==owner)return {status:'review-required'};
    await requireM004Assurance({db,owner,guard,allowUnenrolled});
