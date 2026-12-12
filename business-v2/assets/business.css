@@ -490,3 +490,13 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-confirm-x{position:absolute;inset-inline-end:12px;top:12px;border:0;background:transparent}
 #business-v21 #businessMenu .bd-confirm-delete{color:var(--negative);background:var(--surface);border-color:var(--negative)}
 @media(max-width:680px){#business-v21 .bd-customers .bd-users-table .bd-table{min-width:1100px}#business-v21 .bd-customer-district button{min-width:44px}}
+
+/* Finance 38 — supplier directory, same shared controls. */
+#business-v21 .bd-suppliers .bd-users-table .bd-table{min-width:640px}
+#business-v21 .bd-suppliers .bd-users-table th:nth-child(1){width:9%}
+#business-v21 .bd-suppliers .bd-users-table th:nth-child(2){width:27%}
+#business-v21 .bd-suppliers .bd-users-table th:nth-child(3){width:22%}
+#business-v21 .bd-suppliers .bd-users-table th:nth-child(4){width:19%}
+#business-v21 .bd-suppliers .bd-users-table th:nth-child(5){width:23%}
+#business-v21 #businessMenu .bd-supplier-order{border:0;background:transparent;color:var(--text);padding:4px;min-width:32px;min-height:34px;font-size:20px;line-height:1}
+@media(max-width:680px){#business-v21 .bd-suppliers .bd-users-table .bd-table{min-width:740px}#business-v21 #businessMenu .bd-supplier-order{min-width:44px;min-height:44px}}
