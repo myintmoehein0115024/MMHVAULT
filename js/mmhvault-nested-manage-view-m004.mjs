@@ -15,6 +15,9 @@ export function mountM004ManageView({host,port,newId}={}){
  const d=host.ownerDocument;
  let active=true,renderId=0,running=false,rootKey='',nodeId='',editNodeId='',typeId='',groupId='',lastTicket=null,lastIdentity=null,localError=false;
  const collapsed=new Set();
+ const deleteEnabled=port.deleteEnabled===true&&typeof port.deleteEligibility==='function';
+ let eligibility=null,confirmDeleteId='',deleteMessage='';
+ const clearDelete=()=>{eligibility=null;confirmDeleteId='';deleteMessage=''};
  let pickerDisposers=[];
  const clearPickers=()=>{const old=pickerDisposers;pickerDisposers=[];for(const dispose of old)try{dispose()}catch{}};
  const mountPicker=select=>{try{const dispose=d.defaultView?.MMHM004PickerR4?.mount(select);if(typeof dispose==='function')pickerDisposers.push(dispose)}catch{/* Native select fallback */}};
@@ -27,8 +30,8 @@ export function mountM004ManageView({host,port,newId}={}){
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
   const snap=v.snapshot;
   const identity=Number.isSafeInteger(v.identityEpoch)?v.identityEpoch:v.viewTicket;
-  if(lastIdentity!==identity){rootKey='';nodeId='';editNodeId='';typeId='';groupId='';lastIdentity=identity??null;localError=false;collapsed.clear()}
-  if(lastTicket!==v.viewTicket){lastTicket=v.viewTicket??null;localError=false}
+  if(lastIdentity!==identity){rootKey='';nodeId='';editNodeId='';typeId='';groupId='';lastIdentity=identity??null;localError=false;collapsed.clear();clearDelete()}
+  if(lastTicket!==v.viewTicket){lastTicket=v.viewTicket??null;localError=false;clearDelete()}
   const details={'mfa-required':'Complete MFA verification and reload.','session-mismatch':'Sign in again to verify your account.','configuration-missing':'Cloud configuration has not loaded. Reload configuration.','configuration-request':'Cloud configuration could not be read. Reload configuration.','hierarchy-missing':'Saved category structure is not available.','hierarchy-invalid':'Saved category structure needs review.','hierarchy-conflict':'Existing classification data needs review.','configuration-invalid':'Cloud configuration could not be verified.'};
   const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategory Settings'));host.append(heading,status);
   const valid=()=>active&&version===renderId&&!running&&!v.busy;
@@ -71,6 +74,8 @@ export function mountM004ManageView({host,port,newId}={}){
   if(groupRoots.length>1){const l=field('Transaction',groupChoose);l.classList.add('m004-r7-picker-field');addBox.append(l);mountPicker(groupChoose)}
   const filtered=typeRoots.filter(r=>r.ids.transaction===groupId);
   const root=filtered.find(r=>key(r.ids)===rootKey)||filtered[0];rootKey=key(root.ids);
+  if(eligibility&&(eligibility.ticket!==snap.ticket||eligibility.revision!==snap.revision||eligibility.stamp!==snap.stamp||key(eligibility.ids)!==rootKey))clearDelete();
+  const eligible=id=>deleteEnabled&&v.editable&&eligibility?.status==='ready'&&eligibility.eligible.includes(id)&&!root.nodes.some(n=>n.parent===id);
   const choose=el('select');
   for(const item of filtered){const o=el('option',categoryLabel(item));o.value=key(item.ids);choose.append(o)}
   choose.value=rootKey;choose.disabled=running||v.busy;
@@ -83,7 +88,12 @@ export function mountM004ManageView({host,port,newId}={}){
   if(!byId.has(nodeId))nodeId='';if(!byId.has(editNodeId))editNodeId='';
   const tree=el('div');tree.className='m004-r3-tree m004-r7-record-list';tree.setAttribute('role','group');tree.setAttribute('aria-label','Subcategory hierarchy');
   const rootButton=el('button','+ Add to '+categoryLabel(root));rootButton.type='button';rootButton.className='mmh-hier-btn m004-v2-action';rootButton.setAttribute('aria-pressed',String(!nodeId));rootButton.disabled=running||v.busy||!v.editable;
-  rootButton.addEventListener('click',()=>{if(valid()){nodeId='';editNodeId='';render();host.querySelector('.m004-r3-new-name')?.focus()}});const treeHead=el('div');treeHead.className='m004-r7-record-head';const treeTitle=el('div');treeTitle.className='m004-r7-record-title';treeTitle.append(el('h4','Subcategory List'),el('span',categoryLabel(root)+' · '+root.nodes.filter(isActive).length+' active'));treeHead.append(treeTitle,rootButton);tree.append(treeHead);if(!root.nodes.length){const empty=el('p','No subcategories yet.');empty.className='m004-r7-empty';tree.append(empty)}
+  rootButton.addEventListener('click',()=>{if(valid()){nodeId='';editNodeId='';render();host.querySelector('.m004-r3-new-name')?.focus()}});const treeHead=el('div');treeHead.className='m004-r7-record-head';const treeTitle=el('div');treeTitle.className='m004-r7-record-title';treeTitle.append(el('h4','Subcategory List'),el('span',categoryLabel(root)+' · '+root.nodes.filter(isActive).length+' active'));treeHead.append(treeTitle,rootButton);tree.append(treeHead);
+  if(deleteEnabled&&v.editable&&root.nodes.length){
+   const check=button('Check unused categories',async()=>{clearDelete();const result=await port.deleteEligibility({...root.ids});if(!active)return;let now;try{now=port.view()}catch{return}if(now.viewTicket!==v.viewTicket||now.snapshot?.ticket!==snap.ticket||rootKey!==key(root.ids))return;if(result?.status==='ready'){eligibility=result;deleteMessage=result.eligible.length?'Unused categories can be deleted.':'No categories verified safe to delete.'}else deleteMessage='Unable to verify deletion. Refresh before trying again.'});
+   tree.append(check);if(deleteMessage){const hint=el('p',deleteMessage);hint.className='m004-v2-status';hint.setAttribute('role','status');tree.append(hint)}
+  }
+  if(!root.nodes.length){const empty=el('p','No subcategories yet.');empty.className='m004-r7-empty';tree.append(empty)}
   function walk(parent,depth){
    if(depth>64)return;
    for(const n of groups.get(parent)||[]){
@@ -99,8 +109,17 @@ export function mountM004ManageView({host,port,newId}={}){
      edit.addEventListener('click',()=>{if(valid()&&!edit.disabled){nodeId=n.id;editNodeId=n.id;render();host.querySelector('.m004-r4-rename')?.focus()}});
      const archive=button(n.archived?'Restore':'Archive',()=>change({kind:n.archived?'restore':'archive',id:n.id}),n.archived?n.parent!==null&&!isActive(byId.get(n.parent)):!isActive(n));
      rowActions.append(icon(edit,'edit','Edit '+n.name),icon(archive,n.archived?'restore':'archive',(n.archived?'Restore ':'Archive ')+n.name));
+     if(eligible(n.id)){
+      const remove=el('button','Delete');remove.type='button';remove.className='mmh-hier-btn m004-v2-action';remove.disabled=running||v.busy;remove.addEventListener('click',()=>{if(valid()&&!remove.disabled&&eligible(n.id)){confirmDeleteId=n.id;render()}});rowActions.append(icon(remove,'delete','Delete '+n.name));
+     }
     }
-    row.append(rowActions);tree.append(row);if(!collapsed.has(branchKey))walk(n.id,depth+1);
+    row.append(rowActions);tree.append(row);
+    if(confirmDeleteId===n.id&&eligible(n.id)){
+     const confirm=el('div');confirm.className='m004-r4-addbox';confirm.append(el('p','Permanently delete '+n.name+'? This cannot be undone.'));
+     const controls=el('div');controls.className='m004-r4-actions';const cancel=el('button','Cancel');cancel.type='button';cancel.className='mmh-hier-btn m004-v2-action';cancel.disabled=running||v.busy;cancel.addEventListener('click',()=>{if(valid()){confirmDeleteId='';render()}});
+     const commit=button('Confirm delete',()=>{if(!eligible(n.id)||confirmDeleteId!==n.id)throw Error('Deletion not verified');clearDelete();return change({kind:'delete',id:n.id})});commit.dataset.m004Action='delete';controls.append(cancel,commit);confirm.append(controls);tree.append(confirm);
+    }
+    if(!collapsed.has(branchKey))walk(n.id,depth+1);
    }
   }
   walk(null,0);
@@ -138,5 +157,5 @@ export function mountM004ManageView({host,port,newId}={}){
   while(n&&depth++<64){collapsed.delete(rootKey+'|'+n.id);n=byId.get(n.parent)}
   render();return true;
  }
- return Object.freeze({refresh:render,selectRoot,dispose(){active=false;renderId++;clearPickers();host.replaceChildren()}});
+ return Object.freeze({refresh:render,selectRoot,dispose(){active=false;renderId++;clearDelete();clearPickers();host.replaceChildren()}});
 }
