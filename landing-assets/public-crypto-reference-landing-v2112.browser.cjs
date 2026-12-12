@@ -53,9 +53,9 @@ let cases=0;
     });
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/',{waitUntil:'load'});
-    for(const kind of ['fx','crypto','gold'])await page.locator('#landing-market-'+kind).scrollIntoViewIfNeeded();
+    await page.locator('#landing-market-fx').scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>document.querySelector('#landing-market-fx [data-lm-fx-change="THB"]').dataset.lmChangeState==='up');
-    await page.waitForFunction(()=>document.querySelector('[data-lm-source-time="gold"]').dataset.lmTimeState==='valid');
+    await page.locator('#landing-market-crypto').scrollIntoViewIfNeeded();
     const unavailable=['expired','failure','malformed'].includes(mode);
     if(mode!=='cache'){
      await page.waitForFunction(key=>{const v=JSON.parse(sessionStorage.getItem(key)||'null');return Number.isFinite(v?.attemptAt)},cacheKey);
@@ -64,6 +64,8 @@ let cases=0;
     }
     if(!unavailable)await page.waitForFunction(()=>document.querySelector('#landing-market-crypto [data-lm-quote="BTC"]').textContent!=='—');
     else await page.waitForFunction(()=>!document.querySelector('#landing-market-crypto [data-lm-reference-status]').textContent.includes('Loading'));
+    await page.locator('#landing-market-gold').scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>document.querySelector('[data-lm-source-time="gold"]').dataset.lmTimeState==='valid');
     assert.equal(calls.legacy,0);assert.equal(calls.fx,1);assert.equal(calls.history,1);assert.equal(calls.gold,1);
     if(mode==='cache')assert.equal(calls.unified,0);
     for(const lang of mode==='valid'?['en','zh','my']:['en']){
