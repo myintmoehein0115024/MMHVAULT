@@ -63,13 +63,17 @@ export function bindReferenceCard(root,summary,language,clock){
  if(!root||root.getAttribute('data-lm-reference-source')!==sourceName||!summary)return null;
  const status=root.querySelector('[data-lm-reference-status]'),source=root.querySelector('.lm-foot a');
  if(!status||!source)return null;
- const cells=codes.map(code=>({price:root.querySelector('[data-lm-quote="'+code+'"]'),change:root.querySelector('[data-lm-crypto-change="'+code+'"]')}));
- if(cells.some(x=>!x.price||!x.change))return null;
+ const cells=codes.map(code=>{
+  const price=root.querySelector('[data-lm-quote="'+code+'"]');
+  return {price,change:root.querySelector('[data-lm-crypto-change="'+code+'"]'),unit:price?.closest('tr')?.querySelector('.lm-identity small')};
+ });
+ if(cells.some(x=>!x.price||!x.change||!x.unit))return null;
+ source.setAttribute('href','https://www.coinlore.com/cryptocurrency-data-api');
  return function paint(rows,busy=false){
   const lang=language()||'en',key=lang.toLowerCase().split('-')[0],model=referenceDisplay(rows,lang,clock());
   const count=model.entries.filter(x=>x.source!==null).length;
   const label=Object.hasOwn(loadingLabels,key)?loadingLabels[key]:loadingLabels.en;
-  for(let i=0;i<cells.length;i++){const cell=cells[i],e=model.entries[i];cell.price.textContent=e.price;cell.change.textContent=e.change;cell.change.dataset.lmChangeState=e.state;}
+  for(let i=0;i<cells.length;i++){const cell=cells[i],e=model.entries[i];cell.unit.textContent=e.symbol+' / USD';cell.price.textContent=e.price;cell.change.textContent=e.change;cell.change.dataset.lmChangeState=e.state;}
   status.textContent=(busy&&!count?label:model.status)+' · '+model.period;
   source.textContent=model.source||'CoinLore';
   summary.textContent=model.timeLabel+': '+(model.snapshot===null?'—':new Date(model.snapshot).toLocaleString(lang));
