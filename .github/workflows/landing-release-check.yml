@@ -25,6 +25,7 @@ env:
   MMH_GATE_EVENT: ${{ github.event_name }}
   MMH_GATE_HEAD: ${{ github.head_ref }}
   MMH_GATE_BASE: ${{ github.event.pull_request.base.sha }}
+  MMH_GATE_PR_SHA: ${{ github.event.pull_request.head.sha }}
 jobs:
   preflight:
     name: Static SEO/Auth/PWA preservation
@@ -87,7 +88,7 @@ jobs:
 
   browser-qa:
     name: Public responsive browser QA (no auth)
-    runs-on: ${{ github.event_name == 'pull_request' && (github.head_ref == 'personal/v2.0.71-settings-device-guide' || github.head_ref == 'personal/v2.0.110-landing-contact' || github.head_ref == 'personal/v2.0.111-landing-market-board' || github.head_ref == 'personal/v2.0.112-landing-ui-only' || github.head_ref == 'personal/v2.0.112-landing-gold-release' || github.head_ref == 'personal/v2.0.112-landing-gold-release-r1' || github.head_ref == 'personal/v2.0.112-landing-reference-release' || github.head_ref == 'personal/v2.0.112-landing-reference-release-r1' || github.head_ref == 'personal/v2.0.112-landing-reference-resilience-r1' || github.head_ref == 'personal/v2.0.112-landing-update-time-r3') && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'pull_request' && (github.head_ref == 'personal/v2.0.71-settings-device-guide' || github.head_ref == 'personal/v2.0.110-landing-contact' || github.head_ref == 'personal/v2.0.111-landing-market-board' || github.head_ref == 'personal/v2.0.112-landing-ui-only' || github.head_ref == 'personal/v2.0.112-landing-gold-release' || github.head_ref == 'personal/v2.0.112-landing-gold-release-r1' || github.head_ref == 'personal/v2.0.112-landing-reference-release' || github.head_ref == 'personal/v2.0.112-landing-reference-release-r1' || github.head_ref == 'personal/v2.0.112-landing-reference-resilience-r1' || github.head_ref == 'personal/v2.0.112-landing-update-time-r3' || github.head_ref == 'personal/v2.0.112-landing-fx-change-r4') && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
