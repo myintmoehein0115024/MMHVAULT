@@ -1840,7 +1840,6 @@ function boot(){
       #mmhHierarchyManage .m004-r4-filter button[aria-pressed=true]{background:var(--m004-manage-accent)!important;color:#14213a!important}
       #mmhHierarchyManage .m004-r4-search{flex:1 1 180px}
       #mmhM004LiveManage .m004-r4-tree-toggle{flex:0 0 34px;width:34px;padding:0!important}
-      ${form}:not(:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true])) #mmhM004LiveEntry .m004-r4-odd-last{grid-column:1/-1!important}
       @media(max-width:767px){#mmhHierarchyManage .m004-r4-inline-form :is(input:not([type=checkbox]),select),#mmhHierarchyManage .m004-r4-search{font-size:16px}}
       @media(max-width:340px){#mmhHierarchyManage .m004-r4-inline-form{grid-template-columns:1fr}}
 
@@ -1926,9 +1925,9 @@ function boot(){
       @media(max-width:420px){${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node{grid-template-columns:36px minmax(0,1fr)}#mmhM004LiveManage .m004-r7-row-actions{grid-column:2;justify-content:flex-end}#mmhM004LiveManage .m004-r7-record-head{flex-wrap:wrap}}
       @media(pointer:coarse){${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage :is(.m004-r7-row-actions>button,.m004-r4-tree-toggle){width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node{grid-template-columns:44px minmax(0,1fr) auto}@media(max-width:420px){${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node{grid-template-columns:44px minmax(0,1fr)}}}
 
-      /* M004 R10: visual-only single-level regular entry layout; transfers and other levels keep R9. */
-      ${form}:not(:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true])):has(#mmhM004LiveEntry:not([hidden]) .m004-v2-fields:not([hidden]) > .m004-r4-select-field:only-child) #mmhM004LiveEntry .m004-r4-select-field{grid-column:auto!important}
-      ${form}:not(:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true])):has(#mmhM004LiveEntry:not([hidden]) .m004-v2-fields:not([hidden]) > .m004-r4-select-field:only-child) .formgrid>label:has(#txNote){grid-column:1/-1!important}
+      /* M004 R10: keep every middle input in one grid column; only an unpaired final Note spans both columns. */
+      ${form} .formgrid>label:has(:is(#txDate,#fromAccount,#toAccount,#txGroup,#txCategory,#fromAmount,#toAmount)),${form} #mmhM004LiveEntry .m004-r4-select-field{grid-column:auto!important}
+      ${form}:has(#mmhM004LiveEntry:not([hidden]) .m004-v2-fields:not([hidden]) > .m004-r4-select-field.m004-r4-odd-last) .formgrid>label:has(#txNote){grid-column:1/-1!important}
       /* Compact status and actions; keep all R9 eligibility and confirmation guards. */
       #mmhM004LiveManage .m004-v2-heading{flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:8px}
       #mmhM004LiveManage .m004-v2-heading .m004-v2-status{flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere}
