@@ -641,3 +641,39 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
  #business-v21 #businessMenu .bd-purchase-workspace .bd-purchase-search-tools{flex:1 1 100%;width:100%}
  #business-v21 #businessMenu .bd-purchase-workspace .bd-purchase-search-tools .bd-control,#business-v21 #businessMenu .bd-purchase-workspace .bd-purchase-selectors .bd-control,#business-v21 #businessMenu .bd-purchase-workspace .bd-product-select-row>.bm-button{min-height:44px}
 }
+
+/* Finance 47: pricing workspace only */
+#business-v21 #businessMenu .bd-pricing-workspace .bd-users-toolbar{gap:8px;flex-wrap:wrap;align-items:center}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-pricing-tools{display:flex;gap:6px;flex:1 1 500px;align-items:center;flex-wrap:wrap;min-width:0}
+#business-v21 .bd-pricing-tools>.bm-button{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+#business-v21 .bd-pricing-count{background:var(--negative,#dc2626);color:#fff;border-radius:999px;min-width:18px;height:18px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-users-table,#business-v21 #businessMenu .bd-pricing-workspace .bd-table-wrap{max-width:100%;min-width:0;overflow-x:auto}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table{width:100%;min-width:1120px;table-layout:fixed}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th,#business-v21 #businessMenu .bd-pricing-workspace .bd-table td{min-width:0;max-width:none;padding:9px 10px;line-height:1.4;word-break:normal;overflow-wrap:normal;white-space:normal}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th{height:44px}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table td{overflow-wrap:anywhere}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th[aria-sort=ascending],#business-v21 #businessMenu .bd-pricing-workspace .bd-table th[aria-sort=descending]{background:var(--surface-raised);color:var(--text)}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-users-sort{padding:0;white-space:normal;word-break:normal;overflow-wrap:normal}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(1){width:4%}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(2){width:5%}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(3){width:14%}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(4){width:11%}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(5){width:17%}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(6){width:12%}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(7){width:12%}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(8){width:12%}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(9){width:6%}
+#business-v21 #businessMenu .bd-pricing-workspace .bd-table th:nth-child(10){width:7%}
+#business-v21 .bd-pricing-workspace .bd-pricing-check{width:17px;height:17px;accent-color:var(--text);cursor:pointer}
+#business-v21 .bd-pricing-workspace .bd-pricing-link{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+#business-v21 .bd-pricing-workspace .bd-users-current[hidden]{display:none}
+#business-v21 .bd-pricing-price-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+#business-v21 .bd-pricing-fields{display:grid;gap:10px;min-width:0}
+#business-v21 .bd-pricing-fields+.bd-pricing-fields{border-top:1px solid var(--border);padding-top:12px}
+#business-v21 .bd-pricing-hint{font-size:12px;line-height:1.5}
+#business-v21 .bd-pricing-labels{display:grid;gap:8px}
+#business-v21 .bd-pricing-label{background:#fff;color:#111;display:grid;gap:4px;padding:10px;border:1px solid #ccc;border-radius:4px;break-inside:avoid;overflow-wrap:anywhere}
+#business-v21 .bd-pricing-label svg{width:100%;max-width:100%;height:auto;display:block}
+#business-v21 .bd-pricing-print{display:none}
+@media(max-width:680px){#business-v21 #businessMenu .bd-pricing-workspace .bd-table{min-width:1240px}#business-v21 .bd-pricing-tools>.bm-button{min-height:44px}}
+@media print{body#business-v21:has(>.bd-pricing-print)>:not(.bd-pricing-print){display:none!important}body#business-v21:has(>.bd-pricing-print){background:#fff!important;color:#000!important;margin:0!important}body#business-v21>.bd-pricing-print{display:block!important;background:#fff;color:#000}body#business-v21>.bd-pricing-print .bd-pricing-labels{display:block}body#business-v21>.bd-pricing-print .bd-pricing-label{margin:0 0 8px;max-width:170mm;break-inside:avoid}}
