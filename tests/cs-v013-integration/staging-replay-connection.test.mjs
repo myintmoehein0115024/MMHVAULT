@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {createStagingReplayConnection} from './staging-replay-connection.mjs';
+let now=1000,opens=0,closes=0,queries=0,passed=0,config,fault='',row;
+const role='cs_v013_replay_worker',projectRef='ldivswlhtgmznzwhzsoi';
+const goodRow={role,login:role,restricted:true,isolated:true,tls:true};row={...goodRow};
+const fixture={projectRef,ca:'-----BEGIN CERTIFICATE-----\nFIXTURE\n-----END CERTIFICATE-----',password:'x'.repeat(32),start:900,until:2000};
+class Client{constructor(c){opens++;config=c}on(){}async connect(){if(fault==='connect')throw Error('fixture')}async query(sql){queries++;if(fault==='query')throw Error('fixture');if(sql.includes('FROM pg_roles'))return {rows:[row]};return {command:sql}}async end(){closes++;if(fault==='close')throw Error('fixture')}}
+const options={enabled:true,approvedRuntime:true,Client,readConfig:()=>fixture,clock:()=>now};
+const ck=x=>{assert.ok(x);passed++};
+const denied=async f=>{try{await f();return false}catch(e){return e.message==='replay_connection_unavailable'}};
+const make=(patch={})=>createStagingReplayConnection({...options,...patch});
+ck(await denied(make({enabled:false})));ck(await denied(make({approvedRuntime:false})));ck(opens===0);
+for(const patch of [{projectRef:'bad'},{until:900},{until:1000000},{start:1100},{until:999},{ca:'bad'},{password:'short'},{extra:true}])ck(await denied(make({readConfig:()=>({...fixture,...patch})})));
+ck(opens===0);
+let c=await make()();ck(config.host==='db.'+projectRef+'.supabase.co'&&config.user===role);ck(config.ssl.rejectUnauthorized&&config.ssl.servername===config.host&&config.ssl.minVersion==='TLSv1.2');ck((await c.query('BEGIN')).command==='BEGIN');await c.close();await c.close();ck(closes===1);ck(await denied(()=>c.query('BEGIN')));
+for(const patch of [{role:'postgres'},{login:'postgres'},{restricted:false},{isolated:false},{tls:false}]){row={...goodRow,...patch};ck(await denied(make()));ck(closes===opens)}row={...goodRow};
+for(const f of ['connect','query']){fault=f;ck(await denied(make()));ck(closes===opens)}fault='';
+c=await make()();now=2001;ck(await denied(()=>c.query('COMMIT')));ck((await c.query('ROLLBACK')).command==='ROLLBACK');await c.close();now=1000;
+c=await make()();fault='close';ck(await denied(()=>c.close()));fault='';
+ck(closes===opens);console.log(JSON.stringify({passed,node:process.version,driver:'mock',network:false}));
