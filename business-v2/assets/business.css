@@ -500,3 +500,16 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-suppliers .bd-users-table th:nth-child(5){width:23%}
 #business-v21 #businessMenu .bd-supplier-order{border:0;background:transparent;color:var(--text);padding:4px;min-width:32px;min-height:34px;font-size:20px;line-height:1}
 @media(max-width:680px){#business-v21 .bd-suppliers .bd-users-table .bd-table{min-width:740px}#business-v21 #businessMenu .bd-supplier-order{min-width:44px;min-height:44px}}
+
+/* Finance 40: account directory only; shared directory rules remain unchanged. */
+#business-v21 .bd-accounts .bd-users-table .bd-table{min-width:620px}
+#business-v21 .bd-accounts .bd-users-table th:nth-child(1){width:34%}
+#business-v21 .bd-accounts .bd-users-table th:nth-child(2){width:20%}
+#business-v21 .bd-accounts .bd-users-table th:nth-child(3){width:23%}
+#business-v21 .bd-accounts .bd-users-table th:nth-child(4){width:23%}
+#business-v21 .bd-accounts .bd-users-table td:nth-child(2),#business-v21 .bd-accounts .bd-users-table td:nth-child(3){text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+#business-v21 #businessMenu .bd-accounts .bd-users-search input{padding-inline-start:12px}
+#business-v21 .bd-accounts .bd-users-panel>.bm-button{margin:8px 12px 12px;align-self:flex-start}
+#business-v21 .bd-accounts .bd-users-dialog .bd-table{min-width:0;table-layout:auto}
+#business-v21 .bd-accounts .bd-users-dialog .bd-table td{overflow-wrap:anywhere}
+@media(max-width:680px){#business-v21 .bd-accounts .bd-users-table .bd-table{min-width:650px}#business-v21 .bd-accounts .bd-users-table th:nth-child(4){width:26%}#business-v21 .bd-accounts .bd-users-table th:nth-child(1){width:31%}}
