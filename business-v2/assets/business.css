@@ -1026,3 +1026,21 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 #businessMenu .bd-adjust58.bd-adjust58-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(7){width:16%}
 #business-v21 #businessMenu .bd-adjust58.bd-adjust58-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(8){width:10%}
 #business-v21 #businessMenu .bd-adjust58.bd-adjust58-item>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(9){width:10%}
+
+/* Finance 59 · scoped transfer report, preserve existing print output. */
+#business-v21 #businessMenu .bd-transfer59-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+#business-v21 #businessMenu .bd-transfer59-actions>a.bm-button{text-decoration:none;display:inline-flex;align-items:center}
+#business-v21 #businessMenu .bd-transfer59 .bd-purchase54-filters>.bd-control{box-sizing:border-box;height:44px;min-height:44px;max-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 150px;max-width:240px}
+#business-v21 #businessMenu .bd-transfer59 .bd-purchase54-filters>.bd-control[hidden]{display:none}
+#business-v21 #businessMenu .bd-transfer59 .bd-purchase54-filters>.bm-button{min-height:44px}
+#business-v21 #businessMenu .bd-transfer59>.bd-users-panel .bd-table{min-width:800px}
+#business-v21 #businessMenu .bd-transfer59>.bd-users-panel .bd-table th[aria-sort]{background:var(--surface);color:var(--text)}
+#business-v21 #businessMenu .bd-transfer59>.bd-users-panel .bd-table th[aria-sort]>.bd-users-sort{background:transparent;color:inherit}
+#business-v21 #businessMenu .bd-transfer59 .bd-table-empty{background:var(--surface);color:var(--muted);text-align:center}
+#business-v21 #businessMenu .bd-transfer59-groups{display:grid;gap:8px;min-width:0}
+#business-v21 #businessMenu .bd-transfer59-groups>.bd-report-heading{margin:4px 0 0}
+#business-v21 #businessMenu .bd-transfer59-groups .bd-table{min-width:640px}
+#business-v21 #businessMenu .bd-transfer59>.bd-purchase54-totals>.bd-purchase54-total{background:var(--surface);color:var(--text);max-width:100%;overflow-wrap:anywhere}
+#business-v21 #businessMenu .bd-transfer59>.bd-feedback:empty{display:none}
+@media screen{#business-v21 #businessMenu .bd-transfer59-print{display:none!important}}
+@media print{#business-v21 #businessMenu .bd-transfer59-print .bd-table{min-width:0!important;width:100%!important;table-layout:auto!important}}
