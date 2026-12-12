@@ -532,19 +532,33 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-incomes .bd-users-form textarea.bd-control{min-height:74px;resize:vertical}
 @media(max-width:680px){#business-v21 .bd-income-categories .bd-users-table .bd-table{min-width:560px}#business-v21 .bd-incomes .bd-users-table .bd-table{min-width:820px}}
 
-/* Finance 42: product taxonomy only */
-#business-v21 .bd-product-directory .bd-users-table .bd-table{min-width:620px}
-#business-v21 .bd-product-simple .bd-users-table th:nth-child(1){width:22%}
-#business-v21 .bd-product-simple .bd-users-table th:nth-child(2){width:38%}
-#business-v21 .bd-product-simple .bd-users-table th:nth-child(3){width:20%}
-#business-v21 .bd-product-simple .bd-users-table th:nth-child(4){width:20%}
-#business-v21 .bd-product-sub .bd-users-table .bd-table{min-width:760px}
-#business-v21 .bd-product-sub .bd-users-table th:nth-child(1){width:17%}
-#business-v21 .bd-product-sub .bd-users-table th:nth-child(2){width:28%}
-#business-v21 .bd-product-sub .bd-users-table th:nth-child(3){width:25%}
-#business-v21 .bd-product-sub .bd-users-table th:nth-child(4){width:15%}
-#business-v21 .bd-product-sub .bd-users-table th:nth-child(5){width:15%}
-#business-v21 #businessMenu .bd-product-directory .bd-users-search input{padding-inline-start:12px}
-#business-v21 .bd-product-directory .bd-product-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--border)}
-#business-v21 .bd-product-directory .bd-product-filters .bd-field{flex:1 1 150px;min-width:0;max-width:280px}
-@media(max-width:680px){#business-v21 .bd-product-directory .bd-product-filters .bm-button{min-height:44px}#business-v21 .bd-product-sub .bd-users-table .bd-table{min-width:800px}}
+/* Finance 44: Products reference layout only */
+#business-v21 .bd-product-directory .bd-users-table .bd-table{min-width:580px}
+#business-v21 .bd-product-sub .bd-users-table .bd-table{min-width:820px}
+#business-v21 .bd-product-items .bd-users-table .bd-table{min-width:900px}
+#business-v21 .bd-product-simple .bd-users-table th:nth-child(1){width:12%}
+#business-v21 .bd-product-simple .bd-users-table th:nth-child(2){width:32%}
+#business-v21 .bd-product-simple .bd-users-table th:nth-child(3){width:28%}
+#business-v21 .bd-product-simple .bd-users-table th:nth-child(4){width:28%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(1){width:7%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(2){width:27%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(3){width:20%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(4){width:12%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(5){width:17%}
+#business-v21 .bd-product-sub .bd-users-table th:nth-child(6){width:17%}
+#business-v21 .bd-product-items .bd-users-table th:nth-child(1){width:7%}
+#business-v21 .bd-product-items .bd-users-table th:nth-child(2){width:18%}
+#business-v21 .bd-product-items .bd-users-table th:nth-child(3){width:13%}
+#business-v21 .bd-product-items .bd-users-table th:nth-child(4){width:24%}
+#business-v21 .bd-product-items .bd-users-table th:nth-child(5){width:10%}
+#business-v21 .bd-product-items .bd-users-table th:nth-child(6){width:10%}
+#business-v21 .bd-product-items .bd-users-table th:nth-child(7){width:18%}
+#business-v21 .bd-product-head-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+#business-v21 .bd-product-head-controls>.bd-control{max-width:220px}
+#business-v21 .bd-product-select-row{display:flex;gap:8px;align-items:center;min-width:0}
+#business-v21 .bd-product-select-row select{flex:1;min-width:0}
+#business-v21 .bd-product-select-row>.bm-button{flex:none;min-width:36px}
+#business-v21 .bd-product-directory .bd-users-form textarea.bd-control{min-height:88px;resize:vertical}
+#business-v21 .bd-product-choice{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+#business-v21 .bd-product-low>td:not(:last-child){color:var(--bd-negative,#dc2626)}
+@media(max-width:680px){#business-v21 .bd-product-head-controls{width:100%}#business-v21 .bd-product-head-controls>.bd-control{max-width:100%}#business-v21 .bd-product-select-row>.bm-button{min-width:44px;min-height:44px}}
