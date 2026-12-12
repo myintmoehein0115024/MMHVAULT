@@ -11,7 +11,7 @@
 
   const getLabel = select => {
     const chosen = select.options[select.selectedIndex];
-    return String(chosen?.textContent || '—').trim();
+    return String(chosen?.textContent || select.dataset.mmhP25Placeholder || '—').trim();
   };
   const refresh = select => {
     const trigger = enhanced.get(select);
@@ -35,16 +35,17 @@
   }
   function open(select, trigger) {
     dismiss();
-    if (select.disabled) return;
+    if (select.disabled || !select.isConnected || !trigger.isConnected || !select.options.length) return;
     document.dispatchEvent(new Event('mmh:tx-picker-open'));
     const menu = document.createElement('div');
     menu.className = 'mmh-p25-picker-menu';
     const menuId = `mmhP25List${++serial}`;
     menu.id = menuId;
     menu.setAttribute('role','listbox');
-    menu.setAttribute('aria-label', select.closest('label')?.firstChild?.textContent?.trim() || 'Select');
+    menu.setAttribute('aria-label', select.getAttribute('aria-label') || select.closest('label')?.firstChild?.textContent?.trim() || 'Select');
     const options = Array.from(select.options);
     options.forEach((option, index) => {
+      if(select.dataset.mmhP25Dynamic==='1'&&(option.hidden||option.disabled||option.closest('optgroup')?.disabled))return;
       const entry = document.createElement('button');
       entry.type='button';
       entry.setAttribute('role','option');
@@ -60,7 +61,7 @@
       entry.append(title,tick);
       entry.addEventListener('click',e => {
         e.preventDefault();e.stopPropagation();
-        if(entry.disabled || select.disabled || select.options[index]!==option){dismiss();return;}
+        if(openState?.select!==select || entry.disabled || select.disabled || !select.isConnected || !trigger.isConnected || option.hidden || option.disabled || select.options[index]!==option){dismiss();return;}
         const different = select.selectedIndex !== index;
         select.selectedIndex = index;
         dismiss(true);
@@ -93,12 +94,14 @@
     trigger.setAttribute('aria-expanded','true');
     trigger.setAttribute('aria-controls',menuId);
     openState={select,trigger,menu};
-    const active=menu.querySelector('[aria-selected="true"]');
+    const active=menu.querySelector('[aria-selected="true"]')||menu.querySelector('button:not(:disabled)');
     if(active){active.scrollIntoView({block:'nearest'});active.focus({preventScroll:true});}
   }
-  function install(select) {
+  function install(select,dynamic=false) {
     if(!select || enhanced.has(select) || select.dataset.mmhP25Enhanced==='1') return;
+    const originalTabIndex=select.getAttribute('tabindex');
     select.dataset.mmhP25Enhanced='1';
+    if(dynamic)select.dataset.mmhP25Dynamic='1';
     const shell = document.createElement('span');
     shell.className='mmh-p25-picker-shell';
     select.parentNode.insertBefore(shell,select);
@@ -109,6 +112,7 @@
     trigger.type='button';trigger.className='mmh-p25-picker-trigger';
     trigger.setAttribute('aria-haspopup','listbox');
     trigger.setAttribute('aria-expanded','false');
+    if(dynamic)trigger.setAttribute('aria-label',select.getAttribute('aria-label')||'Select subcategory');
     const name=document.createElement('span');name.className='mmh-p25-picker-value';
     const chev=document.createElement('span');chev.className='mmh-p25-picker-chevron';chev.textContent='⌄';chev.setAttribute('aria-hidden','true');
     trigger.append(name,chev);shell.appendChild(trigger);
@@ -117,9 +121,22 @@
       e.preventDefault();e.stopPropagation();
       if(openState?.select===select)dismiss();else open(select,trigger);
     });
-    select.addEventListener('change',()=>refresh(select));
-    new MutationObserver(()=>refresh(select)).observe(select,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','selected','label']});
+    const onChange=()=>refresh(select);
+    select.addEventListener('change',onChange);
+    const observer=new MutationObserver(onChange);observer.observe(select,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','selected','label','hidden']});
     refresh(select);
+    if(!dynamic)return;
+    let disposed=false;
+    return ()=>{
+      if(disposed)return;disposed=true;
+      if(openState?.select===select)dismiss();
+      observer.disconnect();select.removeEventListener('change',onChange);enhanced.delete(select);
+      delete select.dataset.mmhP25Enhanced;delete select.dataset.mmhP25Dynamic;
+      select.classList.remove('mmh-p25-picker-source');
+      if(originalTabIndex===null)select.removeAttribute('tabindex');else select.setAttribute('tabindex',originalTabIndex);
+      if(shell.parentNode&&select.parentNode===shell)shell.parentNode.insertBefore(select,shell);
+      shell.remove();
+    };
   }
   function init() {
     fields.forEach(id=>install(document.getElementById(id)));
@@ -148,5 +165,9 @@
     compact.addEventListener?.('change',()=>dismiss());
     document.addEventListener('mmhvault:list-rendered',()=>fields.forEach(id=>{const s=document.getElementById(id);if(s)refresh(s);}));
   }
+  window.MMHM004PickerR4=Object.freeze({mount(select){
+    if(select?.tagName!=='SELECT'||!select.isConnected||!select.closest('#mmhM004LiveEntry .m004-r4-select-field'))return null;
+    return install(select,true);
+  }});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

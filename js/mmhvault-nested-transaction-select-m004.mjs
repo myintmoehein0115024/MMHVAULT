@@ -7,6 +7,8 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
  if(!host?.ownerDocument||typeof readRoot!=='function'||typeof port.view!=='function')throw Error('Selection host unavailable');
  const d=host.ownerDocument,el=(tag,text)=>{const n=d.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  let active=true,epoch=0,ticket=null,rootKey='',ids=[],rendered=null;
+ let pickerDisposers=[];
+ const clearPickers=()=>{const old=pickerDisposers;pickerDisposers=[];for(const dispose of old)try{dispose()}catch{}};
  function inspect(){
   const v=port.view(),s=v.snapshot,r=readRoot(),k=key(r);
   if(!active||!v.editable||!s||!Number.isSafeInteger(s.ticket)||!k){ticket=null;rootKey='';ids=[];return null}
@@ -24,7 +26,7 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
   return {s,root,levels,selected};
  }
  function render(){
-  if(!active)return;const e=++epoch;rendered=null;host.replaceChildren();host.hidden=false;
+  if(!active)return;const e=++epoch;rendered=null;clearPickers();host.replaceChildren();host.hidden=false;
   let data;try{data=inspect()}catch{data=null}
   if(!data){const p=el('p','Subcategories unavailable. Reload configuration.');p.className='m004-v2-status';p.setAttribute('role','status');host.append(p);return}
   const oldTicket=ticket,oldRoot=rootKey,oldIds=JSON.stringify(ids);
@@ -33,7 +35,7 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
   data.levels.forEach((level,i)=>{
    const wrapper=el('div'),label=el('label'),select=el('select');wrapper.className='m004-r4-select-field'+(data.levels.length%2===1&&i===data.levels.length-1?' m004-r4-odd-last':'');
    for(const n of level.options){const o=el('option',n.name);o.value=n.id;select.append(o)}
-   select.value=level.value;if(!level.value)select.selectedIndex=-1;select.setAttribute('aria-label',i===0?'Subcategory (optional)':'Subcategory '+(i+1));label.className='m004-v2-field';label.append(el('span',i===0?'Subcategory (optional)':'Subcategory '+(i+1)),select);wrapper.append(label);host.append(wrapper);if(!level.value){const hint=el('span','Select subcategory');hint.className='m004-r4-select-hint';hint.setAttribute('aria-hidden','true');wrapper.append(hint)}
+   select.value=level.value;if(!level.value)select.selectedIndex=-1;select.setAttribute('aria-label',i===0?'Subcategory (optional)':'Subcategory '+(i+1));select.dataset.mmhP25Placeholder='Select subcategory';label.className='m004-v2-field';label.append(el('span',i===0?'Subcategory (optional)':'Subcategory '+(i+1)),select);wrapper.append(label);host.append(wrapper);if(!level.value){const hint=el('span','Select subcategory');hint.className='m004-r4-select-hint';hint.setAttribute('aria-hidden','true');wrapper.append(hint)}
    if(level.value){const clear=el('button','×');clear.type='button';clear.className='m004-r4-clear';clear.setAttribute('aria-label','Clear subcategory level '+(i+1));clear.title='Clear subcategory';clear.addEventListener('click',()=>{if(!active||e!==epoch)return;let fresh;try{fresh=inspect()}catch{fresh=null}if(!fresh||ticket!==oldTicket||rootKey!==oldRoot||JSON.stringify(ids)!==oldIds){render();return}ids=ids.slice(0,i);render()});wrapper.append(clear)}
    select.addEventListener('change',()=>{
     if(!active||e!==epoch)return;
@@ -43,6 +45,7 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
     if(!row||value&&!row.options.some(n=>n.id===value)){render();return}
     ids=[...ids.slice(0,i),...(value?[value]:[])];render();
    });
+   try{const dispose=d.defaultView?.MMHM004PickerR4?.mount(select);if(typeof dispose==='function')pickerDisposers.push(dispose)}catch{/* native select remains the fallback */}
   });
  }
  function capture(){
@@ -54,5 +57,5 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
   return {status:'selection-only',ticket,revision:x.s.revision,stamp:x.s.stamp,ids:{...x.root.ids},path:x.selected.map(n=>({id:n.id,name:n.name}))};
  }
  render();
- return Object.freeze({refresh:render,capture,dispose(){active=false;epoch++;ids=[];rendered=null;host.replaceChildren()}});
+ return Object.freeze({refresh:render,capture,dispose(){active=false;epoch++;ids=[];rendered=null;clearPickers();host.replaceChildren()}});
 }

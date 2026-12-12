@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r4-r3';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r4-r4';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -599,12 +599,12 @@ function manager(){
     listHead.append(filters,search);list.append(listHead);
     const rows=[];
     const rootMap=new Map((overview?.roots??[]).map(r=>[JSON.stringify([r.ids.type,r.ids.transaction,r.ids.category]),r]));
-    const goNested=(r,nodeId,source)=>{
+    const goNested=(r,nodeId,source,mode='edit')=>{
       if(!current()||!source.isConnected||!overview?.editable||m004R4Tab!=='category')return;
-      if(!m004Live.focusManage?.(r.ids,nodeId,overview.ticket)){notify('Refresh categories before making a change.');return}
+      if(!m004Live.focusManage?.(r.ids,nodeId,overview.ticket,mode)){notify('Refresh categories before making a change.');return}
       m004R4Tab='subcategory';m004R4Inline=null;m004R4Search='';manager();
       const target=$('mmhM004LiveManage');target?.scrollIntoView?.({block:'nearest'});
-      if(!nodeId)target?.querySelector('.m004-r3-new-name')?.focus();
+      if(!nodeId||mode==='add')target?.querySelector('.m004-r3-new-name')?.focus();else target?.querySelector('.m004-r4-rename')?.focus();
     };
     const noMatches=elt('p','mmh-hier-muted','No matching items');noMatches.hidden=true;
     function applyFilter(){let count=0;const q=m004R4Search.trim().toLowerCase();for(const r of rows){const show=(m004R4Filter==='all'||r.direction===m004R4Filter)&&(!q||r.name.includes(q));r.node.hidden=!show;if(show)count++}for(const b of filterButtons)b.setAttribute('aria-pressed',String(b.dataset.direction===m004R4Filter));noMatches.hidden=count!==0}
@@ -623,7 +623,7 @@ function manager(){
       if(!item.archived&&used==='unused')actions.append(btn('Edit',()=>act('edit'),'mmh-hier-btn'));
       actions.append(btn(item.archived?'Restore':'Archive',()=>act('archive'),'mmh-hier-btn'));
       if(used==='unused'&&!children)actions.append(btn('Delete',()=>act('delete'),'mmh-hier-btn mmh-hier-danger'));
-      for(const b of actions.children)b.disabled=!ready()||cloudConflict;
+      for(const b of actions.children){b.disabled=!ready()||cloudConflict;const action=({Edit:'edit',Archive:'archive',Restore:'restore',Delete:'delete'})[b.textContent];if(action){b.dataset.m004Action=action;b.classList.add('m004-r4-icon-action');b.setAttribute('aria-label',b.textContent+' '+item.label);b.title=b.textContent}}
       const direction=field==='transaction'?group?.ledgerType:graph.types.find(x=>x.id===group?.parentId)?.ledgerType;
       const entry=elt('div','m004-r4-list-entry'),r=field==='category'?rootMap.get(JSON.stringify([group?.parentId,group?.id,item.id])):null;
       const treeNames=[];
@@ -637,14 +637,16 @@ function manager(){
         toggle.setAttribute('aria-label','Toggle '+item.label);toggle.setAttribute('aria-expanded',String(m004R4Expanded.has(rootKey)));
         info.prepend(toggle);
         info.append(elt('span','mmh-hier-muted m004-r4-count',String(r.nodes.filter(activeNode).length)+' subcategories'));
-        const plus=btn('+',()=>goNested(r,'',plus),'mmh-hier-btn m004-r4-icon');plus.setAttribute('aria-label','Add subcategory to '+item.label);plus.title='Add subcategory';actions.prepend(plus);
+        const plus=btn('+',()=>goNested(r,'',plus,'add'),'mmh-hier-btn m004-r4-icon');plus.setAttribute('aria-label','Add subcategory to '+item.label);plus.title='Add subcategory';actions.prepend(plus);
         function walk(parent,depth){
           if(depth>64)return;
           for(const n of children.get(parent)||[]){
             const child=elt('div','m004-r4-child-row'),name=elt('span','',n.name+(activeNode(n)?'':' (Archived)'));
             child.style.paddingInlineStart=(Math.min(depth,5)*12)+'px';
-            const edit=btn('Manage',()=>goNested(r,n.id,edit),'mmh-hier-btn');
-            edit.setAttribute('aria-label','Manage '+n.name);child.append(name,edit);nested.append(child);walk(n.id,depth+1);
+            const actions=elt('div','m004-r4-actions');
+            if(activeNode(n)&&depth<63){const add=btn('+',()=>goNested(r,n.id,add,'add'),'mmh-hier-btn m004-r4-icon');add.setAttribute('aria-label','Add child to '+n.name);add.title='Add child';actions.append(add)}
+            const edit=btn('Manage',()=>goNested(r,n.id,edit),'mmh-hier-btn m004-r4-icon-action');edit.dataset.m004Action='edit';
+            edit.setAttribute('aria-label','Manage '+n.name);edit.title='Manage';actions.append(edit);child.append(name,actions);nested.append(child);walk(n.id,depth+1);
           }
         }
         walk(null,0);
@@ -1834,6 +1836,33 @@ function boot(){
       #mmhHierarchyManage .m004-r4-icon{min-width:36px;padding:0!important}
       #mmhHierarchyManage .m004-r4-count{font-size:11px}
       @media(max-width:420px){#mmhHierarchyManage .m004-r4-inline-tree{padding-inline-start:10px;margin-inline-start:10px}}
+
+      /* R4 R4: reuse the V2 transaction picker and scope the icon buttons to Manage. */
+      ${form} #mmhM004LiveEntry .m004-r4-select-field:has(.mmh-p25-picker-trigger) .m004-r4-select-hint{display:none!important}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field select.mmh-p25-picker-source{position:absolute!important;inset:0 auto auto 0!important;inline-size:1px!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;max-height:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important;border:0!important}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field .mmh-p25-picker-shell{display:block!important;position:relative!important;width:100%!important;min-width:0!important}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field .mmh-p25-picker-trigger{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:8px!important;height:46px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field .mmh-p25-picker-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) .m004-r4-icon-action{display:inline-grid!important;place-items:center;flex:0 0 36px;min-width:36px!important;width:36px!important;min-height:36px!important;padding:0!important;font-size:0!important;line-height:0!important}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) .m004-r4-icon-action::before{content:"";display:block;width:18px;height:18px;background:currentColor;mask:var(--m004-action-icon) center/contain no-repeat;-webkit-mask:var(--m004-action-icon) center/contain no-repeat}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) [data-m004-action=edit]{--m004-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m15%205%204%204M4%2020l4.2-1%2012-12a2.1%202.1%200%200%200-3-3l-12%2012L4%2020Z%22%2F%3E%3C%2Fsvg%3E")}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) [data-m004-action=archive]{--m004-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%225%22%20rx%3D%221%22%2F%3E%3Cpath%20d%3D%22M5%209v11h14V9M10%2013h4%22%2F%3E%3C%2Fsvg%3E")}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) [data-m004-action=restore]{--m004-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%225%22%20rx%3D%221%22%2F%3E%3Cpath%20d%3D%22M5%209v11h14V9M12%2017v-5m-3%203%203-3%203%203%22%2F%3E%3C%2Fsvg%3E")}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) [data-m004-action=delete]{--m004-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%206h18M9%206V3h6v3M5%206l1%2015h12l1-15M10%2010v7m4-7v7%22%2F%3E%3C%2Fsvg%3E")}
+      #mmhHierarchyManage [data-m004-action=delete]{color:var(--tv-negative,#efa6aa)!important}
+      #mmhM004LiveManage .m004-r3-node{gap:4px}
+      #mmhM004LiveManage .m004-r3-node-name{min-width:0}
+      #mmhM004LiveManage .m004-r3-node>.m004-v2-action:not(.m004-r3-node-name){flex-shrink:0}
+      #mmhHierarchyManage .m004-r4-child-row .m004-r4-actions{flex:0 0 auto}
+      .mmh-hier-overlay .mmh-hier-dialog{background:#1c2531!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:12px!important;box-shadow:0 12px 36px #0005!important}
+      .mmh-hier-overlay .mmh-hier-dialog>header{background:#273242!important;background-image:none!important;color:inherit!important;border:1px solid #344052!important;border-radius:8px!important;box-shadow:none!important}
+      .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#273242!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:7px!important;box-shadow:none!important}
+      .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#efa6aa!important}
+      body.light .mmh-hier-overlay .mmh-hier-dialog{background:#fff!important;color:#202a3a!important;border-color:#d8dfe9!important}
+      body.light .mmh-hier-overlay .mmh-hier-dialog>header,body.light .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#eef2f8!important;color:#202a3a!important;border-color:#d8dfe9!important}
+      body.light .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#b42338!important}
+      body.light .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-muted,.mmh-hier-help,label){color:#5f7084!important}
+      @media(pointer:coarse){:is(#mmhHierarchyManage,#mmhM004LiveManage) .m004-r4-icon-action{flex-basis:44px;min-width:44px!important;width:44px!important;min-height:44px!important}}
       ${form} #receiptDropzoneV3300{min-height:54px!important}
       ${form} .actions{margin-top:12px!important}
       ${root} #mmhRecentEntryV2{display:flex!important;flex-direction:column;min-width:0;flex:1 1 auto;margin-top:32px!important;padding-top:16px!important;border-top:1px solid var(--tv-line);color:var(--tv-text)}

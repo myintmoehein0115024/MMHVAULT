@@ -13,7 +13,7 @@ export function mountM004ManageView({host,port,newId}={}){
  if(port?.enabled!==true)return Object.freeze({refresh:()=>{},dispose:()=>{}});
  if(!host?.ownerDocument||typeof newId!=='function'||!['view','refresh','change','recover','acceptReviewed'].every(k=>typeof port[k]==='function'))throw Error('Manage host unavailable');
  const d=host.ownerDocument;
- let active=true,renderId=0,running=false,rootKey='',nodeId='',typeId='',groupId='',lastTicket=null,lastIdentity=null,localError=false;
+ let active=true,renderId=0,running=false,rootKey='',nodeId='',editNodeId='',typeId='',groupId='',lastTicket=null,lastIdentity=null,localError=false;
  const collapsed=new Set();
  const el=(tag,label)=>{const n=d.createElement(tag);if(label!==undefined)n.textContent=label;return n};
  const field=(label,input)=>{const n=el('label');n.className='m004-v2-field';n.append(el('span',label),input);return n};
@@ -24,7 +24,7 @@ export function mountM004ManageView({host,port,newId}={}){
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
   const snap=v.snapshot;
   const identity=Number.isSafeInteger(v.identityEpoch)?v.identityEpoch:v.viewTicket;
-  if(lastIdentity!==identity){rootKey='';nodeId='';typeId='';groupId='';lastIdentity=identity??null;localError=false;collapsed.clear()}
+  if(lastIdentity!==identity){rootKey='';nodeId='';editNodeId='';typeId='';groupId='';lastIdentity=identity??null;localError=false;collapsed.clear()}
   if(lastTicket!==v.viewTicket){lastTicket=v.viewTicket??null;localError=false}
   const details={'mfa-required':'Complete MFA verification and reload.','session-mismatch':'Sign in again to verify your account.','configuration-missing':'Cloud configuration has not loaded. Reload configuration.','configuration-request':'Cloud configuration could not be read. Reload configuration.','hierarchy-missing':'Saved category structure is not available.','hierarchy-invalid':'Saved category structure needs review.','hierarchy-conflict':'Existing classification data needs review.','configuration-invalid':'Cloud configuration could not be verified.'};
   const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategory List'));host.append(heading,status);
@@ -56,7 +56,7 @@ export function mountM004ManageView({host,port,newId}={}){
   const tabs=el('div');tabs.className='m004-r3-types';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Transaction type');
   for(const r of types){
    const n=el('button',typeLabel(r));n.type='button';n.className='mmh-hier-btn m004-v2-action';n.setAttribute('aria-pressed',String(typeId===r.ids.type));n.disabled=running||v.busy;
-   n.addEventListener('click',()=>{if(valid()){typeId=r.ids.type;groupId='';rootKey='';nodeId='';render()}});tabs.append(n);
+   n.addEventListener('click',()=>{if(valid()){typeId=r.ids.type;groupId='';rootKey='';nodeId='';editNodeId='';render()}});tabs.append(n);
   }
   const addBox=el('section');addBox.className='m004-r4-addbox';addBox.append(el('h4','Add New Category'),tabs);host.append(addBox);
   const typeRoots=roots.filter(r=>r.ids.type===typeId),groupRoots=unique(typeRoots,'transaction');
@@ -64,23 +64,23 @@ export function mountM004ManageView({host,port,newId}={}){
   const groupChoose=el('select');
   for(const r of groupRoots){const o=el('option',groupLabel(r));o.value=r.ids.transaction;groupChoose.append(o)}
   groupChoose.value=groupId;groupChoose.disabled=running||v.busy;
-  groupChoose.addEventListener('change',()=>{if(valid()){groupId=groupChoose.value;rootKey='';nodeId='';render()}});
+  groupChoose.addEventListener('change',()=>{if(valid()){groupId=groupChoose.value;rootKey='';nodeId='';editNodeId='';render()}});
   if(groupRoots.length>1)addBox.append(field('Transaction',groupChoose));
   const filtered=typeRoots.filter(r=>r.ids.transaction===groupId);
   const root=filtered.find(r=>key(r.ids)===rootKey)||filtered[0];rootKey=key(root.ids);
   const choose=el('select');
   for(const item of filtered){const o=el('option',categoryLabel(item));o.value=key(item.ids);choose.append(o)}
   choose.value=rootKey;choose.disabled=running||v.busy;
-  choose.addEventListener('change',()=>{if(!valid())return;rootKey=choose.value;nodeId='';render()});
+  choose.addEventListener('change',()=>{if(!valid())return;rootKey=choose.value;nodeId='';editNodeId='';render()});
   addBox.append(field('Category',choose));
   const byId=new Map(root.nodes.map(n=>[n.id,n])),groups=new Map();
   for(const n of root.nodes){const a=groups.get(n.parent)||[];a.push(n);groups.set(n.parent,a)}
   for(const a of groups.values())a.sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
   const isActive=n=>{let count=0;for(let x=n;x;x=x.parent===null?null:byId.get(x.parent)){if(x.archived||++count>64)return false}return true};
-  if(!byId.has(nodeId))nodeId='';
+  if(!byId.has(nodeId))nodeId='';if(!byId.has(editNodeId))editNodeId='';
   const tree=el('div');tree.className='m004-r3-tree';tree.setAttribute('role','group');tree.setAttribute('aria-label','Subcategory hierarchy');
   const rootButton=el('button','+ Add to '+categoryLabel(root));rootButton.type='button';rootButton.className='mmh-hier-btn m004-v2-action';rootButton.setAttribute('aria-pressed',String(!nodeId));rootButton.disabled=running||v.busy||!v.editable;
-  rootButton.addEventListener('click',()=>{if(valid()){nodeId='';render()}});tree.append(rootButton);
+  rootButton.addEventListener('click',()=>{if(valid()){nodeId='';editNodeId='';render();host.querySelector('.m004-r3-new-name')?.focus()}});tree.append(rootButton);
   function walk(parent,depth){
    if(depth>64)return;
    for(const n of groups.get(parent)||[]){
@@ -88,8 +88,15 @@ export function mountM004ManageView({host,port,newId}={}){
     const branchKey=rootKey+'|'+n.id;const kids=groups.get(n.id)||[];
     if(kids.length){const toggle=el('button',collapsed.has(branchKey)?'›':'⌄');toggle.type='button';toggle.className='mmh-hier-btn m004-v2-action m004-r4-tree-toggle';toggle.setAttribute('aria-label','Toggle '+n.name);toggle.setAttribute('aria-expanded',String(!collapsed.has(branchKey)));toggle.disabled=running||v.busy;toggle.addEventListener('click',()=>{if(valid()){collapsed.has(branchKey)?collapsed.delete(branchKey):collapsed.add(branchKey);render()}});row.append(toggle)}
     const chooseNode=el('button',n.name+(isActive(n)?'':' (Archived)'));chooseNode.type='button';chooseNode.className='mmh-hier-btn m004-v2-action m004-r3-node-name';chooseNode.setAttribute('aria-pressed',String(nodeId===n.id));chooseNode.disabled=running||v.busy;
-    chooseNode.addEventListener('click',()=>{if(valid()){nodeId=n.id;render()}});row.append(chooseNode);
-    if(isActive(n)&&v.editable&&depth<63){const plus=el('button','+');plus.type='button';plus.className='mmh-hier-btn m004-v2-action';plus.setAttribute('aria-label','Add child to '+n.name);plus.disabled=running||v.busy;plus.addEventListener('click',()=>{if(valid()){nodeId=n.id;render();host.querySelector('.m004-r3-new-name')?.focus()}});row.append(plus)}
+    chooseNode.addEventListener('click',()=>{if(valid()){nodeId=n.id;editNodeId=n.id;render()}});row.append(chooseNode);
+    if(isActive(n)&&v.editable&&depth<63){const plus=el('button','+');plus.type='button';plus.className='mmh-hier-btn m004-v2-action';plus.setAttribute('aria-label','Add child to '+n.name);plus.disabled=running||v.busy;plus.addEventListener('click',()=>{if(valid()){nodeId=n.id;editNodeId='';render();host.querySelector('.m004-r3-new-name')?.focus()}});row.append(plus)}
+    if(v.editable&&v.status!=='review-required'){
+     const icon=(b,action,title)=>{b.dataset.m004Action=action;b.classList.add('m004-r4-icon-action');b.setAttribute('aria-label',title);b.title=title;return b};
+     const edit=el('button','Edit');edit.type='button';edit.className='mmh-hier-btn m004-v2-action';edit.disabled=running||v.busy||!isActive(n);
+     edit.addEventListener('click',()=>{if(valid()&&!edit.disabled){nodeId=n.id;editNodeId=n.id;render();host.querySelector('.m004-r4-rename')?.focus()}});
+     const archive=button(n.archived?'Restore':'Archive',()=>change({kind:n.archived?'restore':'archive',id:n.id}),n.archived?n.parent!==null&&!isActive(byId.get(n.parent)):!isActive(n));
+     row.append(icon(edit,'edit','Edit '+n.name),icon(archive,n.archived?'restore':'archive',(n.archived?'Restore ':'Archive ')+n.name));
+    }
     tree.append(row);if(!collapsed.has(branchKey))walk(n.id,depth+1);
    }
   }
@@ -107,22 +114,22 @@ export function mountM004ManageView({host,port,newId}={}){
   const addPath=el('p',root.label+(node?' / '+node.name:''));addPath.className='m004-v2-status';addBox.append(addPath);
   const name=el('input');name.type='text';name.maxLength=100;name.className='m004-r3-new-name';name.placeholder='Enter subcategory name';addBox.append(field('Name',name));
   addBox.append(button(node?'Add child category':'Add subcategory',()=>change({kind:'add',id:newId(),parent:node?.id??null,name:name.value}),!!node&&!isActive(node)));host.append(tree);
-  if(!node)return;
-  const editBox=el('section');editBox.className='m004-r4-addbox';editBox.append(el('h4','Edit '+node.name));const rename=el('input');rename.type='text';rename.maxLength=100;rename.value=node.name;editBox.append(field('Name',rename));const actions=el('div');actions.className='m004-r4-actions';
+  if(!node||editNodeId!==node.id)return;
+  const editBox=el('section');editBox.className='m004-r4-addbox';editBox.append(el('h4','Edit '+node.name));const rename=el('input');rename.type='text';rename.className='m004-r4-rename';rename.maxLength=100;rename.value=node.name;editBox.append(field('Name',rename));const actions=el('div');actions.className='m004-r4-actions';
   actions.append(button('Save name',()=>change({kind:'rename',id:node.id,name:rename.value}),!isActive(node)));
-  actions.append(button(node.archived?'Restore':'Archive',()=>change({kind:node.archived?'restore':'archive',id:node.id}),node.archived?node.parent!==null&&!isActive(byId.get(node.parent)):!isActive(node)));
+
   const siblings=(groups.get(node.parent)||[]).map(n=>n.id),idx=siblings.indexOf(node.id);
   function move(delta){const ids=[...siblings];[ids[idx],ids[idx+delta]]=[ids[idx+delta],ids[idx]];return change({kind:'reorder',parent:node.parent,ids})}
   actions.append(button('Move up',()=>move(-1),idx<=0||!isActive(node)),button('Move down',()=>move(1),idx>=siblings.length-1||!isActive(node)));editBox.append(actions);host.append(editBox);
  }
  render();
- function selectRoot(ids,parentId='',expectedTicket){
+ function selectRoot(ids,parentId='',expectedTicket,mode='edit'){
   if(!active||running)return false;
   let v;try{v=port.view()}catch{return false}
   if(!v.editable||v.busy||v.pending||!v.snapshot||v.viewTicket!==expectedTicket)return false;
   const root=v.snapshot.roots.find(r=>key(r.ids)===key(ids));
   if(!root||parentId&&!root.nodes.some(n=>n.id===parentId))return false;
-  typeId=root.ids.type;groupId=root.ids.transaction;rootKey=key(root.ids);nodeId=parentId;
+  typeId=root.ids.type;groupId=root.ids.transaction;rootKey=key(root.ids);nodeId=parentId;editNodeId=mode==='add'?'':parentId;
   // Reveal the chosen path without changing the persisted tree.
   const byId=new Map(root.nodes.map(n=>[n.id,n]));let n=byId.get(parentId),depth=0;
   while(n&&depth++<64){collapsed.delete(rootKey+'|'+n.id);n=byId.get(n.parent)}
