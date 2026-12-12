@@ -23,7 +23,7 @@ function createConnections({enabled=false,approvedRuntime=false,Client,readConfi
   const c=config();let db=null,broken=false,ended=false,busy=false,closing=null;
   const end=()=>{if(!closing){ended=true;closing=Promise.resolve().then(()=>db.end())}return closing};
   try{
-   db=new Client({host:HOST,port:5432,database:'postgres',user:roles[kind],password:c.passwords[kind],ssl:{ca:c.ca,rejectUnauthorized:true,servername:HOST},connectionTimeoutMillis:3000,statement_timeout:5000,query_timeout:6000,application_name:'mmh_cs_v013_'+kind});
+   db=new Client({host:HOST,port:5432,database:'postgres',user:roles[kind],password:c.passwords[kind],ssl:{ca:c.ca,rejectUnauthorized:true,servername:HOST,minVersion:'TLSv1.2'},connectionTimeoutMillis:3000,statement_timeout:5000,query_timeout:6000,application_name:'mmh_cs_v013_'+kind});
    db.on('error',()=>{broken=true});
    await db.connect();if(broken||!active(c))reject();
    // Store adapters independently verify role, TLS and memberships in their transaction.
