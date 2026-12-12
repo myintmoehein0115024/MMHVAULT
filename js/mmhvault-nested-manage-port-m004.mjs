@@ -1,7 +1,7 @@
 /* Manage-only candidate. Default disabled, not mounted in app.html.
  * Uses existing column transport; never writes financial records or retries a save.
  * A view is valid only for the current owner + session generation. */
-import {readM004Column} from './mmhvault-nested-config-column-m004.mjs';
+import {readM004Column} from './mmhvault-nested-config-column-m004.mjs?v=m004-r2-compat';
 import {pathFor} from './mmhvault-v11-manage-hierarchy-model.mjs?v=0.16.2';
 const copy=x=>JSON.parse(JSON.stringify(x));
 const fail=()=>{throw Error('M004 Manage unavailable')};
@@ -12,8 +12,8 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
  let identity=null,current=null,review=null,status='unloaded',busy=false,epoch=0,ticket=0,reason='';
  function sync(){
   const s=scope();
-  const next=s?.ready&&!s.conflict&&typeof s.owner==='string'&&s.owner&&s.configOwner===s.owner&&Number.isSafeInteger(s.generation)&&s.generation>=0?{owner:s.owner,generation:s.generation}:null;
-  if(!next||!identity||next.owner!==identity.owner||next.generation!==identity.generation){
+  const next=s?.ready&&!s.conflict&&typeof s.owner==='string'&&s.owner&&s.configOwner===s.owner&&Number.isSafeInteger(s.generation)&&s.generation>=0?{owner:s.owner,generation:s.generation,legacyHistory:s.legacyHistory===true}:null;
+  if(!next||!identity||next.owner!==identity.owner||next.generation!==identity.generation||next.legacyHistory!==identity.legacyHistory){
    current=null;review=null;reason='';identity=next;epoch++;ticket++;
    status=next?(transport.hasPending()?'pending':'unloaded'):'unavailable';
   }
@@ -40,7 +40,7 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
   }finally{busy=false}
   return view();
  }
- function put(row,s,e,next){guard(s,e);current=readM004Column(row,s.owner);review=null;reason='';status=next}
+ function put(row,s,e,next){guard(s,e);current=readM004Column(row,s.owner,{legacyHistory:s.legacyHistory});review=null;reason='';status=next}
  async function refresh(){return run(async(s,e)=>{
   if(transport.hasPending()){current=null;review=null;status='pending';return}
   const row=await transport.load();put(row,s,e,'ready')
@@ -60,7 +60,7 @@ export function createM004ManagePort({enabled=false,transport,scope}={}){
   const result=await transport.recover();guard(s,e);
   if(result?.status==='verified'){put(result.row,s,e,'verified');return}
   current=null;review=null;reason='';
-  if(result?.status==='review-required'){review=readM004Column(result.row,s.owner);reason=result.reason;status='review-required'}
+  if(result?.status==='review-required'){review=readM004Column(result.row,s.owner,{legacyHistory:s.legacyHistory});reason=result.reason;status='review-required'}
   else status='pending';
  })}
  async function acceptReviewed({acknowledge=false,expectedStamp,expectedRevision,expectedTicket}={}){
