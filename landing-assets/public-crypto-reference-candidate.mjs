@@ -1,6 +1,16 @@
 // Offline parser candidate for public informational reference only; no network or production import.
 const assets=Object.freeze({BTC:['90','bitcoin'],ETH:['80','ethereum'],BNB:['2710','binance-coin'],SOL:['48543','solana'],XRP:['58','ripple'],DOGE:['2','dogecoin']});
-const decimal=v=>typeof v==='string'&&v.length<=64&&/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)?Number(v):NaN;
+// Accept only bounded base-10 strings, including scientific notation. Reject overflow and nonzero underflow.
+function decimal(v){
+ if(typeof v!=='string'||v.length===0||v.length>64)return NaN;
+ const m=/^(-?(?:0|[1-9]\d*)(?:\.\d+)?)(?:[eE]([+-]?\d{1,3}))?$/.exec(v);
+ if(!m||m[0]!==v)return NaN;
+ const exponent=m[2]===undefined?0:Number(m[2]);
+ if(Math.abs(exponent)>324)return NaN;
+ const n=Number(v);
+ if(!Number.isFinite(n)||(n===0&&/[1-9]/.test(m[1])))return NaN;
+ return n;
+}
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 export function validatePublicReference(raw,now){
  const rows=Object.create(null);
@@ -49,7 +59,7 @@ export function referenceDisplay(rows,lang,now){
   count++;times.add(row.at);
   const value=row.price<0.00000001?'< '+small.format(0.00000001):(row.price<1?small:standard).format(row.price);
   const validChange=Number.isFinite(row.change)&&row.change>=-100&&Math.abs(row.change)<=1e9;
-  const rounded=validChange?Math.round(row.change*100)/100:null;
+  const rounded=validChange?Math.sign(row.change)*Math.round((Math.abs(row.change)+Number.EPSILON)*100)/100:null;
   return {symbol,price:value,change:validChange?pct.format(rounded/100):'—',state:!validChange?'missing':rounded>0?'up':rounded<0?'down':'flat',source:row.source,at:row.at};
  });
  return {currency:'USD',source:count?t.source:null,period:t.period,status:count===0?t.missing:count===entries.length?t.ready:t.partial,snapshot:times.size===1?[...times][0]:null,timeLabel:t.time,entries};
