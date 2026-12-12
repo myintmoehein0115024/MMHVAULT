@@ -15665,6 +15665,7 @@ function editTx(id){
       <label>Transaction<select id="eGroup"></select></label>
       <label>Category<select id="eCat"></select></label>
       ${savedPathR8&&savedPathR8!==t.category?`<label class="full">Saved classification<input readonly value="${esc(savedPathR8)}" aria-label="Saved subcategory path"></label>`:''}
+      <div id="mmhPathEditR9" class="full" hidden></div>
       <div class="mmh-form-section-v1 full"><span data-en="Accounts & amounts" data-zh="账户与金额">Accounts & amounts</span></div>
       <label>From Account<select id="eFrom">${mmhVaultAllAccountNames().map(a=>`<option ${t.from_account===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
       <label>From Amount<input id="eFromAmt" type="number" step="0.000001" value="${n(t.from_amount)||''}"></label>
@@ -15740,6 +15741,10 @@ function editTx(id){
     editCategoryV11.value=String(t.category);
   }
   window.MMHV11TxFieldPrefs?.attachEdit?.();
+  const pathHostR9=$('mmhPathEditR9');
+  const pathViewR9=window.MMHM004PathEditR9?.mount?.({host:pathHostR9,form:editFormV11,row:t,readCanonical:()=>({type:$('eType')?.value,group:$('eGroup')?.value,category:$('eCat')?.value})});
+  if(pathViewR9&&pathHostR9)pathHostR9.hidden=false;
+  let pathBusyR9=false,pathOutcomeUnknownR9=false;
 
   const receiptManageTxV3309=$('editReceiptManageV3309');
   const renderTransactionReceiptManageV3309=async()=>{
@@ -15797,6 +15802,10 @@ function editTx(id){
     e.stopImmediatePropagation();
     const form=$('editTxForm');
     const saveBtn=form?.querySelector('button.primary');
+    if(pathViewR9&&(pathBusyR9||pathOutcomeUnknownR9))return;
+    if(pathViewR9)pathBusyR9=true;
+    const pathEpochR9=Number(window.__mmhSessionEpochV1239||0),pathOwnerR9=currentSessionUser?.id;
+    const pathGroupR9=$('eGroup')?.value;
     if(saveBtn)saveBtn.disabled=true;
 
     const receiptFile=$('editReceiptFile')?.files?.[0]||null;
@@ -15815,8 +15824,26 @@ function editTx(id){
       const owner=(await db.auth.getUser()).data.user;
       const actionOwner=currentSessionUser?.id;
       if(!owner||!actionOwner||owner.id!==actionOwner)throw new Error('Please sign in again.');
-      const r=await db.from('transactions').update(row).eq('id',id).eq('user_id',owner.id).select('id').single();
-      if(r.error)throw r.error;
+      const pathCurrentR9=()=>currentSessionUser?.id===pathOwnerR9&&Number(window.__mmhSessionEpochV1239||0)===pathEpochR9&&form?.isConnected&&$('editTxForm')===form;
+      if(pathViewR9&&!pathCurrentR9())return;
+      const preparedR9=pathViewR9?await window.MMHM004PathEditR9.prepare({form,canonical:{type:row.type,group:pathGroupR9,category:row.category}}):{status:'unchanged'};
+      if(pathViewR9&&!pathCurrentR9())return;
+      if(preparedR9?.status==='prepared'){
+        preparedR9.guard();
+        if(preparedR9.expected.user_id!==owner.id||preparedR9.recordId!==String(id))throw Error('Review the transaction before saving.');
+        pathOutcomeUnknownR9=true;
+        const changedR9=await db.from('transactions').update({...row,...preparedR9.patch}).eq('id',preparedR9.recordId).eq('user_id',owner.id).eq('m004_entry',JSON.stringify(preparedR9.expected.m004_entry)).select('id::text,user_id,type,category,m004_entry').maybeSingle();
+        if(!pathCurrentR9())return;
+        if(changedR9?.error||!window.MMHM004PathEditR9.verify({prepared:preparedR9,row:changedR9?.data}))throw Error('Save could not be confirmed. Close and reload the transaction before trying again.');
+        const readR9=await db.from('transactions').select('id::text,user_id,type,category,m004_entry').eq('id',preparedR9.recordId).eq('user_id',owner.id).maybeSingle();
+        if(!pathCurrentR9())return;
+        if(readR9?.error||!window.MMHM004PathEditR9.verify({prepared:preparedR9,row:readR9?.data}))throw Error('Save could not be confirmed. Close and reload the transaction before trying again.');
+        Object.assign(row,preparedR9.patch);
+      }else{
+        if(preparedR9?.status!=='unchanged')throw Error('Review the subcategory selection before saving.');
+        const r=await db.from('transactions').update(row).eq('id',id).eq('user_id',owner.id).select('id').single();
+        if(r.error)throw r.error;
+      }
       if(currentSessionUser?.id!==actionOwner)return;
 
       let receiptWarning='';
@@ -15849,8 +15876,8 @@ function editTx(id){
     }catch(err){
       console.error(err);
       window.mmhEditDeleteUI.inline(err?.message||'Unable to save the transaction.',form);
-      if(saveBtn&&document.body.contains(saveBtn))saveBtn.disabled=false;
-    }
+      if(saveBtn&&document.body.contains(saveBtn))saveBtn.disabled=pathOutcomeUnknownR9;
+    }finally{pathBusyR9=false}
   };
 
 }
@@ -37637,7 +37664,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r9-boot2"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r9-release1"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
