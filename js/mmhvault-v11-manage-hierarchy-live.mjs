@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r2-ui';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r2';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -112,7 +112,7 @@ const M004_NATIVE_BUILD_ENABLED=M004_NATIVE_BUILD_TARGET==='staging'||M004_NATIV
 const M004_FINANCIAL_BUILD_ENABLED=false;
 const m004Live=createM004NativeAppIntegration(M004_NATIVE_BUILD_ENABLED?{
   enabled:true,financialEnabled:M004_FINANCIAL_BUILD_ENABLED,target:M004_NATIVE_BUILD_TARGET,db,document,origin:location.origin,
-  scope:()=>({owner:owner(),configOwner:configOwner(),ready:!!ready(),conflict:cloudConflict,generation:Number(window.__mmhSessionEpochV1239)||0}),
+  scope:()=>({owner:owner(),configOwner:configOwner(),ready:!!ready(),conflict:cloudConflict,legacyHistory:!!ready()&&Array.isArray(window.transactions)&&window.transactions.length>0,generation:Number(window.__mmhSessionEpochV1239)||0}),
   readRoot:()=>valid()?{...selection}:null,newOperationId:()=>crypto.randomUUID(),newCategoryId:uid,notice:notify,financialChanged:()=>window.dispatchEvent(new Event('mmhvault:m004-config-state')),budgetChanged:()=>window.dispatchEvent(new Event('mmhvault:budget-changed'))
 }:{});
 const m004FinancialEnabled=m004Live.enabled&&M004_FINANCIAL_BUILD_ENABLED===true;

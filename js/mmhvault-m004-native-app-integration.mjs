@@ -2,11 +2,11 @@
  * No runtime/localStorage toggle. Real use requires a reviewed target deployment
  * and separately approved database activation.
  */
-import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r2-ui';
-import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r2-ui';
+import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r2-compat';
+import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r2-compat';
 import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r2-ui';
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r2-ui';
-import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs';
+import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r2-compat';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
 import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
 import {nativeSavedDailyBudget} from './mmhvault-m004-native-saved-daily-budget.mjs';
