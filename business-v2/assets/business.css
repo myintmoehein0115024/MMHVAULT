@@ -1062,3 +1062,15 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 #businessMenu .bd-report60>.bd-feedback:empty{display:none}
 @media screen{#business-v21 #businessMenu .bd-report60-print{display:none!important}}
 @media print{#business-v21 #businessMenu .bd-report60-print .bd-table{min-width:0!important;width:100%!important;table-layout:auto!important}}
+
+/* Finance 60.1 · report tables must not inherit six-column directory widths. */
+#business-v21 #businessMenu .bd-report60 .bd-report60-groups{grid-template-columns:minmax(0,1fr);align-content:start}
+#business-v21 #businessMenu .bd-report60 .bd-users-table>.bd-table-wrap>.bd-table{table-layout:auto;width:100%;min-width:100%;height:auto}
+#business-v21 #businessMenu .bd-report60 .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(n){width:auto;min-width:100px;max-width:none;height:40px;padding:9px 10px;line-height:1.35;white-space:nowrap;word-break:normal;overflow-wrap:normal;background:var(--surface-raised);color:var(--text)}
+#business-v21 #businessMenu .bd-report60 .bd-users-table>.bd-table-wrap>.bd-table>tbody>tr>td{width:auto;min-width:100px;max-width:260px;height:auto;padding:9px 10px;line-height:1.4;word-break:normal;overflow-wrap:anywhere;white-space:normal}
+#business-v21 #businessMenu .bd-report60 .bd-users-table>.bd-table-wrap>.bd-table>tbody>tr>td.bd-numeric{max-width:none;white-space:nowrap;overflow-wrap:normal;text-align:end}
+#business-v21 #businessMenu .bd-report60 .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th.bd-numeric{text-align:end}
+#business-v21 #businessMenu .bd-report60 .bd-users-table>.bd-table-wrap>.bd-table>tbody>tr>td.bd-table-empty{min-width:0;max-width:none;text-align:center;padding:14px 10px}
+#business-v21 #businessMenu .bd-report60 .bd-report60-section-head>.bd-transfer59-actions{flex:0 1 auto;width:auto;justify-content:flex-end}
+#business-v21 #businessMenu .bd-report60 .bd-report60-section-head .bd-users-search{flex:0 0 auto;width:clamp(160px,22vw,240px);min-width:0;max-width:100%}
+@media(max-width:680px){#business-v21 #businessMenu .bd-report60 .bd-report60-section-head>.bd-transfer59-actions{flex:1 1 100%;justify-content:flex-start}#business-v21 #businessMenu .bd-report60 .bd-report60-section-head .bd-users-search{flex:1 1 140px;width:auto;min-width:0}#business-v21 #businessMenu .bd-report60 .bd-users-table>.bd-table-wrap[data-sticky-first="true"]>.bd-table :is(th,td):first-child:not([colspan]){min-width:112px;max-width:144px;white-space:normal;overflow-wrap:anywhere}}
