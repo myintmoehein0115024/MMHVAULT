@@ -20,7 +20,9 @@ function sameWrittenStamp(actual,expected){
 export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,syntheticAssociation=null,requireAal2=false}={}){
  if(enabled!==true)return Object.freeze({enabled:false});
  if(typeof scope!=='function'||typeof now!=='function'||typeof db?.from!=='function'||typeof db?.auth?.getUser!=='function')fail('Missing existing client');
- if(requireAal2===true&&typeof db?.auth?.mfa?.getAuthenticatorAssuranceLevel!=='function')fail('Existing MFA client required');
+ if(![false,true,'if-enrolled'].includes(requireAal2))fail('Invalid MFA policy');
+ const checkAssurance=requireAal2!==false;
+ if(checkAssurance&&typeof db?.auth?.mfa?.getAuthenticatorAssuranceLevel!=='function')fail('Existing MFA client required');
  if(syntheticAssociation!==null&&(syntheticAssociation.syntheticOnly!==true||typeof syntheticAssociation.readConfirmed!=='function'))fail('Synthetic association source required');
  let busy=false;const pendingByOwner=new Map();
  function identity(){
@@ -32,9 +34,13 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
  async function authenticate(s){
   guard(s);const v=await db.auth.getUser();guard(s);
   if(v?.error||v?.data?.user?.id!==s.owner)fail('Authenticated owner mismatch');
-  if(requireAal2===true){
+  if(checkAssurance){
    const a=await db.auth.mfa.getAuthenticatorAssuranceLevel();guard(s);
-   if(a?.error||a?.data?.currentLevel!=='aal2')fail('MFA required');
+   const current=a?.data?.currentLevel,next=a?.data?.nextLevel;
+   // Candidate policy: only a verified AAL1 session with no enrolled verified
+   // factor may proceed at AAL1. Server authorization remains authoritative.
+   if(a?.error||!['aal1','aal2'].includes(current)||!['aal1','aal2'].includes(next))fail('MFA required');
+   if(current!=='aal2'&&(requireAal2===true||next!=='aal1'))fail('MFA required');
   }
  }
  async function read(s){
@@ -53,12 +59,12 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
  async function load(){
   if(busy)fail('Operation in progress');const s=identity();
   if(pendingByOwner.has(s.owner))fail('Resolve previous operation first');
-  busy=true;try{await authenticate(s);const row=await read(s);if(requireAal2===true)await authenticate(s);return row}finally{busy=false}
+  busy=true;try{await authenticate(s);const row=await read(s);if(checkAssurance)await authenticate(s);return row}finally{busy=false}
  }
  async function writePrepared(s,prepared,kind='manage'){
    const check=()=>kind==='association'?fixtureScope(s):guard(s);
    const expectedStamp=prepared.expectedStamp,expectedRevision=prepared.expectedRevision;
-   if(requireAal2===true){await authenticate(s);check()}
+   if(checkAssurance){await authenticate(s);check()}
    const updatedAt=nextStamp(expectedStamp);check();
    let q=db.from('personal_configuration').update({...prepared.patch,updated_at:updatedAt}).eq('user_id',s.owner).eq('updated_at',expectedStamp);
    q=prepared.expectedNull?q.is('subcategories_m004',null):q.eq('subcategories_m004->>revision',String(expectedRevision));
@@ -69,7 +75,7 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
     if(!result?.data){pendingByOwner.delete(s.owner);return {status:'conflict'}}
     if(result.data.user_id!==s.owner||!sameWrittenStamp(result.data.updated_at,updatedAt))return {status:'unverified'};
     const confirmed=await read(s);check();
-    if(requireAal2===true){await authenticate(s);check()}
+    if(checkAssurance){await authenticate(s);check()}
     if(!exact(p,confirmed,s))return {status:'unverified'};
     pendingByOwner.delete(s.owner);return {status:'verified',row:confirmed};
    }catch{return {status:'unverified'}}
@@ -117,7 +123,7 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
    // A later session for the SAME authenticated owner may recover, but every
    // await is guarded by the current generation. No other owner sees this state.
    if(p.kind==='association')fixtureScope(s);
-   await authenticate(s);const row=await read(s);if(requireAal2===true)await authenticate(s);if(p.kind==='association')fixtureScope(s);
+   await authenticate(s);const row=await read(s);if(checkAssurance)await authenticate(s);if(p.kind==='association')fixtureScope(s);
    if(exact(p,row,s)){pendingByOwner.delete(s.owner);return {status:'verified',row,operationKind:p.kind}}
    const current=readM004Column(row,s.owner,{legacyHistory:s.legacyHistory});
    const matches=current.exists&&stable(current.nested)===stable(p.prepared.patch.subcategories_m004);
@@ -133,7 +139,7 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
   busy=true;
   try{
    if(p.kind==='association')fixtureScope(s);
-   await authenticate(s);const row=await read(s);if(requireAal2===true)await authenticate(s);if(p.kind==='association')fixtureScope(s);
+   await authenticate(s);const row=await read(s);if(checkAssurance)await authenticate(s);if(p.kind==='association')fixtureScope(s);
    if(stable(row)!==stable(reviewed)){p.review=null;return {status:'review-changed'}}
    // This acknowledges only the current cloud snapshot, not that the old
    // operation succeeded. The old action is never replayed.
