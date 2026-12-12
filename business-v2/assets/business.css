@@ -886,3 +886,12 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(6){width:13%}
 #business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(7){width:12%}
 #business-v21 #businessMenu .bd-purchase54-return .bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(8){width:8%}
+
+/* Finance 54.2: Credit Payments only — neutral sort headers and empty state. */
+#business-v21 #businessMenu .bd-credit53>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th[aria-sort]{background:var(--surface);color:var(--text)}
+#business-v21 #businessMenu .bd-credit53>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th[aria-sort]>.bd-users-sort{color:inherit;background:transparent}
+#business-v21 #businessMenu .bd-credit53>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>tbody>tr>td.bd-table-empty{background:var(--surface);color:var(--muted);padding:12px 8px;line-height:1.4;text-align:center;border-bottom:0}
+#business-v21 #businessMenu .bd-credit53>.bd-credit53-totals{padding:10px 0 0}
+#business-v21 #businessMenu .bd-credit53>.bd-credit53-totals>.bd-credit53-total{background:var(--surface);color:var(--text);font-weight:600;max-width:100%;overflow-wrap:break-word;line-height:1.4}
+#business-v21 #businessMenu .bd-credit53>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(2){width:27%}
+#business-v21 #businessMenu .bd-credit53>.bd-users-panel>.bd-users-table>.bd-table-wrap>.bd-table>thead>tr>th:nth-child(5){width:12%}
