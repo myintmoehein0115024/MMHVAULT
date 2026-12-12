@@ -181,4 +181,4 @@ function mount(kind){
  setInterval(()=>{if(visible&&!document.hidden)void refresh();else paint();},COIN_INTERVAL);
  paint();
 }
-if(typeof document!=='undefined'){mount('fx');mount('crypto');}
+if(typeof document!=='undefined'){mount('fx');if(document.getElementById('landing-market-crypto')?.getAttribute('data-lm-reference-source')!=='coinlore-v2')mount('crypto');}
