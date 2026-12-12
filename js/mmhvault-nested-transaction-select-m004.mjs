@@ -32,7 +32,7 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
  function render(){
   if(!active)return;const e=++epoch;rendered=null;clearPickers();host.replaceChildren();host.hidden=false;
   let data;try{data=inspect()}catch{data=null}
-  if(!data){let noRoot=false;try{noRoot=!key(readRoot())}catch{}if(noRoot){host.hidden=true;return}const p=el('p','Subcategories unavailable. Reload configuration.');p.className='m004-v2-status';p.setAttribute('role','status');host.append(p);return}
+  if(!data){let noRoot=false;try{noRoot=!key(readRoot())}catch{}if(noRoot){host.hidden=true;return}let v;try{v=port.view()}catch{}if(v&&(v.status==='unloaded'||v.busy)&&!v.pending){host.hidden=true;return}const p=el('p','Subcategories unavailable.');p.className='m004-v2-status';p.setAttribute('role','status');host.append(p);return}
   const oldTicket=ticket,oldRoot=rootKey,oldIds=JSON.stringify(ids);
   rendered={ticket:oldTicket,root:oldRoot,ids:oldIds};
   if(!data.levels.length){host.hidden=true;return}

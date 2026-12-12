@@ -5,7 +5,7 @@
 import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r3-cloud';
 import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r3-nav';
 import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r7-manage1';
-import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r6-default1';
+import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r8-refresh1';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r3-cloud';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
 import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
@@ -49,7 +49,8 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
  function renderRefresh(m){
   if(!present(m))return;
   const v=manage.view();
-  m.refreshSlot.hidden=v.editable&&!v.pending;
+  // Initial read uses the existing automatic cloud refresh. Show retry only after a settled failure.
+  m.refreshSlot.hidden=!!(v.editable||v.pending||v.busy||v.status==='unloaded'||m.refreshing||m.saving||m.recovering||entry.pendingOperation());
   m.entrySlot.hidden=m.selectorSlot.hidden&&m.refreshSlot.hidden&&!entry.pendingOperation();
   m.refreshButton.disabled=!!(m.refreshing||m.saving||m.recovering||v.busy||v.pending||entry.pendingOperation());
  }
@@ -85,7 +86,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    }
    const slot=id=>{if(doc.getElementById(id))throw Error('M004 slot collision');const n=doc.createElement('section');n.id=id;n.className='m004-native-slot';return n};
    const m={...a,scope:s,manageSlot:slot('mmhM004LiveManage'),entrySlot:slot('mmhM004LiveEntry'),ticket:'',root:'',manager:null,selector:null,selectorSlot:doc.createElement('div'),recoverySlot:doc.createElement('div'),refreshSlot:doc.createElement('div'),refreshButton:doc.createElement('button'),recovering:false,refreshing:false,saving:false};
-   m.refreshButton.type='button';m.refreshButton.className='mmh-hier-btn m004-v2-action';m.refreshButton.textContent='Refresh cloud categories';
+   m.refreshButton.type='button';m.refreshButton.className='mmh-hier-btn m004-v2-action';m.refreshButton.textContent='Retry';m.refreshButton.setAttribute('aria-label','Retry loading cloud categories');
    m.refreshSlot.append(m.refreshButton);
    m.entrySlot.classList.add('m004-v2-entry');m.manageSlot.classList.add('m004-v2-manage','mmh-hier-card');m.selectorSlot.className='m004-v2-fields';
    m.entrySlot.append(m.selectorSlot,m.refreshSlot,m.recoverySlot);mounted=m;a.panel.append(m.manageSlot);a.anchor.after(m.entrySlot);
@@ -102,7 +103,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
     }catch{if(present(m))notice('Cloud categories unavailable.')}
     finally{m.refreshing=false;repaint(m);changed()}
    });
-   if(!manage.view().pending)void facade.refresh().then(()=>{if(present(m))sync()}).catch(()=>{if(present(m))sync()});
+   if(!manage.view().pending&&!manage.view().busy)void facade.refresh().then(()=>{if(present(m))sync()}).catch(()=>{if(present(m))sync()});
    renderRecovery(m);
   }catch{reset()}
  }
