@@ -23,7 +23,7 @@ function budgetVersionVisible(row,verified){
  const next=Date.parse(row.updated_at),floor=Date.parse(verified.updatedAt);
  return typeof row.budget_write_token==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(row.budget_write_token)&&row.budget_write_token!=='00000000-0000-0000-0000-000000000000'&&Number.isFinite(next)&&Number.isFinite(floor)&&next>floor;
 }
-export function createM004NativeAppIntegration({enabled=false,target='staging',db,scope,readRoot,document:doc,origin,newOperationId,newCategoryId,notice,financialChanged=()=>{},budgetChanged=()=>{}}={}){
+export function createM004NativeAppIntegration({enabled=false,financialEnabled=false,target='staging',db,scope,readRoot,document:doc,origin,newOperationId,newCategoryId,notice,financialChanged=()=>{},budgetChanged=()=>{}}={}){
  if(enabled!==true)return off();
  if(!isM004NativeTarget(target,origin,db?.supabaseUrl)||!doc||typeof scope!=='function'||typeof readRoot!=='function'||typeof newOperationId!=='function'||typeof newCategoryId!=='function'||typeof notice!=='function')return blocked();
  const config=createM004ColumnTransport({enabled:true,db,scope,requireAal2:true});
@@ -34,7 +34,7 @@ export function createM004NativeAppIntegration({enabled=false,target='staging',d
  const versionKey=(owner,month)=>JSON.stringify([owner,month]);
  const budgetVersionCurrent=input=>budgetVersionVisible(input?.budget,budgetVersions.get(versionKey(input?.owner,input?.month+'-01')));
  const rememberBudgetVersion=row=>{budgetVersions.set(versionKey(row.user_id,row.budget_month),{owner:row.user_id,month:row.budget_month,token:row.budget_write_token,updatedAt:row.updated_at});budgetVersionEpoch++};
- const budgetTransport=createNativeBudgetTransport({enabled:true,target,db,scope,origin,storage,newToken:newOperationId,newOperationId,onConfirmed:rememberBudgetVersion});
+ const budgetTransport=createNativeBudgetTransport({enabled:financialEnabled===true,target,db,scope,origin,storage,newToken:newOperationId,newOperationId,onConfirmed:rememberBudgetVersion});
  let mounted=null,budgetReadBusy=0;const captures=new WeakMap(),capturedEvents=new WeakSet();
  const changed=()=>{try{financialChanged()}catch{}};
  const paint=fn=>{try{fn()}catch{/* UI failure must not replace an authoritative transport result */}};
@@ -149,6 +149,7 @@ export function createM004NativeAppIntegration({enabled=false,target='staging',d
   return r;
  }
  function analysis(snapshot,bounds,canonical){
+  if(financialEnabled!==true)return null;
   try{
    const m=mounted;
    if(!m||!present(m)||m.saving||m.refreshing||m.recovering||entry.pendingOperation())return null;
@@ -159,6 +160,7 @@ export function createM004NativeAppIntegration({enabled=false,target='staging',d
   }catch{return null}
  }
  function budgetContext(input){
+  if(financialEnabled!==true)return null;
   try{
    const m=mounted,c=manage.financialConfig();if(!m||!c||!present(m)||!same(c,m.scope)||input?.owner!==c.owner||!input.isCurrent?.()||m.saving||m.refreshing||m.recovering||entry.pendingOperation())return null;
    const current=()=>{const n=manage.financialConfig();return present(m)&&same(n,c)&&n.stamp===c.stamp&&n.revision===c.revision&&!m.saving&&!m.refreshing&&!m.recovering&&!entry.pendingOperation()&&input.isCurrent?.()===true};
@@ -170,6 +172,7 @@ export function createM004NativeAppIntegration({enabled=false,target='staging',d
  // Keep this separate from budgetContext: mutation verification must remain live.
  const budgetReferenceReady=()=>budgetReadBusy===0&&budgetTransport.enabled&&!budgetTransport.pending();
  async function runBudget(method,args){
+  if(financialEnabled!==true)return {status:'closed',retry:false};
   if(budgetReadBusy!==0)return {status:'busy',retry:false};
   const before=budgetVersionEpoch;
   budgetReadBusy++;changed();
@@ -177,6 +180,7 @@ export function createM004NativeAppIntegration({enabled=false,target='staging',d
   finally{budgetReadBusy--;if(budgetVersionEpoch!==before)try{budgetChanged()}catch{}changed()}
  }
  function reference(kind,input){
+  if(financialEnabled!==true)return null;
   try{
    if(!budgetReferenceReady()||!budgetVersionCurrent(input))return null;
    const m=mounted;if(!m||!present(m)||m.saving||m.refreshing||m.recovering||entry.pendingOperation())return null;
@@ -193,5 +197,5 @@ export function createM004NativeAppIntegration({enabled=false,target='staging',d
    return (kind==='budget'?nativeBudgetRows:nativeFutureRows)({...input,c,current});
   }catch{return null}
  }
- return Object.freeze({enabled:true,sync,reset,capture,save,analysis,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>!budgetTransport.enabled||budgetTransport.pending(),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
+ return Object.freeze({enabled:true,sync,reset,capture,save,analysis,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>financialEnabled===true&&(!budgetTransport.enabled||budgetTransport.pending()),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
 }

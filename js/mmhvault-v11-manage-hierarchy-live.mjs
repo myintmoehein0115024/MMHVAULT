@@ -108,21 +108,24 @@ const ready=()=>owner()&&owner()===configOwner()&&loadedOwner===owner()&&history
 // Never derive this from URL parameters, browser storage or user input.
 const M004_NATIVE_BUILD_TARGET='closed';
 const M004_NATIVE_BUILD_ENABLED=M004_NATIVE_BUILD_TARGET==='staging'||M004_NATIVE_BUILD_TARGET==='production';
+// Phase 2 must be reviewed separately; Phase 1 does not activate financial features.
+const M004_FINANCIAL_BUILD_ENABLED=false;
 const m004Live=createM004NativeAppIntegration(M004_NATIVE_BUILD_ENABLED?{
-  enabled:true,target:M004_NATIVE_BUILD_TARGET,db,document,origin:location.origin,
+  enabled:true,financialEnabled:M004_FINANCIAL_BUILD_ENABLED,target:M004_NATIVE_BUILD_TARGET,db,document,origin:location.origin,
   scope:()=>({owner:owner(),configOwner:configOwner(),ready:!!ready(),conflict:cloudConflict,generation:Number(window.__mmhSessionEpochV1239)||0}),
   readRoot:()=>valid()?{...selection}:null,newOperationId:()=>crypto.randomUUID(),newCategoryId:uid,notice:notify,financialChanged:()=>window.dispatchEvent(new Event('mmhvault:m004-config-state')),budgetChanged:()=>window.dispatchEvent(new Event('mmhvault:budget-changed'))
 }:{});
-const budgetAdapterM004=m004Live.enabled?buildAdapter(makeLegacyPorts(window,{owner,configOwner,config,currencies:()=>typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140),groupOf:t=>typeof inferTxGroup==='function'?inferTxGroup(t):'',isLinkedInvestment:t=>typeof isLinkedInvestmentTx!=='function'||isLinkedInvestmentTx(t)})):null;
+const m004FinancialEnabled=m004Live.enabled&&M004_FINANCIAL_BUILD_ENABLED===true;
+const budgetAdapterM004=m004FinancialEnabled?buildAdapter(makeLegacyPorts(window,{owner,configOwner,config,currencies:()=>typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140),groupOf:t=>typeof inferTxGroup==='function'?inferTxGroup(t):'',isLinkedInvestment:t=>typeof isLinkedInvestmentTx!=='function'||isLinkedInvestmentTx(t)})):null;
 function savedBudgetContextM004(month){
- if(!m004Live.enabled)return null;
+ if(!m004FinancialEnabled)return null;
  const st=window.MMHBudgetV110?.state,uid=owner(),currency=st?.currency,row=st?.row??null,request=st?.request,generation=Number(window.__mmhSessionEpochV1239)||0,configuration=config();
  const current=()=>!!uid&&owner()===uid&&configOwner()===uid&&ready()&&!cloudConflict&&generation===(Number(window.__mmhSessionEpochV1239)||0)&&st===window.MMHBudgetV110?.state&&st?.loadedOwner===uid&&st.loadedMonth===month&&st.month===month&&st.currency===currency&&st.request===request&&!st.loading&&!st.saveBusy&&!st.currencyDraft&&(st.row??null)===row&&configuration===config();
  if(!current())return null;
  const snapshot=budgetAdapterM004?.read();if(!snapshot)return null;
  return {owner:uid,snapshot,configuration,month,currency,budget:row,isCurrent:current};
 }
-const budgetReferenceM004=createM004BudgetReferenceHost({enabled:m004Live.enabled,document,translate:tr,read:()=>{
+const budgetReferenceM004=createM004BudgetReferenceHost({enabled:m004FinancialEnabled,document,translate:tr,read:()=>{
  const input=savedBudgetContextM004(window.MMHBudgetV110?.state?.month);return input?m004Live.budget(input):null;
 }});
 function activeBudgetContextM004(){
@@ -131,7 +134,7 @@ function activeBudgetContextM004(){
 }
 let childBudgetMount=null,childBudgetKey='',childBudgetSlot=null;
 function refreshChildBudgetM004(){
- if(!m004Live.enabled)return;
+ if(!m004FinancialEnabled)return;
  const page=$('budget'),list=$('budgetCategoryListV110'),ctx=activeBudgetContextM004();
  const dispose=()=>{childBudgetMount?.dispose();childBudgetMount=null;childBudgetSlot?.remove();childBudgetSlot=null;childBudgetKey=''};
  const uid=owner(),generation=Number(window.__mmhSessionEpochV1239)||0,pending=m004Live.budgetPending();
@@ -1817,7 +1820,7 @@ function boot(){
   // Update after existing ledger rendering; never fetch or mutate transactions here.
   for(const event of ['mmhvault:data-change','mmhvault:rendered','mmhvault:list-rendered'])
     window.addEventListener(event,renderRecentEntry);
-  if(m004Live.enabled){
+  if(m004FinancialEnabled){
     const refreshBudget=()=>{budgetReferenceM004.sync();refreshChildBudgetM004()};
     for(const name of ['mmhvault:m004-config-state','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loading','mmhvault:data-loaded','mmhvault:data-change','mmhvault:budget-changed','mmhvault-language-change','mmhvault:exchange-reference-updated'])window.addEventListener(name,refreshBudget);
     const list=$('budgetCategoryListV110'),page=$('budget');
@@ -1827,7 +1830,7 @@ function boot(){
   }
   schedule();
 }
-window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted,saveM004Entry:(event,id,row,group)=>m004Live.save(event,id,row,group),readM004Analysis:(snapshot,bounds,canonical)=>m004Live.analysis(snapshot,bounds,canonical),readM004Budget:input=>m004Live.budget(input),readM004Future:input=>m004Live.future(input),readM004Daily:savedDailyM004,readM004SavedFuture:input=>m004Live.savedFuture(input),m004NativeEnabled:m004Live.enabled,m004BudgetPending:()=>m004Live.budgetBusy()||m004Live.budgetPending(),saveM004ParentBudget:async draft=>{const c=activeBudgetContextM004();if(!c)return {status:'unavailable'};return m004Live.budgetSave({...c,kind:'parent-rebase',request:{draft,expectedRevision:c.input.budget?.m004_child_budget?.revision}})}};
+window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted,saveM004Entry:(event,id,row,group)=>m004Live.save(event,id,row,group),readM004Analysis:(snapshot,bounds,canonical)=>m004Live.analysis(snapshot,bounds,canonical),readM004Budget:input=>m004Live.budget(input),readM004Future:input=>m004Live.future(input),readM004Daily:savedDailyM004,readM004SavedFuture:input=>m004Live.savedFuture(input),/* Compatibility: existing Budget and Forecast consumers use this flag. */m004NativeEnabled:m004FinancialEnabled,m004TransactionsEnabled:m004Live.enabled,m004FinancialEnabled,m004BudgetPending:()=>m004Live.budgetBusy()||m004Live.budgetPending(),saveM004ParentBudget:async draft=>{const c=activeBudgetContextM004();if(!c)return {status:'unavailable'};return m004Live.budgetSave({...c,kind:'parent-rebase',request:{draft,expectedRevision:c.input.budget?.m004_child_budget?.revision}})}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
 else boot();
 })();
