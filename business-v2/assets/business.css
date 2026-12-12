@@ -781,3 +781,26 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-adjustments51-dialog .bd-entry-content{flex:0 1 auto;min-height:0;overflow:auto}
 #business-v21 .bd-adjustments51-info{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0}
 @media(max-width:680px){#business-v21 #businessMenu .bd-adjustments51 .bd-users-search{flex:1 1 140px}#business-v21 #businessMenu .bd-adjustments51 .bd-adjustments51-filters>.bd-control{flex:1 1 140px}#business-v21 #businessMenu .bd-adjustments51 .bm-button{min-height:44px}}
+
+/* Finance 52 — expense directory workspace, scoped to the three routes */
+#business-v21 #businessMenu .bd-expenses52 .bd-users-table>.bd-table-wrap{max-width:100%;min-width:0;overflow-x:auto}
+#business-v21 #businessMenu .bd-expenses52 .bd-table{width:100%;table-layout:fixed;min-width:540px}
+#business-v21 #businessMenu .bd-expenses52-sub .bd-table{min-width:660px}
+#business-v21 #businessMenu .bd-expenses52-records .bd-table{min-width:920px}
+#business-v21 #businessMenu .bd-expenses52 .bd-table th,#business-v21 #businessMenu .bd-expenses52 .bd-table td{padding:9px 8px;min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+#business-v21 #businessMenu .bd-expenses52 .bd-table th:first-child{width:7%}
+#business-v21 #businessMenu .bd-expenses52 .bd-table th:last-child{width:16%}
+#business-v21 #businessMenu .bd-expenses52-records .bd-table th:nth-child(2){width:19%}
+#business-v21 #businessMenu .bd-expenses52-records .bd-table th:nth-child(3){width:13%}
+#business-v21 #businessMenu .bd-expenses52-records .bd-table th:nth-child(4){width:17%}
+#business-v21 #businessMenu .bd-expenses52-records .bd-table th:nth-child(5){width:17%}
+#business-v21 #businessMenu .bd-expenses52-records .bd-table th:nth-child(6){width:11%}
+#business-v21 #businessMenu .bd-expenses52 .bd-users-sort{white-space:normal;word-break:normal;overflow-wrap:normal;padding:0}
+#business-v21 #businessMenu .bd-expenses52 .bd-users-actions{flex-wrap:nowrap;justify-content:flex-start}
+#business-v21 #businessMenu .bd-expenses52 .bd-users-current[hidden]{display:none}
+#business-v21 #businessMenu .bd-expenses52-filter{padding:8px 12px;border-bottom:1px solid var(--border)}
+#business-v21 #businessMenu .bd-expenses52-filter .bd-control{width:min(220px,100%);min-width:0}
+#business-v21 .bd-expenses52-dialog>.bd-entry-footer{flex:none;position:static;padding:12px 20px 16px;margin:0;border-top:1px solid var(--border)}
+#business-v21 .bd-expenses52-dialog .bd-entry-content{flex:0 1 auto;min-height:0;overflow:auto}
+#business-v21 .bd-expenses52-dialog textarea.bd-control{min-height:74px;resize:vertical}
+@media(max-width:680px){#business-v21 #businessMenu .bd-expenses52 .bm-button{min-height:44px}#business-v21 #businessMenu .bd-expenses52-records .bd-table{min-width:980px}}
