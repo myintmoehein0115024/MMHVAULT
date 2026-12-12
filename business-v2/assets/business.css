@@ -704,3 +704,37 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-pricing-sized-label>svg{flex:1 1 0;min-height:0;width:100%;height:100%;display:block}
 @media(max-width:680px){#business-v21 #businessMenu .bd-pricing-workspace .bd-product-head-controls{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start}#business-v21 #businessMenu .bd-pricing-workspace .bd-product-head-controls>select.bd-control,#business-v21 #businessMenu .bd-pricing-workspace .bd-product-head-controls>.bd-users-search{flex:1 1 140px;max-width:none;width:auto;min-height:44px}#business-v21 #businessMenu .bd-pricing-workspace .bd-table{min-width:1080px}}
 @media print{body#business-v21>.bd-pricing-print .bd-pricing-sized-label{max-width:none;margin:0 0 2mm;break-inside:avoid}}
+
+/* Finance 49: Sales-only layout overrides; reuse compact purchase shell */
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49.bd-sales49-pos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-search{display:flex;gap:8px;flex:0 1 380px;min-width:0;flex-wrap:wrap;align-items:center}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-search>.bd-control{flex:1 1 130px;min-width:0;width:auto;min-height:38px}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-tabs{justify-content:flex-start;gap:6px;margin-bottom:5px}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-tab{display:flex;gap:2px;align-items:center}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-catalog .bd-table{min-width:470px}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-catalog .bd-table th:nth-child(1){width:34%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-catalog .bd-table th:nth-child(2){width:12%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-catalog .bd-table th:nth-child(3){width:24%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-catalog .bd-table th:nth-child(4){width:14%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-catalog .bd-table th:nth-child(5){width:16%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49>.bd-users-panel:not(.bd-purchase-catalog) .bd-table th:nth-child(1){width:5%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49>.bd-users-panel:not(.bd-purchase-catalog) .bd-table th:nth-child(2){width:11%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49>.bd-users-panel:not(.bd-purchase-catalog) .bd-table th:nth-child(3){width:20%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49>.bd-users-panel:not(.bd-purchase-catalog) .bd-table th:nth-child(4){width:14%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49>.bd-users-panel:not(.bd-purchase-catalog) .bd-table th:nth-child(5){width:13%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49>.bd-users-panel:not(.bd-purchase-catalog) .bd-table th:nth-child(6){width:12%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49>.bd-users-panel:not(.bd-purchase-catalog) .bd-table th:nth-child(7){width:11%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49>.bd-users-panel:not(.bd-purchase-catalog) .bd-table th:nth-child(8){width:14%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-cart .bd-table th:nth-child(1){width:17%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-cart .bd-table th:nth-child(2){width:18%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-cart .bd-table th:nth-child(3){width:8%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-cart .bd-table th:nth-child(4){width:9%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-cart .bd-table th:nth-child(5){width:13%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-cart .bd-table th:nth-child(6){width:8%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-cart .bd-table th:nth-child(7){width:13%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-purchase-cart .bd-table th:nth-child(8){width:14%}
+#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49>.bd-users-panel:not(.bd-purchase-catalog) .bd-table td:nth-child(6){white-space:nowrap}
+#business-v21 .bd-sales49-dialog>.bd-entry-footer{flex:none;position:static;padding:12px 20px 16px;margin:0;border-top:1px solid var(--border)}
+#business-v21 .bd-sales49-dialog .bd-entry-content{flex:0 1 auto;overflow:auto;min-height:0}
+@media(max-width:1100px){#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49.bd-sales49-pos{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-search{flex:1 1 100%}#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-search>.bd-control{min-height:44px}#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-tabs>.bm-button,#business-v21 #businessMenu .bd-purchase-workspace.bd-sales49 .bd-sales49-tab>.bm-button{min-height:44px}}
