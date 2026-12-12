@@ -1,0 +1,53 @@
+name: FX Change R1 one-time public read-only QA (NO DEPLOY)
+on:
+  push:
+    branches: ['personal/qa-fx-change-r1-199137d-live-once']
+    paths: ['.github/workflows/personal-fx-change-r1-live-once.yml']
+permissions:
+  contents: read
+jobs:
+  live:
+    if: github.run_attempt == 1 && github.event.before == 'c7a77b1ffc89bc7e40e760b707b8e305c5ae6dc0' && github.event.created == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '199137dd950f3e5e7716ecbe661db3b732ccbc26'
+          persist-credentials: false
+          sparse-checkout: |
+            landing-assets/public-fx-crypto-reference-v2112.mjs
+          sparse-checkout-cone-mode: false
+      - name: Verify immutable candidate and execute bounded read-only check
+        run: |
+          test "$(git rev-parse HEAD)" = '199137dd950f3e5e7716ecbe661db3b732ccbc26'
+          test "$(git hash-object 'landing-assets/public-fx-crypto-reference-v2112.mjs')" = '82821b6e1be14c463b69b8e38f044e1a66839829'
+          node --input-type=module <<'MMH_FX_QA'
+          import assert from 'node:assert/strict';
+          import {FX_URL,FX_CODES,readJson,validateFx,fxHistoryURL,fxDailyChanges} from './landing-assets/public-fx-crypto-reference-v2112.mjs';
+          const counts={latest:0,history:0},observed=[];
+          let historyURL=null;
+          try{
+           const fetcher=async(url,opts)=>{
+            const kind=url===FX_URL?'latest':url===historyURL?'history':null;
+            assert.ok(kind,'endpoint not permitted');
+            assert.equal(counts[kind],0,'request cap');
+            assert.equal(opts.redirect,'error');assert.equal(opts.credentials,'omit');
+            counts[kind]++;
+            try{const r=await fetch(url,opts);observed.push({kind,status:r.status,mime:r.headers.get('content-type')});return r}
+            catch(e){observed.push({kind,error:e.name});throw e}
+           };
+           const raw=await readJson(FX_URL,fetcher);
+           const now=Date.now(),current=validateFx(raw,now);
+           console.log(JSON.stringify({stage:'latest',valid:Object.keys(current),dates:[...new Set(Object.values(current).map(q=>q.date))],observed,counts}));
+           assert.equal(Object.keys(current).length,FX_CODES.length,'latest incomplete');
+           historyURL=fxHistoryURL(current,now);assert.ok(historyURL);
+           const historic=await readJson(historyURL,fetcher,current,now);
+           const changes=fxDailyChanges(historic,current,Date.now());
+           const details=FX_CODES.map(code=>({code,current:current[code]?.price,date:current[code]?.date,previous:changes[code]?.previousPrice,previousDate:changes[code]?.previousDate,percent:changes[code]?.percent,matched:!!changes[code]}));
+           console.log(JSON.stringify({stage:'history',historyRows:Array.isArray(historic)?historic.length:null,details,observed,counts}));
+           assert.equal(Object.keys(changes).length,FX_CODES.length,'history incomplete or mismatched');
+           assert.deepEqual(counts,{latest:1,history:1});
+           console.log(JSON.stringify({pass:true,candidate:'199137dd950f3e5e7716ecbe661db3b732ccbc26',checks:FX_CODES.length,counts}));
+          }catch(e){console.log(JSON.stringify({pass:false,candidate:'199137dd950f3e5e7716ecbe661db3b732ccbc26',counts,observed,error:e.message}));process.exitCode=1;}
+          MMH_FX_QA
