@@ -16,6 +16,10 @@ import {isM004NativeTarget} from './mmhvault-m004-native-target.mjs';
 import {createM004DeleteEligibilityReader} from './mmhvault-m004-delete-client-candidate.mjs?v=m004-r9-delete1';
 // Compile-time gate; keep false until database and APP acceptance are approved.
 const M004_DELETE_BUILD_ENABLED=false;
+const M004_PATH_EDIT_BUILD_ENABLED=false;
+import {mountM004PathEditView} from './mmhvault-m004-path-edit-view-candidate.mjs?v=m004-r9-edit1';
+import {prepareM004NativePathEdit,confirmM004NativePathEdit} from './mmhvault-m004-native-path-edit-candidate.mjs?v=m004-r9-edit1';
+import {requireM004Assurance} from './mmhvault-m004-assurance.mjs?v=m004-r3-cloud';
 const key=x=>JSON.stringify(x||null);
 const off=()=>Object.freeze({enabled:false,sync:()=>{},reset:()=>{},capture:()=>true,analysis:()=>null,budget:()=>null,future:()=>null,daily:()=>null,savedFuture:()=>null,budgetContext:()=>null,budgetPending:()=>false,budgetBusy:()=>false,budgetSave:async()=>({status:'closed'}),budgetRecover:async()=>({status:'closed'}),budgetAccept:async()=>({status:'closed'}),save:async()=>({status:'legacy'})});
 const blocked=()=>Object.freeze({enabled:true,sync:()=>{},reset:()=>{},capture:()=>false,analysis:()=>null,budget:()=>null,future:()=>null,daily:()=>null,savedFuture:()=>null,budgetContext:()=>null,budgetPending:()=>true,budgetBusy:()=>false,budgetSave:async()=>({status:'unavailable'}),budgetRecover:async()=>({status:'unavailable'}),budgetAccept:async()=>({status:'unavailable'}),save:async()=>({status:'unavailable'})});
@@ -207,6 +211,41 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    return (kind==='budget'?nativeBudgetRows:nativeFutureRows)({...input,c,current});
   }catch{return null}
  }
+ // Keep the original edit form authoritative. This adapter never dispatches
+ // an UPDATE; the host must atomically CAS the old entry and verify readback.
+ const editMounts=new WeakMap();
+ function mountPathEdit({host,form,row,readCanonical}={}){
+  if(!M004_PATH_EDIT_BUILD_ENABLED||!form?.isConnected||!host?.isConnected||!form.contains(host)||typeof readCanonical!=='function')return null;
+  const m=mounted;if(!m||!present(m)||m.saving||m.recovering||entry.pendingOperation())return null;
+  const current=()=>present(m)&&form.isConnected&&form.contains(host)&&!m.saving&&!m.recovering&&!entry.pendingOperation();
+  const port=Object.freeze({enabled:true,view:()=>current()?manage.view():{editable:false}});
+  const view=mountM004PathEditView({enabled:true,host,port,owner:m.scope.owner,row,isCurrent:current,readCanonical});
+  if(!view)return null;
+  editMounts.set(form,{m,view,current});return view;
+ }
+ async function preparePathEdit({form,canonical}={}){
+  if(!M004_PATH_EDIT_BUILD_ENABLED)return {status:'unchanged'};
+  const x=editMounts.get(form);if(!x)return {status:'unchanged'};
+  const req=x.view.request();if(req.status==='unchanged')return req;
+  if(req.status!=='selection-only'||!x.current())return {status:'review-required'};
+  const s=x.m.scope,owner=s.owner;
+  const guard=()=>{if(!x.current()||!same(s,identity()))throw Error('Edit session changed');const v=manage.view();if(!v.editable||v.snapshot?.ticket!==req.selection.ticket||v.snapshot?.stamp!==req.selection.stamp||v.snapshot?.revision!==req.selection.revision)throw Error('Configuration changed')};
+  try{
+   guard();const user=await db.auth.getUser();guard();if(user?.error||user?.data?.user?.id!==owner)return {status:'review-required'};
+   await requireM004Assurance({db,owner,guard,allowUnenrolled});
+   const row=await db.from('transactions').select('id::text,user_id,type,category,m004_entry').eq('id',req.displayedRow.id).eq('user_id',owner).maybeSingle();guard();
+   const cfg=await db.from('personal_configuration').select('user_id,config,updated_at,subcategories_m004').eq('user_id',owner).maybeSingle();guard();
+   if(row?.error||cfg?.error||!row?.data||!cfg?.data)return {status:'review-required'};
+   const prepared=prepareM004NativePathEdit({enabled:true,owner,displayedRow:req.displayedRow,currentRow:row.data,configRow:cfg.data,selection:req.selection,legacyHistory:scope()?.legacyHistory===true});
+   if(prepared.status==='unchanged')return prepared;
+   if(prepared.status!=='prepared'||canonical?.type!==prepared.patch.m004_entry.canonical.type||canonical?.category!==prepared.patch.m004_entry.canonical.category||canonical?.group!==prepared.patch.m004_entry.canonical.group)return {status:'review-required'};
+   guard();return {...prepared,guard};
+  }catch{return {status:'review-required'}}
+ }
+ function verifyPathEdit({prepared,row}={}){
+  if(!M004_PATH_EDIT_BUILD_ENABLED)return false;
+  try{prepared.guard();return confirmM004NativePathEdit({owner:prepared.expected.user_id,prepared,row}).status==='confirmed'}catch{return false}
+ }
  function manageOverview(){
   try{
    const m=mounted;if(!m||!present(m))return null;
@@ -220,5 +259,5 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    return m.manager?.selectRoot(ids,nodeId,ticket,mode)===true;
   }catch{return false}
  }
- return Object.freeze({enabled:true,sync,reset,capture,save,analysis,manageOverview,focusManage,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>financialEnabled===true&&(!budgetTransport.enabled||budgetTransport.pending()),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
+ return Object.freeze({enabled:true,sync,reset,capture,save,analysis,mountPathEdit,preparePathEdit,verifyPathEdit,manageOverview,focusManage,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>financialEnabled===true&&(!budgetTransport.enabled||budgetTransport.pending()),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
 }
