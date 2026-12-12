@@ -20,7 +20,7 @@ function adapter(db,transform=x=>x){
   // Single autocommitted statement, no retry, no deletion or cleanup policy.
   const row=insert.get(nonce,expiresAt);
   return transform({consumed:!!row,nonce:row?.nonce??nonce,expiresAt:row?.expires_at??expiresAt});
- });
+ }});
 }
 if(process.argv[2]==='--child'){
  const db=open(process.argv[3]);try{console.log(JSON.stringify(await adapter(db)(makeInput(Number(process.argv[4])))));}finally{db.close()}
