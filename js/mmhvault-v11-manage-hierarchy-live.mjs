@@ -1853,6 +1853,8 @@ function boot(){
       #mmhM004LiveManage .m004-r3-node{gap:4px}
       #mmhM004LiveManage .m004-r3-node-name{min-width:0}
       #mmhM004LiveManage .m004-r3-node>.m004-v2-action:not(.m004-r3-node-name){flex-shrink:0}
+      /* R4 mobile: keep deep branch controls within narrow touch viewports. */
+      @media(max-width:480px){#mmhM004LiveManage .m004-r3-node{flex-wrap:wrap}#mmhM004LiveManage .m004-r3-node-name{flex:1 1 100px;width:auto;min-width:0;max-width:100%;box-sizing:border-box}#mmhM004LiveManage .m004-r3-node>.m004-v2-action{box-sizing:border-box}}
       #mmhHierarchyManage .m004-r4-child-row .m004-r4-actions{flex:0 0 auto}
       .mmh-hier-overlay .mmh-hier-dialog{background:#1c2531!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:12px!important;box-shadow:0 12px 36px #0005!important}
       .mmh-hier-overlay .mmh-hier-dialog>header{background:#273242!important;background-image:none!important;color:inherit!important;border:1px solid #344052!important;border-radius:8px!important;box-shadow:none!important}
