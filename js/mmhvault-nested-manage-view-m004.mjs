@@ -26,7 +26,7 @@ export function mountM004ManageView({host,port,newId}={}){
   if(lastIdentity!==identity){rootKey='';nodeId='';typeId='';groupId='';lastIdentity=identity??null;localError=false}
   if(lastTicket!==v.viewTicket){lastTicket=v.viewTicket??null;localError=false}
   const details={'mfa-required':'Complete MFA verification and reload.','session-mismatch':'Sign in again to verify your account.','configuration-missing':'Cloud configuration has not loaded. Reload configuration.','configuration-request':'Cloud configuration could not be read. Reload configuration.','hierarchy-missing':'Saved category structure is not available.','hierarchy-invalid':'Saved category structure needs review.','hierarchy-conflict':'Existing classification data needs review.','configuration-invalid':'Cloud configuration could not be verified.'};
-  const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategories'));host.append(heading,status);
+  const status=el('p',running||v.busy?'Working…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategory List'));host.append(heading,status);
   const valid=()=>active&&version===renderId&&!running&&!v.busy;
   const button=(label,fn,disabled=false)=>{
    const n=el('button',label);n.type='button';n.className='mmh-hier-btn m004-v2-action'+((label==='Add subcategory'||label==='Add child category')?' m004-v2-primary':'');n.disabled=disabled||running||v.busy;
@@ -90,7 +90,7 @@ export function mountM004ManageView({host,port,newId}={}){
     tree.append(row);walk(n.id,depth+1);
    }
   }
-  walk(null,0);host.append(tree);
+  walk(null,0);
   const node=byId.get(nodeId);
   function renderReview(){
    host.append(el('p',v.reason==='candidate-state-matches'?'The proposed subcategory data matches the current state; the old save is still unconfirmed.':'The current configuration differs from the proposed change.'));
@@ -98,18 +98,19 @@ export function mountM004ManageView({host,port,newId}={}){
    const accept=button('Accept current configuration',()=>{if(!ack.checked)throw Error('Acknowledgement required');return port.acceptReviewed({acknowledge:true,expectedStamp:snap.stamp,expectedRevision:snap.revision,expectedTicket:snap.ticket})},true);
    ack.addEventListener('change',()=>{if(valid())accept.disabled=!ack.checked});host.append(accept);
   }
-  if(v.status==='review-required'){renderReview();return}
-  if(!v.editable)return;
+  if(v.status==='review-required'){host.append(tree);renderReview();return}
+  if(!v.editable){host.append(tree);return}
   const change=action=>port.change({ids:{...root.ids},action,expectedStamp:snap.stamp,expectedRevision:snap.revision,expectedTicket:snap.ticket});
-  const name=el('input');name.type='text';name.maxLength=100;name.className='m004-r3-new-name';host.append(field(node?'Add under '+node.name:'New subcategory name',name));
-  host.append(button(node?'Add child category':'Add subcategory',()=>change({kind:'add',id:newId(),parent:node?.id??null,name:name.value}),!!node&&!isActive(node)));
+  const addBox=el('section');addBox.className='m004-r4-addbox';addBox.append(el('h4','Add New Category'));const addPath=el('p',root.label+(node?' / '+node.name:''));addPath.className='m004-v2-status';addBox.append(addPath);
+  const name=el('input');name.type='text';name.maxLength=100;name.className='m004-r3-new-name';name.placeholder='Enter subcategory name';addBox.append(field('Name',name));
+  addBox.append(button(node?'Add child category':'Add subcategory',()=>change({kind:'add',id:newId(),parent:node?.id??null,name:name.value}),!!node&&!isActive(node)));host.append(addBox,tree);
   if(!node)return;
-  const rename=el('input');rename.type='text';rename.maxLength=100;rename.value=node.name;host.append(field('Name',rename));
-  host.append(button('Save name',()=>change({kind:'rename',id:node.id,name:rename.value}),!isActive(node)));
-  host.append(button(node.archived?'Restore':'Archive',()=>change({kind:node.archived?'restore':'archive',id:node.id}),node.archived?node.parent!==null&&!isActive(byId.get(node.parent)):!isActive(node)));
+  const editBox=el('section');editBox.className='m004-r4-addbox';editBox.append(el('h4','Edit '+node.name));const rename=el('input');rename.type='text';rename.maxLength=100;rename.value=node.name;editBox.append(field('Name',rename));const actions=el('div');actions.className='m004-r4-actions';
+  actions.append(button('Save name',()=>change({kind:'rename',id:node.id,name:rename.value}),!isActive(node)));
+  actions.append(button(node.archived?'Restore':'Archive',()=>change({kind:node.archived?'restore':'archive',id:node.id}),node.archived?node.parent!==null&&!isActive(byId.get(node.parent)):!isActive(node)));
   const siblings=(groups.get(node.parent)||[]).map(n=>n.id),idx=siblings.indexOf(node.id);
   function move(delta){const ids=[...siblings];[ids[idx],ids[idx+delta]]=[ids[idx+delta],ids[idx]];return change({kind:'reorder',parent:node.parent,ids})}
-  host.append(button('Move up',()=>move(-1),idx<=0||!isActive(node)),button('Move down',()=>move(1),idx>=siblings.length-1||!isActive(node)));
+  actions.append(button('Move up',()=>move(-1),idx<=0||!isActive(node)),button('Move down',()=>move(1),idx>=siblings.length-1||!isActive(node)));editBox.append(actions);host.append(editBox);
  }
  render();
  return Object.freeze({refresh:render,dispose(){active=false;renderId++;host.replaceChildren()}});

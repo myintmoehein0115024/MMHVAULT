@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r3-prod-candidate';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r4-draft';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -524,6 +524,7 @@ function drawEditor(item){
   const save=elt('button','mmh-hier-btn',tr('Save','保存','သိမ်း'));save.type='submit';footer.append(save);
   form.append(footer);dialog.append(form);name.focus();
 }
+let m004R4Tab='category',m004R4Owner='';
 function manager(){
   const host=$('mmhManagerCategoriesPanelV445');
   if(!host)return;
@@ -548,17 +549,45 @@ function manager(){
     setup.disabled=!ready()||cloudConflict;fixed.append(setup);
   }
   root.append(fixed);
-  const cards=elt('div','mmh-hier-cards');root.append(cards);
-  for(const field of ['transaction','category']){
-    const card=elt('article','mmh-hier-card'),items=graph?.[field==='type'?'types':field==='transaction'?'transactions':'categories']||[];
-    card.append(elt('h4','',label(field)+' · '+items.filter(x=>!x.archived).length));
-    const snippets=items.filter(x=>!x.archived).slice(0,3).map(x=>
-      field==='type'?x.label+' ('+
-        (x.ledgerType==='Income'?'+':x.ledgerType==='Expense'?'−':'⇄')+')':
-        x.label).join(' · ');
-    card.append(elt('div','mmh-hier-examples',snippets||tr('No items yet','尚未添加','မရှိသေးပါ')));
-    const manage=btn(tr('Manage','管理','စီမံရန်'),()=>open(field),'mmh-hier-btn');
-    manage.disabled=!ready()||cloudConflict;card.append(manage);cards.append(card);
+  // Shared UI entry. Existing guarded modal editors remain authoritative for legacy items.
+  if(m004R4Owner!==owner()){m004R4Owner=owner();m004R4Tab='category'}
+  const buildOwner=owner(),buildGeneration=Number(window.__mmhSessionEpochV1239)||0;
+  const current=()=>root.isConnected&&owner()===buildOwner&&configOwner()===buildOwner&&ready()&&!cloudConflict&&buildGeneration===(Number(window.__mmhSessionEpochV1239)||0);
+  host.dataset.m004R4Tab=m004R4Tab;
+  const tabs=elt('div','m004-r4-manage-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Classification level');
+  for(const field of ['transaction','category','subcategory']){
+    const items=field==='subcategory'?null:graph?.[field==='transaction'?'transactions':'categories']||[];
+    const title=field==='subcategory'?'Subcategory':label(field)+' ('+items.filter(x=>!x.archived).length+')';
+    const tab=btn(title,()=>{if(!root.isConnected||owner()!==buildOwner)return;m004R4Tab=field;manager()},'mmh-hier-btn');
+    tab.setAttribute('aria-pressed',String(m004R4Tab===field));tabs.append(tab);
+  }
+  root.append(tabs);
+  if(m004R4Tab!=='subcategory'){
+    const field=m004R4Tab,items=graph?.[field==='transaction'?'transactions':'categories']||[];
+    const addBox=elt('section','m004-r4-addbox');addBox.append(elt('h4','','Add New Category'));
+    const add=btn('+ Add New',()=>{if(!current())return;const fresh=safe(()=>controller.read());if(!fresh||!canAddItem(fresh,owner(),field))return;open(field);if(overlay)drawEditor(null)},'mmh-hier-btn m004-r4-primary');
+    add.disabled=!ready()||cloudConflict||!graph||!canAddItem(graph,owner(),field);
+    addBox.append(elt('span','mmh-hier-muted',label(field)),add);root.append(addBox);
+    const list=elt('section','m004-r4-list');list.append(elt('h4','',label(field)+' List'));
+    for(const item of items){
+      const row=elt('div','m004-r4-row'),info=elt('div','m004-r4-row-info'),actions=elt('div','m004-r4-actions');
+      const group=field==='transaction'?graph.types.find(x=>x.id===item.parentId):graph.transactions.find(x=>x.id===item.parentId);
+      info.append(elt('strong','',item.label),elt('span','mmh-hier-muted',[group?.label,item.archived?'Archived':'Active'].filter(Boolean).join(' · ')));
+      const act=(mode)=>{if(!current())return;const fresh=safe(()=>controller.read());const freshItem=fresh?.[field==='transaction'?'transactions':'categories']?.find(x=>x.id===item.id);if(!freshItem||freshItem.archived!==item.archived||freshItem.label!==item.label||freshItem.parentId!==item.parentId)return;
+        if(mode==='archive'){attempt(()=>controller.archive(field,freshItem.id,!freshItem.archived));return}
+        const unused=controller.status(field,freshItem.id)==='unused';if(!unused)return;
+        if(mode==='delete'&&field==='transaction'&&fresh.categories.some(x=>x.parentId===item.id))return;
+        open(field);if(!overlay)return;mode==='edit'?drawEditor(freshItem):drawDelete(freshItem);
+      };
+      const used=safe(()=>controller.status(field,item.id),'unknown'),children=field==='transaction'&&graph.categories.some(x=>x.parentId===item.id);
+      if(!item.archived&&used==='unused')actions.append(btn('Edit',()=>act('edit'),'mmh-hier-btn'));
+      actions.append(btn(item.archived?'Restore':'Archive',()=>act('archive'),'mmh-hier-btn'));
+      if(used==='unused'&&!children)actions.append(btn('Delete',()=>act('delete'),'mmh-hier-btn mmh-hier-danger'));
+      for(const b of actions.children)b.disabled=!ready()||cloudConflict;
+      row.append(info,actions);list.append(row);
+    }
+    if(!items.length)list.append(elt('p','mmh-hier-muted','No items yet'));
+    root.append(list);
   }
   root.append(elt('p','mmh-hier-muted',tr(
     'Type sets account balance direction (+ / − / transfer). Transaction inherits it; Category is only a name.',
@@ -1679,6 +1708,34 @@ function boot(){
       #mmhM004LiveManage button[aria-pressed=true]{border-color:var(--tv-accent,#9bb7fb)!important;color:var(--tv-accent,#9bb7fb)!important}
       #mmhM004LiveManage .m004-r3-types button[aria-pressed=true]{background:var(--tv-accent,#9bb7fb)!important;color:#14213a!important}
       ${form} .formgrid :is(#txDate,#fromAmount,#toAmount,#txNote,button.mmh-p24-account-trigger,button.mmh-p25-picker-trigger,select:not(.mmh-p24-native):not(.mmh-p25-picker-source)){width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;flex:none!important;font-size:14px!important}
+
+      /* R4: flatten presentation wrappers, never move the original native entry anchors. */
+      ${form} .formgrid>#mmhM004LiveEntry:not([hidden]),${form} #mmhM004LiveEntry .m004-v2-fields:not([hidden]){display:contents!important}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field{position:relative;min-width:0;width:100%;grid-column:auto!important;order:6!important;align-self:start}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field .m004-v2-field{margin:0;min-width:0;width:100%;gap:6px}
+      ${form} #mmhM004LiveEntry .m004-r4-select-field .m004-v2-field>span{padding-inline-end:28px}
+      ${form} #mmhM004LiveEntry .m004-r4-select-hint{position:absolute;inset-inline-start:12px;bottom:0;height:46px;display:flex;align-items:center;max-width:calc(100% - 42px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;pointer-events:none;color:var(--tv-muted,inherit);font-size:14px}
+      ${form} #mmhM004LiveEntry .m004-r4-clear{position:absolute;inset-inline-end:0;top:-5px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--tv-muted,inherit);font:600 18px/1 system-ui;cursor:pointer}
+      ${form} #mmhM004LiveEntry .m004-r4-clear:focus-visible{outline:2px solid var(--tv-accent,#9bb7fb);outline-offset:1px}
+      ${form} #mmhM004LiveEntry>div:not(.m004-v2-fields):not([hidden]):not(:empty){grid-column:1/-1!important;order:6!important;min-width:0}
+      ${form} #mmhM004LiveEntry>div:empty{display:none!important}
+      ${form} #mmhM004LiveEntry .m004-v2-fields>.m004-v2-status{grid-column:1/-1!important;order:6!important}
+      ${form} .formgrid>label:has(#txNote),${form} .formgrid>label:has(#fromAmount),${form} .formgrid>label:has(#toAmount){min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;grid-column:auto!important}
+      ${form} .formgrid :is(#txNote,#fromAmount,#toAmount){box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important}
+      @media(max-width:767px){${form} #mmhM004LiveEntry .m004-r4-select-hint{font-size:16px}}
+      /* Shared Manage shell: keep legacy authorization and nested write port separate. */
+      #mmhManagerCategoriesPanelV445[data-m004-r4-tab]:not([data-m004-r4-tab=subcategory])>#mmhM004LiveManage{display:none!important}
+      #mmhHierarchyManage .m004-r4-manage-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+      #mmhHierarchyManage .m004-r4-manage-tabs>button{width:100%;min-width:0;font-size:12px;padding:6px 4px}
+      #mmhHierarchyManage .m004-r4-manage-tabs>button[aria-pressed=true],#mmhHierarchyManage .m004-r4-primary{background:var(--m004-manage-accent)!important;color:#14213a!important;border-color:transparent!important}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) .m004-r4-addbox,#mmhHierarchyManage .m004-r4-list{display:grid;gap:10px;min-width:0;padding:12px;border:1px solid var(--tv-line,#344052);border-radius:9px;background:var(--tv-card,#1c2531);margin:8px 0}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) .m004-r4-addbox h4,#mmhHierarchyManage .m004-r4-list h4{margin:0;font-size:14px}
+      #mmhHierarchyManage .m004-r4-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--tv-line,#344052);padding:8px 0;min-width:0}
+      #mmhHierarchyManage .m004-r4-row-info{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) .m004-r4-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+      :is(#mmhHierarchyManage,#mmhM004LiveManage) .m004-r4-actions button{font-size:12px!important;padding:6px 9px!important;min-height:36px!important;border-radius:7px!important}
+      #mmhHierarchyManage .m004-r4-actions .mmh-hier-danger{color:var(--tv-negative,#efa6aa)!important}
+      @media(max-width:420px){#mmhHierarchyManage .m004-r4-row{align-items:start;flex-direction:column}#mmhHierarchyManage .m004-r4-actions{justify-content:flex-start}}
       ${form} #receiptDropzoneV3300{min-height:54px!important}
       ${form} .actions{margin-top:12px!important}
       ${root} #mmhRecentEntryV2{display:flex!important;flex-direction:column;min-width:0;flex:1 1 auto;margin-top:32px!important;padding-top:16px!important;border-top:1px solid var(--tv-line);color:var(--tv-text)}
