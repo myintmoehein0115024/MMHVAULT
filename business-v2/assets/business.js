@@ -635,7 +635,7 @@ const compactDashboardText={
 function dashboardSnapshot(cash,stock,date,period){
  const from=period==='monthly'?date.slice(0,7)+'-01':date,to=period==='monthly'?date.slice(0,7)+'-31':date,within=r=>r.date>=from&&r.date<=to,sum=(rs,key='amount')=>rs.reduce((n,r)=>n+r[key],0);
  const moves=stock.records(),orders=stock.orders().filter(o=>o.status==='completed'),orderMap=new Map(orders.map(o=>[o.movement,o]));
- const sales=moves.filter(r=>['retail','wholesale'].includes(r.kind)&&within(r)).map(r=>{const o=orderMap.get(r.id),b=o?stock.settlementBalance(o.id):null;return {...r,orderId:o?.id||'',customer:o?.party||'',customerName:o?.partyName||[],credit:b?b.due:null,returned:sum(moves.filter(x=>x.kind==='saleReturn'&&x.original===r.id&&x.date<=to))};});
+ const sales=moves.filter(r=>['retail','wholesale'].includes(r.kind)&&within(r)).map(r=>{const o=orderMap.get(r.id),b=o?stock.settlementBalance(o.id):null;return {...r,orderId:o?.id||'',customer:o?.party||r.party||'',customerName:o?.partyName||r.partyName||[],credit:b?b.due:null,returned:sum(moves.filter(x=>x.kind==='saleReturn'&&x.original===r.id&&x.date<=to))};});
  const profit=stock.profitRows().filter(within),due=side=>orders.filter(o=>(o.kind==='purchase')===side).reduce((n,o)=>n+stock.settlementBalance(o.id).due,0);
  return {from,to,sales,payable:due(true),receivable:due(false),profit:profit.some(r=>r.margin===null)?null:sum(profit,'margin'),salesAmount:sum(sales),income:sum(cash.records('income').filter(within)),expense:sum(cash.records('expense').filter(within)),balance:cash.summary().balance,stockValue:null};
 }
