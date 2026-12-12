@@ -1,7 +1,16 @@
 // Closed compatibility entry. Never reads credentials, user data or request body.
 // No outbound fetch, IP authorization or database access is permitted in this build.
-const paths = Object.freeze(['login','mfa','status','logout','threads','history','send','read'].map(p=>'/staff/api/'+p));
-export const config = {path: [...paths]};
+export const config = {path: [
+  '/staff/api/login',
+  '/staff/api/mfa',
+  '/staff/api/status',
+  '/staff/api/logout',
+  '/staff/api/threads',
+  '/staff/api/history',
+  '/staff/api/send',
+  '/staff/api/read'
+]};
+const paths = Object.freeze([...config.path]);
 export default async function handler(request) {
   const u = new URL(request.url);
   const known = paths.includes(u.pathname) && !u.search && !u.hash;
