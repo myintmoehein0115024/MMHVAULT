@@ -4,7 +4,7 @@
  * and a fresh owner-scoped ledger/config readback. Current APP does not yet
  * expose that correlation contract. Keep unmounted until separately verified.
  */
-import {readM004Column,prepareM004ColumnChange} from './mmhvault-nested-config-column-m004.mjs';
+import {readM004Column,prepareM004ColumnChange} from './mmhvault-nested-config-column-m004.mjs?v=m004-r2-compat';
 import {captureNestedIntent,linkConfirmedNestedRecord} from './mmhvault-nested-persistence-m004.mjs';
 import {storedLinkMatches} from './mmhvault-v11-manage-hierarchy-model.mjs?v=0.16.2';
 import {exactTransactionId} from './mmhvault-nested-atomic-save-m004.mjs';
@@ -13,9 +13,9 @@ const stable=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(
 const same=(a,b)=>stable(a)===stable(b);
 const fail=()=>{throw Error('M004 association cannot be verified')};
 const matchCanonical=(value,c)=>value?.type===c.type&&value?.group===c.group&&value?.category===c.category;
-export function captureM004LedgerAssociation({owner,row,selection,operationId}={}){
+export function captureM004LedgerAssociation({owner,row,selection,operationId,legacyHistory=false}={}){
  if(!token(operationId)||selection?.status!=='selection-only'||!Number.isSafeInteger(selection.ticket)||selection.ticket<0||!Array.isArray(selection.path))fail();
- const current=readM004Column(row,owner);
+ const current=readM004Column(row,owner,{legacyHistory});
  if(current.stamp!==selection.stamp||current.nested.revision!==selection.revision)fail();
  const intent=captureNestedIntent(current.nested,owner,current.graph,selection.ids,selection.path.map(n=>n?.id));
  if(!same(intent.path,selection.path))fail();

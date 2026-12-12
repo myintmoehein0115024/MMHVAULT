@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r3-prod-candidate';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -112,7 +112,7 @@ const M004_NATIVE_BUILD_ENABLED=M004_NATIVE_BUILD_TARGET==='staging'||M004_NATIV
 const M004_FINANCIAL_BUILD_ENABLED=false;
 const m004Live=createM004NativeAppIntegration(M004_NATIVE_BUILD_ENABLED?{
   enabled:true,financialEnabled:M004_FINANCIAL_BUILD_ENABLED,target:M004_NATIVE_BUILD_TARGET,db,document,origin:location.origin,
-  scope:()=>({owner:owner(),configOwner:configOwner(),ready:!!ready(),conflict:cloudConflict,generation:Number(window.__mmhSessionEpochV1239)||0}),
+  scope:()=>({owner:owner(),configOwner:configOwner(),ready:!!ready(),conflict:cloudConflict,legacyHistory:!!ready()&&Array.isArray(window.transactions)&&window.transactions.length>0,generation:Number(window.__mmhSessionEpochV1239)||0}),
   readRoot:()=>valid()?{...selection}:null,newOperationId:()=>crypto.randomUUID(),newCategoryId:uid,notice:notify,financialChanged:()=>window.dispatchEvent(new Event('mmhvault:m004-config-state')),budgetChanged:()=>window.dispatchEvent(new Event('mmhvault:budget-changed'))
 }:{});
 const m004FinancialEnabled=m004Live.enabled&&M004_FINANCIAL_BUILD_ENABLED===true;
@@ -536,10 +536,7 @@ function manager(){
   root.replaceChildren();
   const top=elt('div','mmh-hier-top'),heading=elt('div');
   heading.append(elt('h3','',tr('Manage Transaction Fields','管理记账字段','ငွေစာရင်းအကွက်များ စီမံရန်')));
-  heading.append(elt('span','mmh-hier-muted',tr(
-    'Step 1 Type → Step 2 Transaction → Step 3 Category',
-    '第 1 步 类型 → 第 2 步 交易 → 第 3 步 分类',
-    'အမျိုးအစား → ငွေစာရင်း → အုပ်စုခွဲ')));
+  heading.append(elt('span','mmh-hier-muted',tr('Transaction & category settings','交易与分类设置','ငွေစာရင်းနှင့် အုပ်စုခွဲ သတ်မှတ်ချက်များ')));
   top.append(heading,elt('span','mmh-hier-step',ready()?
     tr('Linked setup','关联管理','ချိတ်ဆက်စီမံ'):tr('Loading account','正在加载账号','အကောင့်ပြန်ရယူနေ')));root.append(top);
   const graph=safe(()=>controller.read());
@@ -1647,6 +1644,40 @@ function boot(){
       ${root}#transactions#transactions:has(#txTabAdd.active) #txAddPanel>.panel{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important;max-height:none!important;padding:clamp(14px,1.6vw,24px)!important}
       ${form}:has(#mmhHierarchyDirection){display:block!important;flex:0 0 auto!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important}
       ${form} .formgrid{align-content:start!important;align-items:start!important;grid-auto-rows:auto!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px 18px!important}
+      ${form} .formgrid>#mmhM004LiveEntry{order:6!important;min-width:0;grid-column:auto!important;align-self:start;display:grid;gap:6px}
+      ${form} .formgrid>#mmhM004LiveEntry[hidden],#mmhM004LiveEntry [hidden]{display:none!important}
+      ${form} .formgrid>label:has(#fromAmount){order:7!important}
+      ${form} .formgrid>label:has(#toAmount){order:8!important}
+      ${form}:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true]) .formgrid>label:has(#txCategory){order:5!important}
+      ${form}:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true]) .formgrid>label:has(#fromAmount){order:7!important}
+      ${form}:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true]) .formgrid>label:has(#toAmount){order:8!important}
+      #mmhM004LiveManage{margin-top:14px!important;padding:16px!important;display:grid;gap:12px;min-width:0;border:1px solid var(--tv-line,#344052);border-radius:10px;background:var(--tv-card,#1c2531);color:var(--tv-text,inherit)}
+      /* Scoped Manage V2 surfaces: leave the rest of Settings untouched. */
+      #mmhManagerCategoriesPanelV445.mmh-hierarchy-active{--m004-manage-surface:#1c2531;--m004-manage-raised:#273242;--m004-manage-line:#344052;--m004-manage-text:#edf0f6;--m004-manage-muted:#aab7ca;--m004-manage-accent:#9bb7fb;--tv-card:var(--m004-manage-surface);--tv-raised:var(--m004-manage-raised);--tv-line:var(--m004-manage-line);--tv-text:var(--m004-manage-text);--tv-muted:var(--m004-manage-muted);--tv-accent:var(--m004-manage-accent)}
+      body.light #mmhManagerCategoriesPanelV445.mmh-hierarchy-active{--m004-manage-surface:#fff;--m004-manage-raised:#eef2f8;--m004-manage-line:#d8dfe9;--m004-manage-text:#202a3a;--m004-manage-muted:#5f7084;--m004-manage-accent:#365fae}
+      #mmhHierarchyManage{background:var(--m004-manage-surface)!important;border-color:var(--m004-manage-line)!important;color:var(--m004-manage-text)!important;border-radius:10px!important;padding:clamp(12px,2vw,20px)!important;min-width:0!important}
+      #mmhHierarchyManage .mmh-hier-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+      #mmhHierarchyManage :is(.mmh-hier-card,.mmh-hier-fixed-v2){background:var(--m004-manage-raised)!important;border:1px solid var(--m004-manage-line)!important;color:var(--m004-manage-text)!important;border-radius:9px!important;min-width:0;overflow-wrap:anywhere}
+      #mmhHierarchyManage :is(.mmh-hier-muted,.mmh-hier-examples){color:var(--m004-manage-muted)!important;font-size:12px;line-height:1.5}
+      #mmhHierarchyManage .mmh-hier-btn{background:var(--m004-manage-surface)!important;color:var(--m004-manage-accent)!important;border:1px solid var(--m004-manage-line)!important;border-radius:7px!important;min-height:40px!important;white-space:normal}
+      @media(max-width:480px){#mmhHierarchyManage .mmh-hier-cards{grid-template-columns:1fr}#mmhM004LiveManage .m004-r3-tree{max-height: min(320px,42dvh)}#mmhM004LiveManage .m004-v2-field :is(input,select){font-size:16px!important}}
+      #mmhM004LiveManage .m004-v2-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      #mmhM004LiveManage .m004-v2-heading h4{margin:0;font-size:14px;font-weight:650}
+      #mmhM004LiveManage .m004-v2-heading span{font-size:11px;color:var(--tv-muted,inherit)}
+      :is(#mmhM004LiveManage,#mmhM004LiveEntry) .m004-v2-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px;color:var(--tv-text,inherit)}
+      #mmhM004LiveEntry .m004-v2-fields{display:grid;gap:10px;min-width:0}
+      :is(#mmhM004LiveManage,#mmhM004LiveEntry) :is(select,input:not([type=checkbox]),.m004-v2-placeholder){box-sizing:border-box;width:100%!important;min-width:0;height:46px!important;border:1px solid var(--tv-line,#344052)!important;border-radius:7px!important;padding:0 12px!important;background:var(--tv-raised,#273242)!important;color:var(--tv-text,inherit)!important;font:500 14px/1.4 system-ui,sans-serif!important;box-shadow:none!important}
+      #mmhM004LiveEntry .m004-v2-placeholder{display:flex;align-items:center;color:var(--tv-muted,inherit)!important}
+      :is(#mmhM004LiveManage,#mmhM004LiveEntry) .m004-v2-status{margin:0;font-size:12px;line-height:1.5;color:var(--tv-muted,inherit)}
+      :is(#mmhM004LiveManage,#mmhM004LiveEntry) .m004-v2-action{min-height:36px!important;width:fit-content;max-width:100%;white-space:normal;border-radius:7px!important;padding:7px 12px!important;font:600 12px/1.4 system-ui,sans-serif!important}
+      #mmhM004LiveManage .m004-v2-primary{background:var(--tv-accent,#9bb7fb)!important;color:#14213a!important;border-color:transparent!important}
+      #mmhM004LiveManage .m004-r3-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+      #mmhM004LiveManage .m004-r3-types button{width:100%;min-width:0}
+      #mmhM004LiveManage .m004-r3-tree{display:grid;gap:6px;min-width:0;max-height:320px;overflow:auto;overscroll-behavior:contain;padding:6px 2px}
+      #mmhM004LiveManage .m004-r3-node{display:flex;align-items:center;gap:6px;min-width:0}
+      #mmhM004LiveManage .m004-r3-node-name{flex:1;text-align:start;overflow-wrap:anywhere;width:100%}
+      #mmhM004LiveManage button[aria-pressed=true]{border-color:var(--tv-accent,#9bb7fb)!important;color:var(--tv-accent,#9bb7fb)!important}
+      #mmhM004LiveManage .m004-r3-types button[aria-pressed=true]{background:var(--tv-accent,#9bb7fb)!important;color:#14213a!important}
       ${form} .formgrid :is(#txDate,#fromAmount,#toAmount,#txNote,button.mmh-p24-account-trigger,button.mmh-p25-picker-trigger,select:not(.mmh-p24-native):not(.mmh-p25-picker-source)){width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;flex:none!important;font-size:14px!important}
       ${form} #receiptDropzoneV3300{min-height:54px!important}
       ${form} .actions{margin-top:12px!important}

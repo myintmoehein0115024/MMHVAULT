@@ -4,7 +4,7 @@
  * the same INSERT. Requires separately reviewed database enforcement.
  * Never fall back to a second INSERT or infer success from an absent row.
  */
-import {captureM004LedgerAssociation} from './mmhvault-nested-ledger-association-m004.mjs';
+import {captureM004LedgerAssociation} from './mmhvault-nested-ledger-association-m004.mjs?v=m004-r2-compat';
 import {exactTransactionId} from './mmhvault-nested-atomic-save-m004.mjs';
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x)&&x!=='00000000-0000-0000-0000-000000000000';
 const stable=x=>JSON.stringify(x,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
@@ -19,10 +19,10 @@ function validEntry(v,owner){
  exactKeys(v.canonical,['type','group','category'])&&['Income','Expense','Transfer'].includes(v.canonical.type)&&validText(v.canonical.group,100)&&validText(v.canonical.category,100)&&
  Array.isArray(v.path)&&v.path.length>=1&&v.path.length<=64&&new Set(v.path.map(n=>n?.id)).size===v.path.length&&v.path.every(n=>exactKeys(n,['id','name'])&&/^[A-Za-z0-9_-]{1,128}$/.test(n.id)&&validText(n.name,100));
 }
-export function prepareM004NativeEntry({enabled=false,owner,configRow,selection,operationId,nativeRow,nativeGroup}={}){
+export function prepareM004NativeEntry({enabled=false,owner,configRow,selection,operationId,nativeRow,nativeGroup,legacyHistory=false}={}){
  if(enabled!==true)return {status:'closed'};
  if(!uuid(owner)||!uuid(operationId)||!nativeRow||nativeRow.user_id!==owner||!exactKeys(nativeRow,fields))fail();
- const captured=captureM004LedgerAssociation({owner,row:configRow,selection,operationId});
+ const captured=captureM004LedgerAssociation({owner,row:configRow,selection,operationId,legacyHistory});
  const i=captured.intent;
  if(i.canonical.type!==nativeRow.type||i.canonical.category!==nativeRow.category||i.canonical.group!==nativeGroup)fail();
  // Empty subcategory selection continues through the existing ledger route.
