@@ -824,3 +824,22 @@ html[data-theme=light] #business-v21 .bd-primary{color:#fff}
 #business-v21 .bd-credit53-dialog [hidden]{display:none!important}
 #business-v21 .bd-credit53-dialog .bd-credit53-balance{font-weight:600;font-variant-numeric:tabular-nums}
 @media(max-width:680px){#business-v21 #businessMenu .bd-credit53-tools{flex:1 1 220px}#business-v21 #businessMenu .bd-credit53 .bm-button{min-height:44px}}
+
+/* Finance 54 — read-only purchase reports */
+#business-v21 #businessMenu .bd-purchase54 .bd-users-toolbar{justify-content:space-between;gap:8px;flex-wrap:wrap}
+#business-v21 #businessMenu .bd-purchase54-tools{display:flex;gap:8px;align-items:center;flex:0 1 300px;min-width:0}
+#business-v21 #businessMenu .bd-purchase54-tools .bd-users-search{flex:1;min-width:100px}
+#business-v21 #businessMenu .bd-purchase54-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px;border-bottom:1px solid var(--border)}
+#business-v21 #businessMenu .bd-purchase54-filters>.bd-control{flex:0 1 180px;min-width:0;max-width:100%}
+#business-v21 #businessMenu .bd-purchase54 .bd-users-table>.bd-table-wrap{overflow-x:auto;max-width:100%;min-width:0}
+#business-v21 #businessMenu .bd-purchase54 .bd-table{width:100%;min-width:750px;table-layout:auto}
+#business-v21 #businessMenu .bd-purchase54-wide .bd-table{min-width:1050px}
+#business-v21 #businessMenu .bd-purchase54 .bd-table th,#business-v21 #businessMenu .bd-purchase54 .bd-table td{padding:9px 8px;white-space:normal;word-break:normal;overflow-wrap:anywhere;min-width:0;max-width:none}
+#business-v21 #businessMenu .bd-purchase54 .bd-users-sort{white-space:normal;padding:0}
+#business-v21 #businessMenu .bd-purchase54-pager{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;padding:10px 12px;border-top:1px solid var(--border)}
+#business-v21 #businessMenu .bd-purchase54-pager .bd-control{width:auto;min-width:66px}
+#business-v21 #businessMenu .bd-purchase54-totals{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0}
+#business-v21 #businessMenu .bd-purchase54-total{border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-variant-numeric:tabular-nums}
+#business-v21 .bd-purchase54-dialog .bd-entry-content{min-height:0;overflow:auto}
+#business-v21 .bd-purchase54 [hidden]{display:none!important}
+@media(max-width:680px){#business-v21 #businessMenu .bd-purchase54-tools{flex:1 1 220px}#business-v21 #businessMenu .bd-purchase54-filters>.bd-control{flex:1 1 140px}#business-v21 #businessMenu .bd-purchase54 .bm-button{min-height:44px}}
