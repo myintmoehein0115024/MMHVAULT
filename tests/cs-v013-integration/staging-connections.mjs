@@ -31,7 +31,11 @@ function createConnections({enabled=false,approvedRuntime=false,Client,readConfi
     async query(sql,args=[]){
      if(ended||broken||busy||typeof sql!=='string'||sql.length>24000||!Array.isArray(args)||(!active(c)&&sql!=='ROLLBACK'))reject();
      busy=true;
-     try{const result=await db.query(sql,args);if(broken||(!active(c)&&sql!=='ROLLBACK'))reject();return result}catch{broken=true;reject()}finally{busy=false}
+     try{const result=await db.query(sql,args);if(broken||(!active(c)&&sql!=='ROLLBACK'))reject();
+      // An ambiguous transaction receipt must never reach a store as success.
+      const command=sql==='COMMIT'?'COMMIT':/^BEGIN(?:\s|$)/.test(sql)?'BEGIN':null;
+      if(command!==null&&result?.command!==command)reject();
+      return result}catch{broken=true;reject()}finally{busy=false}
     },
     async close(){try{await end()}catch{reject()}}
    });
