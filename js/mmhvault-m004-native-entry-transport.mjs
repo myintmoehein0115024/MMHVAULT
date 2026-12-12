@@ -3,9 +3,9 @@
  * One native insert, followed by owner/operation-scoped readback. No retry.
  * Unknown-outcome references survive reload in the same browser tab only.
  */
-import {prepareM004NativeEntry,confirmM004NativeEntry,recoverM004NativeEntry} from './mmhvault-m004-native-entry-save.mjs';
+import {prepareM004NativeEntry,confirmM004NativeEntry,recoverM004NativeEntry} from './mmhvault-m004-native-entry-save.mjs?v=m004-r2-compat';
 import {createM004EntryJournal} from './mmhvault-m004-entry-journal.mjs';
-import {readM004Column} from './mmhvault-nested-config-column-m004.mjs';
+import {readM004Column} from './mmhvault-nested-config-column-m004.mjs?v=m004-r2-compat';
 const fields='id::text,user_id,type,category,m004_entry';
 const cfgFields='user_id,config,updated_at,subcategories_m004';
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x)&&x!=='00000000-0000-0000-0000-000000000000';
@@ -19,9 +19,9 @@ export function createM004NativeEntryTransport({enabled=false,db,scope,storage}=
  function current(){
   const s=scope();
   if(!s?.ready||s.conflict||!uuid(s.owner)||s.owner!==s.configOwner||!Number.isSafeInteger(s.generation)||s.generation<0)throw Error('Owner unavailable');
-  return {owner:s.owner,generation:s.generation};
+  return {owner:s.owner,generation:s.generation,legacyHistory:s.legacyHistory===true};
  }
- function guard(s){const n=current();if(n.owner!==s.owner||n.generation!==s.generation)throw Error('Session changed')}
+ function guard(s){const n=current();if(n.owner!==s.owner||n.generation!==s.generation||n.legacyHistory!==s.legacyHistory)throw Error('Session changed')}
  async function auth(s){
   guard(s);const u=await db.auth.getUser();guard(s);
   if(u?.error||u?.data?.user?.id!==s.owner)throw Error('Owner mismatch');
@@ -47,9 +47,9 @@ export function createM004NativeEntryTransport({enabled=false,db,scope,storage}=
    if(cfg?.error||!cfg?.data)return result('unavailable');
    // A different device or the legacy config writer may have changed the
    // source since the selection was rendered. Reject before any ledger write.
-   const fresh=readM004Column(cfg.data,s.owner);
+   const fresh=readM004Column(cfg.data,s.owner,{legacyHistory:s.legacyHistory});
    if(fresh.stamp!==req.selection?.stamp||fresh.nested.revision!==req.selection?.revision)return result('configuration-changed');
-   const prepared=prepareM004NativeEntry({enabled:true,owner:s.owner,configRow:cfg.data,...req});
+   const prepared=prepareM004NativeEntry({enabled:true,owner:s.owner,configRow:cfg.data,...req,legacyHistory:s.legacyHistory});
    if(prepared.status==='root-only')return result('root-only',{legacyAllowed:true});
    if(prepared.status!=='prepared')return result('unavailable');
    await auth(s);

@@ -2,8 +2,8 @@
  * Existing authenticated client only; no credential provisioning or ledger mutation.
  * Server RLS/trigger and schema must be independently verified before activation.
  * Unknown outcomes are never replayed. Pending reviews are owner-scoped in memory. */
-import {readM004Column,prepareM004ColumnChange,verifyM004ColumnReadback} from './mmhvault-nested-config-column-m004.mjs';
-import {prepareM004LedgerAssociation} from './mmhvault-nested-ledger-association-m004.mjs';
+import {readM004Column,prepareM004ColumnChange,verifyM004ColumnReadback} from './mmhvault-nested-config-column-m004.mjs?v=m004-r2-compat';
+import {prepareM004LedgerAssociation} from './mmhvault-nested-ledger-association-m004.mjs?v=m004-r2-compat';
 import {exactTransactionId} from './mmhvault-nested-atomic-save-m004.mjs';
 import {changeNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
 const fields='user_id,config,updated_at,subcategories_m004';
@@ -26,9 +26,9 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
  function identity(){
   const s=scope();
   if(!s?.ready||s.conflict||typeof s.owner!=='string'||!s.owner||s.configOwner!==s.owner||!Number.isSafeInteger(s.generation)||s.generation<0)fail('Owner scope unavailable');
-  return {owner:s.owner,generation:s.generation};
+  return {owner:s.owner,generation:s.generation,legacyHistory:s.legacyHistory===true};
  }
- function guard(s){const a=identity();if(a.owner!==s.owner||a.generation!==s.generation)fail('Session changed');}
+ function guard(s){const a=identity();if(a.owner!==s.owner||a.generation!==s.generation||a.legacyHistory!==s.legacyHistory)fail('Session changed');}
  async function authenticate(s){
   guard(s);const v=await db.auth.getUser();guard(s);
   if(v?.error||v?.data?.user?.id!==s.owner)fail('Authenticated owner mismatch');
@@ -39,8 +39,9 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
  }
  async function read(s){
   guard(s);const v=await db.from('personal_configuration').select(fields).eq('user_id',s.owner).maybeSingle();guard(s);
-  if(v?.error||!v?.data)fail('Configuration row unavailable');
-  readM004Column(v.data,s.owner);return copy(v.data);
+  if(v?.error)fail('Cloud configuration request failed');
+  if(!v?.data)fail('Configuration row unavailable');
+  readM004Column(v.data,s.owner,{legacyHistory:s.legacyHistory});return copy(v.data);
  }
  function nextStamp(old){
   const prior=Date.parse(old),n=now();
@@ -102,10 +103,10 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
   busy=true;
   try{
    await authenticate(s);const row=await read(s);
-   const current=readM004Column(row,s.owner);
+   const current=readM004Column(row,s.owner,{legacyHistory:s.legacyHistory});
    if(current.stamp!==expectedStamp||current.nested.revision!==expectedRevision)return {status:'conflict'};
    const next=changeNestedConfig(current.nested,s.owner,current.graph,ids,action);
-   const prepared=prepareM004ColumnChange({owner:s.owner,row,expectedStamp,expectedRevision,candidate:next});
+   const prepared=prepareM004ColumnChange({owner:s.owner,row,expectedStamp,expectedRevision,candidate:next,legacyHistory:s.legacyHistory});
    return await writePrepared(s,prepared);
   }finally{busy=false}
  }
@@ -118,7 +119,7 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
    if(p.kind==='association')fixtureScope(s);
    await authenticate(s);const row=await read(s);if(requireAal2===true)await authenticate(s);if(p.kind==='association')fixtureScope(s);
    if(exact(p,row,s)){pendingByOwner.delete(s.owner);return {status:'verified',row,operationKind:p.kind}}
-   const current=readM004Column(row,s.owner);
+   const current=readM004Column(row,s.owner,{legacyHistory:s.legacyHistory});
    const matches=current.exists&&stable(current.nested)===stable(p.prepared.patch.subcategories_m004);
    p.review={generation:s.generation,row:copy(row)};
    return {status:'review-required',reason:matches?'candidate-state-matches':'cloud-state-differs',row,operationKind:p.kind};
@@ -127,7 +128,7 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
  async function acceptCurrent({acknowledge=false,expectedStamp,expectedRevision}={}){
   if(busy)fail('Operation in progress');const s=identity(),p=pendingByOwner.get(s.owner);
   if(acknowledge!==true||!p?.review||p.review.generation!==s.generation)fail('Review current cloud state first');
-  const reviewed=p.review.row,prior=readM004Column(reviewed,s.owner);
+  const reviewed=p.review.row,prior=readM004Column(reviewed,s.owner,{legacyHistory:s.legacyHistory});
   if(prior.stamp!==expectedStamp||prior.nested.revision!==expectedRevision)fail('Review changed');
   busy=true;
   try{
