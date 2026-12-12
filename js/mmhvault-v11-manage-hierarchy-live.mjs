@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r4-r2';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r4-r3';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -527,11 +527,12 @@ function drawEditor(item,inline=null){
   form.append(footer);dialog.append(form);if(!inline)name.focus();
 }
 let m004R4Tab='category',m004R4Owner='',m004R4Generation=-1,m004R4Inline=null,m004R4Filter='all',m004R4Search='';
+const m004R4Expanded=new Set();
 function manager(){
   const host=$('mmhManagerCategoriesPanelV445');
   if(!host)return;
   if(!owner()||owner()!==configOwner()){
-    host.classList.remove('mmh-hierarchy-active');delete host.dataset.m004R4Tab;m004R4Inline=null;m004R4Owner='';m004R4Generation=-1;m004R4Filter='all';m004R4Search='';$('mmhHierarchyManage')?.remove();close();return;
+    host.classList.remove('mmh-hierarchy-active');delete host.dataset.m004R4Tab;m004R4Inline=null;m004R4Owner='';m004R4Generation=-1;m004R4Filter='all';m004R4Search='';m004R4Expanded.clear();$('mmhHierarchyManage')?.remove();close();return;
   }
   style();host.classList.add('mmh-hierarchy-active');
   let root=$('mmhHierarchyManage');
@@ -553,7 +554,7 @@ function manager(){
   root.append(fixed);
   // Shared UI entry. Existing guarded modal editors remain authoritative for legacy items.
   const buildOwner=owner(),buildGeneration=Number(window.__mmhSessionEpochV1239)||0;
-  if(m004R4Owner!==buildOwner||m004R4Generation!==buildGeneration){m004R4Owner=buildOwner;m004R4Generation=buildGeneration;m004R4Tab='category';m004R4Inline=null;m004R4Filter='all';m004R4Search=''}
+  if(m004R4Owner!==buildOwner||m004R4Generation!==buildGeneration){m004R4Owner=buildOwner;m004R4Generation=buildGeneration;m004R4Tab='category';m004R4Inline=null;m004R4Filter='all';m004R4Search='';m004R4Expanded.clear()}
   const current=()=>root.isConnected&&owner()===buildOwner&&configOwner()===buildOwner&&ready()&&!cloudConflict&&buildGeneration===(Number(window.__mmhSessionEpochV1239)||0);
   host.dataset.m004R4Tab=m004R4Tab;
   const tabs=elt('div','m004-r4-manage-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Classification level');
@@ -564,6 +565,11 @@ function manager(){
     tab.setAttribute('aria-pressed',String(m004R4Tab===field));tabs.append(tab);
   }
   root.append(tabs);
+  const overview=m004Live.manageOverview?.();
+  if(m004R4Tab!=='subcategory'&&overview&&(overview.pending||overview.status==='review-required')){
+    const review=btn('Review pending subcategory change',()=>{if(!root.isConnected||owner()!==buildOwner||buildGeneration!==(Number(window.__mmhSessionEpochV1239)||0))return;m004R4Tab='subcategory';m004R4Inline=null;manager()},'mmh-hier-btn');
+    root.append(review);
+  }
   if(m004R4Tab!=='subcategory'){
     const field=m004R4Tab,items=graph?.[field==='transaction'?'transactions':'categories']||[];
     const addBox=elt('section','m004-r4-addbox');addBox.append(elt('h4','',tr('Add New Category','添加新分类','အုပ်စုအသစ်ထည့်ရန်')));
@@ -592,6 +598,14 @@ function manager(){
     }
     listHead.append(filters,search);list.append(listHead);
     const rows=[];
+    const rootMap=new Map((overview?.roots??[]).map(r=>[JSON.stringify([r.ids.type,r.ids.transaction,r.ids.category]),r]));
+    const goNested=(r,nodeId,source)=>{
+      if(!current()||!source.isConnected||!overview?.editable||m004R4Tab!=='category')return;
+      if(!m004Live.focusManage?.(r.ids,nodeId,overview.ticket)){notify('Refresh categories before making a change.');return}
+      m004R4Tab='subcategory';m004R4Inline=null;m004R4Search='';manager();
+      const target=$('mmhM004LiveManage');target?.scrollIntoView?.({block:'nearest'});
+      if(!nodeId)target?.querySelector('.m004-r3-new-name')?.focus();
+    };
     const noMatches=elt('p','mmh-hier-muted','No matching items');noMatches.hidden=true;
     function applyFilter(){let count=0;const q=m004R4Search.trim().toLowerCase();for(const r of rows){const show=(m004R4Filter==='all'||r.direction===m004R4Filter)&&(!q||r.name.includes(q));r.node.hidden=!show;if(show)count++}for(const b of filterButtons)b.setAttribute('aria-pressed',String(b.dataset.direction===m004R4Filter));noMatches.hidden=count!==0}
     search.addEventListener('input',()=>{if(!current()||!list.isConnected)return;m004R4Search=search.value;applyFilter()});
@@ -611,7 +625,34 @@ function manager(){
       if(used==='unused'&&!children)actions.append(btn('Delete',()=>act('delete'),'mmh-hier-btn mmh-hier-danger'));
       for(const b of actions.children)b.disabled=!ready()||cloudConflict;
       const direction=field==='transaction'?group?.ledgerType:graph.types.find(x=>x.id===group?.parentId)?.ledgerType;
-      row.append(info,actions);list.append(row);rows.push({node:row,direction,name:[item.label,group?.label].filter(Boolean).join(' ').toLowerCase()});
+      const entry=elt('div','m004-r4-list-entry'),r=field==='category'?rootMap.get(JSON.stringify([group?.parentId,group?.id,item.id])):null;
+      const treeNames=[];
+      if(r&&overview?.editable){
+        const rootKey=JSON.stringify([r.ids.type,r.ids.transaction,r.ids.category]),nested=elt('div','m004-r4-inline-tree');
+        const children=new Map(),byId=new Map(r.nodes.map(n=>[n.id,n]));
+        for(const n of r.nodes){const a=children.get(n.parent)||[];a.push(n);children.set(n.parent,a);treeNames.push(n.name)}
+        for(const a of children.values())a.sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
+        const activeNode=n=>{let depth=0;for(let x=n;x;x=x.parent===null?null:byId.get(x.parent)){if(x.archived||++depth>64)return false}return true};
+        const toggle=btn(m004R4Expanded.has(rootKey)?'⌄':'›',()=>{if(!current()||!entry.isConnected)return;const expand=!m004R4Expanded.has(rootKey);expand?m004R4Expanded.add(rootKey):m004R4Expanded.delete(rootKey);nested.hidden=!expand;toggle.textContent=expand?'⌄':'›';toggle.setAttribute('aria-expanded',String(expand))},'mmh-hier-btn m004-r4-expander');
+        toggle.setAttribute('aria-label','Toggle '+item.label);toggle.setAttribute('aria-expanded',String(m004R4Expanded.has(rootKey)));
+        info.prepend(toggle);
+        info.append(elt('span','mmh-hier-muted m004-r4-count',String(r.nodes.filter(activeNode).length)+' subcategories'));
+        const plus=btn('+',()=>goNested(r,'',plus),'mmh-hier-btn m004-r4-icon');plus.setAttribute('aria-label','Add subcategory to '+item.label);plus.title='Add subcategory';actions.prepend(plus);
+        function walk(parent,depth){
+          if(depth>64)return;
+          for(const n of children.get(parent)||[]){
+            const child=elt('div','m004-r4-child-row'),name=elt('span','',n.name+(activeNode(n)?'':' (Archived)'));
+            child.style.paddingInlineStart=(Math.min(depth,5)*12)+'px';
+            const edit=btn('Manage',()=>goNested(r,n.id,edit),'mmh-hier-btn');
+            edit.setAttribute('aria-label','Manage '+n.name);child.append(name,edit);nested.append(child);walk(n.id,depth+1);
+          }
+        }
+        walk(null,0);
+        if(!r.nodes.length)nested.append(elt('p','mmh-hier-muted','No subcategories'));
+        nested.hidden=!m004R4Expanded.has(rootKey);
+        row.append(info,actions);entry.append(row,nested);
+      }else{row.append(info,actions);entry.append(row)}
+      list.append(entry);rows.push({node:entry,direction,name:[item.label,group?.label,...treeNames].filter(Boolean).join(' ').toLowerCase()});
     }
     list.append(noMatches);applyFilter();root.append(list);
   }
@@ -1058,6 +1099,7 @@ function renderRecentEntry(){
   }
   fitRecentEntry();
 }
+window.addEventListener('mmhvault:m004-config-state',()=>schedule());
 function schedule(){
   if(queued)return;queued=true;
   queueMicrotask(()=>{queued=false;manager();form();nestedNativeHost.sync();m004Live.sync();renderRecentEntry()});
@@ -1780,6 +1822,18 @@ function boot(){
       ${form}:not(:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true])) #mmhM004LiveEntry .m004-r4-odd-last{grid-column:1/-1!important}
       @media(max-width:767px){#mmhHierarchyManage .m004-r4-inline-form :is(input:not([type=checkbox]),select),#mmhHierarchyManage .m004-r4-search{font-size:16px}}
       @media(max-width:340px){#mmhHierarchyManage .m004-r4-inline-form{grid-template-columns:1fr}}
+
+      #mmhHierarchyManage .m004-r4-list-entry{min-width:0}
+      #mmhHierarchyManage .m004-r4-row-info:has(.m004-r4-expander){grid-template-columns:34px minmax(0,1fr);align-items:center}
+      #mmhHierarchyManage .m004-r4-row-info .m004-r4-expander{grid-column:1;grid-row:1/4;width:34px;min-width:34px;padding:0!important}
+      #mmhHierarchyManage .m004-r4-row-info:has(.m004-r4-expander)>:not(.m004-r4-expander){grid-column:2}
+      #mmhHierarchyManage .m004-r4-inline-tree{padding:0 0 8px 24px;border-inline-start:1px solid var(--m004-manage-line);margin-inline-start:16px;min-width:0}
+      #mmhHierarchyManage .m004-r4-child-row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;border-top:1px solid var(--m004-manage-line);padding:6px 0}
+      #mmhHierarchyManage .m004-r4-child-row>span{min-width:0;overflow-wrap:anywhere;font-size:13px}
+      #mmhHierarchyManage .m004-r4-child-row>button{flex-shrink:0;font-size:12px!important;padding:5px 8px!important}
+      #mmhHierarchyManage .m004-r4-icon{min-width:36px;padding:0!important}
+      #mmhHierarchyManage .m004-r4-count{font-size:11px}
+      @media(max-width:420px){#mmhHierarchyManage .m004-r4-inline-tree{padding-inline-start:10px;margin-inline-start:10px}}
       ${form} #receiptDropzoneV3300{min-height:54px!important}
       ${form} .actions{margin-top:12px!important}
       ${root} #mmhRecentEntryV2{display:flex!important;flex-direction:column;min-width:0;flex:1 1 auto;margin-top:32px!important;padding-top:16px!important;border-top:1px solid var(--tv-line);color:var(--tv-text)}

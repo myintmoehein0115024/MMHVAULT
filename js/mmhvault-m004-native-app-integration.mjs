@@ -4,7 +4,7 @@
  */
 import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r3-cloud';
 import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r3-nav';
-import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r4-r2';
+import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r4-r3';
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r4-r2';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r3-cloud';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
@@ -202,5 +202,18 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    return (kind==='budget'?nativeBudgetRows:nativeFutureRows)({...input,c,current});
   }catch{return null}
  }
- return Object.freeze({enabled:true,sync,reset,capture,save,analysis,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>financialEnabled===true&&(!budgetTransport.enabled||budgetTransport.pending()),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
+ function manageOverview(){
+  try{
+   const m=mounted;if(!m||!present(m))return null;
+   const v=manage.view();
+   return {status:v.status,busy:v.busy,pending:v.pending,editable:v.editable&&!m.refreshing&&!m.saving&&!m.recovering&&!entry.pendingOperation(),ticket:v.viewTicket,roots:v.snapshot?.roots??[]};
+  }catch{return null}
+ }
+ function focusManage(ids,nodeId,ticket){
+  try{
+   const m=mounted,v=manageOverview();if(!m||!present(m)||!v?.editable||v.ticket!==ticket)return false;
+   return m.manager?.selectRoot(ids,nodeId,ticket)===true;
+  }catch{return false}
+ }
+ return Object.freeze({enabled:true,sync,reset,capture,save,analysis,manageOverview,focusManage,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>financialEnabled===true&&(!budgetTransport.enabled||budgetTransport.pending()),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
 }

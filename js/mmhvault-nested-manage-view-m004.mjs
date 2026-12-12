@@ -116,5 +116,17 @@ export function mountM004ManageView({host,port,newId}={}){
   actions.append(button('Move up',()=>move(-1),idx<=0||!isActive(node)),button('Move down',()=>move(1),idx>=siblings.length-1||!isActive(node)));editBox.append(actions);host.append(editBox);
  }
  render();
- return Object.freeze({refresh:render,dispose(){active=false;renderId++;host.replaceChildren()}});
+ function selectRoot(ids,parentId='',expectedTicket){
+  if(!active||running)return false;
+  let v;try{v=port.view()}catch{return false}
+  if(!v.editable||v.busy||v.pending||!v.snapshot||v.viewTicket!==expectedTicket)return false;
+  const root=v.snapshot.roots.find(r=>key(r.ids)===key(ids));
+  if(!root||parentId&&!root.nodes.some(n=>n.id===parentId))return false;
+  typeId=root.ids.type;groupId=root.ids.transaction;rootKey=key(root.ids);nodeId=parentId;
+  // Reveal the chosen path without changing the persisted tree.
+  const byId=new Map(root.nodes.map(n=>[n.id,n]));let n=byId.get(parentId),depth=0;
+  while(n&&depth++<64){collapsed.delete(rootKey+'|'+n.id);n=byId.get(n.parent)}
+  render();return true;
+ }
+ return Object.freeze({refresh:render,selectRoot,dispose(){active=false;renderId++;host.replaceChildren()}});
 }
