@@ -2,6 +2,15 @@
  * Host must refresh on root/session change, dispose before remount, and separately
  * validate a confirmed transaction intent before any future metadata write. */
 const key=x=>x&&['type','transaction','category'].every(k=>typeof x[k]==='string'&&x[k])?JSON.stringify([x.type,x.transaction,x.category]):'';
+function resolvePath(children,ids){
+ let parent=null;const selected=[],levels=[];
+ for(let i=0;i<64;i++){
+  const options=children(parent);if(!options.length)break;
+  const n=options.find(x=>x.id===ids[i])??options[0];
+  levels.push({options,value:n.id});selected.push(n);parent=n.id;
+ }
+ return {selected,levels};
+}
 export function mountM004TransactionSelect({host,port,readRoot}={}){
  if(port?.enabled!==true)return Object.freeze({refresh:()=>{},capture:()=>({status:'disabled'}),dispose:()=>{}});
  if(!host?.ownerDocument||typeof readRoot!=='function'||typeof port.view!=='function')throw Error('Selection host unavailable');
@@ -16,13 +25,8 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
   if(!root){ticket=null;rootKey='';ids=[];return null}
   if(ticket!==s.ticket||rootKey!==k){ticket=s.ticket;rootKey=k;ids=[]}
   const children=parent=>root.nodes.filter(n=>n.parent===parent&&!n.archived).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
-  let parent=null;const selected=[],levels=[];
-  for(const id of ids.slice(0,64)){
-   const options=children(parent),n=options.find(x=>x.id===id);
-   if(!n)break;levels.push({options,value:n.id});selected.push(n);parent=n.id;
-  }
+  const {selected,levels}=resolvePath(children,ids);
   ids=selected.map(n=>n.id);
-  const options=children(parent);if(options.length&&levels.length<64)levels.push({options,value:''});
   return {s,root,levels,selected};
  }
  function render(){
@@ -35,14 +39,14 @@ export function mountM004TransactionSelect({host,port,readRoot}={}){
   data.levels.forEach((level,i)=>{
    const wrapper=el('div'),label=el('label'),select=el('select');wrapper.className='m004-r4-select-field'+(data.levels.length%2===1&&i===data.levels.length-1?' m004-r4-odd-last':'');
    for(const n of level.options){const o=el('option',n.name);o.value=n.id;select.append(o)}
-   select.value=level.value;if(!level.value)select.selectedIndex=-1;select.setAttribute('aria-label',i===0?'Subcategory (optional)':'Subcategory '+(i+1));select.dataset.mmhP25Placeholder='Select subcategory';label.className='m004-v2-field';label.append(el('span',i===0?'Subcategory (optional)':'Subcategory '+(i+1)),select);wrapper.append(label);host.append(wrapper);if(!level.value){const hint=el('span','Select subcategory');hint.className='m004-r4-select-hint';hint.setAttribute('aria-hidden','true');wrapper.append(hint)}
+   select.value=level.value;select.setAttribute('aria-label',i===0?'Subcategory':'Subcategory '+(i+1));label.className='m004-v2-field';label.append(el('span',i===0?'Subcategory':'Subcategory '+(i+1)),select);wrapper.append(label);host.append(wrapper);
    select.addEventListener('change',()=>{
     if(!active||e!==epoch)return;
     let fresh;try{fresh=inspect()}catch{fresh=null}
     if(!fresh||ticket!==oldTicket||rootKey!==oldRoot||JSON.stringify(ids)!==oldIds){render();return}
     const value=select.value,row=fresh.levels[i];
-    if(!row||value&&!row.options.some(n=>n.id===value)){render();return}
-    ids=[...ids.slice(0,i),...(value?[value]:[])];render();
+    if(!row||!value||!row.options.some(n=>n.id===value)){render();return}
+    ids=[...ids.slice(0,i),value];render();
    });
    try{const dispose=d.defaultView?.MMHM004PickerR4?.mount(select);if(typeof dispose==='function')pickerDisposers.push(dispose)}catch{/* native select remains the fallback */}
   });
