@@ -33,13 +33,14 @@
     menu.remove();
     if (refocus && trigger.isConnected) trigger.focus({preventScroll:true});
   }
+  const manageSource=select=>!!select.closest('#mmhHierarchyManage,#mmhM004LiveManage');
   function open(select, trigger) {
     dismiss();
-    if (select.disabled || !select.isConnected || !trigger.isConnected || !select.options.length || !trigger.getClientRects().length) return;
+    if (select.disabled || !select.isConnected || !trigger.isConnected || !select.options.length || (manageSource(select)&&!trigger.getClientRects().length)) return;
     document.dispatchEvent(new Event('mmh:tx-picker-open'));
     const menu = document.createElement('div');
     menu.className = 'mmh-p25-picker-menu';
-    if(select.closest('#mmhHierarchyManage,#mmhM004LiveManage'))menu.classList.add('m004-r7-manage-menu');
+    if(manageSource(select))menu.classList.add('m004-r7-manage-menu');
     const menuId = `mmhP25List${++serial}`;
     menu.id = menuId;
     menu.setAttribute('role','listbox');
@@ -62,7 +63,7 @@
       entry.append(title,tick);
       entry.addEventListener('click',e => {
         e.preventDefault();e.stopPropagation();
-        if(openState?.select!==select || entry.disabled || select.disabled || !select.isConnected || !trigger.isConnected || !trigger.getClientRects().length || option.hidden || option.disabled || select.options[index]!==option){dismiss();return;}
+        if(openState?.select!==select || entry.disabled || select.disabled || !select.isConnected || !trigger.isConnected || (manageSource(select)&&!trigger.getClientRects().length) || option.hidden || option.disabled || select.options[index]!==option){dismiss();return;}
         const different = select.selectedIndex !== index;
         select.selectedIndex = index;
         dismiss(true);
@@ -124,7 +125,7 @@
     });
     const onChange=()=>refresh(select);
     select.addEventListener('change',onChange);
-    const onInvalid=()=>{if(dynamic&&trigger.getClientRects().length)trigger.focus({preventScroll:true})};
+    const onInvalid=()=>{if(dynamic&&manageSource(select)&&trigger.getClientRects().length)trigger.focus({preventScroll:true})};
     if(dynamic)select.addEventListener('invalid',onInvalid);
     const observer=new MutationObserver(onChange);observer.observe(select,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','selected','label','hidden']});
     refresh(select);
@@ -171,6 +172,6 @@
   window.MMHM004PickerR4=Object.freeze({mount(select){
     if(select?.tagName!=='SELECT'||!select.isConnected||!select.closest('#mmhM004LiveEntry .m004-r4-select-field,#mmhHierarchyManage .m004-r4-inline-form,#mmhM004LiveManage .m004-r7-picker-field'))return null;
     return install(select,true);
-  }});
+  },dismissManage(){if(openState&&manageSource(openState.select))dismiss()}});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
