@@ -6,8 +6,8 @@ const staffRoles=Object.freeze({session:'cs_v013_session_worker',credential:'cs_
 const reject=()=>{throw Error('staff_connection_unavailable')};
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===keys;
 const password=x=>typeof x==='string'&&x.length>=32&&x.length<=128&&!/[\x00-\x1f\x7f]/.test(x);
-function createConnections({enabled=false,approvedRuntime=false,Client,readConfig,clock=Date.now,adminOnly=false}={}){
- const roles=adminOnly===true?Object.freeze({admin:'cs_v013_admin_worker'}):staffRoles;
+function createConnections({enabled=false,approvedRuntime=false,Client,readConfig,clock=Date.now,adminOnly=false,credentialOnly=false}={}){
+ const roles=adminOnly===true?Object.freeze({admin:'cs_v013_admin_worker'}):credentialOnly===true?Object.freeze({credential:staffRoles.credential}):staffRoles;
  const ready=enabled===true&&approvedRuntime===true&&typeof Client==='function'&&typeof readConfig==='function'&&typeof clock==='function';
  const active=c=>{const t=clock();return Number.isSafeInteger(t)&&t>=c.start&&t<c.until};
  // An independently approved bounded activation window, max 15 minutes.
@@ -38,8 +38,9 @@ function createConnections({enabled=false,approvedRuntime=false,Client,readConfi
   }catch{if(db)try{await end()}catch{}reject()}
   finally{for(const k of Object.keys(c.passwords))c.passwords[k]=''}
  }}
- return adminOnly===true?Object.freeze({connectAdmin:factory('admin')}):Object.freeze({connectSession:factory('session'),connectCredential:factory('credential'),connectChat:factory('chat'),connectRate:factory('rate')});
+ return adminOnly===true?Object.freeze({connectAdmin:factory('admin')}):credentialOnly===true?Object.freeze({connectCredential:factory('credential')}):Object.freeze({connectSession:factory('session'),connectCredential:factory('credential'),connectChat:factory('chat'),connectRate:factory('rate')});
 }
-function createStagingConnections(options={}){return createConnections({...options,adminOnly:false})}
-function createStagingAdminConnection(options={}){return createConnections({...options,adminOnly:true})}
-export {createStagingConnections,createStagingAdminConnection};
+function createStagingConnections(options={}){return createConnections({...options,adminOnly:false,credentialOnly:false})}
+function createStagingAdminConnection(options={}){return createConnections({...options,adminOnly:true,credentialOnly:false})}
+function createStagingCredentialConnection(options={}){return createConnections({...options,adminOnly:false,credentialOnly:true})}
+export {createStagingConnections,createStagingAdminConnection,createStagingCredentialConnection};
