@@ -6,6 +6,7 @@ import {readM004Column,prepareM004ColumnChange,verifyM004ColumnReadback} from '.
 import {prepareM004LedgerAssociation} from './mmhvault-nested-ledger-association-m004.mjs?v=m004-r2-compat';
 import {exactTransactionId} from './mmhvault-nested-atomic-save-m004.mjs';
 import {changeNestedConfig} from './mmhvault-nested-persistence-m004.mjs';
+import {requireM004Assurance} from './mmhvault-m004-assurance.mjs?v=m004-r3-cloud';
 const fields='user_id,config,updated_at,subcategories_m004';
 const fail=m=>{throw Error(m)};
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -35,13 +36,7 @@ export function createM004ColumnTransport({enabled=false,db,scope,now=Date.now,s
   guard(s);const v=await db.auth.getUser();guard(s);
   if(v?.error||v?.data?.user?.id!==s.owner)fail('Authenticated owner mismatch');
   if(checkAssurance){
-   const a=await db.auth.mfa.getAuthenticatorAssuranceLevel();guard(s);
-   const current=a?.data?.currentLevel,next=a?.data?.nextLevel;
-   // Candidate policy: only a verified AAL1 session with no enrolled verified
-   // factor may proceed at AAL1. Server authorization remains authoritative.
-   if(a?.error||!['aal1','aal2'].includes(current)||!['aal1','aal2'].includes(next))fail('MFA required');
-   if(current!=='aal2'&&(requireAal2===true||next!=='aal1'))fail('MFA required');
-   if(requireAal2==='if-enrolled'&&current==='aal2'&&next!=='aal2')fail('MFA required');
+   await requireM004Assurance({db,owner:s.owner,guard:()=>guard(s),allowUnenrolled:requireAal2==='if-enrolled'});
   }
  }
  async function read(s){

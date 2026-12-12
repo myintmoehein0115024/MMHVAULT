@@ -6,12 +6,13 @@
 import {prepareM004NativeEntry,confirmM004NativeEntry,recoverM004NativeEntry} from './mmhvault-m004-native-entry-save.mjs?v=m004-r2-compat';
 import {createM004EntryJournal} from './mmhvault-m004-entry-journal.mjs';
 import {readM004Column} from './mmhvault-nested-config-column-m004.mjs?v=m004-r2-compat';
+import {requireM004Assurance} from './mmhvault-m004-assurance.mjs?v=m004-r3-cloud';
 const fields='id::text,user_id,type,category,m004_entry';
 const cfgFields='user_id,config,updated_at,subcategories_m004';
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x)&&x!=='00000000-0000-0000-0000-000000000000';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const result=(status,extra={})=>({status,...extra,repeatLedger:false});
-export function createM004NativeEntryTransport({enabled=false,db,scope,storage}={}){
+export function createM004NativeEntryTransport({enabled=false,db,scope,storage,allowUnenrolled=false}={}){
  if(enabled!==true)return Object.freeze({enabled:false});
  if(typeof db?.from!=='function'||typeof db?.auth?.getUser!=='function'||typeof db?.auth?.mfa?.getAuthenticatorAssuranceLevel!=='function'||typeof scope!=='function')throw Error('Existing client required');
  const journal=createM004EntryJournal(storage);
@@ -25,8 +26,7 @@ export function createM004NativeEntryTransport({enabled=false,db,scope,storage}=
  async function auth(s){
   guard(s);const u=await db.auth.getUser();guard(s);
   if(u?.error||u?.data?.user?.id!==s.owner)throw Error('Owner mismatch');
-  const a=await db.auth.mfa.getAuthenticatorAssuranceLevel();guard(s);
-  if(a?.error||a?.data?.currentLevel!=='aal2')throw Error('MFA required');
+  await requireM004Assurance({db,owner:s.owner,guard:()=>guard(s),allowUnenrolled});
  }
  async function readByOperation(s,operationId){
   guard(s);const r=await db.from('transactions').select(fields).eq('user_id',s.owner).eq('m004_entry->>operationId',operationId).maybeSingle();guard(s);return r;

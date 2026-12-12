@@ -2,11 +2,11 @@
  * No runtime/localStorage toggle. Real use requires a reviewed target deployment
  * and separately approved database activation.
  */
-import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r3-auth';
+import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r3-cloud';
 import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r3-nav';
 import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r3-nav';
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r3-ui';
-import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r2-compat';
+import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r3-cloud';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
 import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
 import {nativeSavedDailyBudget} from './mmhvault-m004-native-saved-daily-budget.mjs';
@@ -26,10 +26,11 @@ function budgetVersionVisible(row,verified){
 export function createM004NativeAppIntegration({enabled=false,financialEnabled=false,target='staging',db,scope,readRoot,document:doc,origin,newOperationId,newCategoryId,notice,financialChanged=()=>{},budgetChanged=()=>{}}={}){
  if(enabled!==true)return off();
  if(!isM004NativeTarget(target,origin,db?.supabaseUrl)||!doc||typeof scope!=='function'||typeof readRoot!=='function'||typeof newOperationId!=='function'||typeof newCategoryId!=='function'||typeof notice!=='function')return blocked();
- const config=createM004ColumnTransport({enabled:true,db,scope,requireAal2:true});
+ const allowUnenrolled=target==='staging';
+ const config=createM004ColumnTransport({enabled:true,db,scope,requireAal2:allowUnenrolled?'if-enrolled':true});
  const manage=createM004ManagePort({enabled:true,transport:config,scope});
  const storage={getItem:k=>doc.defaultView.sessionStorage.getItem(k),setItem:(k,v)=>doc.defaultView.sessionStorage.setItem(k,v),removeItem:k=>doc.defaultView.sessionStorage.removeItem(k)};
- const entry=createM004NativeEntryTransport({enabled:true,db,scope,storage});
+ const entry=createM004NativeEntryTransport({enabled:true,db,scope,storage,allowUnenrolled});
  const budgetVersions=new Map();let budgetVersionEpoch=0;
  const versionKey=(owner,month)=>JSON.stringify([owner,month]);
  const budgetVersionCurrent=input=>budgetVersionVisible(input?.budget,budgetVersions.get(versionKey(input?.owner,input?.month+'-01')));
