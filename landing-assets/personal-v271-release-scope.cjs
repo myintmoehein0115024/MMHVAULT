@@ -221,9 +221,32 @@ function verifyTime(event,head,baseSha){
  return mode;
 }
 
+// FX daily comparison candidate: exact reviewed scope.
+const fxChangeBase='c7a77b1ffc89bc7e40e760b707b8e305c5ae6dc0',fxChangeBranch='personal/v2.0.112-landing-fx-change-r2';
+const fxChangePaths=["index.html","landing-assets/public-fx-crypto-reference-v2112.mjs","landing-assets/public-fx-crypto-reference-v2112.test.mjs","landing-assets/public-fx-crypto-reference-v2112.browser.cjs","landing-assets/personal-v271-release-scope.cjs",".github/workflows/landing-release-check.yml","docs/PERSONAL_DEVELOPMENT_HANDOFF.md"];
+const fxChangeBlobs={"index.html":"0dbbe5eaa7fbf96601a7ec843143d4459fb72830","landing-assets/public-fx-crypto-reference-v2112.mjs":"82821b6e1be14c463b69b8e38f044e1a66839829","landing-assets/public-fx-crypto-reference-v2112.test.mjs":"94283ce4886b8a499932186459698736b2222068","landing-assets/public-fx-crypto-reference-v2112.browser.cjs":"15e59f0dc00e13152550a6134630c057388839bd","landing-assets/public-gold-reuse-v2112.mjs":"1258ccd1510aa635d1cc1ad13871c8de5fcb47f1","landing-assets/public-gold-reuse-v2112.test.mjs":"232fb607f153cb51dffe3c597a71cffe1669b466"};
+function fxChangeScope(event,head,baseSha,paths){
+ assert.equal(event,'pull_request');assert.equal(head,fxChangeBranch);assert.equal(baseSha,fxChangeBase,'FX Change base advanced: re-review required');
+ assert.deepEqual([...paths].sort(),[...fxChangePaths].sort(),'FX Change scope mismatch');return 'personal-v2112-reference';
+}
+assert.equal(fxChangeScope('pull_request',fxChangeBranch,fxChangeBase,fxChangePaths),'personal-v2112-reference');
+for(const p of ['app.html','admin.html','business-v2/index.html','login.html','sw.js','production.sql','.github/workflows/deploy.yml'])assert.throws(()=>fxChangeScope('pull_request',fxChangeBranch,fxChangeBase,[...fxChangePaths,p]));
+assert.throws(()=>fxChangeScope('pull_request',fxChangeBranch,'0'.repeat(40),fxChangePaths));
+assert.throws(()=>fxChangeScope('push',fxChangeBranch,fxChangeBase,fxChangePaths));
+assert.throws(()=>fxChangeScope('pull_request','other',fxChangeBase,fxChangePaths));
+assert.throws(()=>fxChangeScope('pull_request',fxChangeBranch,fxChangeBase,fxChangePaths.slice(1)));
+function verifyFxChange(event,head,baseSha){
+ git('merge-base','--is-ancestor',fxChangeBase,'HEAD');
+ const paths=git('diff','--no-renames','--name-only','-z',fxChangeBase,'HEAD').toString('utf8').split('\0').filter(Boolean);
+ const mode=fxChangeScope(event,head,baseSha,paths);
+ for(const [p,expected] of Object.entries(fxChangeBlobs))assert.equal(blob(fs.readFileSync(p)),expected,'FX Change reviewed blob changed: '+p);
+ return mode;
+}
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(event==='pull_request'&&head===fxChangeBranch)return verifyFxChange(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===timeBranch)return verifyTime(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===resilienceBranch)return verifyResilience(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===refBranch)return verifyReference(event,head,process.env.MMH_GATE_BASE||'');
