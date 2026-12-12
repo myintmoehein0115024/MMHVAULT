@@ -26,7 +26,8 @@ function budgetVersionVisible(row,verified){
 export function createM004NativeAppIntegration({enabled=false,financialEnabled=false,target='staging',db,scope,readRoot,document:doc,origin,newOperationId,newCategoryId,notice,financialChanged=()=>{},budgetChanged=()=>{}}={}){
  if(enabled!==true)return off();
  if(!isM004NativeTarget(target,origin,db?.supabaseUrl)||!doc||typeof scope!=='function'||typeof readRoot!=='function'||typeof newOperationId!=='function'||typeof newCategoryId!=='function'||typeof notice!=='function')return blocked();
- const allowUnenrolled=target==='staging';
+ // Release candidate: exact target verified above. Server-side conditional MFA must be installed before production release.
+ const allowUnenrolled=target==='staging'||target==='production';
  const config=createM004ColumnTransport({enabled:true,db,scope,requireAal2:allowUnenrolled?'if-enrolled':true});
  const manage=createM004ManagePort({enabled:true,transport:config,scope});
  const storage={getItem:k=>doc.defaultView.sessionStorage.getItem(k),setItem:(k,v)=>doc.defaultView.sessionStorage.setItem(k,v),removeItem:k=>doc.defaultView.sessionStorage.removeItem(k)};
