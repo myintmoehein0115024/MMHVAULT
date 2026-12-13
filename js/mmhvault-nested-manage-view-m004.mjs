@@ -16,8 +16,10 @@ export function mountM004ManageView({host,port,newId}={}){
  let active=true,renderId=0,running=false,rootKey='',nodeId='',editNodeId='',typeId='',groupId='',lastTicket=null,lastIdentity=null,localError=false;
  const collapsed=new Set();
  const deleteEnabled=port.deleteEnabled===true&&typeof port.deleteEligibility==='function';
- let eligibility=null,confirmDeleteId='',deleteMessage='';
- const clearDelete=()=>{eligibility=null;confirmDeleteId='';deleteMessage=''};
+ let eligibility=null,attempted='',checking=false,dialog=null,observer=null,queuedOpen=null;
+ const clearDelete=()=>{eligibility=null;attempted=''};
+ const visible=()=>host.isConnected&&(!host.getClientRects||host.getClientRects().length>0);
+ const closeDialog=()=>{const old=dialog;dialog=null;if(old){try{old.close()}catch{}old.remove()}};
  let pickerDisposers=[];
  const clearPickers=()=>{const old=pickerDisposers;pickerDisposers=[];for(const dispose of old)try{dispose()}catch{}};
  const mountPicker=select=>{try{const dispose=d.defaultView?.MMHM004PickerR4?.mount(select);if(typeof dispose==='function')pickerDisposers.push(dispose)}catch{/* Native select fallback */}};
@@ -26,12 +28,12 @@ export function mountM004ManageView({host,port,newId}={}){
  function render(){
   if(!active)return;
   const version=++renderId;
-  clearPickers();host.replaceChildren();
+  closeDialog();clearPickers();host.replaceChildren();
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
   const snap=v.snapshot;
   const identity=Number.isSafeInteger(v.identityEpoch)?v.identityEpoch:v.viewTicket;
-  if(lastIdentity!==identity){rootKey='';nodeId='';editNodeId='';typeId='';groupId='';lastIdentity=identity??null;localError=false;collapsed.clear();clearDelete()}
-  if(lastTicket!==v.viewTicket){lastTicket=v.viewTicket??null;localError=false;clearDelete()}
+  if(lastIdentity!==identity){queuedOpen=null;rootKey='';nodeId='';editNodeId='';typeId='';groupId='';lastIdentity=identity??null;localError=false;collapsed.clear();clearDelete()}
+  if(lastTicket!==v.viewTicket){queuedOpen=null;lastTicket=v.viewTicket??null;localError=false;clearDelete()}
   const details={'mfa-required':'Complete MFA verification and reload.','session-mismatch':'Sign in again to verify your account.','configuration-missing':'Cloud configuration has not loaded. Reload configuration.','configuration-request':'Cloud configuration could not be read. Reload configuration.','hierarchy-missing':'Saved category structure is not available.','hierarchy-invalid':'Saved category structure needs review.','hierarchy-conflict':'Existing classification data needs review.','configuration-invalid':'Cloud configuration could not be verified.'};
   const status=el('p',running||v.busy?'Syncing…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategory Settings'),status);status.dataset.busy=String(running||v.busy);host.setAttribute('aria-busy',String(running||v.busy));host.append(heading);
   const valid=()=>active&&version===renderId&&!running&&!v.busy;
@@ -64,7 +66,7 @@ export function mountM004ManageView({host,port,newId}={}){
    const n=el('button',typeLabel(r));n.type='button';n.className='mmh-hier-btn m004-v2-action';n.setAttribute('aria-pressed',String(typeId===r.ids.type));n.disabled=running||v.busy;
    n.addEventListener('click',()=>{if(valid()){typeId=r.ids.type;groupId='';rootKey='';nodeId='';editNodeId='';render()}});tabs.append(n);
   }
-  const addBox=el('section');addBox.className='m004-r4-addbox';addBox.append(el('h4','Add New Subcategory'),tabs);host.append(addBox);
+  const addBox=el('section');addBox.className='m004-r4-addbox m004-r11-filters';addBox.append(tabs);host.append(addBox);
   const typeRoots=roots.filter(r=>r.ids.type===typeId),groupRoots=unique(typeRoots,'transaction');
   if(!groupRoots.some(r=>r.ids.transaction===groupId))groupId=groupRoots[0].ids.transaction;
   const groupChoose=el('select');
@@ -74,7 +76,8 @@ export function mountM004ManageView({host,port,newId}={}){
   if(groupRoots.length>1){const l=field('Transaction',groupChoose);l.classList.add('m004-r7-picker-field');addBox.append(l);mountPicker(groupChoose)}
   const filtered=typeRoots.filter(r=>r.ids.transaction===groupId);
   const root=filtered.find(r=>key(r.ids)===rootKey)||filtered[0];rootKey=key(root.ids);
-  if(eligibility&&(eligibility.ticket!==snap.ticket||eligibility.revision!==snap.revision||eligibility.stamp!==snap.stamp||key(eligibility.ids)!==rootKey))clearDelete();
+  if(eligibility&&(eligibility.ticket!==snap.ticket||eligibility.revision!==snap.revision||eligibility.stamp!==snap.stamp||key(eligibility.ids)!==rootKey))eligibility=null;
+  const requestKey=JSON.stringify([identity,v.viewTicket,snap.ticket,snap.revision,snap.stamp,rootKey]);
   const eligible=id=>deleteEnabled&&v.editable&&eligibility?.status==='ready'&&eligibility.eligible.includes(id)&&!root.nodes.some(n=>n.parent===id);
   const choose=el('select');
   for(const item of filtered){const o=el('option',categoryLabel(item));o.value=key(item.ids);choose.append(o)}
@@ -86,39 +89,30 @@ export function mountM004ManageView({host,port,newId}={}){
   for(const a of groups.values())a.sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
   const isActive=n=>{let count=0;for(let x=n;x;x=x.parent===null?null:byId.get(x.parent)){if(x.archived||++count>64)return false}return true};
   if(!byId.has(nodeId))nodeId='';if(!byId.has(editNodeId))editNodeId='';
+  const change=(action,target=root)=>port.change({ids:{...target.ids},action,expectedStamp:snap.stamp,expectedRevision:snap.revision,expectedTicket:snap.ticket});
+  const fresh=()=>{try{const now=port.view();return valid()&&visible()&&now.editable&&now.viewTicket===v.viewTicket&&now.snapshot?.ticket===snap.ticket&&now.snapshot?.revision===snap.revision&&now.snapshot?.stamp===snap.stamp}catch{return false}};
+  const local=(label,fn,disabled=false)=>{const b=el('button',label);b.type='button';b.className='mmh-hier-btn m004-v2-action';b.disabled=disabled||!v.editable||running||v.busy;b.addEventListener('click',()=>{if(!b.disabled&&fresh())fn()});return b};
+  const icon=(b,action,title)=>{b.dataset.m004Action=action;b.classList.add('m004-r4-icon-action');b.setAttribute('aria-label',title);b.title=title;b.textContent='';return b};
+  function popup(title,build){if(!fresh()||dialog)return;const modal=el('dialog');modal.className='m004-r11-dialog';modal.setAttribute('aria-label',title);const panel=el('section');panel.className='m004-r11-panel';const top=el('div');top.className='m004-r11-modal-head';top.append(el('h4',title));const dismiss=()=>{if(dialog===modal){closeDialog();render()}};const x=el('button','×');x.type='button';x.className='mmh-hier-btn m004-v2-action';x.setAttribute('aria-label','Close dialog');x.addEventListener('click',dismiss);top.append(x);panel.append(top);modal.append(panel);build(panel,dismiss);modal.addEventListener('cancel',e=>{e.preventDefault();dismiss()});host.append(modal);dialog=modal;try{modal.showModal()}catch{closeDialog()}}
+  function addPopup(parent=null){if(parent&&!isActive(parent))return;popup(parent?'Add child category':'Add subcategory',(panel,dismiss)=>{panel.append(el('p',root.label+(parent?' / '+parent.name:'')));const name=el('input');name.type='text';name.maxLength=100;name.className='m004-r3-new-name';name.placeholder='Enter subcategory name';panel.append(field('Name',name));const actions=el('div');actions.className='m004-r4-actions';const save=button(parent?'Add child category':'Add subcategory',()=>{if(!name.value.trim())throw Error('Name required');return change({kind:'add',id:newId(),parent:parent?.id??null,name:name.value})},true);name.addEventListener('input',()=>{save.disabled=!name.value.trim()||!fresh()});actions.append(local('Cancel',dismiss),save);panel.append(actions)})}
+  function editPopup(n){if(!isActive(n))return;popup('Edit subcategory',(panel,dismiss)=>{panel.append(el('p',root.label+' / '+n.name));const rename=el('input');rename.type='text';rename.className='m004-r4-rename';rename.maxLength=100;rename.value=n.name;panel.append(field('Name',rename));const actions=el('div');actions.className='m004-r4-actions';const save=button('Save name',()=>{if(!rename.value.trim())throw Error('Name required');return change({kind:'rename',id:n.id,name:rename.value})});rename.addEventListener('input',()=>{save.disabled=!rename.value.trim()||!fresh()});const siblings=(groups.get(n.parent)||[]).map(x=>x.id),idx=siblings.indexOf(n.id);const move=delta=>{const ids=[...siblings];[ids[idx],ids[idx+delta]]=[ids[idx+delta],ids[idx]];return change({kind:'reorder',parent:n.parent,ids})};actions.append(button('Move up',()=>move(-1),idx<=0),button('Move down',()=>move(1),idx>=siblings.length-1),local('Cancel',dismiss),save);panel.append(actions)})}
+  function deletePopup(n){if(!eligible(n.id))return;popup('Delete subcategory',(panel,dismiss)=>{panel.append(el('p','Permanently delete '+n.name+'? This action cannot be undone.'));const actions=el('div');actions.className='m004-r4-actions';const commit=button('Delete',()=>{if(!eligible(n.id))throw Error('Deletion not verified');clearDelete();return change({kind:'delete',id:n.id})});commit.classList.add('m004-r11-danger');actions.append(local('Cancel',dismiss),commit);panel.append(actions)})}
+  function archivePopup(){popup('Archive Center',(panel,dismiss)=>{let count=0;for(const target of roots){const map=new Map(target.nodes.map(n=>[n.id,n]));const parentActive=n=>{let depth=0;for(let x=n.parent===null?null:map.get(n.parent);x;x=x.parent===null?null:map.get(x.parent)){if(x.archived||++depth>64)return false}return true};for(const n of target.nodes.filter(n=>n.archived)){count++;const row=el('div');row.className='m004-r11-archive-row';const info=el('div');info.append(el('strong',n.name),el('p',target.label));const actions=el('div');actions.className='m004-r4-actions';actions.append(button('Restore',()=>change({kind:'restore',id:n.id},target),!parentActive(n)));if(key(target.ids)===rootKey&&eligible(n.id))actions.append(icon(local('Delete',()=>{closeDialog();deletePopup(n)}),'delete','Delete '+n.name));row.append(info,actions);panel.append(row)}}if(!count)panel.append(el('p','No archived subcategories.'));panel.append(local('Close',dismiss))})}
+  function autoCheck(){if(!deleteEnabled||!fresh()||!root.nodes.length||checking||attempted===requestKey)return;attempted=requestKey;checking=true;const requestedRoot=rootKey;Promise.resolve().then(()=>port.deleteEligibility({...root.ids})).then(result=>{if(!active)return;let now;try{now=port.view()}catch{return}if(rootKey!==requestedRoot||now.viewTicket!==v.viewTicket||now.snapshot?.ticket!==snap.ticket||now.snapshot?.revision!==snap.revision||now.snapshot?.stamp!==snap.stamp)return;if(result?.status==='ready'&&result.ticket===snap.ticket&&result.revision===snap.revision&&result.stamp===snap.stamp&&key(result.ids)===requestedRoot)eligibility=result}).catch(()=>{}).finally(()=>{checking=false;if(active&&!dialog)render()})}
   const tree=el('div');tree.className='m004-r3-tree m004-r7-record-list';tree.setAttribute('role','group');tree.setAttribute('aria-label','Subcategory hierarchy');
-  const rootButton=el('button','+ Add to '+categoryLabel(root));rootButton.type='button';rootButton.className='mmh-hier-btn m004-v2-action';rootButton.setAttribute('aria-pressed',String(!nodeId));rootButton.disabled=running||v.busy||!v.editable;
-  rootButton.addEventListener('click',()=>{if(valid()){nodeId='';editNodeId='';render();host.querySelector('.m004-r3-new-name')?.focus()}});const treeHead=el('div');treeHead.className='m004-r7-record-head';const treeTitle=el('div');treeTitle.className='m004-r7-record-title';treeTitle.append(el('h4','Subcategory List'),el('span',categoryLabel(root)+' · '+root.nodes.filter(isActive).length+' active'));treeHead.append(treeTitle,rootButton);tree.append(treeHead);
-  if(deleteEnabled&&(v.editable||v.busy)&&root.nodes.length){
-   const check=button('Check unused',async()=>{clearDelete();const result=await port.deleteEligibility({...root.ids});if(!active)return;let now;try{now=port.view()}catch{return}if(now.viewTicket!==v.viewTicket||now.snapshot?.ticket!==snap.ticket||rootKey!==key(root.ids))return;if(result?.status==='ready'){eligibility=result;deleteMessage=result.eligible.length?'Categories with no current references can be deleted.':'No categories verified safe to delete.'}else deleteMessage='Unable to verify deletion. Refresh before trying again.'});
-   check.classList.add('m004-r10-check');check.title='Check unused categories';check.setAttribute('aria-label','Check unused categories');const tools=el('div');tools.className='m004-r10-list-tools';tools.append(check);treeHead.append(tools);if(deleteMessage){const hint=el('p',deleteMessage);hint.className='m004-v2-status';hint.setAttribute('role','status');tree.append(hint)}
-  }
+  const rootButton=local('+ Add Subcategory',()=>addPopup());rootButton.classList.add('m004-v2-primary');const archiveCenter=icon(local('Archive Center',archivePopup),'archive','Archive Center');const tools=el('div');tools.className='m004-r4-actions m004-r11-toolbar';tools.append(rootButton,archiveCenter);heading.append(tools);const treeHead=el('div');treeHead.className='m004-r7-record-head';const treeTitle=el('div');treeTitle.className='m004-r7-record-title';treeTitle.append(el('h4','Subcategory List'),el('span',categoryLabel(root)+' · '+root.nodes.filter(isActive).length+' active'));treeHead.append(treeTitle);tree.append(treeHead);
   if(!root.nodes.length){const empty=el('p','No subcategories yet.');empty.className='m004-r7-empty';tree.append(empty)}
   function walk(parent,depth){
    if(depth>64)return;
    for(const n of groups.get(parent)||[]){
+    if(!isActive(n))continue;
     const row=el('div');row.className='m004-r3-node';row.style.setProperty('--m004-depth',String(Math.min(depth,6)));row.dataset.archived=String(!isActive(n));
     const branchKey=rootKey+'|'+n.id;const kids=groups.get(n.id)||[];
     if(kids.length){const toggle=el('button',collapsed.has(branchKey)?'›':'⌄');toggle.type='button';toggle.className='mmh-hier-btn m004-v2-action m004-r4-tree-toggle';toggle.setAttribute('aria-label','Toggle '+n.name);toggle.setAttribute('aria-expanded',String(!collapsed.has(branchKey)));toggle.disabled=running||v.busy;toggle.addEventListener('click',()=>{if(valid()){collapsed.has(branchKey)?collapsed.delete(branchKey):collapsed.add(branchKey);render()}});row.append(toggle)}else{const spacer=el('span');spacer.className='m004-r7-tree-spacer';spacer.setAttribute('aria-hidden','true');row.append(spacer)}
     const chooseNode=el('button',n.name+(isActive(n)?'':' (Archived)'));chooseNode.type='button';chooseNode.className='mmh-hier-btn m004-v2-action m004-r3-node-name';chooseNode.setAttribute('aria-pressed',String(nodeId===n.id));chooseNode.disabled=running||v.busy;
-    chooseNode.addEventListener('click',()=>{if(valid()){nodeId=n.id;editNodeId=n.id;render()}});row.append(chooseNode);const rowActions=el('div');rowActions.className='m004-r4-actions m004-r7-row-actions';
-    if(isActive(n)&&(v.editable||v.busy)&&depth<63){const plus=el('button','+');plus.type='button';plus.className='mmh-hier-btn m004-v2-action';plus.setAttribute('aria-label','Add child to '+n.name);plus.disabled=running||v.busy;plus.addEventListener('click',()=>{if(valid()){nodeId=n.id;editNodeId='';render();host.querySelector('.m004-r3-new-name')?.focus()}});rowActions.append(plus)}
-    if((v.editable||v.busy)&&v.status!=='review-required'){
-     const icon=(b,action,title)=>{b.dataset.m004Action=action;b.classList.add('m004-r4-icon-action');b.setAttribute('aria-label',title);b.title=title;b.textContent='';return b};
-     const edit=el('button','Edit');edit.type='button';edit.className='mmh-hier-btn m004-v2-action';edit.disabled=running||v.busy||!isActive(n);
-     edit.addEventListener('click',()=>{if(valid()&&!edit.disabled){nodeId=n.id;editNodeId=n.id;render();host.querySelector('.m004-r4-rename')?.focus()}});
-     const archive=button(n.archived?'Restore':'Archive',()=>change({kind:n.archived?'restore':'archive',id:n.id}),n.archived?n.parent!==null&&!isActive(byId.get(n.parent)):!isActive(n));
-     rowActions.append(icon(edit,'edit','Edit '+n.name),icon(archive,n.archived?'restore':'archive',(n.archived?'Restore ':'Archive ')+n.name));
-     if(eligible(n.id)){
-      const remove=el('button','Delete');remove.type='button';remove.className='mmh-hier-btn m004-v2-action';remove.disabled=running||v.busy;remove.addEventListener('click',()=>{if(valid()&&!remove.disabled&&eligible(n.id)){confirmDeleteId=n.id;render()}});rowActions.append(icon(remove,'delete','Delete '+n.name));
-     }
-    }
+    chooseNode.addEventListener('click',()=>{if(fresh())editPopup(n)});row.append(chooseNode);const rowActions=el('div');rowActions.className='m004-r4-actions m004-r7-row-actions';
+    if(v.editable){if(depth<63){const plus=local('+',()=>addPopup(n));plus.setAttribute('aria-label','Add child to '+n.name);rowActions.append(plus)}rowActions.append(icon(local('Edit',()=>editPopup(n)),'edit','Edit '+n.name),icon(button('Archive',()=>change({kind:'archive',id:n.id})),'archive','Archive '+n.name));if(eligible(n.id))rowActions.append(icon(local('Delete',()=>deletePopup(n)),'delete','Delete '+n.name))}
     row.append(rowActions);tree.append(row);
-    if(confirmDeleteId===n.id&&eligible(n.id)){
-     const confirm=el('div');confirm.className='m004-r10-confirm';confirm.append(el('p','Permanently delete '+n.name+'? This cannot be undone.'));
-     const controls=el('div');controls.className='m004-r4-actions';const cancel=el('button','Cancel');cancel.type='button';cancel.className='mmh-hier-btn m004-v2-action';cancel.disabled=running||v.busy;cancel.addEventListener('click',()=>{if(valid()){confirmDeleteId='';render()}});
-     const commit=button('Confirm delete',()=>{if(!eligible(n.id)||confirmDeleteId!==n.id)throw Error('Deletion not verified');clearDelete();return change({kind:'delete',id:n.id})});commit.dataset.m004Action='delete';controls.append(cancel,commit);confirm.append(controls);tree.append(confirm);
-    }
     if(!collapsed.has(branchKey))walk(n.id,depth+1);
    }
   }
@@ -130,21 +124,14 @@ export function mountM004ManageView({host,port,newId}={}){
    const accept=button('Accept current configuration',()=>{if(!ack.checked)throw Error('Acknowledgement required');return port.acceptReviewed({acknowledge:true,expectedStamp:snap.stamp,expectedRevision:snap.revision,expectedTicket:snap.ticket})},true);
    ack.addEventListener('change',()=>{if(valid())accept.disabled=!ack.checked});host.append(accept);
   }
-  if(v.status==='review-required'){host.append(tree);renderReview();return}
-  if(!v.editable&&!v.busy){host.append(tree);return}
-  const change=action=>port.change({ids:{...root.ids},action,expectedStamp:snap.stamp,expectedRevision:snap.revision,expectedTicket:snap.ticket});
-  const addPath=el('p',root.label+(node?' / '+node.name:''));addPath.className='m004-v2-status';addBox.append(addPath);
-  const name=el('input');name.type='text';name.maxLength=100;name.className='m004-r3-new-name';name.placeholder='Enter subcategory name';name.disabled=!v.editable||running||v.busy;addBox.append(field('Name',name));
-  addBox.append(button(node?'Add child category':'Add subcategory',()=>change({kind:'add',id:newId(),parent:node?.id??null,name:name.value}),!!node&&!isActive(node)));host.append(tree);
-  if(!node||editNodeId!==node.id)return;
-  const editBox=el('section');editBox.className='m004-r4-addbox';editBox.append(el('h4','Edit '+node.name));const rename=el('input');rename.type='text';rename.className='m004-r4-rename';rename.maxLength=100;rename.value=node.name;rename.disabled=!v.editable||running||v.busy;editBox.append(field('Name',rename));const actions=el('div');actions.className='m004-r4-actions';
-  actions.append(button('Save name',()=>change({kind:'rename',id:node.id,name:rename.value}),!isActive(node)));
-
-  const siblings=(groups.get(node.parent)||[]).map(n=>n.id),idx=siblings.indexOf(node.id);
-  function move(delta){const ids=[...siblings];[ids[idx],ids[idx+delta]]=[ids[idx+delta],ids[idx]];return change({kind:'reorder',parent:node.parent,ids})}
-  actions.append(button('Move up',()=>move(-1),idx<=0||!isActive(node)),button('Move down',()=>move(1),idx>=siblings.length-1||!isActive(node)));editBox.append(actions);host.append(editBox);
+  host.append(tree);
+  if(v.status==='review-required'){renderReview();return}
+  if(!v.editable)return;
+  if(visible()&&queuedOpen){const q=queuedOpen;queuedOpen=null;if(q.ticket===v.viewTicket&&q.root===rootKey){const n=byId.get(q.parent);if(q.mode==='add')addPopup(n??null);else if(n)editPopup(n)}}
+  autoCheck();
  }
  render();
+ if(typeof d.defaultView?.IntersectionObserver==='function'){observer=new d.defaultView.IntersectionObserver(entries=>{if(!active)return;if(entries.some(x=>x.isIntersecting)&&!dialog)render();else if(!visible())closeDialog()});observer.observe(host)}
  function selectRoot(ids,parentId='',expectedTicket,mode='edit'){
   if(!active||running)return false;
   let v;try{v=port.view()}catch{return false}
@@ -155,7 +142,7 @@ export function mountM004ManageView({host,port,newId}={}){
   // Reveal the chosen path without changing the persisted tree.
   const byId=new Map(root.nodes.map(n=>[n.id,n]));let n=byId.get(parentId),depth=0;
   while(n&&depth++<64){collapsed.delete(rootKey+'|'+n.id);n=byId.get(n.parent)}
-  render();return true;
+  queuedOpen={ticket:expectedTicket,root:rootKey,parent:parentId,mode};render();return true;
  }
- return Object.freeze({refresh:render,selectRoot,dispose(){active=false;renderId++;clearDelete();clearPickers();host.replaceChildren()}});
+ return Object.freeze({refresh:render,selectRoot,dispose(){active=false;renderId++;queuedOpen=null;observer?.disconnect();closeDialog();clearDelete();clearPickers();host.replaceChildren()}});
 }
