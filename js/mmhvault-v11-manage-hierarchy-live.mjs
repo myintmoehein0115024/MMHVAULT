@@ -709,7 +709,7 @@ function manager(){
   host.dataset.m004R4Tab=m004R4Tab;
   if(m004R4Tab==='subcategory')root.append(btn(tr('Back to classification tree','返回分类树','အုပ်စုခွဲစာရင်းသို့ ပြန်ရန်'),()=>{if(!current())return;m004R4Tab='category';m004R4Inline=null;manager()},'mmh-hier-btn'));
   const overview=m004Live.manageOverview?.();
-  if(m004R4Tab!=='subcategory'&&overview&&(overview.pending||!overview.editable)){
+  if(m004R4Tab!=='subcategory'&&overview&&!overview.busy&&(overview.pending||!overview.editable)){
     const review=btn(overview.pending||overview.status==='review-required'?'Review pending subcategory change':'Subcategory status / reload',()=>{if(!root.isConnected||owner()!==buildOwner||buildGeneration!==(Number(window.__mmhSessionEpochV1239)||0))return;m004R4Tab='subcategory';m004R4Inline=null;manager()},'mmh-hier-btn');
     root.append(review);
   }
@@ -2158,6 +2158,10 @@ function boot(){
       .m004-r14-secondary{padding-top:8px;border-top:1px solid var(--m004-manage-line,#344052)}
       #mmhM004LiveManage .m004-r14-footer{padding-top:12px;border-top:1px solid var(--m004-manage-line,#344052)}
       /* R15: defeat the older high-specificity tree display rules inside the modal-only host. */
+      /* Same viewport centre for the legacy first step and native top-layer detail/confirm. */
+      html body .mmh-hier-overlay.mmh-hier-overlay:has(>.mmh-hier-dialog[data-m004-r15-wizard]){inset:0!important;padding:0!important}
+      #mmhM004LiveManage#mmhM004LiveManage dialog.m004-r14-dialog[data-m004-r15-wizard][open]{position:fixed!important;inset:0!important;margin:auto!important}
+
       ${root}#transactions#transactions#transactions #mmhManagerCategoriesPanelV445[data-m004-r4-tab=category]>#mmhM004LiveManage#mmhM004LiveManage[data-m004-r14-active]{display:block!important;position:fixed!important;inset:0 auto auto 0!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;max-width:1px!important;max-height:1px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;pointer-events:none!important}
       ${root}#transactions#transactions#transactions #mmhManagerCategoriesPanelV445[data-m004-r4-tab=category]>#mmhM004LiveManage#mmhM004LiveManage[data-m004-r14-active]>:not(dialog):not(.m004-r12-loading){display:none!important}
       ${root}#transactions#transactions#transactions #mmhManagerCategoriesPanelV445[data-m004-r4-tab=category]>#mmhM004LiveManage#mmhM004LiveManage:not([data-m004-r14-active]){display:none!important}
