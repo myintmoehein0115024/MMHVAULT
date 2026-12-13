@@ -17,6 +17,7 @@ export function verifiedNativeFinancialRollup({snapshot,bounds,canonical,configu
   return live()?roll:null;
  }catch{return null}
 }
+function spendingShare(amount,total){return Number.isFinite(amount)&&amount>=0&&Number.isFinite(total)&&total>0&&Number.isFinite(amount/total)?amount/total:null}
 export function nativeAnalysisRows({snapshot,bounds,canonical,configuration:c,current}={}){
  try{
   const live=()=>current?.()===true&&snapshot?.owner===c?.owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
@@ -28,7 +29,7 @@ export function nativeAnalysisRows({snapshot,bounds,canonical,configuration:c,cu
    if(!Number.isFinite(n.total)||n.total<0||typeof n.name!=='string')return null;
    const path=[n.name];let p=n.parent;
    while(p!==null){const parent=nodes.get(p);if(!parent||path.length>=64)return null;path.unshift(parent.name);p=parent.parent}
-   rows.push({group:n.group,category:n.category,path,total:n.total,archived:n.archived===true});
+   rows.push({group:n.group,category:n.category,path,total:n.total,share:spendingShare(n.total,roll.totals.expense),incomeShare:spendingShare(n.total,roll.totals.income),archived:n.archived===true});
   }
   return live()?rows:null;
  }catch{return null}
