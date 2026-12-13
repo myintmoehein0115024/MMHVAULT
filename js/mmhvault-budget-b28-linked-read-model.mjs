@@ -1,5 +1,5 @@
 /* B28 shared read-only financial page candidate. No production import, network or writes. */
-import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs';
+import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
 export function readBudgetTotalsB28({owner,month,budget,loaded,codes,current,projection}={}){
  const fail=()=>({status:"unavailable",owner,month,writeEnabled:false});
  try{

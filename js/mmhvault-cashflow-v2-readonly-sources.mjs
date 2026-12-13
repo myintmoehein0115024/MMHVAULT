@@ -1,6 +1,6 @@
 /* Personal read-only Cash Flow sources. No writes, SQL, storage or market requests. */
-import {validPlan} from './mmhvault-cashflow-v2-planning.mjs?v=b28-r1';
-import {readBudgetTotalsB28} from './mmhvault-budget-b28-linked-read-model.mjs?v=b28-r9';
+import {validPlan} from './mmhvault-cashflow-v2-planning.mjs?v=b28-r11';
+import {readBudgetTotalsB28} from './mmhvault-budget-b28-linked-read-model.mjs?v=b28-r11';
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 const nonnegative=v=>{if(typeof v!=='number'&&(typeof v!=='string'||!/^\d+(?:\.\d+)?$/.test(v.trim())))return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null};
 export function currentMonth(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}

@@ -1,5 +1,5 @@
 /* Cashflow V2.0.9 read-only adapter; no auto mount or network requests. */
-import {verifiedBoundaries} from './mmhvault-cashflow-v2-report-context.mjs';
+import {verifiedBoundaries} from './mmhvault-cashflow-v2-report-context.mjs?v=b28-r11';
 function buildAdapter(ports){
  const positive=v=>{if(v===null||v===undefined||typeof v==='boolean'||String(v).trim()==='')return null;const n=Number(v);return Number.isFinite(n)&&n>0?n:null};
  const code=v=>String(v??'').trim().toUpperCase().replace(/^RMB$/,'CNY');
