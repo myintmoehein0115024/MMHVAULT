@@ -2,6 +2,7 @@
 import {mountBudgetPreviewB25} from './mmhvault-budget-b25-preview.mjs?v=b28-r58';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
 import {budgetMappingIssuesR59} from './mmhvault-budget-b28-r59-mapping-diagnostics.mjs?v=b28-r59';
+import {previewBudgetCurrencyR60} from './mmhvault-budget-b28-r60-currency-preview.mjs?v=b28-r60';
 export function mountBudgetPageB28({host,controller,current,scope,translate=(en)=>en,locale='en'}={}){
  if(!host?.ownerDocument||!controller||typeof current!=='function')return null;
  const doc=host.ownerDocument,t=translate,live=()=>!disposed&&current()===true;
@@ -14,6 +15,8 @@ export function mountBudgetPageB28({host,controller,current,scope,translate=(en)
  const fieldset=add(host,'fieldset','b28-draft');add(fieldset,'legend','b28-sr',t('Budget amounts','预算金额','ဘတ်ဂျက် ပမာဏ'));
  const area=add(fieldset,'div','b28-preview-area'),mappingBox=add(host,'section','b28-review'),reviewBox=add(host,'section','b28-review'),actions=add(host,'div','b28-actions');
  host.insertBefore(mappingBox,fieldset);mappingBox.hidden=true;
+ const currencyBox=add(host,'section','b28-review');host.insertBefore(currencyBox,fieldset);currencyBox.hidden=true;
+ currencyBox.setAttribute('aria-label',t('Saved budget currency preview','已保存预算币种预览','သိမ်းထားသော ဘတ်ဂျက် ငွေကြေး အစမ်းကြည့်ရန်'));
  const button=(label,fn,primary=false)=>{const b=add(actions,'button','btn'+(primary?' primary':''),label);b.type='button';b.addEventListener('click',()=>{void fn()});return b};
  const save=button(t('Save Budget','保存预算','ဘတ်ဂျက် သိမ်းရန်'),()=>begin(),true);
  const accept=button(t('Confirm values for review','确认金额并核对','ပမာဏ အတည်ပြုရန်'),()=>localReview(),true);
@@ -24,6 +27,7 @@ export function mountBudgetPageB28({host,controller,current,scope,translate=(en)
  function message(s){if(live())status.textContent=s}
  function show(){
   if(!live())return;fieldset.disabled=busy||!['ready','mapping-blocked','readonly'].includes(phase);mappingBox.hidden=phase!=='mapping-blocked';save.textContent=legacy?t('Review existing budget','核对旧版预算','မူလ ဘတ်ဂျက် စစ်ဆေးရန်'):t('Save Budget','保存预算','ဘတ်ဂျက် သိမ်းရန်');commit.textContent=phase==='server-review'?t('Confirm conversion','确认转换','ပြောင်းလဲမှု အတည်ပြုရန်'):t('Confirm and save','确认保存','အတည်ပြုပြီး သိမ်းရန်');fieldset.hidden=!preview||['pending','blocked','waiting'].includes(phase);
+  if(busy||phase!=='ready')currencyBox.hidden=true;
   reviewBox.hidden=!['local-review','server-review','ready-confirm'].includes(phase);
   save.hidden=phase!=='ready';accept.hidden=phase!=='local-review';commit.hidden=!['server-review','ready-confirm'].includes(phase);cancel.hidden=!['local-review','server-review','ready-confirm'].includes(phase);
   recover.hidden=phase!=='pending';check.hidden=!['pending','blocked','waiting','readonly','mapping-blocked'].includes(phase);
@@ -57,6 +61,25 @@ export function mountBudgetPageB28({host,controller,current,scope,translate=(en)
   }
   add(mappingBox,'p','b25-note',t('To keep saved amounts safe, review these categories in Transactions → Manage. Restore a category only if it is the original one. Return here and select Check again. Missing or ambiguous mappings need explicit resolution; no amount has been moved or deleted.','为保护原金额，请在 Transactions → Manage 核对这些分类。仅在确认是原分类时恢复归档；返回后点击重新检查。未映射或重名分类需要明确处理，未转移或删除任何金额。','မူလပမာဏ မပျောက်စေရန် Manage တွင် စစ်ဆေးပြီး ပြန်စစ်ပါ။'));
   phase='mapping-blocked';message(t('Saved budget mapping needs attention. No changes were made.','已保存预算的分类映射需要处理，尚未修改任何数据。','ဘတ်ဂျက် အမျိုးအစားကို စစ်ဆေးပါ။'));show();return true;
+ }
+ function previewCurrency(next,codes,rate){
+  if(!live()||busy||phase!=='ready'||!preview?.ready())return false;
+  const c=controller.readPreview();
+  if(!c?.budget||c.current?.()!==true||next===c.projection.currency||!Array.isArray(codes)||!codes.includes(next))return false;
+  const source=c.projection.currency;
+  let result=null;
+  if(!legacy){try{result=previewBudgetCurrencyR60({rollup:projectLeafBudgetB24({projection:c.projection,budget:c.budget,edits:[]}),source,target:next,codes,sourceRate:rate(source),targetRate:rate(next)})}catch{}}
+  currencyBox.replaceChildren();
+  add(currencyBox,'h3',null,t('Saved budget currency preview','已保存预算币种预览','သိမ်းထားသော ဘတ်ဂျက် ငွေကြေး အစမ်းကြည့်ရန်')+' · '+source+' → '+next);
+  if(result?.status==='preview-ready'){
+   const fmt=new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2});
+   const money=(n,code)=>fmt.format(n/100)+' '+code;
+   const totals=[...result.groups.map(g=>[g.group==='Expense'?t('Expense','支出','အသုံးစရိတ်'):t('Personal','个人','ကိုယ်ရေးကိုယ်တာ'),g.beforeMinor,g.afterMinor]),[t('Total','合计','စုစုပေါင်း'),result.beforeMinor,result.afterMinor]];
+   for(const [label,before,after] of totals){const row=add(currencyBox,'div','b28-review-row');add(row,'span',null,label);add(row,'strong',null,money(before,source)+' → '+money(after,next))}
+  }else add(currencyBox,'p','b25-note',legacy?t('Review and confirm the old budget format before previewing another currency.','请先核对并确认旧版预算格式，再预览其他币种。','မူလ ဘတ်ဂျက်ပုံစံကို အရင် စစ်ဆေးပါ။'):t('Currency preview unavailable. Check the exchange rate and saved budget totals.','币种预览暂不可用，请核对汇率及已保存预算汇总。','ငွေလဲနှုန်းနှင့် ဘတ်ဂျက်ကို စစ်ဆေးပါ။'));
+  add(currencyBox,'p','b25-note',t('Preview of saved values only, excluding unsaved edits. The saved currency and all amounts remain unchanged.','仅预览已保存金额，不包含未保存的编辑。原币种及所有金额保持不变。','သိမ်းထားသော ပမာဏကိုသာ ပြသပါသည်။ မူလငွေကြေးနှင့် ပမာဏ မပြောင်းပါ။'));
+  const close=add(currencyBox,'button','btn',t('Close preview','关闭预览','အစမ်းကြည့်ခြင်း ပိတ်ရန်'));close.type='button';close.addEventListener('click',()=>{if(live())currencyBox.hidden=true});
+  currencyBox.hidden=false;return true;
  }
  async function refresh(){
   if(!live()||busy)return;
@@ -97,5 +120,5 @@ export function mountBudgetPageB28({host,controller,current,scope,translate=(en)
   if(phase!=='pending'||!pendingMatch)return;
   return run(()=>controller.recover(),r=>{if(r.status==='saved'||r.status==='saved-refresh-required'){phase='waiting';message(t('Saved receipt verified. Refresh the budget.','保存回执已确认，请刷新预算。','သိမ်းဆည်းမှု အတည်ပြုပြီးပါပြီ။'))}else if(r.status==='nothing-pending'){phase='waiting';message(t('No pending marker. Check again before editing.','没有待确认标记，请重新检查后编辑。','စစ်ဆေးရန် မှတ်တမ်းမရှိပါ။'))}else{phase='pending';message(t('Result still unconfirmed. No new write was sent.','结果仍未确认，没有发送新的写入请求。','ရလဒ်ကို အတည်မပြုရသေးပါ။'))}})
  }
- show();void refresh();return Object.freeze({refresh,dispose(){disposed=true;epoch++;preview?.dispose();controller.dispose();host.replaceChildren()},busy:()=>busy});
+ show();void refresh();return Object.freeze({refresh,previewCurrency,dispose(){disposed=true;epoch++;preview?.dispose();controller.dispose();host.replaceChildren()},busy:()=>busy});
 }
