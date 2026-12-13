@@ -1,4 +1,4 @@
--- B28 R27 production-compatible CLOSED permission/trigger preparation.
+-- B28 R30 production-compatible CLOSED permission/trigger preparation.
 -- Review candidate, not a migration. Do NOT execute without separate approval.
 -- R26 installed 14 functions, 3 tables, 1 restricted role, legacy-only constraint.
 -- Source B27 R18 blob cc190f93845d37852ddc42ee8f12bbae8d86aba5; R26 install commit ead88517b93829691acdd23ac9e780ee0c1f6d52.
@@ -6,8 +6,8 @@
 -- actual production trigger body; prepend only the previously tested dispatch.
 -- No app RPC, no role SET/INHERIT grants, no removal of literal closed gates,
 -- no change to legacy-only CHECK or existing auth/RLS policies.
--- BEFORE approval: inspect existing mmh_n10_security.mfa_access_ok() definition
--- and dependencies for execution context, session semantics and ownership.
+-- R29 verified N10 function fingerprint, ownership, ACL and existing policies.
+-- R30 adds exact N10 boundary guards before and after the existing delta.
 BEGIN;
 SET LOCAL statement_timeout='20s';
 SET LOCAL lock_timeout='2s';
@@ -29,6 +29,19 @@ BEGIN
  OR (SELECT count(*) FROM pg_trigger WHERE tgrelid IN ('public.budgets'::regclass,'public.personal_configuration'::regclass) AND NOT tgisinternal)<>5
  THEN RAISE EXCEPTION 'R27 original security metadata changed'; END IF;
 END $pre$;
+DO $n10_pre$
+BEGIN
+ IF md5(pg_get_functiondef('mmh_n10_security.mfa_access_ok()'::regprocedure)) IS DISTINCT FROM '28c9cb5db4aa8b7e605e322cacb34695'
+ OR NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid='mmh_n10_security.mfa_access_ok()'::regprocedure AND proowner='postgres'::regrole AND prosecdef AND provolatile='s' AND proconfig @> ARRAY['search_path=""'])
+ OR NOT has_function_privilege('postgres','mmh_n10_security.mfa_access_ok()','EXECUTE')
+ OR NOT has_schema_privilege('postgres','mmh_n10_security','USAGE')
+ OR has_function_privilege('mmh_budget_b27_writer','mmh_n10_security.mfa_access_ok()','EXECUTE')
+ OR has_schema_privilege('mmh_budget_b27_writer','mmh_n10_security','USAGE')
+ OR (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename IN ('budgets','personal_configuration')
+  AND policyname='mmh_n10_mfa_required' AND permissive='RESTRICTIVE' AND roles=ARRAY['authenticated'::name] AND cmd='ALL'
+  AND qual='( SELECT mmh_n10_security.mfa_access_ok() AS mfa_access_ok)' AND with_check=qual)<>2
+ THEN RAISE EXCEPTION 'R30 N10 production boundary changed'; END IF;
+END $n10_pre$;
 
 -- Intentional additional hard gate: do not return any owner in this phase.
 -- Later activation requires independent approval and actual session/MFA tests.
@@ -150,6 +163,19 @@ BEGIN
  OR md5(pg_get_functiondef('mmh_m004_r3_security.session_access_ok()'::regprocedure)) IS DISTINCT FROM '9432b9395413d091c6d6a2e0a21fe759'
  THEN RAISE EXCEPTION 'R27 unrelated guards changed'; END IF;
 END $verify$;
+DO $n10_post$
+BEGIN
+ IF md5(pg_get_functiondef('mmh_n10_security.mfa_access_ok()'::regprocedure)) IS DISTINCT FROM '28c9cb5db4aa8b7e605e322cacb34695'
+ OR NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid='mmh_n10_security.mfa_access_ok()'::regprocedure AND proowner='postgres'::regrole AND prosecdef AND provolatile='s' AND proconfig @> ARRAY['search_path=""'])
+ OR NOT has_function_privilege('postgres','mmh_n10_security.mfa_access_ok()','EXECUTE')
+ OR NOT has_schema_privilege('postgres','mmh_n10_security','USAGE')
+ OR has_function_privilege('mmh_budget_b27_writer','mmh_n10_security.mfa_access_ok()','EXECUTE')
+ OR has_schema_privilege('mmh_budget_b27_writer','mmh_n10_security','USAGE')
+ OR (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename IN ('budgets','personal_configuration')
+  AND policyname='mmh_n10_mfa_required' AND permissive='RESTRICTIVE' AND roles=ARRAY['authenticated'::name] AND cmd='ALL'
+  AND qual='( SELECT mmh_n10_security.mfa_access_ok() AS mfa_access_ok)' AND with_check=qual)<>2
+ THEN RAISE EXCEPTION 'R30 N10 production boundary changed'; END IF;
+END $n10_post$;
 -- R24 unused-install rollback no longer applies after this delta is installed.
 -- Prepare exact inverse permission/trigger delta before approving persistence.
 -- Separate activation plan: verified non-bypass writer-owned callable boundary,
