@@ -1,5 +1,9 @@
 /* Candidate editor UI, default closed. No direct network access.
  * Saving and recovery delegate only to explicitly supplied callbacks. */
+function formatBudgetIncomeShare(amount,income){
+ if(!Number.isFinite(amount)||!Number.isFinite(income)||income<=0||!Number.isFinite(amount/income))return '—';
+ return new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:1}).format(amount/income);
+}
 export function mountNativeChildBudgetEditor({enabled=false,host,editor,translate,save,rebase,pending=()=>false,recover,accept}={}){
  const off=()=>Object.freeze({refresh(){},dispose(){}});
  if(enabled!==true||!host?.ownerDocument||typeof editor?.read!=='function'||typeof translate!=='function')return off();
@@ -32,6 +36,7 @@ export function mountNativeChildBudgetEditor({enabled=false,host,editor,translat
     if(!r.roots?.some(root=>root.children?.length))continue;
     const box=add(section,'div',undefined,'budget-category-row-v110');
     add(box,'strong',r.name+' · '+fmt(r.planned));
+    add(box,'small',t('Spent','已消费','သုံးစွဲပြီး')+' '+fmt(r.spent)+' · '+t('Remaining','剩余','ကျန်ငွေ')+' '+fmt(r.remaining));
     add(box,'small',t('Allocated','已分配','ခွဲဝေထားသော')+' '+fmt(r.childAllocated)+' · '+t('Unallocated','未分配','မခွဲဝေရသေးသော')+' '+fmt(r.childUnallocated));
     for(const root of r.roots){
      function walk(n,path){
@@ -40,6 +45,7 @@ export function mountNativeChildBudgetEditor({enabled=false,host,editor,translat
       const label=add(row,'label',next.join(' / ')+' · '+source+' ');
       const input=add(label,'input');input.type='text';input.inputMode='decimal';input.value=n.allocationMinor===null?'':String(n.allocationMinor/100);input.disabled=n.budgetEditable!==true;input.setAttribute('aria-label',next.join(' / ')+' '+source);
       add(row,'small',t('Spent','已消费','သုံးစွဲပြီး')+' '+fmt(n.spent)+' · '+t('Remaining','剩余','ကျန်ငွေ')+' '+fmt(n.remaining));
+      add(row,'small',t('Budget / income','预算占收入','ဘတ်ဂျက် / ဝင်ငွေ')+' '+formatBudgetIncomeShare(n.planned,v.income)+' · '+t('Remaining / income','剩余占收入','ကျန်ငွေ / ဝင်ငွေ')+' '+formatBudgetIncomeShare(n.remaining,v.income));
       const preview=add(row,'button',t('Preview','预览','အစမ်းကြည့်ရန်'),'btn');preview.type='button';preview.disabled=input.disabled;
       preview.addEventListener('click',()=>{
        if(!active()||pending()||!host.contains(preview)||preview.disabled)return;
