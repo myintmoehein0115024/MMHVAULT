@@ -7,8 +7,8 @@ const windowOk=x=>shape(x,'deployId,start,until')&&typeof x.deployId==='string'&
 const password=x=>typeof x==='string'&&x.length>=32&&x.length<=128&&!/[\x00-\x1f\x7f]/.test(x);
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const unavailable=()=>new Response('{"error":"service_unavailable"}',{status:503,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive'}});
-export function createStagingEdgeRuntime({enabled=false,approvedRuntime=false,approvedGateway=false,approvedJwtGateway=false,reviewedIsolation=false,approvedMfa=false,approvedScope,readSecret,Client,createSignedHandler,createPrivateIngress,readProof,clock=Date.now}={}){
- const ready=[enabled,approvedRuntime,approvedGateway,approvedJwtGateway,reviewedIsolation,approvedMfa].every(x=>x===true)&&windowOk(approvedScope)&&[readSecret,Client,createSignedHandler,createPrivateIngress,readProof,clock].every(x=>typeof x==='function');
+export function createStagingEdgeRuntime({enabled=false,approvedRuntime=false,approvedGateway=false,approvedJwtGateway=false,reviewedIsolation=false,approvedMfa=false,approvedScope,readSecret,Client,createSignedHandler,createPrivateIngress,readProof,clock=Date.now,connectionMode='direct',approvedSessionPooler=false}={}){
+ const ready=(connectionMode==='direct'||(connectionMode==='session_pooler'&&approvedSessionPooler===true))&&[enabled,approvedRuntime,approvedGateway,approvedJwtGateway,reviewedIsolation,approvedMfa].every(x=>x===true)&&windowOk(approvedScope)&&[readSecret,Client,createSignedHandler,createPrivateIngress,readProof,clock].every(x=>typeof x==='function');
  const scope=ready?Object.freeze({...approvedScope}):null;
  const active=()=>{if(!scope)return false;const now=clock();return Number.isSafeInteger(now)&&now>=scope.start&&now<scope.until};
  return async function handle(req){
@@ -33,7 +33,7 @@ export function createStagingEdgeRuntime({enabled=false,approvedRuntime=false,ap
    const readConfig=()=>{requireActive();return {...base(),passwords:{...c.passwords}}};
    const readReplayConfig=()=>{requireActive();return {...base(),password:c.replayPassword}};
    const readMfaKey=async v=>{requireActive();if(v!==c.mfaKeyVersion)throw Error('closed');return Buffer.from(mfaKey)};
-   const handleSigned=createSignedHandler({enabled:true,approvedRuntime:true,approvedGateway:true,reviewedIsolation:true,approvedMfa:true,origin,key,Client,readConfig,readReplayConfig,readMfaKey,readProof,cursorKey,rateKey,clock});
+   const handleSigned=createSignedHandler({enabled:true,approvedRuntime:true,approvedGateway:true,reviewedIsolation:true,approvedMfa:true,origin,key,Client,readConfig,readReplayConfig,readMfaKey,readProof,cursorKey,rateKey,clock,connectionMode,approvedSessionPooler});
    if(typeof handleSigned!=='function'||!active())return unavailable();
    const handleIngress=createPrivateIngress({enabled:true,approvedRuntime:true,approvedJwtGateway:true,origin,handleSigned});
    if(typeof handleIngress!=='function'||!active())return unavailable();
