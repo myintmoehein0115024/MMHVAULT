@@ -20573,7 +20573,7 @@ function investCopyProtectedV236(el){
 function investCopyOwnedV236(el){return !!el?.closest?.('#mmhInvestCoachV234,#mmhInvestEntryTopV231,#mmhInvestGuideV231,#mmhHistoryRowsV1,#mmhHistoryFiltersV1');}
 function translateAttributes(root){
   const applyAttrs=el=>{
-    if(!el?.getAttribute||el.closest?.('[data-mmh-font-copy-v265],.fc-planning-nav-v263,#apCurrencyPickerV2,#apRowCurrencyPickerV2,#mmhNotifyPopoverV560,.wv-choice-menu-v2,.mmh-notification-dialog-v149,#wvThemeToggle,.wv-flag-wrap,#dataLoadOverlayV384,#mmhP947AccountGuard'))return;
+    if(!el?.getAttribute||el.closest?.('#mmhA783SecurityCenter,.mmh-n10-modal-overlay,[data-mmh-font-copy-v265],.fc-planning-nav-v263,#apCurrencyPickerV2,#apRowCurrencyPickerV2,#mmhNotifyPopoverV560,.wv-choice-menu-v2,.mmh-notification-dialog-v149,#wvThemeToggle,.wv-flag-wrap,#dataLoadOverlayV384,#mmhP947AccountGuard'))return;
     (investCopySurfaceV236(el)?['placeholder','title','aria-label','data-mmh-hint']:['placeholder','title','aria-label']).forEach(a=>{
       const v=el.getAttribute(a); if(!v)return;
       if(investCopySurfaceV236(el)){if(investCopyProtectedV236(el)||investCopyOwnedV236(el))return;let map=investCopyAttrStateV236.get(el);if(!map){map=new Map();investCopyAttrStateV236.set(el,map);}const translated=investCopyStableV236(map,a,v);if(translated!=null){if(v!==translated)el.setAttribute(a,translated);return;}if(a==='data-mmh-hint')return;}
@@ -21105,7 +21105,7 @@ function translateTextNode(n){
   const current=n.nodeValue.trim();if(!current||!n.parentElement||n.parentElement.closest('script,style,textarea,[contenteditable="true"]'))return;
 
   const parent=n.parentElement;
-  if(parent.closest('[data-mmh-font-copy-v265],#mmhBirthdaySettingsV34215,#gettingStarted,#mmhMarketShellV273')){mmhI18nTextStateV135.delete(n);return;}
+  if(parent.closest('#mmhA783SecurityCenter,.mmh-n10-modal-overlay,[data-mmh-font-copy-v265],#mmhBirthdaySettingsV34215,#gettingStarted,#mmhMarketShellV273')){mmhI18nTextStateV135.delete(n);return;}
   if(recurringCopySurfaceV264(parent)&&recurringCopyProtectedV264(parent)){mmhI18nTextStateV135.delete(n);return;}
   if(goalCopySurfaceV263(parent)&&parent.closest('[data-goal-user-copy-v263],.goal-card-title-v113 h3,.mmh-goal-dialog-v149 #mmhVaultDialogTitleV449,.mmh-shared-trigger-v217')){mmhI18nTextStateV135.delete(n);return;}
   if(investCopySurfaceV236(parent)){if(investCopyProtectedV236(parent)||investCopyOwnedV236(parent))return;const translated=investCopyStableV236(investCopyNodeStateV236,n,current);if(translated!=null){if(current!==translated){const raw=n.nodeValue;n.nodeValue=(raw.match(/^\s*/)?.[0]||'')+translated+(raw.match(/\s*$/)?.[0]||'');}return;}}
@@ -37815,7 +37815,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 #settings #mmhA783TotpReleaseNotice[hidden]{display:none!important}
 #settings #mmhA783TotpStart:disabled{cursor:not-allowed!important;opacity:.48!important}
 </style>
-<script src="js/mmhvault-n10-a7-83-security-center.js?v=10.790.1"></script>
+<script src="js/mmhvault-n10-a7-83-security-center.js?v=10.790.2-security-r2"></script>
 <script src="js/mmhvault-account-reference-fx-v1.js?v=1.0.1"></script>
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
