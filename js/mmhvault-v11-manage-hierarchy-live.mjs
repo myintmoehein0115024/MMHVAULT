@@ -2655,7 +2655,7 @@ function readFuturePlanCategories(requestOwner){
   if(!graph||!overview?.editable||!Array.isArray(overview.roots))return null;
   const rootMap=new Map(overview.roots.map(r=>[JSON.stringify([r.ids.type,r.ids.transaction,r.ids.category]),r]));
   const rows=[];
-  const add=(direction,ids,labels)=>rows.push({direction,key:JSON.stringify(ids),label:labels.join(' — ')});
+  const add=(direction,ids,labels)=>rows.push({direction,key:JSON.stringify(ids),label:labels.join(' — '),labels:[...labels]});
   for(const type of graph.types.filter(t=>!t.archived&&['Income','Expense'].includes(t.ledgerType))){
    for(const tx of graph.transactions.filter(t=>!t.archived&&t.parentId===type.id)){
     for(const cat of graph.categories.filter(c=>!c.archived&&c.parentId===tx.id)){
