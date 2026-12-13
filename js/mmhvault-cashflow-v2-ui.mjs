@@ -362,7 +362,7 @@ export function mountCashflowV2(root,adapter){
   start.value=draft.start;end.value=draft.end;
  }
  function paint(){
-  if(disposed)return;const customDraft=captureCustomDraft();const prior=root.querySelector('[data-cfv2-dialog]'),priorOwner=owner,priorDialog=paintedDialog,priorScroll=prior?.querySelector('.cfv2-dialog-body')?.scrollTop??reportScroll;
+  if(disposed)return;exportTicket=null;const customDraft=captureCustomDraft();const prior=root.querySelector('[data-cfv2-dialog]'),priorOwner=owner,priorDialog=paintedDialog,priorScroll=prior?.querySelector('.cfv2-dialog-body')?.scrollTop??reportScroll;
   if(priorDialog==='report'&&dialog==='report'&&prior){reportMenu=Array.from(prior.querySelectorAll('.cfv2-rp-controls details[open]')).map(reportPickerKey).find(Boolean)||'';reportScroll=priorScroll;}
   const priorMenuScroll=priorDialog==='report'?(prior?.querySelector('.cfv2-rp-content .cfv2-rp-menu')?.scrollTop||0):0;
   const priorField=priorDialog==='report'&&prior?.contains(doc.activeElement)?doc.activeElement.dataset.field:'';const priorCheckbox=priorDialog==='report'&&priorField==='report-section'?doc.activeElement.value:'';
@@ -517,7 +517,7 @@ export function mountCashflowV2(root,adapter){
   return !disposed&&!dialog&&preset==='custom'&&!!owner&&adapter.owner()===owner&&last?.source.owner===owner&&last.source.isCurrent?.()!==false&&root.querySelector('[data-cfv2-range]')===form&&root.contains(form);
  }
  function submit(ev){if(ev.target.matches('[data-cfv2-plan]')){submitPlan(ev);return}if(!ev.target.matches('[data-cfv2-range]'))return;ev.preventDefault();if(!canSubmitCustomRange(ev.target))return;const f=new win.FormData(ev.target),next={start:f.get('start'),end:f.get('end')};try{dateRange('custom',adapter.today(),null,next)}catch{if(!canSubmitCustomRange(ev.target))return;const form=ev.target,end=form.querySelector('[name=end]');end.setCustomValidity(tr('invalid'));const clear=event=>{if(!event.target.matches('[name=start],[name=end]'))return;end.setCustomValidity('');form.removeEventListener('input',clear);form.removeEventListener('change',clear)};form.addEventListener('input',clear);form.addEventListener('change',clear);end.reportValidity();return}if(!canSubmitCustomRange(ev.target))return;custom=next;paint()}
- const events=['mmhvault:m004-config-state','mmhvault-language-change','mmhvault:config-owner-changed','mmhvault:data-state','mmhvault:data-loading','mmhvault:data-error','mmhvault:data-loaded','mmhvault:data-change','mmhvault:exchange-reference-updated','mmhvault:theme-mode-changed','mmhvault:budget-changed','mmhvault:market-updated'];
+ const events=['mmhvault:m004-config-state','mmhvault-language-change','mmhvault:config-owner-changed','mmhvault:data-state','mmhvault:data-loading','mmhvault:data-error','mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:sync-complete','mmhvault:category-config-changed','mmhvault:exchange-reference-updated','mmhvault:theme-mode-changed','mmhvault:budget-changed','mmhvault:market-updated'];
  function closeToolbarFilters(){
   filtersOpen=false;
   const panel=root.querySelector('#cfv2-advanced-filters'),button=root.querySelector('[data-action="filters"]');
