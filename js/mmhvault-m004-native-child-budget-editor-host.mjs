@@ -1,6 +1,6 @@
 /* Candidate editor UI, default closed. No direct network access.
  * Saving and recovery delegate only to explicitly supplied callbacks. */
-import {mountBudgetTreeB01,mountBudgetParentActionGuard} from './mmhvault-budget-tree-b01.mjs?v=budget-b15';
+import {mountBudgetTreeB01,mountBudgetParentActionGuard} from './mmhvault-budget-tree-b01.mjs?v=budget-b16';
 function formatBudgetIncomeShare(amount,income){
  if(!Number.isFinite(amount)||!Number.isFinite(income)||income<=0||!Number.isFinite(amount/income))return '—';
  return new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:1}).format(amount/income);
@@ -16,9 +16,9 @@ export function mountNativeChildBudgetEditor({enabled=false,host,editor,translat
  function draw(result,notice=''){
   if(disposed)return;
   const ticket=++epoch;releaseParentGuard();releaseParentGuard=()=>{};tree?.dispose();tree=null;fallback=null;host.replaceChildren();
-  const section=add(host,'section',undefined,'budget-panel-v110');
-  add(section,'h2',t('Subcategory budget editor','子分类预算编辑','အမျိုးအစားခွဲ ဘတ်ဂျက် ပြင်ဆင်ရန်'));
-  add(section,'p',t('Save one allocation at a time. Parent totals include children.','每次保存一个子分类额度，父分类金额已包含子分类。','တစ်ကြိမ်လျှင် ဘတ်ဂျက်တစ်ခု သိမ်းပါ။'),'budget-method-v110');
+  const section=add(host,'section',undefined,'b16-child-actions');
+  section.setAttribute('aria-label',t('Subcategory budget actions','子分类预算操作','အမျိုးအစားခွဲ ဘတ်ဂျက်')); 
+  if(pending()||result?.status!=='ready')add(section,'h3',t('Subcategory budget status','子分类预算状态','အမျိုးအစားခွဲ ဘတ်ဂျက်'));
   const active=()=>!disposed&&ticket===epoch&&host.contains(section)&&!busy;
   function action(label,fn){const b=add(section,'button',label,'btn');b.type='button';b.addEventListener('click',async()=>{if(!active()||b.disabled||tree?.parentDirty?.())return;busy=true;b.disabled=true;let r;try{r=await fn()}catch{r={status:'unavailable'}}finally{busy=false}if(disposed||ticket!==epoch)return;try{draw(pending()?null:editor.read(),r?.status||'unavailable');}catch{releaseParentGuard();tree?.dispose();tree=null;host.replaceChildren()}});return b}
   if(pending()){
@@ -45,6 +45,7 @@ export function mountNativeChildBudgetEditor({enabled=false,host,editor,translat
    add(section,'p',t('Category layout is not verified. Subcategory editing is disabled until the budget is refreshed.','分类布局尚未核对，刷新预算前暂停子分类编辑。','ဘတ်ဂျက်ကို ပြန်ဖတ်ပါ။'));
    return;
   }
+  add(section,'p',t('Parent totals include children. Preview a change before saving.','父分类金额已包含子分类，请预览修改后保存。','မိဘ ဘတ်ဂျက်တွင် အမျိုးအစားခွဲ ပါဝင်သည်။'),'budget-method-v110');
   releaseParentGuard=mountBudgetParentActionGuard({page:doc.getElementById('budget'),hasDraft:()=>!!result.draft,notice:()=>{guardHint.hidden=false}});
   const saveButton=action(t('Save subcategory budget','保存子分类预算','အမျိုးအစားခွဲ ဘတ်ဂျက် သိမ်းရန်'),()=>{const intent=editor.takeIntent?.();return intent&&typeof save==='function'?save(intent):{status:'unavailable'}});saveControl=saveButton;saveButton.disabled=tree.parentDirty()||!result.draft||typeof save!=='function';
   const cancel=add(section,'button',t('Discard draft','放弃草稿','မူကြမ်း ပယ်ဖျက်ရန်'),'btn');cancel.type='button';cancel.addEventListener('click',()=>{if(active()&&host.contains(cancel)){editor.reset();refresh()}});

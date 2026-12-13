@@ -24,7 +24,7 @@ export function mountBudgetTreeB01({doc,view,month,sourceCurrency,sourceMonthly,
    prepared.push({list,row,copy,input,r,group});
   }
  }
- const owned=[],changed=[],lists=new Set(),mounted=[],controls=[];let disposed=false;
+ const owned=[],changed=[],lists=new Set(),mounted=[],controls=[],counts=new Map();let disposed=false;
  const page=doc.getElementById('budget');
  const parentInputs=Array.from(page?.querySelectorAll('#budgetMonthlyAmountV110,[data-budget-category-input],[data-budget-personal-input]')||[]);
  const monthly=doc.getElementById('budgetMonthlyAmountV110');
@@ -59,9 +59,13 @@ export function mountBudgetTreeB01({doc,view,month,sourceCurrency,sourceMonthly,
  function toggle(parent,content,key,level,initial=false){const b=own(add(parent,'button',undefined,'b01-toggle'));b.type='button';
   function update(open){content.hidden=!open;b.textContent=open?'▾':'▸';b.setAttribute('aria-expanded',String(open));b.setAttribute('aria-label',(open?t('Collapse','折叠','ပိတ်ရန်'):t('Expand','展开','ဖွင့်ရန်'))+' '+level)}
   update(expanded.has(key)?expanded.get(key):initial);b.addEventListener('click',()=>{if(disposed)return;const open=content.hidden;expanded.set(key,open);update(open)});return b}
- function dispose(){if(disposed)return;disposed=true;page?.removeEventListener('input',onParentInput);page?.removeEventListener('change',onParentInput);for(const row of mounted)row.classList.remove('b02-parent-draft');for(const e of owned.reverse())e.remove();for(const [e,c] of changed.reverse())e.classList.remove(c)}
+ function dispose(){if(disposed)return;disposed=true;page?.removeEventListener('input',onParentInput);page?.removeEventListener('change',onParentInput);for(const row of mounted)row.classList.remove('b02-parent-draft');for(const e of owned.reverse())e.remove();for(const [e,c] of changed.reverse())e.classList.remove(c);for(const [el,{list,key}] of counts){const n=[...list.children].filter(r=>Object.hasOwn(r.dataset,key)&&!r.classList.contains('b16-config-archived')&&!r.classList.contains('b16-tree-archived')).length;el.textContent=n+' categor'+(n===1?'y':'ies')}}
  try{
   const style=own(add(doc.head,'style'));style.textContent=`
+#budget .b16-tree-archived,#budget .b16-config-archived{display:none!important}
+html body #budget#budget.page.active .b01-parent.b16-tree-archived,html body #budget#budget.page.active .b01-parent.b16-config-archived{display:none!important}
+html body #budget#budget.page.active .b01-child .b01-cap input{border-radius:8px!important;background:var(--input-bg,rgba(127,145,165,.1))!important;border:1px solid rgba(127,145,165,.27)!important;padding:6px 8px!important;min-height:34px;font-size:13px!important;font-weight:650;box-shadow:none!important;color:inherit!important}
+html body #budget#budget.page.active .b01-parent>.budget-category-input-v110 input{padding:6px 5px!important;font-size:13px!important}
 #budget .b02-parent-draft>.b01-cell{opacity:.65}#budget .b02-draft-hint{grid-column:1/-1;font-size:12px;padding:8px;border-inline-start:2px solid #c69b35}#budget .b02-draft-hint[hidden]{display:none!important}
 #budget .b01-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:5px!important}
 #budget .b01-head,#budget .b01-parent,#budget .b01-child{display:grid!important;grid-template-columns:minmax(150px,1.55fr) repeat(2,minmax(92px,1fr)) minmax(90px,1fr) minmax(70px,.8fr) minmax(75px,.75fr) minmax(85px,.9fr);align-items:center;gap:8px;min-width:0}
@@ -90,23 +94,32 @@ html body.mmh-workspace-active #budget#budget.page.active .budget-category-row-v
 
 `;
   for(const {list,row,copy,r,group} of prepared){
+   // Hide only positively identified archived roots. Keep the parent input in DOM and in the complete financial model.
+   if(r.roots.length&&r.roots.every(root=>root.archived===true))mark(row,'b16-tree-archived');
    if(!lists.has(list)){lists.add(list);mark(list,'b01-list');const head=own(doc.createElement('div'));head.className='b01-head';labels.forEach(s=>add(head,'span',s));list.prepend(head);if(!hint){hint=own(doc.createElement('p'));hint.className='b02-draft-hint';hint.textContent=t('Unsaved parent budget. Save or revert parent changes before editing subcategories. Metrics show the last saved parent budget.','父分类预算尚未保存。请先保存或恢复父分类修改，再编辑子分类。指标仍显示已保存预算。','မိဘ ဘတ်ဂျက်ကို အရင် သိမ်းပါ။');hint.hidden=true;list.prepend(hint)}}
    mark(row,'b01-parent');mounted.push(row);metrics(row,r,false);
-   const children=r.roots.flatMap(root=>root.children.map(n=>({root,n})));
+   const children=r.roots.filter(root=>root.archived!==true).flatMap(root=>root.children.filter(n=>n.archived!==true).map(n=>({root,n})));
    if(!children.length)continue;
    const branch=own(add(row,'div',undefined,'b01-branch')),parentKey=JSON.stringify([group,r.name]);
    const b=toggle(copy,branch,parentKey,r.name,false);copy.prepend(b);
    function walk(root,n,parent,depth,path){
+    if(n.archived===true)return;
     const nodeKey=JSON.stringify([group,root.ids,n.id]),child=add(parent,'div',undefined,'b01-child');child.style.setProperty('--b01-depth',String(depth));child.style.setProperty('--b01-accent',['#769ce5','#5cbba8','#c29ae7','#d3a964'][Math.min(depth-1,3)]);
-    const name=add(child,'div',undefined,'b01-name');add(name,'span',n.name+(n.archived?' · '+t('Archived','已归档','သိမ်းဆည်းပြီး'):''));
+    const name=add(child,'div',undefined,'b01-name');add(name,'span',n.name);
     const cap=add(child,'div',undefined,'b01-cell b01-cap');add(cap,'span',labels[2]+' · '+sourceCurrency,'b01-mobile-label');
     const inp=add(cap,'input');inp.type='text';inp.inputMode='decimal';inp.value=n.allocationMinor===null?'':String(n.allocationMinor/100);inp.disabled=n.budgetEditable!==true||!canEdit();inp.placeholder=sourceCurrency;inp.setAttribute('aria-label',[...path,n.name].join(' / ')+' · '+sourceCurrency);
     const btn=add(cap,'button',t('Preview','预览','အစမ်းကြည့်ရန်'),'btn');btn.type='button';btn.disabled=inp.disabled;btn.addEventListener('click',()=>{if(!disposed&&active()&&!btn.disabled&&childReady())preview({ids:root.ids,nodeId:n.id,amountText:inp.value===''?'0':inp.value})});
     controls.push([inp,btn,n.budgetEditable===true]);metrics(child,n,false);
-    if(n.children.length){const nest=add(child,'div',undefined,'b01-branch');const b=toggle(name,nest,nodeKey,n.name,false);name.prepend(b);for(const c of n.children)walk(root,c,nest,depth+1,[...path,n.name]);if(finite(n.direct)&&n.direct>0)add(nest,'div',t('Direct spending','直接消费','တိုက်ရိုက် အသုံးစရိတ်')+' · '+fmt(n.direct),'b01-caption b03-direct')}
+    if(n.children.some(c=>c.archived!==true)){const nest=add(child,'div',undefined,'b01-branch');const b=toggle(name,nest,nodeKey,n.name,false);name.prepend(b);for(const c of n.children)walk(root,c,nest,depth+1,[...path,n.name]);if(finite(n.direct)&&n.direct>0)add(nest,'div',t('Direct spending','直接消费','တိုက်ရိုက် အသုံးစရိတ်')+' · '+fmt(n.direct),'b01-caption b03-direct')}
    }
    for(const {root,n} of children)walk(root,n,branch,1,[r.name]);
    if(finite(r.unassigned)&&r.unassigned>0){const line=add(branch,'div',t('Direct / unclassified','直接 / 未分配','တိုက်ရိုက် / မခွဲခြားရသေး')+' · '+fmt(r.unassigned),'b01-caption b03-direct')}
+  }
+  for(const [group,id,key] of targets){
+   const el=doc.getElementById(group==='Expense'?'budgetCategoryCountV110':'budgetPersonalCountM003');
+   if(!el)continue;counts.set(el,{list:doc.getElementById(id),key});
+   const visible=[...doc.getElementById(id).children].filter(r=>Object.hasOwn(r.dataset,key)&&!r.classList.contains('b16-config-archived')&&!r.classList.contains('b16-tree-archived')).length;
+   el.textContent=visible+' categor'+(visible===1?'y':'ies');
   }
   page?.addEventListener('input',onParentInput);page?.addEventListener('change',onParentInput);syncControls();
   return {attached:()=>!disposed&&Array.from(lists).every(l=>l.isConnected)&&mounted.every(r=>r.isConnected&&r.classList.contains('b01-parent')),parentDirty,dispose};

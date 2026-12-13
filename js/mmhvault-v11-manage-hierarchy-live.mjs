@@ -11,8 +11,7 @@ import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integra
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
-import {mountNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor-host.mjs?v=budget-b15';
-import {createM004BudgetReferenceHost} from './mmhvault-m004-native-budget-reference-host.mjs';
+import {mountNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor-host.mjs?v=budget-b16';
 (()=>{
 'use strict';
 if(window.MMHV11HierarchyLive)return;
@@ -139,9 +138,6 @@ function savedBudgetContextM004(month){
  const snapshot=budgetAdapterM004?.read();if(!snapshot)return null;
  return {owner:uid,snapshot,configuration,month,currency,budget:row,isCurrent:current};
 }
-const budgetReferenceM004=createM004BudgetReferenceHost({enabled:m004FinancialEnabled,document,translate:tr,read:()=>{
- if(childBudgetMount?.integrated?.())return null;const input=savedBudgetContextM004(window.MMHBudgetV110?.state?.month);return input?m004Live.budget(input):null;
-}});
 function activeBudgetContextM004(){
  const input=savedBudgetContextM004(window.MMHBudgetV110?.state?.month);
  return input?m004Live.budgetContext(input):null;
@@ -156,7 +152,7 @@ function refreshChildBudgetM004(){
  if(!page?.classList.contains('active')||!list?.isConnected||!validIdentity()||(!pending&&(!ctx||!Object.hasOwn(ctx.input.budget||{},'m004_child_budget')))){dispose();return}
  const key=JSON.stringify(pending?[uid,generation,'pending']:[uid,generation,ctx.stamp,ctx.input.month,ctx.input.currency,ctx.input.budget.budget_write_token,false]);
  if(key===childBudgetKey&&childBudgetSlot?.isConnected&&childBudgetMount?.attached?.()!==false)return;
- dispose();childBudgetKey=key;childBudgetSlot=elt('section','budget-panel-v110');childBudgetSlot.id='mmhM004ChildBudgetEditor';list.after(childBudgetSlot);
+ dispose();childBudgetKey=key;childBudgetSlot=elt('section','budget-panel-v110');childBudgetSlot.id='mmhM004ChildBudgetEditor';($('budgetPersonalM003')||list.parentElement).after(childBudgetSlot);
  const editor=createNativeChildBudgetEditor({enabled:true,readInput:()=>activeBudgetContextM004()?.input,newToken:()=>crypto.randomUUID(),newOperationId:()=>crypto.randomUUID()});
  const reload=async()=>{if(!validIdentity())return;const budget=window.MMHBudgetV110,month=budget?.state?.month;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||''))return;await budget.load(month);if(validIdentity())window.dispatchEvent(new Event('mmhvault:budget-changed'))};
  childBudgetMount=mountNativeChildBudgetEditor({enabled:true,host:childBudgetSlot,editor,translate:tr,sourceMonthly:ctx?.input?.budget?.monthly_amount,pending:()=>m004Live.budgetPending(),
@@ -2542,7 +2538,14 @@ function boot(){
   for(const event of ['mmhvault:data-change','mmhvault:rendered','mmhvault:list-rendered'])
     window.addEventListener(event,renderRecentEntry);
   if(m004FinancialEnabled){
-    const refreshBudget=()=>{refreshChildBudgetM004();budgetReferenceM004.sync()};
+    const refreshBudget=()=>{
+      refreshChildBudgetM004();
+      const page=$('budget');if(!page?.classList.contains('active'))return;
+      const st=window.MMHBudgetV110?.state;
+      if(childBudgetMount?.integrated?.())page.dataset.b16Mode='ready';
+      else if(st&&!st.loading&&(st.currencyDraft||st.loadedOwner===owner()&&st.loadedMonth===st.month&&!st.row||childBudgetSlot?.isConnected))page.dataset.b16Mode='parent';
+      // When data is incomplete, leave the bounded loading state; the controller releases it after six seconds.
+    };
     for(const name of ['mmhvault:m004-config-state','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loading','mmhvault:data-loaded','mmhvault:data-change','mmhvault:budget-changed','mmhvault-language-change','mmhvault:exchange-reference-updated'])window.addEventListener(name,refreshBudget);
     const list=$('budgetCategoryListV110'),page=$('budget');
     if(typeof MutationObserver==='function'){const observer=new MutationObserver(refreshBudget);for(const target of [list,$('budgetPersonalListM003')])if(target)observer.observe(target,{childList:true});}
