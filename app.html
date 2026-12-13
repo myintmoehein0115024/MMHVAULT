@@ -29912,8 +29912,8 @@ body.light #txHistoryPanel .hc-shell{color:#254767}body.light #txHistoryPanel .h
   const baseFiltered=window.v28FilteredTx;
   if(typeof baseFiltered!=='function')return;
   const dateKey=t=>String(t.tx_date||'').slice(0,10);
-  window.v28FilteredTx=function(){return baseFiltered().filter(t=>(!state.monthActive||dateKey(t).slice(0,7)===state.month)&&(!state.day||dateKey(t)===state.day));};
-  window.mmhHistoryCalendarContextV1=()=>String(state.monthActive)+'|'+state.month+'|'+state.day;
+  window.v28FilteredTx=function(){return baseFiltered().filter(t=>!state.day||dateKey(t)===state.day);};
+  window.mmhHistoryCalendarContextV1=()=>state.day;
   function group(t){if(t.category==='Data Adjustment')return 'Data Adjustment';return typeof inferTxGroup==='function'?inferTxGroup(t):transactionGroupFor(t);}
   function draw(){
     const grid=$('hcDays');if(!grid)return;
@@ -29922,7 +29922,7 @@ body.light #txHistoryPanel .hc-shell{color:#254767}body.light #txHistoryPanel .h
     const [year,month]=state.month.split('-').map(Number),first=new Date(year,month-1,1,12),offset=(first.getDay()+6)%7,length=new Date(year,month,0,12).getDate();
     const cells=Math.ceil((offset+length)/7)*7,fragment=document.createDocumentFragment();
     for(let i=0;i<cells;i++){const d=new Date(year,month-1,1-offset+i,12),key=localDate(d),count=counts.get(key)||0,b=document.createElement('button');b.type='button';b.className='hc-day'+(key.slice(0,7)!==state.month?' hc-outside':'')+(key===localDate()?' hc-today':'');b.dataset.date=key;b.setAttribute('aria-pressed',String(key===state.day));b.setAttribute('aria-label',key+' · '+count+' records');const number=document.createElement('span');number.textContent=String(d.getDate());b.append(number);if(count){const dot=document.createElement('small');dot.textContent='● '+count;b.append(dot)}fragment.append(b)}
-    grid.replaceChildren(fragment);$('hcMonth').value=state.month;$('hcCalendar').hidden=!state.visible;$('hcToggle').setAttribute('aria-expanded',String(state.visible));$('hcToggle').textContent=state.visible?'Close calendar':'Calendar';$('hcSelected').textContent=state.day||(state.monthActive?state.month:'All dates');$('hcWholeMonth').hidden=state.monthActive&&!state.day;$('hcAllDates').hidden=!state.monthActive;
+    grid.replaceChildren(fragment);$('hcMonth').value=state.month;$('hcCalendar').hidden=!state.visible;$('hcToggle').setAttribute('aria-expanded',String(state.visible));$('hcToggle').textContent=(state.visible?'Close calendar':'Calendar')+(state.day?' · '+state.day:'');$('hcSelected').textContent='';$('hcWholeMonth').hidden=true;$('hcAllDates').hidden=true;
     updateMonthlySummary();
   }
   function updateMonthlySummary(){
@@ -29941,6 +29941,7 @@ body.light #txHistoryPanel .hc-shell{color:#254767}body.light #txHistoryPanel .h
     set('hcIncomeLabelV4',zh?'月收入':my?'လစဉ် ဝင်ငွေ':'MONTHLY INCOME');
     set('hcExpenseLabelV4',zh?'月支出':my?'လစဉ် အသုံးစရိတ်':'MONTHLY EXPENSE');
     set('hcRemainingLabelV3',zh?'月结余':my?'လစဉ် အသားတင်လက်ကျန်':'MONTHLY NET');
+    $('hcCaption').hidden=valid;
     set('hcCaption',state.month+' · '+(valid?(zh?'月结余 = 收入 − 支出；按月份及其他筛选统计，与记录日期范围无关。':my?'လစဉ် အသားတင်လက်ကျန် = ဝင်ငွေ − အသုံးစရိတ်။ လနှင့် အခြားစစ်ထုတ်မှုများအလိုက်။':'Net = income − expense for this month and other filters; independent of the list date range.'):(zh?'缺少金额或汇率，无法统计。':my?'ငွေပမာဏ သို့မဟုတ် ငွေလဲနှုန်း မရရှိပါ။':'Amount or FX unavailable.')));
   }
   function refresh(){window.mmhvaultInvalidateTransactionRenderV34241?.();window.renderTransactions();}
@@ -29949,10 +29950,10 @@ body.light #txHistoryPanel .hc-shell{color:#254767}body.light #txHistoryPanel .h
     const codes=Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140),preferred=['USD','MMK','THB','CNY','AMD'];
     const ordered=[...preferred,...codes.filter(c=>!preferred.includes(c)).sort()];
     const select=$('hcCurrency');select.replaceChildren(...ordered.map(code=>{const opt=document.createElement('option');opt.value=code;opt.textContent=code;return opt}));select.value=state.currency;
-    const shift=n=>{const [y,m]=state.month.split('-').map(Number);state.month=localDate(new Date(y,m-1+n,1,12)).slice(0,7);state.day='';state.monthActive=true;refresh()};$('hcPrevious').onclick=()=>shift(-1);$('hcNext').onclick=()=>shift(1);
-    $('hcMonth').onchange=e=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)&&Number(e.target.value.slice(0,4))>=1000){state.month=e.target.value;state.day='';state.monthActive=true;refresh()}else e.target.value=state.month};
+    const shift=n=>{const [y,m]=state.month.split('-').map(Number);state.month=localDate(new Date(y,m-1+n,1,12)).slice(0,7);state.day='';state.monthActive=false;refresh()};$('hcPrevious').onclick=()=>shift(-1);$('hcNext').onclick=()=>shift(1);
+    $('hcMonth').onchange=e=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)&&Number(e.target.value.slice(0,4))>=1000){state.month=e.target.value;state.day='';state.monthActive=false;refresh()}else e.target.value=state.month};
     $('hcToday').onclick=()=>{state.day=localDate();state.month=state.day.slice(0,7);state.monthActive=true;refresh()};$('hcWholeMonth').onclick=()=>{state.day='';state.monthActive=true;refresh()};$('hcAllDates').onclick=()=>{state.day='';state.monthActive=false;refresh()};$('hcToggle').onclick=()=>{state.visible=!state.visible;draw()};$('hcCurrency').onchange=e=>{state.currency=MMHVAULT_ACCOUNT_CURRENCY_CODES_V140.has(e.target.value)?e.target.value:'USD';draw()};
-    $('hcDays').onclick=e=>{const b=e.target.closest('[data-date]');if(!b)return;state.day=b.dataset.date;state.month=state.day.slice(0,7);state.monthActive=true;refresh()};
+    $('hcDays').onclick=e=>{const b=e.target.closest('[data-date]');if(!b)return;state.day=state.day===b.dataset.date?'':b.dataset.date;state.month=b.dataset.date.slice(0,7);state.monthActive=!!state.day;refresh()};
     const render=window.renderTransactions;window.renderTransactions=function(){draw();return render.apply(this,arguments)};window.renderTransactionsV28=window.renderTransactions;
     const clear=window.clearTxFilters;window.clearTxFilters=function(){state.day='';state.monthActive=false;window.mmhvaultInvalidateTransactionRenderV34241?.();return clear.apply(this,arguments)};
     for(const event of ['mmhvault:data-loaded','mmhvault:data-change','mmhvault:market-updated','mmhvault:config-owner-changed','mmhvault:sync-complete','mmhvault-language-change','mmhvault:rendered'])window.addEventListener(event,updateMonthlySummary);
@@ -37900,7 +37901,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 #budget[data-b28-build="candidate"] .budget-shell-v110 > :not(.budget-head-v110):not(#mmhBudgetB28Host){display:none!important}
 #mmhBudgetB28Host{min-width:0;display:grid;gap:12px;color:inherit}#mmhBudgetB28Host [hidden]{display:none!important}#mmhBudgetB28Host .b28-draft{border:0;margin:0;padding:0;min-width:0}#mmhBudgetB28Host .b28-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#mmhBudgetB28Host .b28-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}#mmhBudgetB28Host .b28-status,#mmhBudgetB28Host .b28-review{margin:0;padding:12px;border:1px solid var(--uv-line,#64748b55);border-radius:12px}#mmhBudgetB28Host .b28-review h3{margin:0 0 10px}#mmhBudgetB28Host .b28-review-row,#mmhBudgetB28Host .b28-review-issues li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;flex-wrap:wrap}#mmhBudgetB28Host .b28-review-issues{padding-inline-start:16px}@media(max-width:520px){#mmhBudgetB28Host .b28-actions .btn{flex:1 1 100%}}
 </style>
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=b28-r58-tx-page-r1"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=b28-r58-tx-page-r2"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 

@@ -1676,8 +1676,17 @@ function installHistoryPresentation(){
       ${root} #mmhHistoryRecordsV2 .mh-footer{flex-wrap:wrap;gap:8px}
       ${root} #mmhHistoryRecordsV2 .mh-page-total-r1{margin-right:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
       ${root} #mmhHistoryRecordsV2 .mh-page-nav-r1{display:flex;align-items:center;gap:8px;white-space:nowrap}
-      ${root} #mmhHistoryRecordsV2 .mh-page-size-r1{appearance:auto!important;width:auto!important;max-width:100%!important;min-width:0!important;min-height:34px!important;padding:5px 9px!important;margin:0!important;font:inherit!important;background:var(--tv-raised)!important;color:var(--tv-text)!important;border:1px solid var(--tv-line)!important;border-radius:6px!important;cursor:pointer}
-      ${root} #mmhHistoryRecordsV2 .mh-page-size-r1 option{background:var(--tv-raised);color:var(--tv-text)}
+      ${root} #mmhHistoryRecordsV2 .mh-page-picker-r2{position:relative;min-width:0}
+      ${root} #mmhHistoryRecordsV2 .mh-page-size-r1{display:inline-flex!important;align-items:center;justify-content:space-between;gap:9px;width:auto!important;min-width:104px;max-width:100%;font:inherit!important;white-space:nowrap;box-shadow:none!important}
+      ${root} #mmhHistoryRecordsV2 .mh-page-size-r1[aria-expanded=true]{background:var(--tv-selected)!important;color:var(--tv-accent)!important}
+      ${root} #mmhHistoryRecordsV2 .mh-page-menu-r2{box-sizing:border-box;display:grid;gap:3px;padding:5px;border:1px solid var(--tv-line);border-radius:9px;background:var(--tv-raised);color:var(--tv-text);width:148px;max-width:calc(100vw - 24px);max-height:min(310px,60vh);overflow:auto;overscroll-behavior:contain;box-shadow:0 10px 28px #0003;margin:5px 0}
+      ${root} #mmhHistoryRecordsV2 .mh-page-menu-r2[hidden]{display:none!important}
+      ${root} #mmhHistoryRecordsV2 .mh-page-menu-r2[popover]:not(:popover-open){display:none!important}
+      ${root} #mmhHistoryRecordsV2 .mh-page-menu-r2:popover-open{position:fixed!important;inset:auto;margin:0!important;z-index:2147483000}
+      ${root} #mmhHistoryRecordsV2 .mh-page-menu-r2 button{display:flex!important;align-items:center;justify-content:space-between;gap:8px;width:100%!important;min-height:35px!important;padding:7px 9px!important;border:1px solid transparent!important;border-radius:6px!important;background:transparent!important;color:var(--tv-text)!important;font:inherit!important;text-align:left!important;box-shadow:none!important}
+      ${root} #mmhHistoryRecordsV2 .mh-page-menu-r2 button:is(:hover,:focus-visible,[aria-pressed=true]){background:var(--tv-card)!important;border-color:var(--tv-line)!important;color:var(--tv-accent)!important}
+      ${root} #mmhHistoryRecordsV2 .mh-page-menu-r2 button[aria-pressed=true]::after{content:'✓';color:var(--tv-accent)}
+      @media(max-width:600px){${root} #mmhHistoryRecordsV2 .mh-page-menu-r2 button,${root} #mmhHistoryRecordsV2 .mh-page-size-r1{min-height:44px!important}}
       @media(max-width:480px){${root} #mmhHistoryRecordsV2 .mh-footer{justify-content:space-between;padding:9px 10px}${root} #mmhHistoryRecordsV2 .mh-page-nav-r1{flex:1 0 100%;justify-content:flex-end}}
       ${root} #txList.mmh-history-projection-ready{display:none!important}
       ${root} #mmhHistoryRecordsV2[hidden]{display:none!important}
@@ -1722,6 +1731,7 @@ function installHistoryPresentation(){
       ${root} #mmhHistorySummaryV2 .hc-totals>div{padding:10px 12px!important}
       ${root} #mmhHistorySummaryV2 .hc-totals b{font-size:clamp(15px,1.5vw,23px)!important}
       ${root} #mmhHistorySummaryV2 #hcCaption{font-size:11px!important;margin:5px 0 0!important}
+      ${root} #hcCaption[hidden],${root} .hc-selection{display:none!important}
       ${root} .hc-shell{position:relative!important;margin:0 0 10px!important;min-width:0}
       ${root} .hc-toolbar{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;margin:0!important}
       ${root} .hc-selection{margin:0 auto 0 0!important;display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:6px!important}
@@ -1807,8 +1817,8 @@ function installHistoryPresentation(){
     grid.addEventListener('change',syncHistoryFilterLabel);
     panel.addEventListener('click',()=>queueMicrotask(syncHistoryFilterLabel));
   }
-  // Calendar is still the original date filter. Collapse the visual month
-  // grid once per page load, without resetting its selected date or month.
+  // Calendar month navigation changes the summary, not the record range.
+  // Explicit day selection remains an optional filter; collapse the grid once.
   const toggle=$('hcToggle'),calendar=$('hcCalendar');
   if(toggle&&calendar&&!toggle.dataset.mmhV2Initial){
     toggle.dataset.mmhV2Initial='1';
@@ -1950,9 +1960,9 @@ function installHistoryControls(panel,grid,root){
     calendarButton.addEventListener('click',()=>{if(!calendar.hidden)closeOthers(calendar);refresh()});
     grid.addEventListener('change',refresh);currency.addEventListener('change',refresh);
     panel.addEventListener('click',()=>queueMicrotask(refresh));
-    document.addEventListener('pointerdown',e=>{for(const [menu,button] of pairs)if(!menu.hidden&&!menu.contains(e.target)&&!button.contains(e.target)&&!(menu===calendar&&$('hcSelected')?.parentElement?.contains(e.target)))close(menu,button);},{passive:true});
+    document.addEventListener('pointerdown',e=>{const picker=$('mmhHistoryPageSizeR1')?.parentElement;if(picker&&!picker.contains(e.target))picker._mhClosePageMenuR2?.();for(const [menu,button] of pairs)if(!menu.hidden&&!menu.contains(e.target)&&!button.contains(e.target)&&!(menu===calendar&&$('hcSelected')?.parentElement?.contains(e.target)))close(menu,button);},{passive:true});
     document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented)return;for(const [menu,button] of pairs)if(!menu.hidden){close(menu,button);button.focus();break;}});
-    const reposition=()=>{for(const [menu,button] of pairs)position(menu,button);};
+    const reposition=()=>{$('mmhHistoryPageSizeR1')?.parentElement?._mhPositionPageMenuR2?.();for(const [menu,button] of pairs)position(menu,button);};
     window.addEventListener('resize',reposition,{passive:true});window.addEventListener('scroll',reposition,{passive:true,capture:true});
     if(typeof MutationObserver==='function'){
       new MutationObserver(()=>refresh()).observe(calendar,{attributes:true,attributeFilter:['hidden']});
@@ -1976,6 +1986,7 @@ const historyPageSizesR1=Object.freeze([8,20,40,100,200,500,1000]);
 let historyPageV2=0,historyKeyV2='',historyPageSizeR1=8,historyPageOwnerR1='';
 function renderHistoryReference(){
   const list=$('txList');if(!list)return;
+  $('mmhHistoryPageSizeR1')?.parentElement?._mhClosePageMenuR2?.();
   let view=$('mmhHistoryRecordsV2');
   if(!view){view=elt('div');view.id='mmhHistoryRecordsV2';list.after(view);}
   const records=window.transactions,current=owner();
@@ -2027,11 +2038,22 @@ function renderHistoryReference(){
   const next=btn(tr('Next','下一页','နောက်သို့'),()=>{if(historyPageV2+1<pages){historyPageV2++;renderHistoryReference();}});
   previous.disabled=historyPageV2===0;next.disabled=historyPageV2+1>=pages;
   const total=elt('span','mh-page-total-r1',tr('Total','共','စုစုပေါင်း')+' '+rows.length+' '+tr('records','条','မှတ်တမ်း'));
-  const size=document.createElement('select');size.id='mmhHistoryPageSizeR1';size.className='mh-page-size-r1';size.setAttribute('aria-label',tr('Records per page','每页记录数','တစ်မျက်နှာလျှင် မှတ်တမ်းအရေအတွက်'));
-  for(const n of historyPageSizesR1){const option=document.createElement('option');option.value=String(n);option.textContent=n+' '+tr('/ page','条/页','/ မျက်နှာ');size.append(option);}
-  size.value=String(pageSize);size.addEventListener('change',()=>{const n=Number(size.value);if(owner()!==current||window.mmhWalletDataOwnerV191!==current||!historyPageSizesR1.includes(n))return;historyPageSizeR1=n;historyPageV2=0;renderHistoryReference();$('mmhHistoryPageSizeR1')?.focus({preventScroll:true});});
+  const picker=elt('div','mh-page-picker-r2'),menu=elt('div','mh-page-menu-r2');
+  const label=tr('Records per page','每页记录数','တစ်မျက်နှာလျှင် မှတ်တမ်းအရေအတွက်'),labelOf=n=>n+' '+tr('/ page','条/页','/ မျက်နှာ');
+  menu.id='mmhHistoryPageMenuR2';menu.hidden=true;menu.setAttribute('role','group');menu.setAttribute('aria-label',label);
+  let topLayer=typeof menu.showPopover==='function';if(topLayer)menu.setAttribute('popover','manual');
+  const size=btn('',()=>{if(!menu.hidden){close();return;}open();},'mh-page-size-r1');
+  size.id='mmhHistoryPageSizeR1';size.setAttribute('aria-label',label+': '+labelOf(pageSize));size.setAttribute('aria-expanded','false');size.setAttribute('aria-controls',menu.id);size.append(elt('span','',labelOf(pageSize)),elt('span','','⌄'));size.lastChild.setAttribute('aria-hidden','true');
+  function close(restore=false){if(topLayer&&menu.matches(':popover-open'))menu.hidePopover();menu.hidden=true;size.setAttribute('aria-expanded','false');if(restore&&size.isConnected)size.focus({preventScroll:true});}
+  function position(){if(!topLayer||!menu.matches(':popover-open'))return;const r=size.getBoundingClientRect(),w=menu.offsetWidth,h=menu.offsetHeight,above=r.top-12,below=innerHeight-r.bottom-12;menu.style.left=Math.max(12,Math.min(r.right-w,innerWidth-w-12))+'px';menu.style.top=Math.max(12,Math.min(above>=h||above>=below?r.top-h-6:r.bottom+6,innerHeight-h-12))+'px';}
+  function open(){if(owner()!==current||window.mmhWalletDataOwnerV191!==current)return;menu.hidden=false;size.setAttribute('aria-expanded','true');if(topLayer){try{menu.showPopover();position()}catch(_){topLayer=false;menu.removeAttribute('popover')}}menu.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});}
+  menu.addEventListener('toggle',e=>{if(e.newState==='closed'&&topLayer&&!menu.matches(':popover-open')){menu.hidden=true;size.setAttribute('aria-expanded','false')}});
+  picker.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){e.preventDefault();e.stopPropagation();close(true);}else if(!menu.hidden&&['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const choices=[...menu.querySelectorAll('button')],i=choices.indexOf(document.activeElement),next=e.key==='Home'?0:e.key==='End'?choices.length-1:e.key==='ArrowDown'?Math.min(i+1,choices.length-1):Math.max(i-1,0);choices[next]?.focus({preventScroll:true});}});
+  picker.addEventListener('focusout',e=>{if(e.relatedTarget&&!picker.contains(e.relatedTarget))close();});
+  for(const n of historyPageSizesR1){const option=btn(labelOf(n),()=>{if(owner()!==current||window.mmhWalletDataOwnerV191!==current||!historyPageSizesR1.includes(n))return;close();historyPageSizeR1=n;historyPageV2=0;renderHistoryReference();$('mmhHistoryPageSizeR1')?.focus({preventScroll:true});});option.setAttribute('aria-pressed',String(n===pageSize));menu.append(option);}
+  picker._mhClosePageMenuR2=close;picker._mhPositionPageMenuR2=position;picker.append(size,menu);
   const nav=elt('div','mh-page-nav-r1');const pageLabel=elt('span','',String(historyPageV2+1)+' / '+pages);pageLabel.setAttribute('aria-live','polite');nav.append(previous,pageLabel,next);
-  footer.append(total,size,nav);view.append(footer);
+  footer.append(total,picker,nav);view.append(footer);
   view.hidden=false;list.classList.add('mmh-history-projection-ready');
 }
 function decorateHistoryPresentation(){
