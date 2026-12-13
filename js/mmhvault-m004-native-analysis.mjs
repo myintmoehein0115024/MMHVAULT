@@ -1,10 +1,11 @@
-/* Read-only Analyze adapter, no network, storage or mutation. Called only
- * through the default-closed native staging host with confirmed configuration. */
+/* Shared read-only M004 financial parity adapter; no network, storage or mutation.
+ * Preserve the existing Analyze checks before any other screen consumes a rollup.
+ * The native host remains default-closed. */
 import {nestedFinancialRollup} from './mmhvault-nested-reporting-m004.mjs';
 import {exactTransactionId} from './mmhvault-nested-atomic-save-m004.mjs';
 const id=v=>exactTransactionId(typeof v==='number'&&Number.isSafeInteger(v)&&v>0?String(v):v);
 const near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Number.EPSILON*16*Math.max(1,Math.abs(a),Math.abs(b));
-export function nativeAnalysisRows({snapshot,bounds,canonical,configuration:c,current}={}){
+export function verifiedNativeFinancialRollup({snapshot,bounds,canonical,configuration:c,current}={}){
  try{
   const live=()=>current?.()===true&&snapshot?.owner===c?.owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
   if(!live()||canonical?.complete!==true||canonical.currency!==bounds?.currency||!Array.isArray(canonical.included)||!Array.isArray(snapshot.rows)||!snapshot.rows.every(r=>r?.user_id===c.owner&&Object.hasOwn(r,'m004_entry'))||c.nested?.links?.length!==0)return null;
@@ -13,6 +14,14 @@ export function nativeAnalysisRows({snapshot,bounds,canonical,configuration:c,cu
   const index=new Map();for(const r of canonical.included){const k=id(r.id);if(index.has(k))return null;index.set(k,r)}
   for(const r of roll.rows){const k=id(r.id),x=index.get(k);if(!x||!['date','kind','group','category','account','currency'].every(f=>x[f]===r[f])||!near(x.amount,r.amount)||!near(x.nativeAmount,r.nativeAmount))return null;index.delete(k)}
   if(index.size)return null;
+  return live()?roll:null;
+ }catch{return null}
+}
+export function nativeAnalysisRows({snapshot,bounds,canonical,configuration:c,current}={}){
+ try{
+  const live=()=>current?.()===true&&snapshot?.owner===c?.owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
+  const roll=verifiedNativeFinancialRollup({snapshot,bounds,canonical,configuration:c,current});
+  if(!roll||!live())return null;
   const nodes=new Map(roll.nodes.map(n=>[n.key,n])),rows=[];
   for(const n of roll.nodes){
    if(!['Expense','Personal'].includes(n.group)||n.count===0)continue;
