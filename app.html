@@ -11287,7 +11287,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
   function closeBirthChoice(restoreFocus=false){
     const previous=birthChoiceKind;birthChoiceKind='';
     const panel=byId('mmhBirthChoicesR1'),grid=byId('mmhBirthDaysV271');
-    if(panel){panel.hidden=true;panel.replaceChildren();}
+    if(panel){panel.hidden=true;panel.replaceChildren();panel.scrollTop=0;}
     if(grid)grid.hidden=false;
     for(const kind of ['Year','Month','Time'])byId('mmhBirth'+kind+'TriggerR1')?.setAttribute('aria-expanded','false');
     if(restoreFocus&&previous)byId('mmhBirth'+previous+'TriggerR1')?.focus({preventScroll:true});
@@ -11322,7 +11322,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     const time=byId('mmhBirthTimeV271'),trigger=byId('mmhBirthTimeTriggerR1');
     if(!time||!trigger)return;
     trigger.textContent=(birthHourR3===null?'--':pad(birthHourR3))+':'+(birthMinuteR3===null?'--':pad(birthMinuteR3));
-    trigger.setAttribute('aria-label',birthdayText('Birth time (optional)','出生时间（选填）','မွေးချိန် (မဖြည့်လည်းရ)')+': '+(time.value||birthdayText('Not set','未设置','မသတ်မှတ်ရသေးပါ')));
+    trigger.setAttribute('aria-label',birthdayText('Birth time (optional)','出生时间（选填）','မွေးချိန် (မဖြည့်လည်းရ)')+': '+(birthHourR3===null&&birthMinuteR3===null?birthdayText('Not set','未设置','မသတ်မှတ်ရသေးပါ'):trigger.textContent));
   }
   function toggleBirthTimeR2(){
     if(birthChoiceKind==='Time'){closeBirthChoice(true);return;}
@@ -11351,6 +11351,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     }
     grid.hidden=true;panel.hidden=false;trigger.setAttribute('aria-expanded','true');
     panel.append(done);
+    const initialFocus=columns[0].list.querySelector('[aria-pressed=true]')||columns[0].list.querySelector('button');initialFocus?.focus({preventScroll:true});
     for(const {list} of columns){const selected=list.querySelector('[aria-pressed=true]');if(selected)list.scrollTop=selected.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop-list.clientHeight/2+selected.offsetHeight/2;}
   }
   function calendarRender(){
@@ -11360,10 +11361,12 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     year.replaceChildren();for(let a=now.getFullYear();a>=1900;a--){const o=document.createElement('option');o.value=String(a);o.textContent=String(a);year.append(o);}year.value=String(y);
     month.replaceChildren();for(let a=0;a<(y===now.getFullYear()?now.getMonth()+1:12);a++){const o=document.createElement('option');o.value=String(a);o.textContent=new Intl.DateTimeFormat(birthdayLocale(),{month:'long'}).format(new Date(2024,a,1));month.append(o);}month.value=String(m);
     byId('mmhBirthPrevV271').disabled=y===1900&&m===0;byId('mmhBirthNextV271').disabled=y===now.getFullYear()&&m>=now.getMonth();
+    byId('mmhBirthPrevV271').setAttribute('aria-label',birthdayText('Previous month','上个月','ယခင်လ'));byId('mmhBirthNextV271').setAttribute('aria-label',birthdayText('Next month','下个月','နောက်လ'));
     syncBirthChoices();syncBirthTimeR2();
     grid.replaceChildren();for(let a=0;a<7;a++){const h=document.createElement('span');h.textContent=new Intl.DateTimeFormat(birthdayLocale(),{weekday:'short'}).format(new Date(2024,0,7+a));grid.append(h);}
     for(let a=0;a<new Date(y,m,1).getDay();a++)grid.append(document.createElement('span'));
     for(let a=1;a<=new Date(y,m+1,0).getDate();a++){const b=document.createElement('button');b.type='button';const value=y+'-'+pad(m+1)+'-'+pad(a);b.textContent=String(a);b.disabled=!validBirth(value);b.setAttribute('aria-pressed',String(value===dialogDate));b.addEventListener('click',()=>{dialogDate=value;byId('mmhBirthDateRequiredR2').hidden=true;syncBirthPreviewR3();for(const el of grid.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el===b));});grid.append(b);}
+    while(grid.children.length<49){const blank=document.createElement('span');blank.setAttribute('aria-hidden','true');grid.append(blank);}
     syncBirthPreviewR3();
   }
   function bindBirthdayDialogs(){
@@ -41699,8 +41702,9 @@ html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#setting
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 .mmh-birth-trigger-r1::after{content:"";flex:0 0 7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 3px 3px 0;opacity:.75}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 .mmh-birth-trigger-r1[aria-expanded=true]{border-color:var(--uv-accent,#79b6ff)}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 .mmh-birth-trigger-r1[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
-html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthDaysV271{height:268px;box-sizing:border-box;align-content:start;grid-auto-rows:minmax(24px,auto)}
-html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthChoicesR1{height:268px;box-sizing:border-box;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-content:start;overflow:auto;overscroll-behavior:contain;margin:12px 0;padding:2px;scrollbar-width:thin}
+html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthDaysV271{height:304px;box-sizing:border-box;grid-template-rows:22px repeat(6,minmax(0,1fr));align-content:stretch;align-items:stretch}
+html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthDaysV271 button{height:100%!important;min-height:0!important;min-width:0!important;margin:0!important;padding:2px!important;box-sizing:border-box!important}
+html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthChoicesR1{height:304px;box-sizing:border-box;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-content:start;overflow:auto;overscroll-behavior:contain;margin:12px 0;padding:2px;scrollbar-width:thin}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthChoicesR1[data-kind=Month]{grid-template-columns:repeat(3,minmax(0,1fr))}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthChoicesR1[data-kind=Time]{grid-template-columns:repeat(2,minmax(0,1fr));overflow:hidden;align-items:stretch;align-content:stretch;gap:12px}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthChoicesR1[data-kind=Time]{grid-template-rows:minmax(0,1fr) auto;gap:8px}
@@ -41708,6 +41712,9 @@ html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#setting
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthPreviewR3{min-height:38px;display:flex;align-items:center;padding:6px 10px;box-sizing:border-box;border:1px solid var(--uv-line,var(--st-border,GrayText));border-radius:8px;margin:0 0 10px;font-size:13px;font-weight:600}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthTimeRequiredR3{color:var(--danger,#c94d62);font-size:12px;margin:4px 0}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthTimeRequiredR3[hidden]{display:none!important}
+html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271  .mmh-birth-actions-v271{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271  .mmh-birth-actions-v271 button{min-width:0;width:100%;min-height:44px;overflow-wrap:anywhere}
+@media(max-width:390px){html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 .mmh-birth-calendar-controls-v271{grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 34px;gap:4px}html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthDaysV271,html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthChoicesR1{height:280px}html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 .mmh-birth-trigger-r1{padding-inline:7px;min-height:44px}}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 .mmh-birth-time-column-r2{display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;min-width:0;min-height:0;text-align:center}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 .mmh-birth-time-list-r2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:6px;overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin;position:relative}
 html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#settings.page.active>.st-page:not([hidden])#stPage_profile #mmhBirthPickerV271 #mmhBirthDateRequiredR2{color:var(--danger,#c94d62);font-size:12px;margin:4px 0}
