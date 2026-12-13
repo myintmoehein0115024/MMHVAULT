@@ -1,0 +1,115 @@
+{
+  "sourceCommit": "af80fe9522d672557af1a6730d1443d43a9c43ec",
+  "purpose": "R19 deployment preflight only; no active entrypoints or authorization changes",
+  "staff": {
+    "modules": {
+      "credential-codec.mjs": "d12ed324c5e99e21482032f36322d0a3f442998e",
+      "credential-worker.mjs": "135409bb898ac8ccc108da7a10de9479844e5da5",
+      "desk-cursors.mjs": "8c3c6e0d1698d9ca3113b44e5c770f9284f7e76a",
+      "fixture-staff-runtime.mjs": "ccc55a20cc29dd4983693c5e7a56c5cfc1000a8e",
+      "gateway-bound-ingress.mjs": "0ce5ad8f7a37c917a26c0ea967e8504e5ca21728",
+      "gateway-integrated-handler.mjs": "84308639f2bcece6e175ef4dce7e3777991aa8fb",
+      "gateway-pg-replay.mjs": "ce21e72973f497e5aebcdc4975676f41be214e1c",
+      "gateway-proof.mjs": "3da3ccc8a291b50355c36f1285dabf164f37413b",
+      "gateway-replay-adapter.mjs": "75771b0e9dcbe43fde6a81734df849c0d5a2e6ce",
+      "legacy-text-writer.mjs": "a93f1fabbf2073c0ce53a28044f849257f7de728",
+      "pg-chat-writer.mjs": "5b27489f4321ec203239dc15cfe5d3051b398a91",
+      "pg-desk-read.mjs": "e684d5ced4db595516c229bbfb8ab6c4bc0683e2",
+      "pg-login-rate.mjs": "43755e11815368dbefa73600db681b697c7861b7",
+      "pg-staff-session-store.mjs": "b022e309b0a487dcb2d6091dde477830068ca3a0",
+      "pg-staff-totp-store.mjs": "9358deac45391e9b39261c1562aacdc79d2a09d7",
+      "private-edge-ingress.mjs": "5cc584c2125f85b7bbd5c80862c2ac88651f2159",
+      "staff-desk-service.mjs": "2a77239f0bd3b998e53c92bba2e8531b207b7df5",
+      "staff-http-boundary.mjs": "daa190e74734d13a419a3d548349d9ff6e0dbb9c",
+      "staff-login-service.mjs": "6e9a52d6f92b103e4af63930969ffe3aa490be35",
+      "staff-service.mjs": "ce08152c97707a57c0b8d4fcfcecce1aaf36c403",
+      "staff-totp-verifier.mjs": "3be075a04599ce65eeb9dae2bdf865f37fd4e102",
+      "staging-connections.mjs": "f004d4773b1996e4f96b5e7e454c09c4a361ece1",
+      "staging-edge-runtime.mjs": "a7e361f9104b042f2ebeee1b601983af3cc3f301",
+      "staging-endpoint.mjs": "802857fd050c5777661ebf89c6bf7fe9694cfee1",
+      "staging-replay-connection.mjs": "1d0c7b92b2c0d632ef00fe30ab5ea81e9321580f",
+      "staging-runtime-config.mjs": "95775576f5e82c03498161454ce5633afb37d960",
+      "staging-signed-http-handler.mjs": "f8f068c1de3c4c9b5304339e8dcef31fe7b2bf47",
+      "staging-staff-service.mjs": "cd6a9f637313d47ec9d0c7f34b4fd36bf328c3af",
+      "unified-pg-credential-store.mjs": "d0b83d941af77c9a9084f1bdd4a6e0ffb88a1d12",
+      "unified-staff-auth.mjs": "8285e4c720992bea5875522f93292e2fd127bbb5"
+    },
+    "entrypoint": "staging-edge-runtime.mjs",
+    "currentCloudVersion": 1,
+    "verify_jwt": true,
+    "rollback": {
+      "version": 1,
+      "manifestPath": "tests/cs-v013-integration/closed-edge-payload/manifest.json",
+      "manifestBlob": "f162681093b41343543b30bd219c3cc736d5115a",
+      "cloudFilesExact": 28,
+      "verify_jwt": true,
+      "action": "Redeploy exact pinned V1 payload only after separate rollback approval; do not change other functions."
+    }
+  },
+  "admin": {
+    "modules": {
+      "admin-account-boundary.mjs": "eff0d6c9c5db270d0eb5cfdb21da73aaac45c6a9",
+      "admin-mfa-boundary.mjs": "625012ef582ed1c2ce4d379a6de30f08bf5b714a",
+      "admin-roster-boundary.mjs": "b0a142322b77bdab3fd6a99970edb74936fef031",
+      "admin-roster.mjs": "84a8ea9fff2ea505434cb7526b91d3b3a1f0f106",
+      "admin-runtime.mjs": "997202b9cadb6def0632c235fd9303d8f2748411",
+      "credential-codec.mjs": "d12ed324c5e99e21482032f36322d0a3f442998e",
+      "credential-worker.mjs": "135409bb898ac8ccc108da7a10de9479844e5da5",
+      "pg-staff-admin-store.mjs": "6c4d27f16b41df83b6097d16a90b00fb4b818f62",
+      "pg-staff-totp-store.mjs": "9358deac45391e9b39261c1562aacdc79d2a09d7",
+      "staff-admin-actions.mjs": "54f961251eb6bcbb6a18eed6b9c22cd0b5dc2e45",
+      "staff-mfa-enrollment.mjs": "f5576f57a6cedb70a5dfef79ca4977ab05c664a1",
+      "staff-totp-verifier.mjs": "3be075a04599ce65eeb9dae2bdf865f37fd4e102",
+      "staging-admin-runtime.mjs": "24bd9b0310ab543efe4e106dbc705b16a80dde10",
+      "staging-admin-service.mjs": "48733123af932ee8a34ebff94f885e4544e3f61d",
+      "staging-admin-verifier.mjs": "a66027f0ebadaf179f2b862d27ac05b516db0cce",
+      "staging-connections.mjs": "f004d4773b1996e4f96b5e7e454c09c4a361ece1",
+      "staging-endpoint.mjs": "802857fd050c5777661ebf89c6bf7fe9694cfee1",
+      "staging-live-authority.mjs": "c4fc33b8f2d6ba39400216540d11e36f76b7aab7",
+      "unified-pg-credential-store.mjs": "d0b83d941af77c9a9084f1bdd4a6e0ffb88a1d12"
+    },
+    "entrypoint": "staging-admin-runtime.mjs",
+    "site": "mmhvault-cs-admin-staging",
+    "currentCommit": "127c40187b5d489df8384c5e472acfd0fe04ced8",
+    "rollbackCommit": "127c40187b5d489df8384c5e472acfd0fe04ced8",
+    "closedEntryRetained": true
+  },
+  "staffWeb": {
+    "currentCommit": "6f4e62712bae8db2167a8bca17cfa92e43d5e6b7",
+    "unchanged": true
+  },
+  "dependencyReview": {
+    "previousDiagnosticPg": "8.17.0",
+    "previousDiagnosticSource": "mmh-cs-v013-tls-qa v1 edge-entry.ts",
+    "pgSelectedForLiveRuntime": false,
+    "supabaseSdkSelectedForLiveRuntime": false,
+    "lockfilePresent": false,
+    "installationVerified": false,
+    "requirement": "Select supported and security-reviewed exact versions; resolve and audit lockfiles using an authorized free build environment before activation. Never guess integrity hashes."
+  },
+  "transportReview": {
+    "mode": "session_pooler candidate, explicitly approved only",
+    "host": "aws-0-ap-northeast-2.pooler.supabase.com",
+    "port": 5432,
+    "clientTls": "CA and hostname verification; TLS 1.2 minimum",
+    "backendTls": "Require actual restricted session pg_stat_ssl verification; do not relax existing guards",
+    "sslEnforcementSettingVerified": false,
+    "changeSslEnforcementAuthorized": false,
+    "reference": "https://supabase.com/kb/troubleshooting/pg_stat_ssl-shows-ssl-false-when-connecting-via-the-connection-pooler-59edc3",
+    "note": "Pooler terminates TLS; backend TLS depends on project SSL enforcement. Any change may disconnect existing clients. Read dashboard setting only; obtain separate approval before modification."
+  },
+  "validation": {
+    "staffModulePins": 30,
+    "adminModulePins": 19,
+    "uniqueModulePins": 42,
+    "newRuntimeTestsRun": false,
+    "liveTlsVerified": false,
+    "deployed": false
+  },
+  "blockers": [
+    "Verify current SSL enforcement setting and approved CA provenance",
+    "Resolve exact live runtime dependencies and lockfiles",
+    "Use synthetic identity and separately authorized scoped credentials only",
+    "Real TLS/identity/cleanup acceptance; no service-role or production credentials"
+  ]
+}
