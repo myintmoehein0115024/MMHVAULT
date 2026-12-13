@@ -539,8 +539,11 @@ function drawEditor(item,inline=null,fromAdd=false,returnToTree=false){
   if(!item&&field==='transaction'){
     parentChoice=requireSelection(elt('select'),tr(
       'Choose a Type to link…','请选择要关联的 Type…','ချိတ်ဆက်မည့် Type ကို ရွေးပါ…'));
-    for(const type of graph.types.filter(x=>!x.archived))
-      parentChoice.append(makeOption(type.id,type.label+' · '+directionLabel(type.ledgerType),type.id));
+    for(const type of graph.types.filter(x=>!x.archived)){
+      const option=makeOption(type.id,type.label+' · '+directionLabel(type.ledgerType),type.id);
+      if(fromAdd)option.dataset.m004Direction=type.ledgerType||'';
+      parentChoice.append(option);
+    }
     control(tr('Linked Type','关联 Type','ချိတ်ဆက်ထားသော Type'),parentChoice);
     const inherited=elt('p','mmh-hier-help',tr(
       'Choose a Type first. Its financial direction is inherited automatically.',
