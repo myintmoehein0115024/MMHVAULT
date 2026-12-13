@@ -22,3 +22,29 @@
 .b25-preview .b25-input{box-sizing:border-box;width:112px;border:1px solid var(--b25-line);border-radius:8px;background:transparent;color:inherit;padding:9px;font:inherit}
 .b25-preview .b25-readonly{display:block}.b25-preview .b25-auto{display:block}
 @media(max-width:600px){.b25-preview :is(.b25-summary,.b25-group){padding:12px}.b25-preview .b25-stats{gap:8px;font-size:.8rem}}
+
+/* R2: shared category marker slot and currency badges. No remote assets. */
+.b25-preview .b25-row{--b25-tier:#80a9ef}
+.b25-preview .b25-tier-1{--b25-tier:#58bfb0}
+.b25-preview .b25-tier-2{--b25-tier:#b09be0}
+.b25-preview .b25-label{gap:8px;min-width:190px;align-items:center}
+.b25-preview .b25-toggle-slot{width:28px;min-width:28px;flex:0 0 28px;display:grid;place-items:center}
+.b25-preview .b25-toggle{width:28px;height:28px;border-radius:7px;border:1px solid var(--b25-line);background:#8290a512;color:var(--b25-tier);font-size:16px;line-height:1;padding:0}
+.b25-preview .b25-toggle:focus-visible,.b25-preview .b25-input:focus-visible{outline:2px solid var(--b25-tier,#80a9ef);outline-offset:2px}
+.b25-preview .b25-leaf-dot{display:block;width:7px;height:7px;border:1px solid var(--b25-tier);border-radius:50%;background:transparent}
+.b25-preview .b25-identity{display:grid;gap:3px;min-width:0;border-inline-start:2px solid var(--b25-tier);padding-inline-start:8px;min-height:28px;align-content:center}
+.b25-preview .b25-level{border:0;padding:0;overflow-wrap:anywhere}
+.b25-preview .b25-branch .b25-level{font-weight:700}
+.b25-preview .b25-leaf .b25-level{font-weight:500}
+.b25-preview .b25-branch td:first-child{background:linear-gradient(90deg,#8290a50b,transparent)}
+.b25-preview .b25-child-count{color:var(--b25-muted);font-size:.68rem;line-height:1.15}
+.b25-preview .b25-money{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.b25-preview .b25-currency-icon{width:19px;height:19px;min-width:19px;display:inline-grid;place-items:center;font-size:13px;line-height:1;border-radius:50%;background:#8290a51b;overflow:hidden;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.b25-preview .b25-number{font-variant-numeric:tabular-nums}
+.b25-preview .b25-total{display:flex;font-weight:700;gap:9px}
+.b25-preview .b25-total .b25-currency-icon{width:30px;height:30px;min-width:30px;font-size:21px}
+.b25-preview .b25-stat-value,.b25-preview .b25-readonly{font-weight:600}
+.b25-preview .b25-input-wrap{display:flex;align-items:center;gap:6px;width:128px;max-width:100%;border:1px solid var(--b25-line);border-radius:8px;padding-inline:7px;box-sizing:border-box;background:#8290a509}
+.b25-preview .b25-input-wrap .b25-input{width:100%;min-width:0;border:0;padding:8px 0;background:transparent}
+.b25-preview .b25-input-wrap:focus-within{outline:2px solid var(--b25-tier,#80a9ef);outline-offset:1px}
+@media(max-width:600px){.b25-preview .b25-label{min-width:175px}.b25-preview .b25-table{min-width:780px}.b25-preview .b25-currency-icon{width:17px;height:17px;min-width:17px;font-size:12px}}
