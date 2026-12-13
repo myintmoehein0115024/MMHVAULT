@@ -33602,8 +33602,13 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     ['mmhvault:personal-display-currency-changed','mmhvault:market-updated','mmhvault:account-reference-fx-updated'].forEach(ev=>window.addEventListener(ev,schedule));
     window.addEventListener('mmhvault:overview-display-currency-changed',schedule);
     window.addEventListener('mmhvault:rendered',e=>{if((e?.detail?.page||'')==='dashboard'||active())schedule()},{passive:true});
-    window.addEventListener('mmhvault:page-visible',e=>{if((e?.detail?.page||'')==='dashboard'&&active()){if(state.month!==month()||state.owner!==currentOwner()||state.epoch!==epoch()||!state.loaded)load();else schedule()}},{passive:true});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden) schedule()},{passive:true});
+    const resume=()=>{
+      if(document.hidden||!active())return;
+      if(state.month!==month()||state.owner!==currentOwner()||state.epoch!==epoch()||(!state.loaded&&!state.loading))load();
+      else schedule();
+    };
+    window.addEventListener('mmhvault:page-visible',e=>{if((e?.detail?.page||'')==='dashboard')resume()},{passive:true});
+    document.addEventListener('visibilitychange',resume,{passive:true});
     setTimeout(schedule,250)
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
