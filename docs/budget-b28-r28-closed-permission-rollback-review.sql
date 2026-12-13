@@ -1,13 +1,6 @@
--- B28 R28: inverse of R27 closed permission preparation only. NOT a migration.
--- Source 73ecd849e084980a61595afeed9cff496e379eee. Retain R26 installed objects. No execution without approval.
--- Targeted MFA metadata query for separate read-only authorization:
--- BEGIN READ ONLY;
--- SELECT n.nspname,p.proname,pg_get_userbyid(p.proowner) AS owner,p.prosecdef,p.provolatile,p.proconfig,p.proacl,
--- md5(pg_get_functiondef(p.oid)) AS definition_hash,pg_get_functiondef(p.oid) AS definition
--- FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
--- WHERE n.nspname='mmh_n10_security' AND p.proname='mfa_access_ok' AND p.pronargs=0;
--- ROLLBACK;
--- Inspect referenced helpers if necessary before approving R27. No member records.
+-- B28 R30: inverse of R30 closed permission preparation only. NOT a migration.
+-- Source 124627750184b65c609f4f1c1725059bf684d42f. Retain R26 installed objects. No execution without approval.
+-- R29 verified N10 metadata. R30 pins that fingerprint and policy boundary.
 BEGIN;
 SET LOCAL statement_timeout='20s';
 SET LOCAL lock_timeout='2s';
@@ -43,6 +36,19 @@ BEGIN
  OR mmh_budget_b27_private.b28_prune_unused_reviews(NULL) IS DISTINCT FROM '{"status":"closed"}'::jsonb
  THEN RAISE EXCEPTION 'R28 closed guard drift'; END IF;
 END $pre$;
+DO $n10_pre$
+BEGIN
+ IF md5(pg_get_functiondef('mmh_n10_security.mfa_access_ok()'::regprocedure)) IS DISTINCT FROM '28c9cb5db4aa8b7e605e322cacb34695'
+ OR NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid='mmh_n10_security.mfa_access_ok()'::regprocedure AND proowner='postgres'::regrole AND prosecdef AND provolatile='s' AND proconfig @> ARRAY['search_path=""'])
+ OR NOT has_function_privilege('postgres','mmh_n10_security.mfa_access_ok()','EXECUTE')
+ OR NOT has_schema_privilege('postgres','mmh_n10_security','USAGE')
+ OR has_function_privilege('mmh_budget_b27_writer','mmh_n10_security.mfa_access_ok()','EXECUTE')
+ OR has_schema_privilege('mmh_budget_b27_writer','mmh_n10_security','USAGE')
+ OR (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename IN ('budgets','personal_configuration')
+  AND policyname='mmh_n10_mfa_required' AND permissive='RESTRICTIVE' AND roles=ARRAY['authenticated'::name] AND cmd='ALL'
+  AND qual='( SELECT mmh_n10_security.mfa_access_ok() AS mfa_access_ok)' AND with_check=qual)<>2
+ THEN RAISE EXCEPTION 'R30 N10 production boundary changed'; END IF;
+END $n10_pre$;
 DO $restore$
 DECLARE patched text:=pg_get_functiondef('m003_budget_guard_private.m004_child_guard()'::regprocedure);
  original text; marker text:=E'\nBEGIN\n IF TG_OP=''DELETE'' THEN';
@@ -136,5 +142,18 @@ BEGIN
  THEN RAISE EXCEPTION 'R28 unexpected residual permission'; END IF;
  END LOOP;
 END $verify$;
+DO $n10_post$
+BEGIN
+ IF md5(pg_get_functiondef('mmh_n10_security.mfa_access_ok()'::regprocedure)) IS DISTINCT FROM '28c9cb5db4aa8b7e605e322cacb34695'
+ OR NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid='mmh_n10_security.mfa_access_ok()'::regprocedure AND proowner='postgres'::regrole AND prosecdef AND provolatile='s' AND proconfig @> ARRAY['search_path=""'])
+ OR NOT has_function_privilege('postgres','mmh_n10_security.mfa_access_ok()','EXECUTE')
+ OR NOT has_schema_privilege('postgres','mmh_n10_security','USAGE')
+ OR has_function_privilege('mmh_budget_b27_writer','mmh_n10_security.mfa_access_ok()','EXECUTE')
+ OR has_schema_privilege('mmh_budget_b27_writer','mmh_n10_security','USAGE')
+ OR (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename IN ('budgets','personal_configuration')
+  AND policyname='mmh_n10_mfa_required' AND permissive='RESTRICTIVE' AND roles=ARRAY['authenticated'::name] AND cmd='ALL'
+  AND qual='( SELECT mmh_n10_security.mfa_access_ok() AS mfa_access_ok)' AND with_check=qual)<>2
+ THEN RAISE EXCEPTION 'R30 N10 production boundary changed'; END IF;
+END $n10_post$;
 -- Separate approval required for persistence. Default rollback-only.
 ROLLBACK;
