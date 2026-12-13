@@ -39603,6 +39603,44 @@ html body #transactions#transactions#transactions#transactions #category-manage 
 @media(pointer:coarse){html body #mmhCategoryPickerV2 button{min-height:44px!important}}
 </style>
 
+<style id="mmhTxHistoryEditPickerR1">
+/* Transaction History Edit only: preserve shared picker behavior and data. */
+html body #editModal#editModal#editModal#editModal.open #editTxForm button.mmh-cat-trigger-v2{
+ min-height:40px!important;padding:8px 11px!important;border-radius:8px!important;gap:10px!important;
+}
+html body #editModal#editModal#editModal#editModal.open #editTxForm button.mmh-cat-trigger-v2>span:last-child{
+ flex:0 0 7px;width:7px;height:7px;font-size:0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 3px 3px 0;opacity:.75;
+}
+html body #editModal#editModal#editModal#editModal.open #editTxForm button.mmh-cat-trigger-v2[aria-expanded=true]{
+ border-color:var(--uv-accent)!important;
+}
+html body #editModal.open #editTxForm button.mmh-cat-trigger-v2[aria-expanded=true]>span:last-child{
+ transform:rotate(225deg);margin-top:4px;
+}
+html body:has(#editModal.open #editTxForm button.mmh-cat-trigger-v2[aria-expanded=true]) #mmhCategoryPickerV2:not([hidden]){
+ padding:5px!important;gap:5px;border-radius:9px!important;box-shadow:0 8px 24px #0003!important;
+}
+html body:has(#editModal.open #editTxForm button.mmh-cat-trigger-v2[aria-expanded=true]) #mmhCategoryPickerV2:not([hidden]) .mmh-cat-options-v2{
+ gap:2px;overscroll-behavior:contain;
+}
+html body:has(#editModal.open #editTxForm button.mmh-cat-trigger-v2[aria-expanded=true]) #mmhCategoryPickerV2:not([hidden]) [role=option]{
+ min-height:40px!important;padding:8px 10px!important;border-radius:6px!important;
+}
+html body:has(#editModal.open #editTxForm button.mmh-cat-trigger-v2[aria-expanded=true]) #mmhCategoryPickerV2:not([hidden]) [role=option]>span:first-child{
+ min-width:0;overflow-wrap:anywhere;
+}
+html body:has(#editModal.open #editTxForm button.mmh-cat-trigger-v2[aria-expanded=true]) #mmhCategoryPickerV2:not([hidden]) [role=option]>span:last-child{
+ flex:0 0 16px;text-align:center;
+}
+html body:has(#editModal.open #editTxForm button.mmh-cat-trigger-v2[aria-expanded=true]) #mmhCategoryPickerV2:not([hidden]) [role=option][aria-selected=true]{
+ background:var(--uv-raised)!important;border-color:var(--uv-accent)!important;color:var(--uv-accent)!important;
+}
+@media(max-width:600px),(pointer:coarse){
+ html body #editModal#editModal#editModal#editModal.open #editTxForm button.mmh-cat-trigger-v2,
+ html body:has(#editModal.open #editTxForm button.mmh-cat-trigger-v2[aria-expanded=true]) #mmhCategoryPickerV2:not([hidden]) [role=option]{min-height:44px!important}
+}
+</style>
+
 <style id="mmhM004R19RecordVisual">
 /* Read-only color hierarchy, never applied to entry/edit input fields. */
 .m004-r19-classification{--r19-root:#9bb7fb;--r19-mid:#c5acef;--r19-deep:#75d5bb;--r19-extra:#e4c080}
