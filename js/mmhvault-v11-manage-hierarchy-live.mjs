@@ -1958,8 +1958,8 @@ function boot(){
       ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r7-row-actions>button.m004-r4-icon-action{font-size:0!important;line-height:0!important;display:inline-grid!important;place-items:center!important;overflow:hidden!important}
       #mmhM004LiveManage .m004-r10-confirm{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid var(--m004-manage-line);border-radius:8px;margin:0 0 8px;min-width:0}
       #mmhM004LiveManage .m004-r10-confirm>p{font-size:13px;line-height:1.5;margin:0;flex:1 1 190px;overflow-wrap:anywhere}
-      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r10-confirm button[data-m004-action=delete],${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r7-row-actions button[data-m004-action=delete]{color:var(--m004-r10-danger,#efa6aa)!important}
-      body.light #mmhM004LiveManage{--m004-r10-danger:#a9233c}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r10-confirm button[data-m004-action=delete],${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r7-row-actions button[data-m004-action=delete]{color:var(--m004-r10-danger,#ef656b)!important}
+      body.light #mmhM004LiveManage{--m004-r10-danger:#bd243a}
       @media(pointer:coarse){#mmhM004LiveManage .m004-r10-confirm .m004-v2-action{min-height:44px!important} ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r10-check{min-height:44px!important}}
       @media(max-width:420px){#mmhM004LiveManage .m004-r10-confirm .m004-r4-actions{width:100%;justify-content:flex-end}}
       @media(max-width:767px){${root}#transactions#transactions#transactions :is(#mmhHierarchyManage#mmhHierarchyManage,#mmhM004LiveManage#mmhM004LiveManage) .mmh-p25-picker-trigger{font-size:16px!important}}
