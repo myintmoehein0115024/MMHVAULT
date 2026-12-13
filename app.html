@@ -33536,9 +33536,12 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
   }
   function amounts(){
     if(!state.libs||!current()||!state.loaded)return null;
-    const totals=state.libs.model.readBudgetTotalsB28({owner:state.owner,month:state.month,budget:state.row,loaded:state.loaded,codes:codes(),current});
+    const source=snapshot(),leaf=state.row?.budget_rollup_mode==='leaf-rollup-v1';
+    const live=()=>current()&&(!leaf||source?.isCurrent?.()===true);
+    const projection=leaf&&live()?window.MMHV11HierarchyLive?.readM004Budget?.({owner:state.owner,month:state.month,currency:state.row.currency,budget:state.row,snapshot:source,configuration:MMHVAULT_CONFIG,isCurrent:live,projectionOnly:true}):null;
+    const totals=state.libs.model.readBudgetTotalsB28({owner:state.owner,month:state.month,budget:state.row,loaded:state.loaded,codes:codes(),current:live,projection});
     if(totals.status!=='set')return null;
-    const currency=totals.sourceCurrency,budget=totals.totalMinor/100,source=snapshot();
+    const currency=totals.sourceCurrency,budget=totals.totalMinor/100;
     let used=null,rate=null;
     if(source?.isCurrent?.()===true){
       const today=new Date(),end=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
@@ -33593,7 +33596,7 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     state.renderRaf=requestAnimationFrame(()=>{state.renderRaf=0;if(active()&&!document.hidden)render()});
   }
   function setup(){
-    Promise.all([import('./js/mmhvault-budget-b28-linked-read-model.mjs?v=b28-r1'),import('./js/mmhvault-cashflow-v2-adapter.mjs?v=2.0.99-m004-r50'),import('./js/mmhvault-cashflow-v2-core.mjs')]).then(([model,adapter,core])=>{state.libs={model,adapter,core};schedule()}).catch(err=>console.warn('[MMHVAULT] combined budget module unavailable',err));
+    Promise.all([import('./js/mmhvault-budget-b28-linked-read-model.mjs?v=b28-r9'),import('./js/mmhvault-cashflow-v2-adapter.mjs?v=b28-r9'),import('./js/mmhvault-cashflow-v2-core.mjs')]).then(([model,adapter,core])=>{state.libs={model,adapter,core};schedule()}).catch(err=>console.warn('[MMHVAULT] combined budget module unavailable',err));
     schedule();load();
     ['mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:budget-changed','mmhvault:config-owner-changed'].forEach(ev=>window.addEventListener(ev,()=>{
       if(ev==='mmhvault:budget-changed'||ev==='mmhvault:config-owner-changed'||state.month!==month()||state.owner!==currentOwner()||state.epoch!==epoch())load();
@@ -33601,6 +33604,7 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     }));
     ['mmhvault:personal-display-currency-changed','mmhvault:market-updated','mmhvault:account-reference-fx-updated'].forEach(ev=>window.addEventListener(ev,schedule));
     window.addEventListener('mmhvault:overview-display-currency-changed',schedule);
+    ['mmhvault:m004-config-state','mmhvault:category-config-changed'].forEach(ev=>window.addEventListener(ev,schedule));
     window.addEventListener('mmhvault:rendered',e=>{if((e?.detail?.page||'')==='dashboard'||active())schedule()},{passive:true});
     const resume=()=>{
       if(document.hidden||!active())return;
@@ -37759,7 +37763,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-budget-b21"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=b28-r9"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -41052,7 +41056,7 @@ html body #invest#invest #mmhUnifiedHistoryV1 #mmhHistoryRowsV1 .iw226-ledger-fo
 </style>
 <script src="js/mmhvault-market-workspace-v2.js?v=2.0.106-personal-fx" defer></script>
 <link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=2.0.99">
-<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=b28-r1"></script>
+<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=b28-r9"></script>
 <style id="mmhInvestUiPolishV227">
 /* Scoped UI-only: use the shared Transaction palette, preserve form actions. */
 html body #editModal#editModal#editModal#editModal #editInvForm#editInvForm :is(#eiSource,label:has(#eiSource) button,.mmh-shared-trigger-v217,.mmh-receipt-cta-p22){
