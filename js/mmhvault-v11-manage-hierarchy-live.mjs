@@ -1923,14 +1923,11 @@ function boot(){
       /* M004 R12: share the existing V2 logo/ring; never replace account privacy or workspace loading. */
       #mmhM004LiveManage .m004-r12-loading{position:fixed;inset:0;z-index:9997;display:grid;place-items:center;background:transparent;pointer-events:auto}
       #mmhM004LiveManage .m004-r12-loading>.mmh-local-loading-v2115{width:92px;height:92px}
-      #mmhM004LiveManage[aria-busy=true] .m004-v2-status{visibility:hidden}
       body:has(#mmhP947AccountGuard:not([hidden])) .m004-r12-loading,body:has(#dataLoadOverlayV384.show) .m004-r12-loading{display:none!important}
       #mmhHierarchyManage .m004-r12-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:14px 0}
       #mmhHierarchyManage .m004-r12-toolbar h4{margin:0;font-size:15px}
       #mmhHierarchyManage .m004-r12-toolbar .m004-r4-actions{margin-inline-start:auto;flex-wrap:nowrap}
       @media(pointer:coarse){#mmhHierarchyManage .m004-r12-toolbar button{min-height:44px!important}}
-      .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#ef656b!important}
-      body.light .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#bd243a!important}
       /* M004 R11: compact native dialog top layer, scoped to Manage. */
       #mmhM004LiveManage .m004-r11-toolbar{margin-inline-start:auto;align-items:center;flex-wrap:nowrap}
       #mmhM004LiveManage .m004-r11-filters{margin:0!important}
@@ -1970,10 +1967,10 @@ function boot(){
       .mmh-hier-overlay .mmh-hier-dialog{background:#1c2531!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:12px!important;box-shadow:0 12px 36px #0005!important}
       .mmh-hier-overlay .mmh-hier-dialog>header{background:#273242!important;background-image:none!important;color:inherit!important;border:1px solid #344052!important;border-radius:8px!important;box-shadow:none!important}
       .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#273242!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:7px!important;box-shadow:none!important}
-      .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#efa6aa!important}
+      .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#ef656b!important}
       body.light .mmh-hier-overlay .mmh-hier-dialog{background:#fff!important;color:#202a3a!important;border-color:#d8dfe9!important}
       body.light .mmh-hier-overlay .mmh-hier-dialog>header,body.light .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#eef2f8!important;color:#202a3a!important;border-color:#d8dfe9!important}
-      body.light .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#b42338!important}
+      body.light .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#bd243a!important}
       body.light .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-muted,.mmh-hier-help,label){color:#5f7084!important}
       @media(pointer:coarse){:is(#mmhHierarchyManage,#mmhM004LiveManage) .m004-r4-icon-action{flex-basis:44px;min-width:44px!important;width:44px!important;min-height:44px!important}}
       ${form} #receiptDropzoneV3300{min-height:54px!important}
