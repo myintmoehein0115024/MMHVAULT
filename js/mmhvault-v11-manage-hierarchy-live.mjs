@@ -8,6 +8,8 @@ import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
+import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b28-r54';
+import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b28-r54';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=b28-r11';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -142,6 +144,39 @@ function activeBudgetContextM004(){
  const input=savedBudgetContextM004(window.MMHBudgetV110?.state?.month);
  return input?m004Live.budgetContext(input):null;
 }
+
+// R54 candidate only: the existing verified data port is the source of truth.
+// The page flag is fixed in the branch HTML, never from browser storage or URL.
+let b28Mount=null,b28MountKey='',b28Frame=0;
+const b28Candidate=()=>$('budget')?.dataset.b28Build==='candidate';
+function refreshBudgetB28(){
+ if(!b28Candidate())return;
+ const page=$('budget'),host=$('mmhBudgetB28Host'),st=window.MMHBudgetV110?.state;
+ const dispose=()=>{b28Mount?.dispose();b28Mount=null;b28MountKey=''};
+ if(!page?.classList.contains('active')||!host){dispose();return}
+ const uid=owner(),gen=Number(window.__mmhSessionEpochV1239)||0,month=st?.month,currency=st?.currency;
+ const identity=()=>!!uid&&owner()===uid&&configOwner()===uid&&ready()&&!cloudConflict&&(Number(window.__mmhSessionEpochV1239)||0)===gen&&page.classList.contains('active')&&window.MMHBudgetV110?.state?.month===month&&window.MMHBudgetV110?.state?.currency===currency;
+ const readScope=()=>({ready:identity(),owner:uid,generation:gen,month,currency});
+ const readContext=()=>{
+  const c=activeBudgetContextM004(),now=window.MMHBudgetV110?.state;
+  if(!identity()||!c||now?.guardEnabled!==true||m004Live.budgetPending()||now.loading||now.saveBusy||now.currencyDraft)return null;
+  return {...c,absenceVerified:c.input.budget===null&&now.row===null&&now.loadedOwner===uid&&now.loadedMonth===month&&now.guardEnabled===true};
+ };
+ const ctx=readContext();
+ if(!ctx){dispose();host.textContent=tr('Waiting for verified Budget data or previous save recovery.','等待已验证的预算数据或上一次保存恢复。','ဘတ်ဂျက် အချက်အလက် စောင့်ဆိုင်းနေသည်။');return}
+ const key=JSON.stringify([uid,gen,month,currency,st.request,ctx.stamp,ctx.input.nested?.revision,ctx.input.budget?.budget_write_token,language()]);
+ if(b28Mount&&b28MountKey===key)return;
+ dispose();b28MountKey=key;
+ const controller=createBudgetAppControllerB28({enabled:true,readContext,readScope,db,indexedDB:window.indexedDB,newId:()=>crypto.randomUUID(),onSaved:async result=>{
+  if(!identity()||result.owner!==uid||result.month!==month)return;
+  await window.MMHBudgetV110.load(month);
+  if(owner()===uid&&configOwner()===uid&&(Number(window.__mmhSessionEpochV1239)||0)===gen)window.dispatchEvent(new Event('mmhvault:budget-changed'));
+ }});
+ b28Mount=mountBudgetPageB28({host,controller,current:identity,translate:tr,locale:language()});
+ if(!b28Mount){controller.dispose();b28MountKey='';host.textContent=tr('Budget unavailable.','预算暂不可用。','ဘတ်ဂျက် မရရှိနိုင်ပါ။')}
+}
+function scheduleBudgetB28(){if(b28Frame)return;b28Frame=requestAnimationFrame(()=>{b28Frame=0;refreshBudgetB28()})}
+
 let childBudgetMount=null,childBudgetKey='',childBudgetSlot=null;
 // B17: tab-memory only, scoped by owner/session/month/currency. Draft additionally binds the saved row and category revision.
 let childBudgetUiScope='',childBudgetDraftScope='',childBudgetExpanded=new Map(),childBudgetDraft={value:null};
@@ -2545,6 +2580,7 @@ function boot(){
     window.addEventListener(event,renderRecentEntry);
   if(m004FinancialEnabled){
     const refreshBudget=()=>{
+      if(b28Candidate()){scheduleBudgetB28();return}
       refreshChildBudgetM004();
       const page=$('budget');if(!page?.classList.contains('active'))return;
       const st=window.MMHBudgetV110?.state;
@@ -2554,7 +2590,7 @@ function boot(){
       else if(page.dataset.b16Mode==='ready'||page.dataset.b16Mode==='parent')page.dataset.b16Mode='waiting';
       // The bounded wait can only move to a blocked state, never to the legacy layout.
     };
-    for(const name of ['mmhvault:m004-config-state','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loading','mmhvault:data-loaded','mmhvault:data-change','mmhvault:budget-changed','mmhvault-language-change','mmhvault:exchange-reference-updated'])window.addEventListener(name,refreshBudget);
+    for(const name of ['mmhvault:m004-config-state','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loading','mmhvault:data-loaded','mmhvault:data-change','mmhvault:budget-changed','mmhvault-language-change','mmhvault:exchange-reference-updated','mmhvault:b28-budget-context'])window.addEventListener(name,refreshBudget);
     const list=$('budgetCategoryListV110'),page=$('budget');
     if(typeof MutationObserver==='function'){const observer=new MutationObserver(refreshBudget);for(const target of [list,$('budgetPersonalListM003')])if(target)observer.observe(target,{childList:true});}
     if(typeof MutationObserver==='function'&&page)new MutationObserver(refreshBudget).observe(page,{attributes:true,attributeFilter:['class']});
@@ -2562,7 +2598,7 @@ function boot(){
   }
   schedule();
 }
-window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted,saveM004Entry:(event,id,row,group)=>m004Live.save(event,id,row,group),readM004Analysis:(snapshot,bounds,canonical)=>m004Live.analysis(snapshot,bounds,canonical),readM004FinancialRollup:(snapshot,bounds,canonical)=>m004Live.financialRollup(snapshot,bounds,canonical),readM004HistoryPath:ownerHistoryPathR19,readM004Budget:input=>m004Live.budget(input),readM004Future:input=>m004Live.future(input),readM004Daily:savedDailyM004,readM004SavedFuture:input=>m004Live.savedFuture(input),/* Compatibility: existing Budget and Forecast consumers use this flag. */m004NativeEnabled:m004FinancialEnabled,m004TransactionsEnabled:m004Live.enabled,m004FinancialEnabled,m004BudgetPending:()=>m004Live.budgetBusy()||m004Live.budgetPending(),saveM004ParentBudget:async draft=>{const c=activeBudgetContextM004();if(!c)return {status:'unavailable'};return m004Live.budgetSave({...c,kind:'parent-rebase',request:{draft,expectedRevision:c.input.budget?.m004_child_budget?.revision}})}};
+window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted,saveM004Entry:(event,id,row,group)=>m004Live.save(event,id,row,group),readM004Analysis:(snapshot,bounds,canonical)=>m004Live.analysis(snapshot,bounds,canonical),readM004FinancialRollup:(snapshot,bounds,canonical)=>m004Live.financialRollup(snapshot,bounds,canonical),readM004HistoryPath:ownerHistoryPathR19,readM004Budget:input=>m004Live.budget(input),readM004Future:input=>m004Live.future(input),readM004Daily:savedDailyM004,readM004SavedFuture:input=>m004Live.savedFuture(input),/* Compatibility: existing Budget and Forecast consumers use this flag. */m004NativeEnabled:m004FinancialEnabled,m004TransactionsEnabled:m004Live.enabled,m004FinancialEnabled,m004BudgetPending:()=>m004Live.budgetBusy()||m004Live.budgetPending(),saveM004ParentBudget:async draft=>{if(b28Candidate())return {status:'closed'};const c=activeBudgetContextM004();if(!c)return {status:'unavailable'};return m004Live.budgetSave({...c,kind:'parent-rebase',request:{draft,expectedRevision:c.input.budget?.m004_child_budget?.revision}})}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
 else boot();
 })();
