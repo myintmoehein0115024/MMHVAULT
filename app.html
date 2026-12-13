@@ -13333,6 +13333,7 @@ function mmhP947GuardV947(phase='switch'){
   }
   const zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh')||localStorage.getItem('mmhvault_language_v3363')==='zh';
   const failed=phase==='error';
+  layer.dataset.m004R14Phase=failed?'error':'loading';
   const light=document.body.classList.contains('light');layer.style.background=light?'#f4f7fb':'#111720';layer.style.color=light?'#202b3d':'#eef1f6';
   const my=!zh&&(document.documentElement.lang==='my'||localStorage.getItem('mmhvault_language_v3363')==='my');
   document.getElementById('mmhP947AccountGuardTitle').textContent=zh?(failed?'登录身份校验失败':'正在安全连接'):(my?(failed?'ဝင်ရောက်မှု အတည်ပြုခြင်း မအောင်မြင်ပါ':'လုံခြုံစွာ ချိတ်ဆက်နေပါသည်'):(failed?'Sign-in verification failed':'Connecting securely'));
@@ -37664,7 +37665,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r13-stage5"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r14-modal2"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -37745,6 +37746,13 @@ if ((isStaging || (isProduction && release.exchangeV2)) && typeof db !== 'undefi
 </script>
 
 <style id="mmh-v2-transition-visual">
+/* R14 normal authentication refresh: visual logo only. Keep the actual safety mask and failure retry. */
+html body #mmhP947AccountGuard[data-m004-r14-phase=loading]>div{position:relative!important;padding:0!important;width:72px!important;height:72px!important;display:grid!important;place-items:center!important}
+html body #mmhP947AccountGuard[data-m004-r14-phase=loading] .mmh-v2-transition-logo{margin:0!important;width:48px!important;height:48px!important;animation:none!important}
+html body #mmhP947AccountGuard[data-m004-r14-phase=loading] :is(#mmhP947AccountGuardTitle,#mmhP947AccountGuardInfo){position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+html body #mmhP947AccountGuard[data-m004-r14-phase=loading] #mmhP947AccountGuardRetry{display:none!important}
+html body #mmhP947AccountGuard[data-m004-r14-phase=loading]>div::after{content:"";position:absolute;top:50%;left:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border:2px solid #344052;border-top-color:var(--mmh-v2-load-accent,#a9c0f1);border-right-color:var(--mmh-v2-load-accent,#a9c0f1);border-radius:50%;box-sizing:border-box;pointer-events:none;animation:mmhEntrySpinV2113 .95s linear infinite}
+@media(prefers-reduced-motion:reduce){html body #mmhP947AccountGuard[data-m004-r14-phase=loading]>div::after{animation:none!important}}
 /* Visual only: existing show/hide, safety mask, retry, timers and auth flow remain authoritative. */
 body{--mmh-v2-load-bg:#111720;--mmh-v2-load-text:#eef1f6;--mmh-v2-load-muted:#a3afbf;--mmh-v2-load-accent:#a9c0f1}
 body.light{--mmh-v2-load-bg:#f4f7fb;--mmh-v2-load-text:#202b3d;--mmh-v2-load-muted:#596778;--mmh-v2-load-accent:#315fba}
