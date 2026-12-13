@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r10-ui1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r11-dialog1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -1928,6 +1928,23 @@ function boot(){
       /* M004 R10: keep every middle input in one grid column; only an unpaired final Note spans both columns. */
       ${form} .formgrid>label:has(:is(#txDate,#fromAccount,#toAccount,#txGroup,#txCategory,#fromAmount,#toAmount)),${form} #mmhM004LiveEntry .m004-r4-select-field{grid-column:auto!important}
       ${form}:has(#mmhM004LiveEntry:not([hidden]) .m004-v2-fields:not([hidden]) > .m004-r4-select-field.m004-r4-odd-last) .formgrid>label:has(#txNote){grid-column:1/-1!important}
+      /* M004 R11: compact native dialog top layer, scoped to Manage. */
+      #mmhM004LiveManage .m004-r11-toolbar{margin-inline-start:auto;align-items:center;flex-wrap:nowrap}
+      #mmhM004LiveManage .m004-r11-filters{margin:0!important}
+      #mmhM004LiveManage .m004-r11-dialog{box-sizing:border-box;width:min(480px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--m004-manage-line,#344052);border-radius:14px;color:var(--m004-manage-text,#edf0f6);background:var(--m004-manage-surface,#1c2531);box-shadow:0 16px 50px #0005;overflow:auto;overscroll-behavior:contain}
+      #mmhM004LiveManage .m004-r11-dialog::backdrop{background:rgba(7,13,23,.62)}
+      #mmhM004LiveManage .m004-r11-panel{display:grid;gap:16px;padding:20px;min-width:0}
+      #mmhM004LiveManage .m004-r11-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+      #mmhM004LiveManage .m004-r11-modal-head h4{margin:0;font-size:18px;line-height:1.4}
+      #mmhM004LiveManage .m004-r11-panel p{margin:0;font-size:13px;line-height:1.55;overflow-wrap:anywhere;color:var(--m004-manage-muted,#aab7ca)}
+      #mmhM004LiveManage .m004-r11-panel .m004-r4-actions{gap:8px;flex-wrap:wrap}
+      #mmhM004LiveManage .m004-r11-archive-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--m004-manage-line);padding:12px 0;min-width:0}
+      #mmhM004LiveManage .m004-r11-archive-row>div:first-child{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+      ${root}#transactions#transactions#transactions :is(#mmhHierarchyManage#mmhHierarchyManage,#mmhM004LiveManage#mmhM004LiveManage) button[data-m004-action=delete]{color:#ef656b!important}
+      html body.light.mmh-workspace-active #transactions#transactions#transactions#transactions#transactions#transactions#transactions#transactions#transactions :is(#mmhHierarchyManage#mmhHierarchyManage,#mmhM004LiveManage#mmhM004LiveManage) button[data-m004-action=delete]{color:#bd243a!important}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r11-panel button.m004-r11-danger{background:#b92c43!important;color:#fff!important;border-color:#b92c43!important}
+      @media(pointer:coarse){#mmhM004LiveManage .m004-r11-panel .m004-v2-action,#mmhM004LiveManage .m004-r11-toolbar .m004-v2-action{min-height:44px!important}}
+      @media(max-width:480px){#mmhM004LiveManage .m004-r11-panel{padding:16px}#mmhM004LiveManage .m004-r11-panel input{font-size:16px!important}}
       /* Compact status and actions; keep all R9 eligibility and confirmation guards. */
       #mmhM004LiveManage .m004-v2-heading{flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:8px}
       #mmhM004LiveManage .m004-v2-heading .m004-v2-status{flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere}
