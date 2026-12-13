@@ -11,7 +11,7 @@ import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integra
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
-import {mountNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor-host.mjs?v=budget-b16';
+import {mountNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor-host.mjs?v=budget-b17';
 (()=>{
 'use strict';
 if(window.MMHV11HierarchyLive)return;
@@ -143,19 +143,25 @@ function activeBudgetContextM004(){
  return input?m004Live.budgetContext(input):null;
 }
 let childBudgetMount=null,childBudgetKey='',childBudgetSlot=null;
+// B17: tab-memory only, scoped by owner/session/month/currency. Draft additionally binds the saved row and category revision.
+let childBudgetUiScope='',childBudgetDraftScope='',childBudgetExpanded=new Map(),childBudgetDraft={value:null};
 function refreshChildBudgetM004(){
  if(!m004FinancialEnabled)return;
  const page=$('budget'),list=$('budgetCategoryListV110'),ctx=activeBudgetContextM004();
  const dispose=()=>{childBudgetMount?.dispose();childBudgetMount=null;childBudgetSlot?.remove();childBudgetSlot=null;childBudgetKey=''};
  const uid=owner(),generation=Number(window.__mmhSessionEpochV1239)||0,pending=m004Live.budgetPending();
  const validIdentity=()=>!!uid&&owner()===uid&&configOwner()===uid&&ready()&&!cloudConflict&&(Number(window.__mmhSessionEpochV1239)||0)===generation;
+ const st=window.MMHBudgetV110?.state;
+ const uiScope=uid&&uid===configOwner()&&/^\d{4}-(0[1-9]|1[0-2])$/.test(st?.month||'')&&st?.currency?JSON.stringify([uid,generation,st.month,st.currency]):'';
+ if(uiScope!==childBudgetUiScope){childBudgetUiScope=uiScope;childBudgetExpanded=new Map();childBudgetDraft={value:null};childBudgetDraftScope='';}
+ if(ctx&&validIdentity()&&!pending){const draftScope=JSON.stringify([uiScope,ctx.input.budget?.budget_write_token,ctx.input.nested?.revision]);if(draftScope!==childBudgetDraftScope){childBudgetDraftScope=draftScope;childBudgetDraft={value:null};}}
  if(!page?.classList.contains('active')||!list?.isConnected||!validIdentity()||(!pending&&(!ctx||!Object.hasOwn(ctx.input.budget||{},'m004_child_budget')))){dispose();return}
  const key=JSON.stringify(pending?[uid,generation,'pending']:[uid,generation,ctx.stamp,ctx.input.month,ctx.input.currency,ctx.input.budget.budget_write_token,false]);
  if(key===childBudgetKey&&childBudgetSlot?.isConnected&&childBudgetMount?.attached?.()!==false)return;
  dispose();childBudgetKey=key;childBudgetSlot=elt('section','budget-panel-v110');childBudgetSlot.id='mmhM004ChildBudgetEditor';($('budgetPersonalM003')||list.parentElement).after(childBudgetSlot);
  const editor=createNativeChildBudgetEditor({enabled:true,readInput:()=>activeBudgetContextM004()?.input,newToken:()=>crypto.randomUUID(),newOperationId:()=>crypto.randomUUID()});
  const reload=async()=>{if(!validIdentity())return;const budget=window.MMHBudgetV110,month=budget?.state?.month;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||''))return;await budget.load(month);if(validIdentity())window.dispatchEvent(new Event('mmhvault:budget-changed'))};
- childBudgetMount=mountNativeChildBudgetEditor({enabled:true,host:childBudgetSlot,editor,translate:tr,sourceMonthly:ctx?.input?.budget?.monthly_amount,pending:()=>m004Live.budgetPending(),
+ childBudgetMount=mountNativeChildBudgetEditor({enabled:true,host:childBudgetSlot,editor,translate:tr,sourceMonthly:ctx?.input?.budget?.monthly_amount,expanded:childBudgetExpanded,draftState:childBudgetDraft,pending:()=>m004Live.budgetPending(),
   save:async intent=>{const fresh=activeBudgetContextM004();if(!ctx||!validIdentity()||!fresh||fresh.generation!==ctx.generation||fresh.stamp!==ctx.stamp||fresh.input.budget.budget_write_token!==ctx.input.budget.budget_write_token)return {status:'conflict'};const r=await m004Live.budgetSave({...fresh,kind:'child',request:intent});if(r.status==='confirmed')try{await reload()}catch{}return r},
   rebase:async()=>{const fresh=activeBudgetContextM004();if(!ctx||!validIdentity()||!fresh||fresh.generation!==ctx.generation||fresh.stamp!==ctx.stamp)return {status:'conflict'};const r=await m004Live.budgetSave({...fresh,kind:'category-rebase',request:{expectedRevision:fresh.input.budget.m004_child_budget?.revision,expectedCategoryRevision:fresh.input.nested.revision,confirm:true}});if(r.status==='confirmed')try{await reload()}catch{}return r},
   recover:async()=>{if(!validIdentity())return {status:'unavailable'};const r=await m004Live.budgetRecover();if(r.status==='confirmed')try{await reload()}catch{}return validIdentity()?r:{status:'unavailable'}},accept:async reviewId=>{if(!validIdentity())return {status:'unavailable'};const r=await m004Live.budgetAccept({reviewId,acknowledge:true});if(r.status==='reconciled')try{await reload()}catch{}return validIdentity()?r:{status:'unavailable'}}
