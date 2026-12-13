@@ -623,22 +623,23 @@
   try{
    const view=window.MMHV11HierarchyLive?.readM004Future?.({owner:ref.owner,budget:ref.row,month,currency:'USD',rate,income:row.incomeU,isCurrent:()=>budgetCurrentM002(ref)});
    const saved=window.MMHV11HierarchyLive?.readM004SavedFuture?.({owner:ref.owner,budget:ref.row,month,currency:'USD',codes,rate,forecast:{owner:ref.owner,month,incomeUsd:row.incomeU,expenseUsd:row.expenseU},isCurrent:()=>budgetCurrentM002(ref)});
-   if((!view?.rows?.length&&!saved?.rows?.length)||!budgetCurrentM002(ref))return;
+   const verifiedSaved=saved?.status==='ready'&&saved.nonAdditive===true&&saved.owner===ref.owner&&saved.month===month&&saved.currency==='USD'&&Array.isArray(saved.rows)&&Number.isFinite(saved.forecast?.planned)&&Math.abs(saved.forecast.planned-result.budget)<=1e-8*Math.max(1,Math.abs(result.budget));
+   if((!view?.rows?.length&&!(verifiedSaved&&saved.rows.length))||!budgetCurrentM002(ref))return;
    const panel=document.createElement('div');panel.id='fc-m004-category-reference';panel.className='fc-muted';
    const add=(parent,tag,value)=>{const n=document.createElement(tag);n.textContent=value;parent.append(n);return n};
    add(panel,'h3',t('Category budget mapping','分类预算映射','အမျိုးအစား ဘတ်ဂျက် ချိတ်ဆက်မှု'));
-   if(!saved?.rows?.length)add(panel,'p',t('Saved parent limits only; child limits not available. Not added to forecast spending.','仅显示已保存父分类额度；子分类额度暂不可用，不计入预测支出。','မိခင်အမျိုးအစား ကန့်သတ်ချက်သာ၊ အမျိုးအစားခွဲ ဘတ်ဂျက် မရသေးပါ။'));
+   if(!verifiedSaved||!saved.rows.length)add(panel,'p',t('Saved parent limits only; child limits not available. Not added to forecast spending.','仅显示已保存父分类额度；子分类额度暂不可用，不计入预测支出。','မိခင်အမျိုးအစား ကန့်သတ်ချက်သာ၊ အမျိုးအစားခွဲ ဘတ်ဂျက် မရသေးပါ။'));
    for(const r of view?.rows||[]){
     const d=add(panel,'details','');add(d,'summary',r.group+' / '+r.category+' · '+(r.planned===null?'—':displayMoney(r.planned,out.fx))+(r.incomeShare===null?'':' · '+pct(r.incomeShare)));
     const ul=add(d,'ul','');for(const path of r.paths)add(ul,'li',path.join(' / '));
    }
-   if(saved?.status==='ready'&&saved.nonAdditive){
+   if(verifiedSaved&&saved.rows.length){
     add(panel,'h3',t('Saved subcategory allocations','已保存子分类预算','သိမ်းထားသော အမျိုးအစားခွဲ ဘတ်ဂျက်'));
     add(panel,'p',t('Included in parent limits, not extra forecast spending.','已包含在父分类额度内，不增加预测支出。','မိခင်ဘတ်ဂျက်တွင် ပါဝင်ပြီး ထပ်မထည့်ပါ။'));
     for(const r of saved.rows){
      const d=add(panel,'details','');add(d,'summary',r.group+' / '+r.category+' · '+displayMoney(r.allocated,out.fx)+' · '+pct(r.incomeShare));
-     add(d,'p',t('Unallocated','未分配','မခွဲဝေရသေးသော')+' '+displayMoney(r.unallocated,out.fx));
-     const ul=add(d,'ul','');for(const p of r.paths)add(ul,'li',p.path.join(' / ')+' · '+displayMoney(p.planned,out.fx)+' · '+pct(p.incomeShare));
+     add(d,'p',t('Parent limit','父分类额度','မိခင်ဘတ်ဂျက်')+' '+displayMoney(r.planned,out.fx)+' · '+t('Allocated','已分配','ခွဲဝေထားသော')+' '+displayMoney(r.allocated,out.fx)+' · '+t('Unallocated','未分配','မခွဲဝေရသေးသော')+' '+displayMoney(r.unallocated,out.fx));
+     const ul=add(d,'ul','');for(const p of r.paths){const li=add(ul,'li',p.path.join(' / ')+' · '+displayMoney(p.planned,out.fx)+' · '+pct(p.incomeShare)+(p.archived?' · '+t('Archived','已归档','သိမ်းဆည်းထားသော'):''));if(Number.isFinite(p.allocated)&&p.allocated>0&&Number.isFinite(p.unallocated))add(li,'small',' · '+t('Allocated','已分配','ခွဲဝေထားသော')+' '+displayMoney(p.allocated,out.fx)+' · '+t('Unallocated','未分配','မခွဲဝေရသေးသော')+' '+displayMoney(p.unallocated,out.fx));}
     }
    }
    if(budgetCurrentM002(ref))el('fc-budget-reference-m002')?.append(panel);
