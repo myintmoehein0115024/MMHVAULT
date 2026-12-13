@@ -80,7 +80,7 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
    const money=(n,code)=>fmt.format(n/100)+' '+code;
    const totals=[...result.groups.map(g=>[g.group==='Expense'?t('Expense','支出','အသုံးစရိတ်'):t('Personal','个人','ကိုယ်ရေးကိုယ်တာ'),g.beforeMinor,g.afterMinor]),[t('Total','合计','စုစုပေါင်း'),result.beforeMinor,result.afterMinor]];
    for(const [label,before,after] of totals){const row=add(currencyBox,'div','b28-review-row');add(row,'span',null,label);add(row,'strong',null,money(before,source)+' → '+money(after,next))}
-  }else add(currencyBox,'p','b25-note',legacy?t('Review and confirm the old budget format before previewing another currency.','请先核对并确认旧版预算格式，再预览其他币种。','မူလ ဘတ်ဂျက်ပုံစံကို အရင် စစ်ဆေးပါ။'):t('Currency preview unavailable. Check the exchange rate and saved budget totals.','币种预览暂不可用，请核对汇率及已保存预算汇总。','ငွေလဲနှုန်းနှင့် ဘတ်ဂျက်ကို စစ်ဆေးပါ။'));
+  }else add(currencyBox,'p','b25-note',legacy&&result?.reason==='mapping review required'?t('Review and confirm the old budget format before previewing another currency.','请先核对并确认旧版预算格式，再预览其他币种。','မူလ ဘတ်ဂျက်ပုံစံကို အရင် စစ်ဆေးပါ။'):t('Currency preview unavailable. Check the exchange rate and saved budget totals.','币种预览暂不可用，请核对汇率及已保存预算汇总。','ငွေလဲနှုန်းနှင့် ဘတ်ဂျက်ကို စစ်ဆေးပါ။'));
   add(currencyBox,'p','b25-note',t('Preview of saved values only, excluding unsaved edits. The saved currency and all amounts remain unchanged.','仅预览已保存金额，不包含未保存的编辑。原币种及所有金额保持不变。','သိမ်းထားသော ပမာဏကိုသာ ပြသပါသည်။ မူလငွေကြေးနှင့် ပမာဏ မပြောင်းပါ။'));
   const close=add(currencyBox,'button','btn',t('Close preview','关闭预览','အစမ်းကြည့်ခြင်း ပိတ်ရန်'));close.type='button';close.addEventListener('click',()=>{if(live())currencyBox.hidden=true});
   currencyBox.hidden=false;return true;
