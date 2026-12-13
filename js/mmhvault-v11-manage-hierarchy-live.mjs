@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r11-dialog1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r12-unified1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -62,7 +62,7 @@ const requireSelection=(select,prompt)=>{
 };
 const uid=()=>typeof crypto!=='undefined'&&crypto.randomUUID?
   'hier_'+crypto.randomUUID():'hier_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
-let loadedOwner='',historyReady=false,overlay=null,modalField='',selection={type:'',transaction:'',category:''};
+let loadedOwner='',historyReady=false,overlay=null,modalField='',modalMode='list',modalOwner='',modalEpoch=-1,selection={type:'',transaction:'',category:''};
 // UI direction filter only; never a persisted Type or financial ledger value.
 let directionFilter='Income', initializeEntry=true;
 // Await only explicit missing-level additions for this owner/path; never replace
@@ -279,13 +279,15 @@ function close(restore=true){
   overlay.remove();overlay=null;document.body.classList.remove('mmh-hier-modal-open');
   if(restore){const target=returnFocus;returnFocus=null;if(target?.isConnected)target.focus?.();}
 }
-function open(field){
+function open(field,mode='list'){
   if(!ready())return notify(tr('Account data is still loading.','账号数据仍在加载。','အကောင့်ဒေတာ ပြန်ရယူနေပါသည်။'));
-  returnFocus=document.activeElement;
-  modalField=field;drawModal();
+  const focus=document.activeElement;close(false);returnFocus=focus;
+  modalField=field;modalMode=mode;modalOwner=owner();modalEpoch=Number(window.__mmhSessionEpochV1239)||0;drawModal();
 }
+const modalCurrent=()=>!!overlay&&ready()&&!cloudConflict&&owner()===modalOwner&&configOwner()===modalOwner&&modalEpoch===(Number(window.__mmhSessionEpochV1239)||0);
 function drawModal(){
-  if(!ready()){close();return;}
+  if(!ready()||owner()!==modalOwner||modalEpoch!==(Number(window.__mmhSessionEpochV1239)||0)){close();return;}
+  if(modalMode==='editor'&&overlay){close();return;}
   close(false);
   const overlayNode=elt('div','mmh-hier-overlay'),dialog=elt('section','mmh-hier-dialog');
   overlayNode.append(dialog);
@@ -295,7 +297,8 @@ function drawModal(){
   title.id='mmhHierarchyDialogTitle';dialog.setAttribute('aria-labelledby',title.id);
   const headActions=elt('div','mmh-hier-head-actions-v2');
   const graph=controller.read();
-  if(modalField!=='type'){
+  if(modalMode==='archive')title.textContent=label(modalField)+' · Archive Center';
+  if(modalField!=='type'&&modalMode!=='archive'){
     const add=btn(tr('+ Add ','+ 添加 ','+ ထည့်ရန် ')+label(modalField),()=>drawEditor(null),'mmh-hier-btn mmh-hier-add-top-v2');
     add.disabled=cloudConflict||!canAddItem(graph,owner(),modalField);headActions.append(add);
   }
@@ -323,8 +326,8 @@ function drawModal(){
       }else row.append(elt('span','mmh-hier-muted',tr('Fixed','固定','သတ်မှတ်ပြီး')));
       dialog.append(row);
     }
-  }else dialog.append(explain);
-  const items=modalField==='type'?[]:graph[modalField==='transaction'?'transactions':'categories'];
+  }else if(modalMode!=='archive')dialog.append(explain);
+  const items=modalField==='type'?[]:graph[modalField==='transaction'?'transactions':'categories'].filter(x=>modalMode!=='archive'||x.archived);
   if(modalField!=='type'&&!items.length)dialog.append(elt('p','mmh-hier-empty',tr('Nothing added yet','尚未添加项目','မထည့်ရသေးပါ')));
   for(const item of items){
     const row=elt('div','mmh-hier-row'),text=elt('div');
@@ -343,7 +346,7 @@ function drawModal(){
     const actions=elt('div','mmh-hier-actions');
     const used=controller.status(modalField,item.id);
     const children=modalField==='transaction'?graph.categories.filter(c=>c.parentId===item.id):[];
-    if(item.archived)actions.append(btn(tr('Restore','恢复','ပြန်ယူ'),()=>attempt(()=>controller.archive(modalField,item.id,false),drawModal),'mmh-hier-btn'));
+    if(item.archived)actions.append(btn(tr('Restore','恢复','ပြန်ယူ'),()=>{if(modalCurrent())attempt(()=>controller.archive(modalField,item.id,false),drawModal)},'mmh-hier-btn'));
     else{
       if(used==='unused')actions.append(btn(tr('Edit','编辑','ပြင်'),()=>drawEditor(item),'mmh-hier-btn'));
       actions.append(btn(tr('Archive','归档','သိမ်း'),()=>attempt(()=>controller.archive(modalField,item.id,true),drawModal),'mmh-hier-btn'));
@@ -352,7 +355,7 @@ function drawModal(){
     if(used==='unused'&&children.length)text.append(elt('div','mmh-hier-muted',tr('Linked categories: ','关联分类：','ချိတ်ဆက်ထားသော Category: ')+children.length));
     row.append(actions);dialog.append(row);
   }
-  if(modalField!=='type'&&!canAddItem(graph,owner(),modalField)){
+  if(modalField!=='type'&&modalMode!=='archive'&&!canAddItem(graph,owner(),modalField)){
     const setup=btn(modalField==='transaction'?tr('Set up fixed directions','初始化固定方向','ငွေလမ်းကြောင်း သတ်မှတ်ရန်'):tr('Add a Transaction first','先添加 Transaction','Transaction အရင်ထည့်ပါ'),()=>{
       modalField=modalField==='transaction'?'type':'transaction';drawModal();
     },'mmh-hier-btn');setup.disabled=cloudConflict;explain.after(setup);
@@ -374,7 +377,7 @@ function drawModal(){
   closeButton.focus();
 }
 function drawDelete(item){
-  if(!overlay||cloudConflict||!ready())return;
+  if(!modalCurrent())return;
   if(controller.status(modalField,item.id)!=='unused'||(modalField==='transaction'&&controller.read().categories.some(c=>c.parentId===item.id))){drawModal();return;}
   const dialog=overlay.querySelector('.mmh-hier-dialog');dialog.replaceChildren();
   dialog.dataset.mmhCoachMode='delete';
@@ -383,13 +386,13 @@ function drawDelete(item){
   dialog.append(elt('p','mmh-hier-muted',item.label));
   const footer=elt('div','mmh-hier-footer');
   footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),drawModal,'mmh-hier-btn'));
-  footer.append(btn(tr('Delete','确认删除','ဖျက်'),()=>attempt(()=>controller.delete(modalField,item.id),drawModal),'mmh-hier-btn mmh-hier-danger'));
+  footer.append(btn(tr('Delete','确认删除','ဖျက်'),()=>{if(modalCurrent()&&controller.status(modalField,item.id)==='unused'&&!(modalField==='transaction'&&controller.read().categories.some(c=>c.parentId===item.id)))attempt(()=>controller.delete(modalField,item.id),drawModal)},'mmh-hier-btn mmh-hier-danger'));
   dialog.append(footer);footer.querySelector('button')?.focus();
 }
 function drawEditor(item,inline=null){
   const field=inline?.field??modalField;
-  if((!overlay&&!inline)||field==='type'||cloudConflict||inline&&(!inline.current()||item))return;
-  const graph=controller.read(),graphKey=inline?JSON.stringify(graph):null;
+  if((!overlay&&!inline)||field==='type'||cloudConflict||(!inline&&!modalCurrent())||inline&&(!inline.current()||item))return;
+  const graph=controller.read(),graphKey=JSON.stringify(graph);
   const dialog=inline?.host??overlay.querySelector('.mmh-hier-dialog');dialog.replaceChildren();
   dialog.dataset.mmhCoachMode=item?'edit':'add';
   const title=elt('h3','',tr(item?'Edit ':'Add ',item?'编辑 ':'添加 ',item?'ပြင်ရန် ':'အသစ်ထည့်ရန် ')+label(field));
@@ -513,7 +516,7 @@ function drawEditor(item,inline=null){
   }
   form.addEventListener('submit',e=>{
     e.preventDefault();
-    if(inline&&(!form.isConnected||!inline.current()||safe(()=>JSON.stringify(controller.read()))!==graphKey))return;
+    if(!form.isConnected||(inline?!inline.current():!modalCurrent())||safe(()=>JSON.stringify(controller.read()))!==graphKey)return;
     const value=name.value.trim();
     if(!value||!form.checkValidity())return;
     // HTML form validity can be bypassed by programmatic submit events.
@@ -589,25 +592,13 @@ function manager(){
   }
   if(m004R4Tab!=='subcategory'){
     const field=m004R4Tab,items=graph?.[field==='transaction'?'transactions':'categories']||[];
-    const addBox=elt('section','m004-r4-addbox');addBox.append(elt('h4','',field==='transaction'?tr('Add New Transaction','添加新交易项目','ငွေစာရင်းအသစ်ထည့်ရန်'):tr('Add New Category','添加新分类','အုပ်စုအသစ်ထည့်ရန်')));
-    const graphKey=graph?JSON.stringify(graph):'';
+    m004R4Inline=null;
     const canAdd=!!graph&&current()&&!host.closest('form')&&canAddItem(graph,owner(),field);
-    if(canAdd){
-      const cacheKey=JSON.stringify([buildOwner,buildGeneration,field,graphKey]);
-      let editor=m004R4Inline?.key===cacheKey?m004R4Inline.node:null;
-      if(!editor){
-        editor=elt('div','m004-r4-inline-editor');
-        const reset=()=>{if(!current()||m004R4Tab!==field)return;m004R4Inline=null;manager()};
-        drawEditor(null,{field,host:editor,current:()=>current()&&m004R4Tab===field,saved:reset,cancel:reset});
-        m004R4Inline={key:cacheKey,node:editor};
-      }
-      addBox.append(editor);
-    }else{
-      m004R4Inline=null;
-      addBox.append(elt('p','mmh-hier-muted',tr('Complete the linked setup before adding a category.','请先完成关联设置后再添加分类。','ချိတ်ဆက်မှု အရင်ပြီးစီးပါ။')));
-    }
-    root.append(addBox);
-    if(canAdd&&m004R4Inline?.node)mountM004ManagePickers(m004R4Inline.node);
+    const toolbar=elt('div','m004-r12-toolbar'),heading=elt('h4','',label(field)+' Settings'),tools=elt('div','m004-r4-actions');
+    const add=btn('+ Add '+label(field),()=>{if(!current()||!canAdd||m004R4Tab!==field)return;open(field,'editor');if(overlay)drawEditor(null)},'mmh-hier-btn m004-r4-primary');
+    add.disabled=!canAdd;
+    const archive=btn('',()=>{if(current()&&m004R4Tab===field)open(field,'archive')},'mmh-hier-btn m004-r4-icon-action');archive.dataset.m004Action='archive';archive.setAttribute('aria-label','Archive Center');archive.title='Archive Center';archive.disabled=!current();
+    tools.append(add,archive);toolbar.append(heading,tools);root.append(toolbar);
     const list=elt('section','m004-r4-list'),listHead=elt('div','m004-r4-list-head');listHead.append(elt('h4','',label(field)+' List'));
     const filters=elt('div','m004-r4-filter'),search=elt('input','m004-r4-search');search.type='search';search.placeholder='Search category…';search.setAttribute('aria-label','Search category');search.value=m004R4Search;
     const filterButtons=[];
@@ -627,7 +618,7 @@ function manager(){
     const noMatches=elt('p','mmh-hier-muted','No matching items');noMatches.hidden=true;
     function applyFilter(){let count=0;const q=m004R4Search.trim().toLowerCase();for(const r of rows){const show=(m004R4Filter==='all'||r.direction===m004R4Filter)&&(!q||r.name.includes(q));r.node.hidden=!show;if(show)count++}for(const b of filterButtons)b.setAttribute('aria-pressed',String(b.dataset.direction===m004R4Filter));noMatches.hidden=count!==0}
     search.addEventListener('input',()=>{if(!current()||!list.isConnected)return;m004R4Search=search.value;applyFilter()});
-    for(const item of items){
+    for(const item of items.filter(x=>!x.archived)){
       const row=elt('div','m004-r4-row'),info=elt('div','m004-r4-row-info'),actions=elt('div','m004-r4-actions');
       const group=field==='transaction'?graph.types.find(x=>x.id===item.parentId):graph.transactions.find(x=>x.id===item.parentId);
       info.append(elt('strong','',item.label),elt('span','mmh-hier-muted',[group?.label,item.archived?'Archived':'Active'].filter(Boolean).join(' · ')));
@@ -635,7 +626,7 @@ function manager(){
         if(mode==='archive'){attempt(()=>controller.archive(field,freshItem.id,!freshItem.archived));return}
         const unused=controller.status(field,freshItem.id)==='unused';if(!unused)return;
         if(mode==='delete'&&field==='transaction'&&fresh.categories.some(x=>x.parentId===item.id))return;
-        open(field);if(!overlay)return;mode==='edit'?drawEditor(freshItem):drawDelete(freshItem);
+        open(field,'editor');if(!overlay)return;mode==='edit'?drawEditor(freshItem):drawDelete(freshItem);
       };
       const used=safe(()=>controller.status(field,item.id),'unknown'),children=field==='transaction'&&graph.categories.some(x=>x.parentId===item.id);
       if(!item.archived&&used==='unused')actions.append(btn('Edit',()=>act('edit'),'mmh-hier-btn'));
@@ -659,6 +650,7 @@ function manager(){
         function walk(parent,depth){
           if(depth>64)return;
           for(const n of children.get(parent)||[]){
+            if(!activeNode(n))continue;
             const child=elt('div','m004-r4-child-row'),name=elt('span','',n.name+(activeNode(n)?'':' (Archived)'));
             child.style.paddingInlineStart=(Math.min(depth,5)*12)+'px';
             const actions=elt('div','m004-r4-actions');
@@ -1928,6 +1920,17 @@ function boot(){
       /* M004 R10: keep every middle input in one grid column; only an unpaired final Note spans both columns. */
       ${form} .formgrid>label:has(:is(#txDate,#fromAccount,#toAccount,#txGroup,#txCategory,#fromAmount,#toAmount)),${form} #mmhM004LiveEntry .m004-r4-select-field{grid-column:auto!important}
       ${form}:has(#mmhM004LiveEntry:not([hidden]) .m004-v2-fields:not([hidden]) > .m004-r4-select-field.m004-r4-odd-last) .formgrid>label:has(#txNote){grid-column:1/-1!important}
+      /* M004 R12: share the existing V2 logo/ring; never replace account privacy or workspace loading. */
+      #mmhM004LiveManage .m004-r12-loading{position:fixed;inset:0;z-index:9997;display:grid;place-items:center;background:transparent;pointer-events:auto}
+      #mmhM004LiveManage .m004-r12-loading>.mmh-local-loading-v2115{width:92px;height:92px}
+      #mmhM004LiveManage[aria-busy=true] .m004-v2-status{visibility:hidden}
+      body:has(#mmhP947AccountGuard:not([hidden])) .m004-r12-loading,body:has(#dataLoadOverlayV384.show) .m004-r12-loading{display:none!important}
+      #mmhHierarchyManage .m004-r12-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:14px 0}
+      #mmhHierarchyManage .m004-r12-toolbar h4{margin:0;font-size:15px}
+      #mmhHierarchyManage .m004-r12-toolbar .m004-r4-actions{margin-inline-start:auto;flex-wrap:nowrap}
+      @media(pointer:coarse){#mmhHierarchyManage .m004-r12-toolbar button{min-height:44px!important}}
+      .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#ef656b!important}
+      body.light .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#bd243a!important}
       /* M004 R11: compact native dialog top layer, scoped to Manage. */
       #mmhM004LiveManage .m004-r11-toolbar{margin-inline-start:auto;align-items:center;flex-wrap:nowrap}
       #mmhM004LiveManage .m004-r11-filters{margin:0!important}
