@@ -1,4 +1,9 @@
 /* B25 isolated, source-currency preview. No network, save, or production imports. */
+export function budgetCurrencyIconB25(code){
+ const regions={USD:'US',THB:'TH',MMK:'MM',CNY:'CN',AMD:'AM',JPY:'JP',KRW:'KR',KPW:'KP',HKD:'HK',MOP:'MO',TWD:'TW',MNT:'MN',BND:'BN',IDR:'ID',KHR:'KH',LAK:'LA',MYR:'MY',PHP:'PH',SGD:'SG',VND:'VN',AFN:'AF',BDT:'BD',BTN:'BT',INR:'IN',LKR:'LK',MVR:'MV',NPR:'NP',PKR:'PK',KGS:'KG',KZT:'KZ',TJS:'TJ',TMT:'TM',UZS:'UZ',AZN:'AZ',GEL:'GE',AED:'AE',BHD:'BH',ILS:'IL',IQD:'IQ',IRR:'IR',JOD:'JO',KWD:'KW',LBP:'LB',OMR:'OM',QAR:'QA',SAR:'SA',SYP:'SY',TRY:'TR',YER:'YE',EUR:'EU',RUB:'RU',EGP:'EG',AUD:'AU'};
+ const region=Object.hasOwn(regions,code)?regions[code]:null;
+ return region?String.fromCodePoint(...[...region].map(ch=>0x1F1E6+ch.charCodeAt(0)-65)):'◉';
+}
 export function buildBudgetPreviewB25({projection,rollup,locale='en'}={}){
  const unavailable=()=>({status:'unavailable',writeEnabled:false});
  try{
@@ -45,9 +50,11 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
   const view=buildBudgetPreviewB25({projection:ctx.projection,rollup:result,locale});host.replaceChildren();
   const panel=add(host,'section','b25-preview');panel.setAttribute('aria-label',t('Budget preview','预算预览'));
   if(view.status==='unavailable'){add(panel,'p','b25-note',t('Budget preview unavailable.','预算预览暂不可用。'));return}
+  const currencyIcon=parent=>{const icon=add(parent,'span','b25-currency-icon',budgetCurrencyIconB25(view.currency));icon.setAttribute('role','img');icon.setAttribute('aria-label',view.currency);icon.title=view.currency;return icon};
+  const money=(parent,value,cls='')=>{if(value==='—')return add(parent,'span',cls,value);const el=add(parent,'span','b25-money '+cls);currencyIcon(el);add(el,'span','b25-number',value.endsWith(' '+view.currency)?value.slice(0,-view.currency.length-1):value);return el};
   const top=add(panel,'div','b25-summary');const head=add(top,'div','b25-head');add(head,'h2',null,t('Monthly Budget','月度预算'));add(head,'span','b25-auto',t('Auto calculated','自动汇总'));
-  add(top,'strong','b25-total',view.monthly.amountText);
-  const stats=add(top,'div','b25-stats');for(const [label,value] of [[t('Spent','已支出'),view.monthly.spentText],[t('Remaining','剩余'),view.monthly.remainingText],[t('Used','已使用'),view.monthly.usageText]]){const s=add(stats,'div');add(s,'span','b25-muted',label);add(s,'strong',null,value)}
+  money(top,view.monthly.amountText,'b25-total');
+  const stats=add(top,'div','b25-stats');for(const [label,value] of [[t('Spent','已支出'),view.monthly.spentText],[t('Remaining','剩余'),view.monthly.remainingText],[t('Used','已使用'),view.monthly.usageText]]){const s=add(stats,'div');add(s,'span','b25-muted',label);label===t('Used','已使用')?add(s,'strong',null,value):money(s,value,'b25-stat-value')}
   const bar=add(top,'div','b25-track');const fill=add(bar,'div','b25-fill '+view.monthly.tone);fill.style.width=view.monthly.progress+'%';
   add(top,'p','b25-note',t('Calculated from all active Expense and Personal leaf budgets. Preview only; no cloud writes.','根据全部有效 Expense 与 Personal 叶子预算自动汇总。仅预览，不保存至云端。'));
   if(view.reviewCount){const warning=add(panel,'p','b25-warning',t('Existing budgets require review before conversion. Saved amounts remain unchanged.','旧预算需要核对后转换，已保存金额保持不变。'));warning.setAttribute('role','status')}
@@ -58,15 +65,21 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
    for(const name of [t('Category','分类'),t('Spent','已支出'),t('Budget','预算'),t('Remaining','剩余'),t('Used %','使用比例'),t('Budget / income','预算 / 收入'),t('Daily guide','每日额度')]){const cell=add(h,'th',null,name);cell.scope='col'}
    const body=add(table,'tbody');
    function row(n){
-    const tr=add(body,'tr','b25-row'),name=add(tr,'td'),label=add(name,'div','b25-label');label.style.paddingInlineStart=Math.min(n.depth,12)*12+'px';
-    if(n.children.length){const toggle=add(label,'button','b25-toggle',expanded.has(n.id)?'▾':'▸');toggle.type='button';toggle.setAttribute('aria-label',n.name);toggle.setAttribute('aria-expanded',String(expanded.has(n.id)));toggle.addEventListener('click',()=>{if(!live())return;if(expanded.has(n.id))expanded.delete(n.id);else expanded.add(n.id);render()})}
-    add(label,'span',n.depth?'b25-level b25-depth-'+(n.depth%3):null,n.name);if(n.depth===0&&view.rows.some(other=>other.id!==n.id&&other.name===n.name))add(label,'span','b25-muted',n.group);add(tr,'td',null,n.metrics.spentText);
+    const hasChildren=n.children.length>0,kind=hasChildren?'branch':'leaf';
+    const tr=add(body,'tr','b25-row b25-'+kind+' b25-tier-'+(n.depth%3)),name=add(tr,'td'),label=add(name,'div','b25-label');label.style.paddingInlineStart=Math.min(n.depth,12)*16+'px';
+    const slot=add(label,'span','b25-toggle-slot');
+    if(hasChildren){const toggle=add(slot,'button','b25-toggle',expanded.has(n.id)?'▾':'▸');toggle.type='button';toggle.setAttribute('aria-label',n.name+' · '+n.children.length+' '+t('subcategories','个子分类'));toggle.setAttribute('aria-expanded',String(expanded.has(n.id)));toggle.addEventListener('click',()=>{if(!live())return;if(expanded.has(n.id))expanded.delete(n.id);else expanded.add(n.id);render()})}
+    else {const dot=add(slot,'span','b25-leaf-dot');dot.setAttribute('aria-hidden','true')}
+    const identity=add(label,'div','b25-identity');add(identity,'span','b25-level',n.name);
+    if(hasChildren)add(identity,'span','b25-child-count',String(n.children.length)+' '+t('subcategories','个子分类'));
+    if(n.depth===0&&view.rows.some(other=>other.id!==n.id&&other.name===n.name))add(identity,'span','b25-muted',n.group);
+    money(add(tr,'td'),n.metrics.spentText);
     const budget=add(tr,'td');
-    if(n.editable){const input=add(budget,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.placeholder=view.currency;input.value=n.metrics.budget===0?'':String(n.metrics.budget);input.setAttribute('aria-label',n.name+' '+t('budget','预算'));input.addEventListener('change',()=>{if(!live())return;const value=input.value===''?0:input.valueAsNumber;if(!input.validity.valid||!Number.isFinite(value)||value<0||!Number.isSafeInteger(Math.round(value*100))||Math.abs(Math.round(value*100)/100-value)>1e-8){input.setCustomValidity(t('Enter a valid amount.','请输入有效金额。'));input.reportValidity();return}input.setCustomValidity('');edits.set(n.id,value);render()});input.addEventListener('input',()=>input.setCustomValidity(''))}
-    else {add(budget,'strong','b25-readonly',n.metrics.amountText);if(n.auto)add(budget,'span','b25-auto',t('Auto total','自动汇总'))}
-    add(tr,'td',n.metrics.remaining!==null&&n.metrics.remaining<0?'b25-negative':null,n.metrics.remainingText);
+    if(n.editable){const inputBox=add(budget,'div','b25-input-wrap');currencyIcon(inputBox);const input=add(inputBox,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.placeholder='0.00';input.value=n.metrics.budget===0?'':String(n.metrics.budget);input.setAttribute('aria-label',n.name+' '+t('budget','预算')+' ('+view.currency+')');input.addEventListener('change',()=>{if(!live())return;const value=input.value===''?0:input.valueAsNumber;if(!input.validity.valid||!Number.isFinite(value)||value<0||!Number.isSafeInteger(Math.round(value*100))||Math.abs(Math.round(value*100)/100-value)>1e-8){input.setCustomValidity(t('Enter a valid amount.','请输入有效金额。'));input.reportValidity();return}input.setCustomValidity('');edits.set(n.id,value);render()});input.addEventListener('input',()=>input.setCustomValidity(''))}
+    else {money(budget,n.metrics.amountText,'b25-readonly');if(n.auto)add(budget,'span','b25-auto',t('Auto total','自动汇总'))}
+    money(add(tr,'td',n.metrics.remaining!==null&&n.metrics.remaining<0?'b25-negative':null),n.metrics.remainingText);
     const used=add(tr,'td','b25-'+n.metrics.tone,n.metrics.usageText),track=add(used,'div','b25-track'),f=add(track,'div','b25-fill '+n.metrics.tone);f.style.width=n.metrics.progress+'%';
-    add(tr,'td',null,n.metrics.incomeText);add(tr,'td',null,n.metrics.dailyText);
+    add(tr,'td',null,n.metrics.incomeText);money(add(tr,'td'),n.metrics.dailyText);
     if(expanded.has(n.id))for(const child of n.children)row(child);
    }
    for(const n of view.rows)row(n);
