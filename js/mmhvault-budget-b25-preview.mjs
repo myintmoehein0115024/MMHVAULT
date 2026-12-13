@@ -39,17 +39,19 @@ export function buildBudgetPreviewB25({projection,rollup,locale='en'}={}){
 }
 export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate=(en)=>en}={}){
  if(!host?.ownerDocument||typeof read!=='function'||typeof calculate!=='function')return null;
- const doc=host.ownerDocument,t=translate,edits=new Map(),expanded=new Set();let disposed=false,scope=null;
+ const doc=host.ownerDocument,t=translate,edits=new Map(),expanded=new Set();let disposed=false,scope=null,available=false;
  const add=(parent,tag,cls,txt)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;parent.append(el);return el};
- function render(){
-  if(disposed)return;
-  const ctx=read();if(!ctx||ctx.current?.()!==true){edits.clear();expanded.clear();scope=null;host.replaceChildren();return}
+ function render(metricsOnly=false){
+  if(disposed)return false;
+  available=false;
+  const ctx=read();if(!ctx||ctx.current?.()!==true){edits.clear();expanded.clear();scope=null;host.replaceChildren();return false}
   const stamp=JSON.stringify([ctx.projection.owner,ctx.projection.month,ctx.projection.currency,ctx.budget?.budget_write_token,ctx.projection.revision,ctx.generation]);
-  if(stamp!==scope){scope=stamp;edits.clear();expanded.clear()}
+  if(stamp!==scope){if(metricsOnly)return false;scope=stamp;edits.clear();expanded.clear()}
   const result=calculate({projection:ctx.projection,budget:ctx.budget,edits:[...edits].map(([id,amount])=>({id,amount}))});
-  const view=buildBudgetPreviewB25({projection:ctx.projection,rollup:result,locale});host.replaceChildren();
-  const panel=add(host,'section','b25-preview');panel.setAttribute('aria-label',t('Budget preview','预算预览'));
-  if(view.status==='unavailable'){add(panel,'p','b25-note',t('Budget preview unavailable.','预算预览暂不可用。'));return}
+  const view=buildBudgetPreviewB25({projection:ctx.projection,rollup:result,locale});
+  const scroll=host.querySelector('.b25-table-wrap')?.scrollLeft||0;
+  const panel=doc.createElement('section');panel.className='b25-preview';panel.setAttribute('aria-label',t('Budget preview','预算预览'));
+  if(view.status==='unavailable'){if(!metricsOnly){add(panel,'p','b25-note',t('Budget preview unavailable.','预算预览暂不可用。'));host.replaceChildren(panel)}return false}
   const currencyIcon=parent=>{const icon=add(parent,'span','b25-currency-icon',budgetCurrencyIconB25(view.currency));icon.setAttribute('role','img');icon.setAttribute('aria-label',view.currency);icon.title=view.currency;return icon};
   const money=(parent,value,cls='')=>{if(value==='—')return add(parent,'span',cls,value);const el=add(parent,'span','b25-money '+cls);currencyIcon(el);add(el,'span','b25-number',value.endsWith(' '+view.currency)?value.slice(0,-view.currency.length-1):value);return el};
   const top=add(panel,'div','b25-summary');const head=add(top,'div','b25-head');add(head,'h2',null,t('Monthly Budget','月度预算'));add(head,'span','b25-auto',t('Auto calculated','自动汇总'));
@@ -66,16 +68,16 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
    const body=add(table,'tbody');
    function row(n){
     const hasChildren=n.children.length>0,kind=hasChildren?'branch':'leaf';
-    const tr=add(body,'tr','b25-row b25-'+kind+' b25-tier-'+(n.depth%3)),name=add(tr,'td'),label=add(name,'div','b25-label');label.style.paddingInlineStart=Math.min(n.depth,12)*16+'px';
+    const tr=add(body,'tr','b25-row b25-'+kind+' b25-tier-'+(n.depth%3));tr.dataset.b25Node=n.id;const name=add(tr,'td'),label=add(name,'div','b25-label');label.style.paddingInlineStart=Math.min(n.depth,12)*16+'px';
     const slot=add(label,'span','b25-toggle-slot');
-    if(hasChildren){const toggle=add(slot,'button','b25-toggle',expanded.has(n.id)?'▾':'▸');toggle.type='button';toggle.setAttribute('aria-label',n.name+' · '+n.children.length+' '+t('subcategories','个子分类'));toggle.setAttribute('aria-expanded',String(expanded.has(n.id)));toggle.addEventListener('click',()=>{if(!live())return;if(expanded.has(n.id))expanded.delete(n.id);else expanded.add(n.id);render()})}
+    if(hasChildren){const toggle=add(slot,'button','b25-toggle',expanded.has(n.id)?'▾':'▸');toggle.type='button';toggle.setAttribute('aria-label',n.name+' · '+n.children.length+' '+t('subcategories','个子分类'));toggle.setAttribute('aria-expanded',String(expanded.has(n.id)));toggle.addEventListener('click',()=>{if(!live()||!flush())return;if(expanded.has(n.id))expanded.delete(n.id);else expanded.add(n.id);render();[...host.querySelectorAll('tr[data-b25-node]')].find(r=>r.dataset.b25Node===n.id)?.querySelector('.b25-toggle')?.focus({preventScroll:true})})}
     else {const dot=add(slot,'span','b25-leaf-dot');dot.setAttribute('aria-hidden','true')}
     const identity=add(label,'div','b25-identity');add(identity,'span','b25-level',n.name);
     if(hasChildren)add(identity,'span','b25-child-count',String(n.children.length)+' '+t('subcategories','个子分类'));
     if(n.depth===0&&view.rows.some(other=>other.id!==n.id&&other.name===n.name))add(identity,'span','b25-muted',n.group);
     money(add(tr,'td'),n.metrics.spentText);
     const budget=add(tr,'td');
-    if(n.editable){const inputBox=add(budget,'div','b25-input-wrap');currencyIcon(inputBox);const input=add(inputBox,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.placeholder='0.00';input.value=n.metrics.budget===0?'':String(n.metrics.budget);input.setAttribute('aria-label',n.name+' '+t('budget','预算')+' ('+view.currency+')');input.addEventListener('change',()=>{if(!live())return;const value=input.value===''?0:input.valueAsNumber;if(!input.validity.valid||!Number.isFinite(value)||value<0||!Number.isSafeInteger(Math.round(value*100))||Math.abs(Math.round(value*100)/100-value)>1e-8){input.setCustomValidity(t('Enter a valid amount.','请输入有效金额。'));input.reportValidity();return}input.setCustomValidity('');edits.set(n.id,value);render()});input.addEventListener('input',()=>input.setCustomValidity(''))}
+    if(n.editable){const inputBox=add(budget,'div','b25-input-wrap');currencyIcon(inputBox);const input=add(inputBox,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.placeholder='0.00';input.value=n.metrics.budget===0?'':String(n.metrics.budget);input.setAttribute('aria-label',n.name+' '+t('budget','预算')+' ('+view.currency+')');input.dataset.b25Node=n.id;input.dataset.b25Value=String(n.metrics.budget);input.addEventListener('change',()=>{if(live())flush()});input.addEventListener('input',()=>input.setCustomValidity(''))}
     else {money(budget,n.metrics.amountText,'b25-readonly');if(n.auto)add(budget,'span','b25-auto',t('Auto total','自动汇总'))}
     money(add(tr,'td',n.metrics.remaining!==null&&n.metrics.remaining<0?'b25-negative':null),n.metrics.remainingText);
     const used=add(tr,'td','b25-'+n.metrics.tone,n.metrics.usageText),track=add(used,'div','b25-track'),f=add(track,'div','b25-fill '+n.metrics.tone);f.style.width=n.metrics.progress+'%';
@@ -84,6 +86,27 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
    }
    for(const n of view.rows)row(n);
   }
+  if(metricsOnly){
+   const previous=host.querySelector('.b25-preview'),oldRows=[...host.querySelectorAll('tr[data-b25-node]')],newRows=[...panel.querySelectorAll('tr[data-b25-node]')];
+   if(!previous||oldRows.length!==newRows.length||oldRows.some((r,i)=>r.dataset.b25Node!==newRows[i].dataset.b25Node||!!r.querySelector('input')!==!!newRows[i].querySelector('input')))return false;
+   previous.querySelector('.b25-summary').replaceWith(panel.querySelector('.b25-summary'));
+   for(let i=0;i<oldRows.length;i++){const cells=[...newRows[i].children];for(let col=1;col<7;col++){if(col===2&&oldRows[i].querySelector('input'))continue;oldRows[i].children[col].replaceWith(cells[col]);}}
+  }else{host.replaceChildren(panel);const wrap=host.querySelector('.b25-table-wrap');if(wrap)wrap.scrollLeft=scroll;}
+  available=true;return true;
  }
- render();return Object.freeze({refresh:render,dispose(){disposed=true;edits.clear();expanded.clear();host.replaceChildren()}});
+ function flush(){
+  if(disposed||!available)return false;
+  const values=[];
+  for(const input of host.querySelectorAll('input[data-b25-node]')){
+   const value=input.value===''?0:input.valueAsNumber;
+   if(!input.validity.valid||!Number.isFinite(value)||value<0||!Number.isSafeInteger(Math.round(value*100))||Math.abs(Math.round(value*100)/100-value)>1e-8){input.setCustomValidity(t('Enter a valid amount.','请输入有效金额。'));input.reportValidity();return false}
+   if(value!==Number(input.dataset.b25Value))values.push({input,value});
+  }
+  if(!values.length){const ctx=read();return !!ctx&&ctx.current?.()===true&&scope===JSON.stringify([ctx.projection.owner,ctx.projection.month,ctx.projection.currency,ctx.budget?.budget_write_token,ctx.projection.revision,ctx.generation]);}
+  for(const {input,value} of values)edits.set(input.dataset.b25Node,value);
+  if(!render(true))return false;
+  for(const {input,value} of values)input.dataset.b25Value=String(value);
+  return true;
+ }
+ render();return Object.freeze({refresh:()=>render(),flush,ready:()=>available,dispose(){disposed=true;available=false;edits.clear();expanded.clear();host.replaceChildren()}});
 }
