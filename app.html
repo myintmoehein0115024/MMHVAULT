@@ -16695,7 +16695,8 @@ function v28PageList(){return ['dashboard','analyze','transactions','invest','ex
 function transactionGroupFor(t){try{return inferTxGroup(t)}catch(_e){if(t?.category==='Data Adjustment')return'Data Adjustment';if(t?.type==='Transfer')return'Transfer';return t?.type||'';}}
 function fmtPct(x){return Number(x||0).toFixed(2)+'%';}
 function monthLabel(m){const d=new Date((m||today().slice(0,7))+'-01T00:00:00');return d.toLocaleDateString((localStorage.getItem('mmhvault_language_v3363')==='zh'?'zh-CN':'en-US'),{month:'short',year:'numeric'});}
-function v28FilteredTx(){const s=($('txSearch')?.value||'').toLowerCase();const ty=$('txFilterType')?.value||'';const gr=$('txFilterGroup')?.value||'';const ca=$('txFilterCategory')?.value||'';const ac=$('txFilterAccount')?.value||'';return transactions.filter(t=>{const hay=[t.tx_date,t.type,transactionGroupFor(t),t.category,t.from_account,t.to_account,t.note].join(' ').toLowerCase();return(!s||hay.includes(s))&&(!ty||t.type===ty)&&(!gr||transactionGroupFor(t)===gr)&&(!ca||t.category===ca)&&(!ac||t.from_account===ac||t.to_account===ac);});}
+function m004HistoryKeywordMatchR29(row,query){try{if(!query)return false;const saved=window.MMHV11HierarchyLive?.readM004HistoryPath?.(row);if(!['verified','historical-only'].includes(saved?.status)||typeof saved.label!=='string')return false;const label=saved.label.toLowerCase();return label.includes(query)||label.replaceAll(' / ','-').includes(query)||label.replaceAll(' / ',' ').includes(query)}catch{return false}}
+function v28FilteredTx(){const s=($('txSearch')?.value||'').toLowerCase();const ty=$('txFilterType')?.value||'';const gr=$('txFilterGroup')?.value||'';const ca=$('txFilterCategory')?.value||'';const ac=$('txFilterAccount')?.value||'';return transactions.filter(t=>{const hay=[t.tx_date,t.type,transactionGroupFor(t),t.category,t.from_account,t.to_account,t.note].join(' ').toLowerCase();return(!s||hay.includes(s)||m004HistoryKeywordMatchR29(t,s))&&(!ty||t.type===ty)&&(!gr||transactionGroupFor(t)===gr)&&(!ca||t.category===ca)&&(!ac||t.from_account===ac||t.to_account===ac);});}
 function refreshTxFilters(){
   const cats=[...new Set(transactions.map(t=>t.category).filter(Boolean))].sort();
   const accounts=mmhVaultAllAccountNames();
@@ -37663,7 +37664,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r28"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r29"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
