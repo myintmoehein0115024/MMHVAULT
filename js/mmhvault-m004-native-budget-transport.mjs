@@ -26,11 +26,23 @@ export function createNativeBudgetTransport({enabled=false,target='staging',db,s
  async function auth(s){
   guard(s);const u=await db.auth.getUser();guard(s);
   if(u?.error||u?.data?.user?.id!==s.owner)throw Object.assign(Error('Owner mismatch'),{code:'BUDGET_SESSION_UNAVAILABLE'});
-  // Conditional assurance is a staging candidate only; production remains strict.
-  if(target==='staging'){await requireM004Assurance({db,owner:s.owner,guard:()=>guard(s),allowUnenrolled:true});guard(s);return}
-  const a=await db.auth.mfa.getAuthenticatorAssuranceLevel();guard(s);
-  if(a?.error||!a?.data)throw Object.assign(Error('Assurance unavailable'),{code:'BUDGET_ASSURANCE_UNAVAILABLE'});
-  if(a.data.currentLevel!=='aal2')throw Object.assign(Error('MFA required'),{code:'BUDGET_MFA_REQUIRED'});
+  // B21: opt-in MFA for both reviewed targets. Database session/ownership
+  // checks remain authoritative; never enroll, unenroll or upgrade a session here.
+  try{
+   await requireM004Assurance({db,owner:s.owner,guard:()=>guard(s),allowUnenrolled:true});
+   guard(s);
+  }catch(error){
+   guard(s);
+   // Distinguish an existing MFA challenge from an unavailable/uncertain
+   // assurance check. The diagnostic must never authorize a failed request.
+   if(error?.message==='MFA required'){
+    let a;try{a=await db.auth.mfa.getAuthenticatorAssuranceLevel()}catch{}
+    guard(s);
+    if(!a?.error&&a?.data?.currentLevel==='aal1'&&a.data.nextLevel==='aal2')
+     throw Object.assign(Error('MFA required'),{code:'BUDGET_MFA_REQUIRED'});
+   }
+   throw Object.assign(Error('Assurance unavailable'),{code:'BUDGET_ASSURANCE_UNAVAILABLE'});
+  }
  }
  async function readBudget(s,month){guard(s);const r=await db.from('budgets').select(fields).eq('user_id',s.owner).eq('budget_month',month+'-01').maybeSingle();guard(s);if(r?.error||!r?.data||r.data.user_id!==s.owner||r.data.budget_month!==month+'-01'||!Object.hasOwn(r.data,'m004_child_budget'))throw Object.assign(Error('Budget unavailable'),{code:'BUDGET_READ_UNAVAILABLE'});return r.data}
  async function readConfig(s){guard(s);const r=await db.from('personal_configuration').select('user_id,config,updated_at,subcategories_m004').eq('user_id',s.owner).maybeSingle();guard(s);if(r?.error||!r?.data)throw Object.assign(Error('Configuration unavailable'),{code:'BUDGET_CONFIG_UNAVAILABLE'});return readM004Column(r.data,s.owner)}
