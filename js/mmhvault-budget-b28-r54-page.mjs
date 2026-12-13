@@ -42,7 +42,8 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
   for(const [label,key] of [[t('Expense','支出','အသုံးစရိတ်'),'expenseMinor'],[t('Personal','个人','ကိုယ်ရေးကိုယ်တာ'),'personalMinor'],[t('Total','合计','စုစုပေါင်း'),'monthlyMinor']]){
    const row=add(reviewBox,'div','b28-review-row');add(row,'span',null,label);add(row,'strong',null,money(binding.before?.[key])+' → '+money(binding.after?.[key]));
   }
-  if(binding.issues.length){const list=add(reviewBox,'ul','b28-review-issues');for(const issue of binding.issues){const li=add(list,'li');add(li,'span',null,String(issue.name||issue.kind));add(li,'strong',null,money(issue.savedMinor)+' → '+money(issue.childMinor));}}
+  if(binding.issues.length){const list=add(reviewBox,'ul','b28-review-issues');for(const issue of binding.issues){const li=add(list,'li');add(li,'span',null,issue.action==='discard-archived-budget'?t('Archived planned budget (remove)','归档预计预算（移除）','သိမ်းဆည်းထားသော ဘတ်ဂျက်'):String(issue.name||issue.kind));add(li,'strong',null,money(issue.savedMinor)+' → '+money(issue.childMinor));}}
+  if(binding.issues.some(x=>x.action==='discard-archived-budget'))add(reviewBox,'p','b25-note',t('Only archived planned budget amounts are removed. Historical transactions and actual spending are not changed.','仅移除归档分类的预计预算金额，历史交易与实际支出保持不变。','အမှန်တကယ် အသုံးစရိတ် မှတ်တမ်းများ မပြောင်းလဲပါ။'));
   add(reviewBox,'p','b25-note',server?t('Confirm the reviewed conversion. After the saved result is verified, the leaf amounts can be edited.','请确认已核对的转换。保存结果确认后，才可编辑末级预算。','ပြောင်းလဲမှု အတည်ပြုပြီးမှ ပမာဏကို ပြင်နိုင်ပါသည်။'):t('Check every difference. Archived or unmapped amounts cannot be silently discarded.','请核对所有差额；已归档或未映射金额不会被静默丢弃。','ကွာခြားချက်များကို စစ်ဆေးပါ။'));
  }
  function showMappingIssues(){
@@ -50,6 +51,9 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
   if(!c||c.current?.()!==true)return false;
   const issues=budgetMappingIssuesR59(projectLeafBudgetB24({projection:c.projection,budget:c.budget,edits:[]}));
   if(!issues?.length)return false;
+  // Only verified legacy archive issues may proceed to the explicit conversion review.
+  // Missing/ambiguous mappings and already-converted budgets remain fail-closed.
+  if(legacy&&issues.every(x=>['archived-category','archived-allocation'].includes(x.kind)))return false;
   mappingBox.replaceChildren();add(mappingBox,'h3',null,t('Saved budgets that need attention','需要处理的已保存预算','စစ်ဆေးရန် ဘတ်ဂျက်များ'));
   const money=n=>new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100)+' '+c.projection.currency;
   const labels={
@@ -109,7 +113,7 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
  }
  function localReview(){
   if(phase!=='local-review'||!review||review.issues.some(x=>x.hard))return;
-  const binding=review,decisions=binding.issues.map(x=>({issueId:x.issueId,action:'accept-leaf-total',savedMinor:x.savedMinor,childMinor:x.childMinor}));
+  const binding=review,decisions=binding.issues.map(x=>({issueId:x.issueId,action:x.action||'accept-leaf-total',savedMinor:x.savedMinor,childMinor:x.childMinor}));
   return run(()=>controller.reviewConversion({binding,decisions,confirm:true}),r=>{if(r.status==='server-review'){phase='server-review';displayReview(binding,true)}else{review=null;phase='ready';message(t('Review not confirmed. Check current budget before continuing.','核对未确认，请检查当前预算后继续。','စစ်ဆေးမှု အတည်မပြုရသေးပါ။'))}})
  }
  function submit(){
