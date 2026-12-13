@@ -1,21 +1,23 @@
 /* Personal read-only Cash Flow sources. No writes, SQL, storage or market requests. */
-import {validPlan} from './mmhvault-cashflow-v2-planning.mjs';
+import {validPlan} from './mmhvault-cashflow-v2-planning.mjs?v=b28-r1';
+import {readBudgetTotalsB28} from './mmhvault-budget-b28-linked-read-model.mjs?v=b28-r1';
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 const nonnegative=v=>{if(typeof v!=='number'&&(typeof v!=='string'||!/^\d+(?:\.\d+)?$/.test(v.trim())))return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null};
 export function currentMonth(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
-export function budgetPlan(row,owner,month){
+export function budgetPlan(row,owner,month,codes){
  if(!owner||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return null;
  const plan={version:1,forecast:{mode:'manual',rows:[],overrides:[]},budgets:[],goals:[],recurring:[]};
- if(row==null)return plan;
- if(row.user_id!==owner||row.budget_month!==month+'-01'||typeof row.currency!=='string')return null;
- const total=nonnegative(row.monthly_amount),raw=row.category_budgets??{};
- if(total===null||typeof raw!=='object'||Array.isArray(raw))return null;
+ if(row===null)return plan;
+ const totals=readBudgetTotalsB28({owner,month,budget:row,loaded:true,codes,current:()=>true});
+ if(!['set','not-set'].includes(totals.status))return null;
  const categories=[];
- for(const [category,v] of Object.entries(raw)){const amount=nonnegative(v);if(amount===null||!category.trim()||category.length>120)return null;if(amount>0)categories.push({category,amount})}
- if(total>0||categories.length)plan.budgets.push({id:'legacy-budget-'+month,period:'month',key:month,currency:row.currency,total,categories});
+ for(const [group,map] of [['Expense',row.category_budgets],['Personal',row.personal_category_budgets]])for(const [category,v] of Object.entries(map)){
+  const amount=nonnegative(v);if(amount===null||!category.trim()||category.length>120)return null;if(amount>0)categories.push({category,group,amount});
+ }
+ if(totals.totalMinor>0||categories.length)plan.budgets.push({id:'legacy-budget-'+month,period:'month',key:month,currency:row.currency,total:totals.totalMinor/100,basis:'expense-personal',categories});
  return validPlan(plan)?plan:null;
 }
-export function createBudgetBridge({owner,isCurrent,readBudget,onChange,month=currentMonth}){
+export function createBudgetBridge({owner,isCurrent,readBudget,onChange,codes,month=currentMonth}){
  let revision=0,key='',value=null,disposed=false;
  const current=()=>!disposed&&isCurrent()&&key===month()&&value?.owner===owner?value:null;
  async function refresh(){
@@ -25,7 +27,7 @@ export function createBudgetBridge({owner,isCurrent,readBudget,onChange,month=cu
   try{
    const row=await readBudget(owner,m);
    if(disposed||ticket!==revision||!isCurrent()||m!==month())return;
-   const plan=budgetPlan(row,owner,m);value=plan?{owner,plan}:null;
+   const plan=budgetPlan(row,owner,m,typeof codes==='function'?codes():codes);value=plan?{owner,plan}:null;
   }catch{if(disposed||ticket!==revision||!isCurrent()||m!==month())return;value=null}
   onChange?.();
  }
