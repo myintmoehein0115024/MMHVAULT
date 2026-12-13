@@ -4,7 +4,7 @@
  */
 import {createM004ColumnTransport} from './mmhvault-nested-column-transport-m004.mjs?v=m004-r9-delete1';
 import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m004-r9-delete1';
-import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r12-unified1';
+import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r12-unified2';
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r9-boot1';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r3-cloud';
 import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
