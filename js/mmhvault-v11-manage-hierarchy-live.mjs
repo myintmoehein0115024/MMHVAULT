@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r14-modal1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r14-modal2';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -435,7 +435,7 @@ function openR13Archive(){
   },'mmh-hier-btn');action.disabled=!overview?.editable||!overview?.roots?.length;row.append(action);dialog.append(row);
   dismiss.focus();
 }
-function openR13AddItem(){
+function openR13AddItem(initialField='',initialRoot=null){
   if(!ready()||cloudConflict||managePaintBusy)return;
   open('category','list');
   if(!modalCurrent())return;
@@ -446,7 +446,8 @@ function openR13AddItem(){
   title.id='mmhHierarchyDialogTitle';
   const dismiss=btn('×',()=>close(),'mmh-hier-btn mmh-hier-close');
   dismiss.setAttribute('aria-label',tr('Close','关闭','ပိတ်ရန်'));
-  head.append(title,dismiss);dialog.append(head);
+  head.classList.add('m004-r14-head');const back=btn('‹ Back',()=>close(),'mmh-hier-btn');head.append(back,title,dismiss);dialog.append(head);
+  const steps=elt('div','m004-r14-steps');for(const [i,t] of ['1. Choose Type','2. Details','3. Confirm'].entries()){const step=elt('span','',t);step.dataset.current=String(i===0);steps.append(step)}dialog.append(steps);
   const fieldLabel=elt('label'),select=elt('select');
   fieldLabel.append(elt('span','',tr('Item type','项目类型','အရာအမျိုးအစား')),select);
   select.setAttribute('aria-label',tr('Item type','项目类型','အရာအမျိုးအစား'));
@@ -470,13 +471,13 @@ function openR13AddItem(){
     if(field==='subcategory'){
       const v=m004Live.manageOverview?.(),chosen=rootChoice.value===''?null:overview?.roots?.[Number(rootChoice.value)];
       if(!chosen||!v?.editable||v.ticket!==overview.ticket)return;
-      r13OpenNested(chosen.ids,'',v.ticket,'add',openR13AddItem);return;
+      r13OpenNested(chosen.ids,'',v.ticket,'add',()=>openR13AddItem('subcategory',chosen.ids));return;
     }
     if(!['transaction','category'].includes(field)||!canAddItem(fresh,owner(),field))return;
     modalField=field;modalMode='editor';drawEditor(null,null,true);
   },'mmh-hier-btn m004-r4-primary');
   const update=()=>{rootLabel.hidden=select.value!=='subcategory';rootLabel.style.display=rootLabel.hidden?'none':'';next.disabled=!fields.some(([field,,available])=>field===select.value&&available)||(select.value==='subcategory'&&!rootChoice.value)};
-  next.disabled=true;select.addEventListener('change',update);rootChoice.addEventListener('change',update);update();
+  if(fields.some(([f,,ok])=>f===initialField&&ok))select.value=initialField;if(initialRoot){const index=overview?.roots?.findIndex(r=>JSON.stringify(r.ids)===JSON.stringify(initialRoot));if(Number.isInteger(index)&&index>=0)rootChoice.value=String(index)}next.disabled=true;select.addEventListener('change',update);rootChoice.addEventListener('change',update);update();
   footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),()=>close(),'mmh-hier-btn'),next);dialog.append(footer);select.focus();
 }
 function drawDelete(item){
@@ -500,7 +501,7 @@ function drawEditor(item,inline=null,fromAdd=false){
   dialog.dataset.mmhCoachMode=item?'edit':'add';
   const title=elt('h3','',tr(item?'Edit ':'Add ',item?'编辑 ':'添加 ',item?'ပြင်ရန် ':'အသစ်ထည့်ရန် ')+label(field));
   let confirmStage=false,stageBar=null,backButton=null;
-  if(!inline){const head=elt('header','m004-r14-head'),mainTitle=fromAdd?elt('h3','',tr('Add item','添加项目','အရာထည့်ရန်')):title;mainTitle.id='mmhHierarchyDialogTitle';backButton=btn('‹ Back',()=>{if(!modalCurrent()||managePaintBusy)return;if(confirmStage){setConfirm(false);return}if(fromAdd){openR13AddItem();return}close()},'mmh-hier-btn');const x=btn('×',()=>{if(!managePaintBusy)close()},'mmh-hier-btn mmh-hier-close');x.setAttribute('aria-label','Close');head.append(backButton,mainTitle,x);dialog.append(head);if(fromAdd){stageBar=elt('div','m004-r14-steps');dialog.append(stageBar);dialog.append(title)}}
+  if(!inline){const head=elt('header','m004-r14-head'),mainTitle=fromAdd?elt('h3','',tr('Add item','添加项目','အရာထည့်ရန်')):title;mainTitle.id='mmhHierarchyDialogTitle';backButton=btn('‹ Back',()=>{if(!modalCurrent()||managePaintBusy)return;if(confirmStage){setConfirm(false);return}if(fromAdd){openR13AddItem(field);return}close()},'mmh-hier-btn');const x=btn('×',()=>{if(!managePaintBusy)close()},'mmh-hier-btn mmh-hier-close');x.setAttribute('aria-label','Close');head.append(backButton,mainTitle,x);dialog.append(head);if(fromAdd){stageBar=elt('div','m004-r14-steps');dialog.append(stageBar);dialog.append(title)}}
   const form=elt('form','mmh-hier-form'+(inline?' m004-r4-inline-form':''));
   const control=(title,node)=>{
     const l=elt('label');l.append(elt('span','',title),node);form.append(l);return node;
@@ -2138,6 +2139,9 @@ function boot(){
       .mmh-hier-dialog .m004-r14-confirming>.m004-r14-details,.mmh-hier-dialog .m004-r14-summary[hidden]{display:none!important}
       .m004-r14-summary,.m004-r14-path{padding:12px;border:1px solid var(--m004-manage-line,#344052);border-radius:9px;overflow-wrap:anywhere}
       .m004-r14-summary{display:grid;gap:8px}
+      #mmhM004LiveManage .m004-r14-dialog [hidden]{display:none!important}
+      #mmhM004LiveManage .m004-r14-nested-details{display:grid;gap:14px;min-width:0}
+      #mmhM004LiveManage .m004-r14-dialog .m004-v2-primary{background:var(--m004-manage-accent,#9bb7fb)!important;color:#14213a!important;border-color:transparent!important}
       .m004-r14-summary :is(h4,p){margin:0}
       .m004-r14-secondary{padding-top:8px;border-top:1px solid var(--m004-manage-line,#344052)}
       #mmhM004LiveManage .m004-r14-footer{padding-top:12px;border-top:1px solid var(--m004-manage-line,#344052)}
