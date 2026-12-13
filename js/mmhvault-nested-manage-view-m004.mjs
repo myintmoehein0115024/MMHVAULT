@@ -122,7 +122,7 @@ export function mountM004ManageView({host,port,newId}={}){
    popup(parent?'Add child category':'Add subcategory',(panel,dismiss)=>{
     const top=panel.firstElementChild,back=top?.firstElementChild;
     const steps=el('div');steps.className='m004-r14-steps';
-    const details=el('section');details.className='m004-r14-nested-details';const sectionTitle=el('h4',parent?'Add child category':'Add subcategory');sectionTitle.className='m004-r15-section-title';details.append(sectionTitle);
+    const details=el('section');details.className='m004-r14-nested-details';const sectionTitle=el('h4',parent?'Add child category':'Add subcategory');sectionTitle.className='m004-r15-section-title';sectionTitle.dataset.m004Item='subcategory';details.append(sectionTitle);
     const path=el('p',root.label+(parent?' / '+parent.name:''));path.className='m004-r14-path';details.append(path);
     const name=el('input');name.type='text';name.maxLength=100;name.className='m004-r3-new-name';name.placeholder='Enter subcategory name';details.append(field('Name',name));
     const summary=el('section');summary.className='m004-r14-summary';summary.hidden=true;
@@ -130,7 +130,7 @@ export function mountM004ManageView({host,port,newId}={}){
     let confirming=false,confirmedName='';
     const save=button(parent?'Add child category':'Add subcategory',()=>{if(!confirming||!confirmedName||name.value.trim()!==confirmedName)throw Error('Name not confirmed');return change({kind:'add',id:newId(),parent:parent?.id??null,name:confirmedName})},true);save.textContent='Save';save.classList.add('m004-v2-primary');
     const next=local('Continue',()=>{if(name.value.trim()&&fresh()){confirmedName=name.value.trim();setConfirm(true)}},true);next.classList.add('m004-v2-primary');
-    const setConfirm=value=>{confirming=value;steps.replaceChildren();for(const [i,t] of ['1. Choose Type','2. Details','3. Confirm'].entries()){const step=el('span',t);step.dataset.current=String(i===(value?2:1));steps.append(step)}details.hidden=value;summary.hidden=!value;next.hidden=value;save.hidden=!value;save.disabled=!value||!confirmedName||!fresh();if(value){summary.replaceChildren(el('h4','Confirm new item'),el('strong',confirmedName),el('p',path.textContent));save.focus()}else{confirmedName='';next.disabled=!name.value.trim()||!fresh();name.focus()}};
+    const setConfirm=value=>{confirming=value;steps.replaceChildren();for(const [i,t] of ['1. Choose Type','2. Details','3. Confirm'].entries()){const step=el('span',t);step.dataset.current=String(i===(value?2:1));steps.append(step)}details.hidden=value;summary.hidden=!value;next.hidden=value;save.hidden=!value;save.disabled=!value||!confirmedName||!fresh();if(value){summary.replaceChildren(el('h4','Confirm new item'));const row=(caption,value,tone='')=>{const r=el('div');r.className='m004-r16-summary-row';const c=el('span',caption);c.className='m004-r16-caption';const v=el('strong',value);v.className='m004-r16-value';if(tone)v.dataset.m004Tone=tone;r.append(c,v);summary.append(r)};row('Item type','Subcategory','subcategory');row('Name',confirmedName);row('Parent category',path.textContent);save.focus()}else{confirmedName='';next.disabled=!name.value.trim()||!fresh();name.focus()}};
     if(back)back._m004R14StepBack=()=>{if(!confirming)return false;setConfirm(false);return true};
     name.addEventListener('input',()=>{next.disabled=!name.value.trim()||!fresh()});
     actions.append(local('Cancel',dismiss),next,save);panel.append(steps,details,summary,actions);setConfirm(false);
