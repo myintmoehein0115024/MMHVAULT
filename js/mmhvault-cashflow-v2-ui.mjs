@@ -7,7 +7,7 @@ import * as planKit from './mmhvault-cashflow-v2-planning.mjs';
 import * as planView from './mmhvault-cashflow-v2-planning-view.mjs';
 import {reportContext} from './mmhvault-cashflow-v2-report-context.mjs';
 import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=2.0.99-m019.1';
-import {reportLogo,reportCell,reportTone,reportChoices,selectedReport} from './mmhvault-cashflow-v2-report-format.mjs?v=2.0.44';
+import {reportLogo,reportCell,reportTone,reportChoices,selectedReport,appendM004ReportSection} from './mmhvault-cashflow-v2-report-format.mjs?v=2.0.44-m004-r46';
 import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflow-v2-presentation.mjs?v=2.0.65.2-m005';
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
 import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
@@ -20,6 +20,10 @@ const D={
  m004TodaySpent:['Spent today','今日消费','ယနေ့ အသုံးစရိတ်'],
  m004TodayRemaining:['Today remaining','今日剩余','ယနေ့ ကျန်ငွေ'],
  m004MonthRemaining:['Monthly remaining','本月剩余','ယခုလ ကျန်ငွေ'],
+ m004ReportDirect:['Subcategory direct amounts (excluding descendants)','子分类直接金额（不含下级）','အမျိုးအစားခွဲ တိုက်ရိုက်ပမာဏ (အောက်ဆင့်မပါ)'],
+ m004Flow:['Subcategory cash flow','子分类现金流','အမျိုးအစားခွဲ ငွေစီးဆင်းမှု'],
+ m004ExpenseShare:['Share of expenses','占总支出','စုစုပေါင်း အသုံးစရိတ် အချိုး'],
+ m004IncomeShare:['Share of income','占总收入','စုစုပေါင်း ဝင်ငွေ အချိုး'],
  m004Subcategory:['Subcategory spending','子分类消费','အမျိုးအစားခွဲ အသုံးစရိတ်'],
  m004NonAdditive:['Parent amounts include their children. Existing totals are unchanged.','父分类金额包含下级分类，不重复计入原有总额。','မိခင်အမျိုးအစားတွင် အမျိုးအစားခွဲများ ပါဝင်ပြီး မူလစုစုပေါင်း မပြောင်းလဲပါ။'],
  m004Archived:['Archived','已归档','သိမ်းဆည်းထားသော'],
@@ -162,12 +166,13 @@ export function mountCashflowV2(root,adapter){
    planModel={forecast:planKit.forecast(plan,{opening:currentAssets,today,months:horizon,currency,rate:source.displayRate,accountRate:source.accountRate}),budget:b?{...b,...planKit.budgetStatus(b,actual(b.period,b.key,b.currency))}:null,goals,recurring:planKit.recurringMonth(plan.recurring,today.slice(0,7),currency,source.displayRate,source.accountRate)};
   }
   let reportModel=null;
-  if(dialog==='report'){const sel={month:today.slice(0,7),year:today.slice(0,4),start:range.start,end:range.end,...reportSelection};try{const rc=codes.includes(reportCurrency)?reportCurrency:currency,rr=actualRange(reportRange(reportType,sel,range,today),today),rs={...scope,...rr,currency:rc},rd=summarize({...args,scope:rs}),ra=analyze(rd,{fixedOf:source.fixedOf}),rb=source.balances?.(rs)||{};const reportActual=(period,key,c)=>{const r=planKit.bounds(period,key);if(!r||r.start>today)return null;return summarize({...args,scope:{...actualRange(r,today),currency:c,accounts:[],categories:[],originalCurrencies:[]}})};const context=reportContext({scope:rs,today,plan:source.planning?.(rc)||null,actual:reportActual,prior:summarize({...args,scope:{...rs,...previousRange(rs)}}),currentAssets:source.currentAssets?.(rc)??null,healthInputs:source.healthInputs?.(rc)});reportModel=makeReport({context,investment:investmentReport({owner:uid,source:investmentSource,scope:rs,today}),movements:summarizeMovements({...args,scope:rs}),type:reportType,scope:rs,data:rd,analytics:ra,balances:reconcile({...rb,net:rd.totals.net}),history:history({rows:source.verifiedHistory?.(),owner:uid,currency:rc,rate:source.displayRate(rc)}),label:tr});}catch{reportModel=null}}
-  let m004Analysis=null,m004Daily=null;
+  if(dialog==='report'){const sel={month:today.slice(0,7),year:today.slice(0,4),start:range.start,end:range.end,...reportSelection};try{const rc=codes.includes(reportCurrency)?reportCurrency:currency,rr=actualRange(reportRange(reportType,sel,range,today),today),rs={...scope,...rr,currency:rc},rd=summarize({...args,scope:rs}),ra=analyze(rd,{fixedOf:source.fixedOf}),rb=source.balances?.(rs)||{};const reportActual=(period,key,c)=>{const r=planKit.bounds(period,key);if(!r||r.start>today)return null;return summarize({...args,scope:{...actualRange(r,today),currency:c,accounts:[],categories:[],originalCurrencies:[]}})};const context=reportContext({scope:rs,today,plan:source.planning?.(rc)||null,actual:reportActual,prior:summarize({...args,scope:{...rs,...previousRange(rs)}}),currentAssets:source.currentAssets?.(rc)??null,healthInputs:source.healthInputs?.(rc)});reportModel=makeReport({context,investment:investmentReport({owner:uid,source:investmentSource,scope:rs,today}),movements:summarizeMovements({...args,scope:rs}),type:reportType,scope:rs,data:rd,analytics:ra,balances:reconcile({...rb,net:rd.totals.net}),history:history({rows:source.verifiedHistory?.(),owner:uid,currency:rc,rate:source.displayRate(rc)}),label:tr});try{const verified=win.MMHV11HierarchyLive?.readM004FinancialRollup?.(source,rs,rd);reportModel=appendM004ReportSection(reportModel,verified,uid,tr)}catch{/* keep original report */}}catch{reportModel=null}}
+  let m004Analysis=null,m004Daily=null,m004Flow=null;
+  if(tab==='summary'&&data.complete===true)try{m004Flow=win.MMHV11HierarchyLive?.readM004FinancialRollup?.(source,scope,data)??null}catch{}
   if(tab==='analysis'&&data.complete===true)try{m004Daily=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Daily?.(source,today,currency)??null}catch{}
   if(tab==='analysis'&&data.complete===true)try{m004Analysis=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Analysis?.(source,scope,data)??null}catch{}
   if(adapter.owner()!==uid||source.isCurrent?.()===false)return null;
-  return {m004Analysis,m004Daily,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
+  return {m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
  }
  function chart(series){
   if(!series.length)return empty('noData');
@@ -222,7 +227,7 @@ export function mountCashflowV2(root,adapter){
   const notice=data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+' ('+data.issues.length+')</p>'+card('original','<div class="cfv2-list">'+data.original.map(x=>'<div><span>'+e(x.currency)+'</span><strong>'+e(fmt(x.income,x.currency)+' / '+fmt(x.expense,x.currency))+'</strong></div>').join('')+'</div>');
   const legend='<div class="cfv2-legend"><span>'+e(tr('incomeLegend'))+'</span><span>'+e(tr('expenseLegend'))+'</span></div>';
   const trendBody='<div class="cfv2-chart-head">'+legend+'</div>'+chart(series)+(point?'<p class="cfv2-muted">'+e(point.key+' · '+tr('income')+' '+fmt(point.income)+' · '+tr('expense')+' '+fmt(point.expense)+' · '+tr('net')+' '+fmt(point.net))+'</p>':'');
-  return notice+'<div class="cfv2-overview-grid">'+card('trend',trendBody,'periodDetail','details',grainControls())+card('ranking',rank(s.analytics?.ranked?.slice(0,8)),'ranking')+'</div>';
+  return notice+'<div class="cfv2-overview-grid">'+card('trend',trendBody,'periodDetail','details',grainControls())+card('ranking',rank(s.analytics?.ranked?.slice(0,8)),'ranking')+'</div>'+m004FlowPanel(s);
  }
  function incomeAllocationPanel(s){
   const rows=analyzeIncomeAllocation(s.data);
@@ -243,13 +248,26 @@ export function mountCashflowV2(root,adapter){
   const insight='<div class="cfv2-metrics cfv2-spend-insights">'+metric('expenseCount',String(count))+metric('topThreeShare',ratioPercent(topShare,locale()))+'</div>';
   return card('categories',insight+'<p class="cfv2-muted">'+e(tr('spendingShareNote'))+'</p><div class="cfv2-expense-details">'+groups.map(g=>'<details data-expense-group="'+e(g.category)+'"><summary><span>'+e(g.category)+' <small>· '+e(String(g.rows.length))+'</small></span><strong class="cfv2-tone negative">'+e(fmt(g.amount))+' <small>· '+e(ratioPercent(g.share,locale()))+'</small></strong><progress aria-hidden="true" max="100" value="'+ratioFill(g.share)+'"></progress></summary>'+detailTable(['date','account','amount'],g.rows.map(row=>[e(row.date),e(row.account),amountCell(row.amount,'negative')]))+'</details>').join('')+'</div>','spending');
  }
+ function m004FlowPanel(s){
+  const roll=s.m004Flow;if(roll?.status!=='complete'||roll.owner!==s.source.owner||roll.currency!==s.scope.currency||!Array.isArray(roll.nodes))return '';
+  const index=new Map(roll.nodes.map(n=>[n.key,n])),rows=[];
+  for(const n of roll.nodes){
+   if(!['Income','Expense','Personal'].includes(n.group)||n.count===0)continue;
+   if(!Number.isFinite(n.total)||n.total<0||typeof n.name!=='string')return '';
+   const path=[n.name];let parent=n.parent;
+   while(parent!==null){const p=index.get(parent);if(!p||path.length>=64||p.group!==n.group||p.category!==n.category)return '';path.unshift(p.name);parent=p.parent}
+   const label=[n.group,n.category,...path].join(' / ')+(n.archived?' · '+tr('m004Archived'):'');
+   rows.push([e(label),amountCell(n.total,n.group==='Income'?'positive':'negative')]);
+  }
+  return rows.length?card('m004Flow','<p class="cfv2-muted">'+e(tr('m004NonAdditive'))+'</p>'+detailTable(['category','amount'],rows)):'';
+ }
  function m004DailyPanel(s){
   const r=s.m004Daily;if(r?.status!=='ready'||!r.nonAdditive||!Array.isArray(r.rows)||!r.rows.length)return '';
   return card('m004Daily','<p class="cfv2-muted">'+e(r.date+' · '+tr('m004DailyGuide'))+'</p>'+detailTable(['category','m004DailyLimit','m004TodaySpent','m004TodayRemaining','m004MonthRemaining'],r.rows.map(x=>[e([x.group,...x.path].join(' / ')),amountCell(x.limit),amountCell(x.spent,'negative'),amountCell(x.remaining,tone(x.remaining)),amountCell(x.monthlyRemaining,tone(x.monthlyRemaining))])));
  }
  function m004AnalysisPanel(s){
   if(!Array.isArray(s.m004Analysis)||!s.m004Analysis.length)return '';
-  return card('m004Subcategory','<p class="cfv2-muted">'+e(tr('m004NonAdditive'))+'</p>'+detailTable(['category','amount'],s.m004Analysis.map(r=>[e([r.group,r.category,...r.path].join(' / ')+(r.archived?' · '+tr('m004Archived'):'')),amountCell(r.total,'negative')])));
+  return card('m004Subcategory','<p class="cfv2-muted">'+e(tr('m004NonAdditive'))+'</p>'+detailTable(['category','amount','m004ExpenseShare','m004IncomeShare'],s.m004Analysis.map(r=>[e([r.group,r.category,...r.path].join(' / ')+(r.archived?' · '+tr('m004Archived'):'')),amountCell(r.total,'negative'),e(ratioPercent(r.share,locale())),e(ratioPercent(r.incomeShare,locale()))])));
  }
  function analysisPage(s){
   const bal=s.bal;
@@ -389,7 +407,7 @@ export function mountCashflowV2(root,adapter){
   if(guarded&&exportTicket)return;
   const ticket={};if(guarded)exportTicket=ticket;
   const active=()=>!guarded||(!disposed&&exportTicket===ticket&&owner===uid&&adapter.owner()===uid&&dialog==='report'&&root.querySelector('[data-cfv2-dialog]')?.open===true);
-  try{const fresh=snapshot();if(!active()||!fresh?.reportModel?.exportable||fresh.source.owner!==uid||adapter.owner()!==uid)throw Error('Report unavailable');if(dialog!=='report')throw Error('Report closed');const selected=selectedReport(fresh.reportModel,reportSections,locale());if(!selected?.exportable)throw Error('Report incomplete');await exportLocal(win,selected,format,()=>active()&&adapter.owner()===uid&&fresh.source.isCurrent?.()!==false&&adapter.read()?.owner===uid);if(active())exportError=''}catch{if(active()){exportError='failed';paint()}}finally{if(exportTicket===ticket)exportTicket=null}
+  try{const fresh=snapshot();if(!active()||!fresh?.reportModel?.exportable||fresh.source.owner!==uid||adapter.owner()!==uid)throw Error('Report unavailable');if(dialog!=='report')throw Error('Report closed');const selected=selectedReport(fresh.reportModel,reportSections,locale());if(!selected?.exportable||reportSections.m004ReportDirect===true&&!selected.sections.some(s=>s.key==='m004ReportDirect'))throw Error('Report incomplete');await exportLocal(win,selected,format,()=>active()&&adapter.owner()===uid&&fresh.source.isCurrent?.()!==false&&adapter.read()?.owner===uid);if(active())exportError=''}catch{if(active()){exportError='failed';paint()}}finally{if(exportTicket===ticket)exportTicket=null}
  }
  function click(ev){
   if(adapter.releaseReadOnly&&(disposed||!ev.target||!root.contains(ev.target)))return;
