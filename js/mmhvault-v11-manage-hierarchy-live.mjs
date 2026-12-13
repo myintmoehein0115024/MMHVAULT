@@ -651,7 +651,7 @@ function manager(){
         branch.children.hidden=!expanded;branch.toggle.textContent=expanded?'⌄':'›';branch.toggle.setAttribute('aria-expanded',String(expanded));
       }
       for(const b of filterButtons)b.setAttribute('aria-pressed',String(b.dataset.direction===m004R4Filter));
-      noMatches.hidden=count===0;
+      noMatches.hidden=count!==0;
     }
     search.addEventListener('input',()=>{if(!current()||!list.isConnected)return;m004R4Search=search.value;applyFilter()});
     // Reuse the existing guarded legacy actions for both levels; no new writes.
