@@ -1638,6 +1638,12 @@ function installHistoryPresentation(){
       ${root} #mmhHistoryRecordsV2 .mh-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:10px 14px;font-size:12px;color:var(--tv-muted)}
       ${root} #mmhHistoryRecordsV2 .mh-footer button{min-height:34px!important;padding:5px 12px!important;background:var(--tv-raised)!important;border:1px solid var(--tv-line)!important;border-radius:6px!important;color:var(--tv-text)!important;cursor:pointer}
       ${root} #mmhHistoryRecordsV2 .mh-footer button:disabled{opacity:.4;cursor:default}
+      ${root} #mmhHistoryRecordsV2 .mh-footer{flex-wrap:wrap;gap:8px}
+      ${root} #mmhHistoryRecordsV2 .mh-page-total-r1{margin-right:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+      ${root} #mmhHistoryRecordsV2 .mh-page-nav-r1{display:flex;align-items:center;gap:8px;white-space:nowrap}
+      ${root} #mmhHistoryRecordsV2 .mh-page-size-r1{appearance:auto!important;width:auto!important;max-width:100%!important;min-width:0!important;min-height:34px!important;padding:5px 9px!important;margin:0!important;font:inherit!important;background:var(--tv-raised)!important;color:var(--tv-text)!important;border:1px solid var(--tv-line)!important;border-radius:6px!important;cursor:pointer}
+      ${root} #mmhHistoryRecordsV2 .mh-page-size-r1 option{background:var(--tv-raised);color:var(--tv-text)}
+      @media(max-width:480px){${root} #mmhHistoryRecordsV2 .mh-footer{justify-content:space-between;padding:9px 10px}${root} #mmhHistoryRecordsV2 .mh-page-nav-r1{flex:1 0 100%;justify-content:flex-end}}
       ${root} #txList.mmh-history-projection-ready{display:none!important}
       ${root} #mmhHistoryRecordsV2[hidden]{display:none!important}
       @media(max-width:767px){
@@ -1931,7 +1937,8 @@ function syncHistoryFilterLabel(){
   const text=tr('Filters','筛选','စစ်ထုတ်ရန်')+(count?' · '+count:'')+(open?' ⌃':' ⌄');
   if(button.textContent!==text)button.textContent=text;
 }
-let historyPageV2=0,historyKeyV2='';
+const historyPageSizesR1=Object.freeze([8,20,40,100,200,500,1000]);
+let historyPageV2=0,historyKeyV2='',historyPageSizeR1=8,historyPageOwnerR1='';
 function renderHistoryReference(){
   const list=$('txList');if(!list)return;
   let view=$('mmhHistoryRecordsV2');
@@ -1944,7 +1951,8 @@ function renderHistoryReference(){
   if(!Array.isArray(filteredRows)||filteredRows.some(t=>t?.user_id!==current)){view.hidden=true;view.replaceChildren();list.classList.remove('mmh-history-projection-ready');return;}
   const rows=filteredRows.slice().sort((a,b)=>String(b.tx_date||'').localeCompare(String(a.tx_date||''))||String(b.created_at||'').localeCompare(String(a.created_at||''))||String(b.id||'').localeCompare(String(a.id||''),undefined,{numeric:true}));
   const key=[current,...rows.map(t=>t.id)].join('|');if(key!==historyKeyV2){historyPageV2=0;historyKeyV2=key;}
-  const pageSize=8,pages=Math.max(1,Math.ceil(rows.length/pageSize));historyPageV2=Math.min(historyPageV2,pages-1);
+  if(historyPageOwnerR1!==current){historyPageOwnerR1=current;historyPageSizeR1=8;historyPageV2=0;}
+  const pageSize=historyPageSizesR1.includes(historyPageSizeR1)?historyPageSizeR1:8,pages=Math.max(1,Math.ceil(rows.length/pageSize));historyPageV2=Math.min(historyPageV2,pages-1);
   const amount=(value,account)=>{
     if(value==null||value===''||!Number.isFinite(Number(value)))return '—';
     const meta=safe(()=>mmhVaultAccountMeta(account));
@@ -1983,7 +1991,12 @@ function renderHistoryReference(){
   const previous=btn(tr('Previous','上一页','ယခင်'),()=>{if(historyPageV2>0){historyPageV2--;renderHistoryReference();}});
   const next=btn(tr('Next','下一页','နောက်သို့'),()=>{if(historyPageV2+1<pages){historyPageV2++;renderHistoryReference();}});
   previous.disabled=historyPageV2===0;next.disabled=historyPageV2+1>=pages;
-  footer.append(previous,elt('span','',String(historyPageV2+1)+' / '+pages),next);view.append(footer);
+  const total=elt('span','mh-page-total-r1',tr('Total','共','စုစုပေါင်း')+' '+rows.length+' '+tr('records','条','မှတ်တမ်း'));
+  const size=document.createElement('select');size.id='mmhHistoryPageSizeR1';size.className='mh-page-size-r1';size.setAttribute('aria-label',tr('Records per page','每页记录数','တစ်မျက်နှာလျှင် မှတ်တမ်းအရေအတွက်'));
+  for(const n of historyPageSizesR1){const option=document.createElement('option');option.value=String(n);option.textContent=n+' '+tr('/ page','条/页','/ မျက်နှာ');size.append(option);}
+  size.value=String(pageSize);size.addEventListener('change',()=>{const n=Number(size.value);if(owner()!==current||window.mmhWalletDataOwnerV191!==current||!historyPageSizesR1.includes(n))return;historyPageSizeR1=n;historyPageV2=0;renderHistoryReference();$('mmhHistoryPageSizeR1')?.focus({preventScroll:true});});
+  const nav=elt('div','mh-page-nav-r1');const pageLabel=elt('span','',String(historyPageV2+1)+' / '+pages);pageLabel.setAttribute('aria-live','polite');nav.append(previous,pageLabel,next);
+  footer.append(total,size,nav);view.append(footer);
   view.hidden=false;list.classList.add('mmh-history-projection-ready');
 }
 function decorateHistoryPresentation(){
@@ -2539,7 +2552,7 @@ function boot(){
   for(const event of ['mmhvault:rendered','mmhvault:list-rendered','mmhvault:data-loaded','mmhvault:page-visible','mmhvault-language-change','mmhvault:config-owner-changed'])
     window.addEventListener(event,decorateHistoryPresentation);
   window.addEventListener('mmhvault:config-owner-changed',()=>{nestedNativeHost.dispose();nestedM004.reset();m004Live.reset()});
-  window.addEventListener('mmhvault:config-owner-changed',()=>{const view=$('mmhHistoryRecordsV2');if(view){view.hidden=true;view.replaceChildren();}historyKeyV2='';historyPageV2=0;});
+  window.addEventListener('mmhvault:config-owner-changed',()=>{const view=$('mmhHistoryRecordsV2');if(view){view.hidden=true;view.replaceChildren();}historyKeyV2='';historyPageV2=0;historyPageSizeR1=8;historyPageOwnerR1='';});
   // Update after existing ledger rendering; never fetch or mutate transactions here.
   for(const event of ['mmhvault:data-change','mmhvault:rendered','mmhvault:list-rendered'])
     window.addEventListener(event,renderRecentEntry);
