@@ -1,17 +1,16 @@
 /* Candidate editor UI, default closed. No direct network access.
  * Saving and recovery delegate only to explicitly supplied callbacks. */
-import {mountBudgetTreeB01,mountBudgetParentActionGuard} from './mmhvault-budget-tree-b01.mjs?v=budget-b16';
+import {mountBudgetTreeB01,mountBudgetParentActionGuard} from './mmhvault-budget-tree-b01.mjs?v=budget-b17';
 function formatBudgetIncomeShare(amount,income){
  if(!Number.isFinite(amount)||!Number.isFinite(income)||income<=0||!Number.isFinite(amount/income))return '—';
  return new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:1}).format(amount/income);
 }
-export function mountNativeChildBudgetEditor({enabled=false,host,editor,translate,save,rebase,pending=()=>false,recover,accept,sourceMonthly}={}){
+export function mountNativeChildBudgetEditor({enabled=false,host,editor,translate,save,rebase,pending=()=>false,recover,accept,sourceMonthly,expanded=new Map(),draftState={value:null}}={}){
  const off=()=>Object.freeze({refresh(){},dispose(){}});
  if(enabled!==true||!host?.ownerDocument||typeof editor?.read!=='function'||typeof translate!=='function')return off();
  const doc=host.ownerDocument,t=translate;
  let disposed=false,epoch=0,busy=false,tree=null,fallback=null,releaseParentGuard=()=>{};
  const rows=()=>[...doc.querySelectorAll("#budgetCategoryListV110>[data-budget-category],#budgetPersonalListM003>[data-budget-personal]")];
- const expanded=new Map();
  const add=(p,tag,text,cls)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;p.append(n);return n};
  function draw(result,notice=''){
   if(disposed)return;
@@ -31,25 +30,28 @@ export function mountNativeChildBudgetEditor({enabled=false,host,editor,translat
   if(result?.status!=='ready'||!Array.isArray(result.view?.groups)){add(section,'p',t('Budget unavailable. Reload saved parent budget.','预算暂不可用，请重新读取已保存父分类预算。','ဘတ်ဂျက် မရနိုင်ပါ။ သိမ်းထားသော ဘတ်ဂျက် ပြန်ဖတ်ပါ။'));return}
   const v=result.view,source=result.sourceCurrency,display=v.currency;
   const fmt=n=>Number.isFinite(n)?new Intl.NumberFormat('en',{maximumFractionDigits:2}).format(n)+' '+display:'—';
-  let saveControl=null;
   const guardHint=add(section,'p',t('Save or discard the subcategory draft before changing the parent budget or month.','请先保存或放弃子分类草稿，再修改父预算或月份。','အမျိုးအစားခွဲ မူကြမ်းကို အရင် သိမ်းပါ သို့မဟုတ် ပယ်ဖျက်ပါ။'),'budget-method-v110');
   guardHint.hidden=true;guardHint.setAttribute('role','status');
-  tree=mountBudgetTreeB01({doc,view:v,month:result.month,sourceCurrency:source,sourceMonthly,translate:t,active,expanded,canEdit:()=>!pending(),onParentDirty:dirty=>{if(saveControl)saveControl.disabled=dirty||!result.draft||typeof save!=='function'},preview:intent=>{
-   if(!active()||pending()||tree?.parentDirty?.())return;
-   const out=editor.edit(intent);
-   if(out.status==='ready')draw(out,t('Draft updated, not saved.','草稿已更新，尚未保存。','မူကြမ်း ပြင်ဆင်ပြီး မသိမ်းရသေးပါ။'));
-   else draw(editor.read(),t('Allocation invalid or budget changed. Review the parent limit.','额度无效或预算已变化，请核对父分类额度。','ဘတ်ဂျက် ပြောင်းလဲသွားသည် သို့မဟုတ် ပမာဏ မမှန်ပါ။'));
+  tree=mountBudgetTreeB01({doc,view:v,month:result.month,sourceCurrency:source,sourceMonthly,translate:t,active,expanded,draftState,canEdit:()=>!pending()&&!busy&&typeof save==='function',saveChild:async (intent,report)=>{
+   if(!active()||pending()||tree?.parentDirty?.()||typeof save!=='function')return;
+   let request;try{const out=editor.edit(intent);if(out.status==='ready')request=editor.takeIntent?.();}catch{}
+   if(!request){editor.reset();report(t('Invalid amount or parent limit exceeded. Check the saved budget.','金额无效或超过父分类额度，请核对已保存预算。','ပမာဏ မမှန်ပါ။ မိဘ ဘတ်ဂျက်ကို စစ်ဆေးပါ။'));return;}
+   const submittedDraft=draftState.value;
+   busy=true;tree.syncControls();report(t('Saving…','保存中…','သိမ်းဆည်းနေသည်…'));
+   let r;try{r=await save(request)}catch{r={status:'unavailable'}}finally{busy=false}
+   if(r?.status==='confirmed'&&draftState.value===submittedDraft)draftState.value=null;
+   if(disposed||ticket!==epoch)return;
+   if(pending()||r?.status==='confirmed'){try{draw(pending()?null:editor.read(),r?.status==='confirmed'?t('Budget saved.','预算已保存。','ဘတ်ဂျက် သိမ်းပြီးပါပြီ။'):'')}catch{releaseParentGuard();tree?.dispose();tree=null;host.replaceChildren()}return}
+   tree.syncControls();report(t('Save not confirmed. Check your budget and try only after verifying the saved value.','保存未确认，请核对已保存金额后再操作。','သိမ်းဆည်းမှု မအတည်ပြုရသေးပါ။'));
   }});
   if(!tree.attached()){
    tree=null;editor.reset();fallback=rows();
    add(section,'p',t('Category layout is not verified. Subcategory editing is disabled until the budget is refreshed.','分类布局尚未核对，刷新预算前暂停子分类编辑。','ဘတ်ဂျက်ကို ပြန်ဖတ်ပါ။'));
    return;
   }
-  add(section,'p',t('Parent totals include children. Preview a change before saving.','父分类金额已包含子分类，请预览修改后保存。','မိဘ ဘတ်ဂျက်တွင် အမျိုးအစားခွဲ ပါဝင်သည်။'),'budget-method-v110');
-  releaseParentGuard=mountBudgetParentActionGuard({page:doc.getElementById('budget'),hasDraft:()=>!!result.draft,notice:()=>{guardHint.hidden=false}});
-  const saveButton=action(t('Save subcategory budget','保存子分类预算','အမျိုးအစားခွဲ ဘတ်ဂျက် သိမ်းရန်'),()=>{const intent=editor.takeIntent?.();return intent&&typeof save==='function'?save(intent):{status:'unavailable'}});saveControl=saveButton;saveButton.disabled=tree.parentDirty()||!result.draft||typeof save!=='function';
-  const cancel=add(section,'button',t('Discard draft','放弃草稿','မူကြမ်း ပယ်ဖျက်ရန်'),'btn');cancel.type='button';cancel.addEventListener('click',()=>{if(active()&&host.contains(cancel)){editor.reset();refresh()}});
+  add(section,'p',t('Parent totals include children. Save each edited subcategory in its row.','父分类金额已包含子分类，请在修改的分类行直接保存。','မိဘ ဘတ်ဂျက်တွင် အမျိုးအစားခွဲ ပါဝင်သည်။'),'budget-method-v110');
+  releaseParentGuard=mountBudgetParentActionGuard({page:doc.getElementById('budget'),hasDraft:()=>busy||!!tree?.hasDraft?.(),notice:()=>{guardHint.hidden=false}});
  }
  function refresh(){if(disposed||busy)return;try{draw(pending()?null:editor.read())}catch{releaseParentGuard();tree?.dispose();tree=null;editor.reset();host.replaceChildren()}}
- refresh();return Object.freeze({refresh,attached:()=>tree?tree.attached():!fallback||(()=>{const now=rows();return now.length===fallback.length&&now.every((n,i)=>n===fallback[i])})(),integrated:()=>!!tree&&tree.attached(),dispose(){disposed=true;epoch++;releaseParentGuard();tree?.dispose();tree=null;expanded.clear();editor.reset();host.replaceChildren()}});
+ refresh();return Object.freeze({refresh,attached:()=>tree?tree.attached():!fallback||(()=>{const now=rows();return now.length===fallback.length&&now.every((n,i)=>n===fallback[i])})(),integrated:()=>!!tree&&tree.attached(),dispose(){disposed=true;epoch++;releaseParentGuard();tree?.dispose();tree=null;editor.reset();host.replaceChildren()}});
 }
