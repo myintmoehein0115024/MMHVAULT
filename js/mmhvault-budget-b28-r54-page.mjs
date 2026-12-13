@@ -1,9 +1,11 @@
-/* R54: candidate page mount, uses only the verified R53 controller. */
+/* R55: candidate page receipt-state handling; uses the unchanged R53 controller. */
 import {mountBudgetPreviewB25} from './mmhvault-budget-b25-preview.mjs?v=b28-r54';
-export function mountBudgetPageB28({host,controller,current,translate=(en)=>en,locale='en'}={}){
+export function mountBudgetPageB28({host,controller,current,scope,translate=(en)=>en,locale='en'}={}){
  if(!host?.ownerDocument||!controller||typeof current!=='function')return null;
  const doc=host.ownerDocument,t=translate,live=()=>!disposed&&current()===true;
- let disposed=false,busy=false,preview=null,epoch=0,phase='waiting',review=null;
+ let disposed=false,busy=false,preview=null,epoch=0,phase='waiting',review=null,pendingMatch=false;
+ const matchesPending=p=>{try{const s=scope?.();return s?.month===p.month&&s?.currency===p.currency}catch{return false}};
+ function pendingMessage(p){pendingMatch=matchesPending(p);phase='pending';message((pendingMatch?t('Previous save is unconfirmed. Check the saved result.','上一次保存尚未确认，请查询保存结果。','ယခင်သိမ်းဆည်းမှုကို အတည်မပြုရသေးပါ။ ရလဒ် စစ်ဆေးပါ။'):t('Select the pending month and currency before checking the saved result.','请先选择待确认记录的月份与币种，再查询保存结果。','ဆိုင်းငံ့ထားသည့် လနှင့် ငွေကြေးကို ရွေးပါ။'))+' · '+p.month+' · '+p.currency)}
  const add=(parent,tag,cls,txt)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;parent.append(el);return el};
  host.replaceChildren();
  const status=add(host,'p','b28-status',t('Checking saved budget…','正在检查已保存预算…','ဘတ်ဂျက်ကို စစ်ဆေးနေသည်…'));status.setAttribute('role','status');
@@ -22,7 +24,7 @@ export function mountBudgetPageB28({host,controller,current,translate=(en)=>en,l
   reviewBox.hidden=!['local-review','server-review','ready-confirm'].includes(phase);
   save.hidden=phase!=='ready';accept.hidden=phase!=='local-review';commit.hidden=!['server-review','ready-confirm'].includes(phase);cancel.hidden=!['local-review','server-review','ready-confirm'].includes(phase);
   recover.hidden=phase!=='pending';check.hidden=!['pending','blocked','waiting'].includes(phase);
-  for(const b of [save,accept,commit,cancel,recover,check])b.disabled=busy;
+  for(const b of [save,accept,commit,cancel,recover,check])b.disabled=busy;recover.disabled=busy||!pendingMatch;
  }
  function displayReview(binding,server=false){
   reviewBox.replaceChildren();add(reviewBox,'h3',null,server?t('Server review verified','服务器核对完成','ဆာဗာ စစ်ဆေးပြီး'):t('Review existing budget','核对现有预算','မူလ ဘတ်ဂျက် စစ်ဆေးရန်'));
@@ -37,7 +39,7 @@ export function mountBudgetPageB28({host,controller,current,translate=(en)=>en,l
   if(!live()||busy)return;
   const e=++epoch;phase='waiting';show();message(t('Checking saved budget…','正在检查已保存预算…','ဘတ်ဂျက်ကို စစ်ဆေးနေသည်…'));
   let p;try{p=await controller.pending()}catch{p={status:'storage-unavailable'}}if(!live()||e!==epoch)return;
-  if(p.status==='pending'){phase='pending';message(t('Previous save is unconfirmed. Select its month and currency, then check the saved result.','上一次保存尚未确认。请选择对应月份与币种，再查询保存结果。','ယခင်သိမ်းဆည်းမှုကို အတည်မပြုရသေးပါ။')+' '+p.month+' · '+p.currency);show();return}
+  if(p.status==='pending'){pendingMessage(p);show();return}
   if(p.status!=='ready'||!controller.readPreview()){phase='blocked';message(t('Budget or secure browser storage unavailable. No write allowed.','预算或安全浏览器存储暂不可用，已禁止写入。','ဘတ်ဂျက် သို့မဟုတ် သိုလှောင်မှု မရရှိနိုင်ပါ။'));show();return}
   if(!preview)preview=mountBudgetPreviewB25({host:area,read:controller.readPreview,calculate:controller.calculate,locale,translate:t});else preview.refresh();
   phase=preview?'ready':'blocked';message(preview?t('Only leaf budgets are editable. Parent totals are automatic.','仅可编辑叶子预算，父级金额自动汇总。','အောက်ဆုံးအဆင့် ပမာဏကိုသာ ပြင်နိုင်ပါသည်။'):t('Budget unavailable.','预算暂不可用。','ဘတ်ဂျက် မရရှိနိုင်ပါ။'));show();
@@ -63,12 +65,12 @@ export function mountBudgetPageB28({host,controller,current,translate=(en)=>en,l
   if(!['ready-confirm','server-review'].includes(phase))return;
   return run(()=>controller.submit({confirm:true}),async r=>{
    review=null;if(['saved','saved-refresh-required'].includes(r.status)){phase='waiting';message(t('Saved and verified. Refresh to see the saved budget.','保存与回执已确认，请刷新查看。','သိမ်းဆည်းပြီးပါပြီ။'))}
-   else {phase='pending';message(t('Save not confirmed. Check saved result; do not repeat the write.','保存尚未确认，请查询结果，不要重复提交。','သိမ်းဆည်းမှုကို ထပ်မံမလုပ်မီ စစ်ဆေးပါ။'))}
-   const p=await controller.pending();if(live()&&p.status==='pending'){phase='pending';message(t('Check saved result','查询保存结果','သိမ်းဆည်းမှု စစ်ဆေးရန်')+' · '+p.month+' · '+p.currency)}
+   else {phase='blocked';message(t('Save not confirmed. Check again before editing or saving.','保存尚未确认，请重新检查后再编辑或保存。','ထပ်မသိမ်းမီ ရလဒ် စစ်ဆေးပါ။'))}
+   const p=await controller.pending();if(!live())return;if(p.status==='pending')pendingMessage(p);else if(!['saved','saved-refresh-required'].includes(r.status)&&p.status==='ready'&&['confirmation-required','review-expired','closed','unavailable','busy','pending-or-conflict'].includes(r.status)){phase='waiting';message(t('Save was not confirmed. Check again before editing.','未确认保存，请重新检查后编辑。','ပြန်လည်စစ်ဆေးပါ။'))}
   })
  }
  function recoverResult(){
-  if(phase!=='pending')return;
+  if(phase!=='pending'||!pendingMatch)return;
   return run(()=>controller.recover(),r=>{if(r.status==='saved'||r.status==='saved-refresh-required'){phase='waiting';message(t('Saved receipt verified. Refresh the budget.','保存回执已确认，请刷新预算。','သိမ်းဆည်းမှု အတည်ပြုပြီးပါပြီ။'))}else if(r.status==='nothing-pending'){phase='waiting';message(t('No pending marker. Check again before editing.','没有待确认标记，请重新检查后编辑。','စစ်ဆေးရန် မှတ်တမ်းမရှိပါ။'))}else{phase='pending';message(t('Result still unconfirmed. No new write was sent.','结果仍未确认，没有发送新的写入请求。','ရလဒ်ကို အတည်မပြုရသေးပါ။'))}})
  }
  show();void refresh();return Object.freeze({refresh,dispose(){disposed=true;epoch++;preview?.dispose();controller.dispose();host.replaceChildren()},busy:()=>busy});
