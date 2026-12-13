@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r19-direct1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r46';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -109,9 +109,11 @@ const ready=()=>owner()&&owner()===configOwner()&&loadedOwner===owner()&&history
 const M004_NATIVE_BUILD_TARGET='production';
 const M004_NATIVE_BUILD_ENABLED=M004_NATIVE_BUILD_TARGET==='staging'||M004_NATIVE_BUILD_TARGET==='production';
 // Phase 2 must be reviewed separately; Phase 1 does not activate financial features.
+// R34: verified read-only statistics are independent of child-budget writes.
+const M004_READ_ONLY_FINANCIAL_BUILD_ENABLED=true;
 const M004_FINANCIAL_BUILD_ENABLED=false;
 const m004Live=createM004NativeAppIntegration(M004_NATIVE_BUILD_ENABLED?{
-  enabled:true,financialEnabled:M004_FINANCIAL_BUILD_ENABLED,target:M004_NATIVE_BUILD_TARGET,db,document,origin:location.origin,
+  enabled:true,financialEnabled:M004_FINANCIAL_BUILD_ENABLED,readOnlyFinancialEnabled:M004_READ_ONLY_FINANCIAL_BUILD_ENABLED,target:M004_NATIVE_BUILD_TARGET,db,document,origin:location.origin,
   scope:()=>({owner:owner(),configOwner:configOwner(),ready:!!ready(),conflict:cloudConflict,legacyHistory:!!ready()&&Array.isArray(window.transactions)&&window.transactions.length>0,generation:Number(window.__mmhSessionEpochV1239)||0}),
   readRoot:()=>valid()?{...selection}:null,newOperationId:()=>crypto.randomUUID(),newCategoryId:uid,notice:notify,financialChanged:()=>window.dispatchEvent(new Event('mmhvault:m004-config-state')),budgetChanged:()=>window.dispatchEvent(new Event('mmhvault:budget-changed'))
 }:{});
@@ -1291,6 +1293,46 @@ function renderRecentEntry(){
 }
 // Display-only, owner-scoped access to the exact historical path used by History.
 function ownerHistoryPathR19(row){try{const current=owner();if(!m004Live.enabled||!current||window.mmhWalletDataOwnerV191!==current||row?.user_id!==current)return null;const saved=nativeHistoryLabel({enabled:true,owner:current,row,currentGroup:safe(()=>typeof inferTxGroup==='function'?inferTxGroup(row):null,null)});return ['verified','historical-only'].includes(saved.status)?saved:null}catch{return null}}
+
+function overviewHistoryIndexR27(rows,current,loaded){
+ if(!current||loaded!==current||!Array.isArray(rows)||rows.some(r=>r?.user_id!==current))return null;
+ const index=new Map();
+ for(const row of rows){const id=typeof row.id==='number'&&Number.isSafeInteger(row.id)&&row.id>0?String(row.id):typeof row.id==='string'&&/^[1-9]\d*$/.test(row.id)?row.id:null;if(id===null)continue;if(index.has(id))return null;index.set(id,row)}
+ return index;
+}
+// Overview uses the very same saved-path validator as transaction History.
+// Keep the native label in place and replace only its display when verified.
+let overviewHistorySuspendedR27=false;
+function refreshOverviewHistoryR27(clear=false){
+ const root=$('dashboard');if(!root)return;
+ const current=owner(),index=!clear&&!overviewHistorySuspendedR27&&ready()&&m004Live.enabled?overviewHistoryIndexR27(window.transactions,current,window.mmhWalletDataOwnerV191):null;
+ for(const card of root.querySelectorAll('[data-mmh-dashboard-tx-v143]')){
+  const target=card.querySelector('.pf-tx-copy-v500>b');if(!target)continue;
+  const previous=target.querySelector(':scope > [data-m004-overview-r27]');
+  const row=index?.get(card.dataset.mmhDashboardTxV143);
+  const saved=row?ownerHistoryPathR19(row):null,parts=nativePathPartsR19(row,saved);
+  // Keep mismatched historical paths explicitly marked, with current category first.
+  const label=parts?(saved.status==='historical-only'?String(row.category||row.type)+' · '+tr('Original: ','原分类：','မူလ: '):'')+parts.join(' - '):'';
+  if(previous?.textContent===label&&label)continue;
+  if(previous){previous.remove();for(const child of target.children)if(child.hasAttribute('data-m004-overview-base-r27')){child.replaceWith(...child.childNodes);break;}}
+  if(!label)continue;
+  const base=elt('span');base.setAttribute('data-m004-overview-base-r27','');base.hidden=true;base.style.setProperty('display','none','important');
+  base.append(...target.childNodes);target.append(base);
+  const display=elt('span','',label);display.setAttribute('data-m004-overview-r27','');display.title=label;
+  display.style.cssText='display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+  target.append(display);
+ }
+}
+function installOverviewHistoryR27(){
+ const root=$('dashboard');if(!root)return;
+ const render=()=>refreshOverviewHistoryR27();
+ for(const event of ['mmhvault:rendered','mmhvault:list-rendered','mmhvault:data-change','mmhvault:page-visible','mmhvault:m004-config-state','mmhvault-language-change'])window.addEventListener(event,render);
+ window.addEventListener('mmhvault:data-loaded',e=>{overviewHistorySuspendedR27=e.detail?.ok!==true;render()});
+ for(const event of ['mmhvault:data-loading','mmhvault:config-owner-changed'])window.addEventListener(event,()=>{overviewHistorySuspendedR27=true;refreshOverviewHistoryR27(true)});
+ if(typeof MutationObserver==='function')new MutationObserver(render).observe(root,{childList:true,subtree:true});
+ render();
+}
+
 function historyPathNodeR19(parts,history=false){
  const span=elt('span','m004-r19-classification');const full=parts.map(String).join(' - ');span.title=(history?'Original classification: ':'')+full;
  if(history)span.append(elt('span','m004-r19-path-separator','Original: '));
@@ -2441,6 +2483,7 @@ function boot(){
   // Calendar initialization belongs to the original application. Recheck on
   // its first insertion and when the native History tab is activated.
   installHistoryPresentation();
+  installOverviewHistoryR27();
   if(typeof MutationObserver==='function'){
     const historyPanel=$('txHistoryPanel')?.querySelector('.panel');
     const historyTab=$('txTabHistory');
@@ -2464,7 +2507,7 @@ function boot(){
   }
   schedule();
 }
-window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted,saveM004Entry:(event,id,row,group)=>m004Live.save(event,id,row,group),readM004Analysis:(snapshot,bounds,canonical)=>m004Live.analysis(snapshot,bounds,canonical),readM004Budget:input=>m004Live.budget(input),readM004Future:input=>m004Live.future(input),readM004Daily:savedDailyM004,readM004SavedFuture:input=>m004Live.savedFuture(input),/* Compatibility: existing Budget and Forecast consumers use this flag. */m004NativeEnabled:m004FinancialEnabled,m004TransactionsEnabled:m004Live.enabled,m004FinancialEnabled,m004BudgetPending:()=>m004Live.budgetBusy()||m004Live.budgetPending(),saveM004ParentBudget:async draft=>{const c=activeBudgetContextM004();if(!c)return {status:'unavailable'};return m004Live.budgetSave({...c,kind:'parent-rebase',request:{draft,expectedRevision:c.input.budget?.m004_child_budget?.revision}})}};
+window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted,saveM004Entry:(event,id,row,group)=>m004Live.save(event,id,row,group),readM004Analysis:(snapshot,bounds,canonical)=>m004Live.analysis(snapshot,bounds,canonical),readM004FinancialRollup:(snapshot,bounds,canonical)=>m004Live.financialRollup(snapshot,bounds,canonical),readM004HistoryPath:ownerHistoryPathR19,readM004Budget:input=>m004Live.budget(input),readM004Future:input=>m004Live.future(input),readM004Daily:savedDailyM004,readM004SavedFuture:input=>m004Live.savedFuture(input),/* Compatibility: existing Budget and Forecast consumers use this flag. */m004NativeEnabled:m004FinancialEnabled,m004TransactionsEnabled:m004Live.enabled,m004FinancialEnabled,m004BudgetPending:()=>m004Live.budgetBusy()||m004Live.budgetPending(),saveM004ParentBudget:async draft=>{const c=activeBudgetContextM004();if(!c)return {status:'unavailable'};return m004Live.budgetSave({...c,kind:'parent-rebase',request:{draft,expectedRevision:c.input.budget?.m004_child_budget?.revision}})}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
 else boot();
 })();
