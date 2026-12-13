@@ -11075,7 +11075,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
 </div>
 <main class="wrap">
 <section class="page" id="accounts-page"><div class="ap-heading"><div><h1 class="mmh-hint-anchor-v195 mmh-context-title-v199" data-mmh-hint-source="next" tabindex="0">Accounts</h1><p class="mmh-context-desc-v199">Your cash accounts and investment portfolios</p></div><details id="apCurrencyPickerV2"><summary><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/></svg><span id="apCurrencyCurrentV2">🇺🇸 USD</span><span aria-hidden="true">⌄</span></summary><div class="ap-currency-choices-v2" role="group" aria-label="Display currency"><label class="ap-currency-search-label-v2" for="apCurrencySearchV2">Search currencies</label><input id="apCurrencySearchV2" type="search" placeholder="Currency code or name" autocomplete="off" spellcheck="false"><div id="apCurrencyListV2" class="ap-currency-list-v2"></div></div><select hidden tabindex="-1" aria-hidden="true" id="apCurrency" aria-label="Account display currency"><option value="USD" selected>$</option><option value="MMK">K</option><option value="THB">฿</option><option value="CNY">￥</option></select></details></div><div id="apBody"></div></section>
-<section class="page" id="budget" data-b16-mode="waiting" aria-label="Budget">
+<section class="page" id="budget" data-b16-mode="waiting" data-b28-build="candidate" aria-label="Budget">
   <div class="budget-shell-v110">
     <div class="budget-head-v110">
       <div>
@@ -11089,6 +11089,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
       </div>
     </div>
 
+    <div id="mmhBudgetB28Host" aria-live="polite"><p class="b28-status">Loading Budget…</p></div>
     <div class="budget-kpis-v110" aria-live="polite">
       <article class="budget-kpi-v110"><span>MONTHLY BUDGET</span><strong id="budgetTotalV110">Not set</strong><small>Individual Expense target</small></article>
       <article class="budget-kpi-v110"><span>SPENT</span><strong id="budgetSpentV110">—</strong><small>Actual individual expense</small></article>
@@ -25940,10 +25941,11 @@ html body #budget #mmhM004BudgetReference{display:none!important}
   const loaded=()=>verified()&&!state.loading&&state.loadedOwner===user().id&&state.loadedMonth===state.month;
   let helpers=null,budgetAdapter=null,m003=null,budgetWriter=null;
   let activeWrite=null;
+  const b28Page=()=>page()?.dataset.b28Build==="candidate";
   const nativeBudget=()=>window.MMHV11HierarchyLive?.m004NativeEnabled===true;
   const nativePending=()=>nativeBudget()&&window.MMHV11HierarchyLive?.m004BudgetPending?.()!==false;
   const nativeProtected=()=>nativeBudget()&&state.row?.m004_child_budget!=null;
-  const writeReady=()=>!!budgetWriter&&loaded()&&state.guardEnabled===true&&!nativePending();
+  const writeReady=()=>!b28Page()&&!!budgetWriter&&loaded()&&state.guardEnabled===true&&!nativePending();
   const personalReady=()=>!!m003&&writeReady()&&state.personalEnabled===true&&state.personalRowsReady===true;
   const personalLimits=()=>state.row?.personal_category_budgets??{};
   const baseFields='user_id,budget_month,currency,monthly_amount,category_budgets,updated_at';
@@ -26073,7 +26075,7 @@ html body #budget #mmhM004BudgetReference{display:none!important}
       sessionStorage.setItem(key,'1');
     }catch(err){console.warn('[MMHVAULT] budget notification sync failed',err)}finally{alertRequests.delete(key)}
   }
-  function render(){const root=page();if(!root)return;resetBudgetPresentation(root);get('budgetMonthV110').value=state.month;get('budgetCurrencyV110').value=state.currency;get('budgetInputMarkV110').textContent=symbols[state.currency]||state.currency;const spend=spending(),budget=monthlyAmount(),remaining=budget-spend.total,usage=budget>0?spend.total/budget*100:0,level=usageLevel(usage);const input=get('budgetMonthlyAmountV110');if(document.activeElement!==input)input.value=budget>0?String(Number(budget.toFixed(2))):'';get('budgetTotalV110').textContent=budget>0?money(budget):'Not set';get('budgetSpentV110').textContent=money(spend.total);get('budgetRemainingV110').textContent=budget>0?money(remaining):'—';get('budgetRemainingV110').className=budget>0?(remaining<0?'over':'good'):'';get('budgetUsageV110').textContent=budget>0?usage.toFixed(2)+'%':'—';get('budgetUsageV110').className=budget>0?level:'';get('budgetUsageMetaV110').textContent=budget>0?(level==='over'?'Over budget':level==='watch'?'Approaching limit':'Within budget'):'Set a monthly budget';const pill=get('budgetStatusV110');pill.className='budget-status-pill-v110'+(budget>0?' '+level:'');pill.textContent=budget>0?(level==='over'?'Over budget':level==='watch'?'Watch':'On track'):'Not set';const bar=get('budgetProgressV110');bar.className='budget-progress-track-v110'+(budget>0?' '+level:'');bar.setAttribute('aria-valuenow',String(Math.round(progressPct(spend.total,budget))));bar.querySelector('span').style.width=progressPct(spend.total,budget)+'%';get('budgetProgressTextV110').textContent=budget>0?`${usage.toFixed(2)}% used · ${remaining>=0?money(remaining)+' remaining':money(Math.abs(remaining))+' over budget'}`:'Enter a monthly limit to start tracking.';const catTotal=Object.values(rawCategoryBudgets()).reduce((a,v)=>a+Math.max(0,num(v)),0);get('budgetBudgetedCategoryTotalV110').textContent=catTotal>0?`Category limits: ${money(catTotal)}`:'';const alert=get('budgetAlertV110');if(budget>0&&usage>=80){alert.hidden=false;alert.className='budget-alert-v110'+(usage>=100?' over':'');alert.textContent=usage>=100?`Budget exceeded by ${money(Math.abs(remaining))}. Review this month’s individual spending or adjust the plan.`:`You have used ${usage.toFixed(2)}% of this month’s budget. ${money(Math.max(0,remaining))} remains.`}else{alert.hidden=true;alert.textContent=''}if(spend.missing){alert.hidden=false;alert.className='budget-alert-v110';alert.textContent=`${spend.missing} expense record${spend.missing===1?'':'s'} could not be converted because an exchange rate is unavailable.`}renderCategories(spend);renderPersonal();updateBudgetVisibility();renderAllocation();if(!spend.missing&&loaded()&&!state.currencyDraft&&perUsd(state.currency))maybeAlert(usage,budget,spend.total);const ready=loaded(),editable=writeReady()&&!state.saveBusy;for(const el of root.querySelectorAll('#budgetCurrencyV110,#budgetMonthlyAmountV110,#budgetSaveV110,[data-budget-category-input],[data-budget-personal-input]'))el.disabled=!editable||(el.hasAttribute('data-budget-personal-input')&&!personalReady());get('budgetClearV110').disabled=!editable||!state.persistedToken||state.currencyDraft||nativeProtected();if(nativeProtected())get('budgetCurrencyV110').disabled=true; if(ready&&!writeReady()){get('budgetUsageMetaV110').textContent='Read-only until budget protection is available.';}if(!ready||spend.missing||!perUsd(state.currency)){for(const id of ['budgetSpentV110','budgetRemainingV110','budgetUsageV110'])get(id).textContent='—';get('budgetUsageMetaV110').textContent='Income or exchange rate unavailable';get('budgetProgressTextV110').textContent='Income or exchange rate unavailable';get('budgetStatusV110').textContent='—';bar.querySelector('span').style.width='0%';bar.setAttribute('aria-valuenow','0');root.querySelectorAll('.budget-category-meta-v110 b').forEach(el=>el.textContent='—');root.querySelectorAll('.budget-category-meta-v110>span:nth-child(2)').forEach(el=>el.textContent='—');root.querySelectorAll('.budget-category-bar-v110 span').forEach(el=>el.style.width='0%');if(!ready)get('budgetTotalV110').textContent='—';alert.hidden=true;alert.textContent='';get('budgetRemainingV110').className='';get('budgetUsageV110').className='';pill.className='budget-status-pill-v110';bar.className='budget-progress-track-v110'}}
+  function render(){const root=page();if(!root)return;resetBudgetPresentation(root);get('budgetMonthV110').value=state.month;get('budgetCurrencyV110').value=state.currency;get('budgetInputMarkV110').textContent=symbols[state.currency]||state.currency;const spend=spending(),budget=monthlyAmount(),remaining=budget-spend.total,usage=budget>0?spend.total/budget*100:0,level=usageLevel(usage);const input=get('budgetMonthlyAmountV110');if(document.activeElement!==input)input.value=budget>0?String(Number(budget.toFixed(2))):'';get('budgetTotalV110').textContent=budget>0?money(budget):'Not set';get('budgetSpentV110').textContent=money(spend.total);get('budgetRemainingV110').textContent=budget>0?money(remaining):'—';get('budgetRemainingV110').className=budget>0?(remaining<0?'over':'good'):'';get('budgetUsageV110').textContent=budget>0?usage.toFixed(2)+'%':'—';get('budgetUsageV110').className=budget>0?level:'';get('budgetUsageMetaV110').textContent=budget>0?(level==='over'?'Over budget':level==='watch'?'Approaching limit':'Within budget'):'Set a monthly budget';const pill=get('budgetStatusV110');pill.className='budget-status-pill-v110'+(budget>0?' '+level:'');pill.textContent=budget>0?(level==='over'?'Over budget':level==='watch'?'Watch':'On track'):'Not set';const bar=get('budgetProgressV110');bar.className='budget-progress-track-v110'+(budget>0?' '+level:'');bar.setAttribute('aria-valuenow',String(Math.round(progressPct(spend.total,budget))));bar.querySelector('span').style.width=progressPct(spend.total,budget)+'%';get('budgetProgressTextV110').textContent=budget>0?`${usage.toFixed(2)}% used · ${remaining>=0?money(remaining)+' remaining':money(Math.abs(remaining))+' over budget'}`:'Enter a monthly limit to start tracking.';const catTotal=Object.values(rawCategoryBudgets()).reduce((a,v)=>a+Math.max(0,num(v)),0);get('budgetBudgetedCategoryTotalV110').textContent=catTotal>0?`Category limits: ${money(catTotal)}`:'';const alert=get('budgetAlertV110');if(budget>0&&usage>=80){alert.hidden=false;alert.className='budget-alert-v110'+(usage>=100?' over':'');alert.textContent=usage>=100?`Budget exceeded by ${money(Math.abs(remaining))}. Review this month’s individual spending or adjust the plan.`:`You have used ${usage.toFixed(2)}% of this month’s budget. ${money(Math.max(0,remaining))} remains.`}else{alert.hidden=true;alert.textContent=''}if(spend.missing){alert.hidden=false;alert.className='budget-alert-v110';alert.textContent=`${spend.missing} expense record${spend.missing===1?'':'s'} could not be converted because an exchange rate is unavailable.`}renderCategories(spend);renderPersonal();updateBudgetVisibility();renderAllocation();if(!b28Page()&&!spend.missing&&loaded()&&!state.currencyDraft&&perUsd(state.currency))maybeAlert(usage,budget,spend.total);const ready=loaded(),editable=writeReady()&&!state.saveBusy;for(const el of root.querySelectorAll('#budgetCurrencyV110,#budgetMonthlyAmountV110,#budgetSaveV110,[data-budget-category-input],[data-budget-personal-input]'))el.disabled=!editable||(el.hasAttribute('data-budget-personal-input')&&!personalReady());get('budgetClearV110').disabled=!editable||!state.persistedToken||state.currencyDraft||nativeProtected();if(nativeProtected())get('budgetCurrencyV110').disabled=true;if(b28Page()){get('budgetCurrencyV110').disabled=!ready||!state.guardEnabled||state.row!==null;queueMicrotask(()=>window.dispatchEvent(new Event('mmhvault:b28-budget-context')))} if(ready&&!writeReady()){get('budgetUsageMetaV110').textContent='Read-only until budget protection is available.';}if(!ready||spend.missing||!perUsd(state.currency)){for(const id of ['budgetSpentV110','budgetRemainingV110','budgetUsageV110'])get(id).textContent='—';get('budgetUsageMetaV110').textContent='Income or exchange rate unavailable';get('budgetProgressTextV110').textContent='Income or exchange rate unavailable';get('budgetStatusV110').textContent='—';bar.querySelector('span').style.width='0%';bar.setAttribute('aria-valuenow','0');root.querySelectorAll('.budget-category-meta-v110 b').forEach(el=>el.textContent='—');root.querySelectorAll('.budget-category-meta-v110>span:nth-child(2)').forEach(el=>el.textContent='—');root.querySelectorAll('.budget-category-bar-v110 span').forEach(el=>el.style.width='0%');if(!ready)get('budgetTotalV110').textContent='—';alert.hidden=true;alert.textContent='';get('budgetRemainingV110').className='';get('budgetUsageV110').className='';pill.className='budget-status-pill-v110';bar.className='budget-progress-track-v110'}}
   async function load(month=state.month){
     const u=user(),owner=u?.id||'',request=++state.request;
     if(!owner||typeof db==='undefined'){
@@ -26083,7 +26085,7 @@ html body #budget #mmhM004BudgetReference{display:none!important}
     state.loading=true;render();
     try{
       const read=fields=>db.from('budgets').select(fields).eq('user_id',owner).eq('budget_month',month+'-01').maybeSingle();
-      let response=await read(nativeBudget()?guardedFields+',m004_child_budget':guardedFields),guarded=!response.error,supported=guarded;
+      let response=await read(b28Page()?guardedFields+',m004_child_budget,budget_rollup_mode':nativeBudget()?guardedFields+',m004_child_budget':guardedFields),guarded=!response.error,supported=guarded;
       if(request!==state.request||user()?.id!==owner)return;
       if(missingBudgetField(response.error,'budget_write_token')||missingBudgetField(response.error,'budget_expected_token')){guarded=false;response=await read(extendedFields);supported=!response.error;}
       if(request!==state.request||user()?.id!==owner)return;
@@ -26093,7 +26095,7 @@ html body #budget #mmhM004BudgetReference{display:none!important}
       if(supported&&data&&Object.hasOwn(data,'personal_category_budgets')&&!validPersonalLimits(data.personal_category_budgets))throw Error('Personal budget unavailable');
       state.personalEnabled=supported&&(!data||Object.hasOwn(data,'personal_category_budgets'));
       if(data&&(data.user_id!==owner||data.budget_month!==month+'-01'||!codes().includes(data.currency)))throw Error('Budget unavailable');
-      state.guardEnabled=guarded&&state.personalEnabled&&(!nativeBudget()||!data||Object.hasOwn(data,'m004_child_budget'))&&(!data||/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.budget_write_token||'')&&data.budget_expected_token===null);state.persistedToken=state.guardEnabled&&data?data.budget_write_token:null;
+      state.guardEnabled=guarded&&state.personalEnabled&&(!b28Page()||!data||['legacy','leaf-rollup-v1'].includes(data.budget_rollup_mode))&&(!nativeBudget()||!data||Object.hasOwn(data,'m004_child_budget'))&&(!data||/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.budget_write_token||'')&&data.budget_expected_token===null);state.persistedToken=state.guardEnabled&&data?data.budget_write_token:null;
       state.row=data||null;state.loadedMonth=month;state.loadedOwner=owner;state.currency=data?.currency||inferDefaultCurrency();
     }catch(err){
       if(request!==state.request||user()?.id!==owner)return;
@@ -26141,6 +26143,7 @@ html body #budget #mmhM004BudgetReference{display:none!important}
   }
   function changeCurrency(next){
     if(next===state.currency)return;
+    if(b28Page()){if(loaded()&&state.guardEnabled&&state.row===null&&codes().includes(next)){state.currency=next;render()}else unavailable('Saved budget currency is locked.');return;}
     if(state.saveBusy||!writeReady()||nativeProtected()||!helpers||!codes().includes(next)||!personalReady())return unavailable('Budget unavailable. Original budget kept.');
     try{
       const draft={currency:state.currency,...collect()},converted=m003?m003.convertBudgetDraftM003({draft,to:next,codes:codes(),rate:perUsd}):helpers.convertBudgetDraft({draft,to:next,codes:codes(),rate:perUsd});
@@ -26154,7 +26157,7 @@ html body #budget #mmhM004BudgetReference{display:none!important}
   }
   function setup(){
     if(!page())return;refreshCurrencies();get('budgetMonthV110').value=state.month;
-    Promise.all([import('./js/mmhvault-budget-link-m002.mjs?v=m002'),import('./js/mmhvault-cashflow-v2-adapter.mjs?v=2.0.99'),import('./js/mmhvault-budget-details-m003.mjs?v=m003'),import('./js/mmhvault-budget-write-m003.mjs?v=m003-rename')]).then(([m,a,b,w])=>{helpers=m;m003=b;budgetWriter=w;budgetAdapter=a.buildAdapter(a.makeLegacyPorts(window,{owner:()=>user()?.id||'',configOwner:()=>typeof MMHVAULT_CONFIG_OWNER==='undefined'?'':MMHVAULT_CONFIG_OWNER,config,currencies:codes,groupOf,isLinkedInvestment:t=>typeof isLinkedInvestmentTx!=='function'||isLinkedInvestmentTx(t)}));render()}).catch(()=>{});
+    Promise.all([import('./js/mmhvault-budget-link-m002.mjs?v=m002'),import('./js/mmhvault-cashflow-v2-adapter.mjs?v=b28-r11'),import('./js/mmhvault-budget-details-m003.mjs?v=m003'),import('./js/mmhvault-budget-write-m003.mjs?v=m003-rename')]).then(([m,a,b,w])=>{helpers=m;m003=b;budgetWriter=w;budgetAdapter=a.buildAdapter(a.makeLegacyPorts(window,{owner:()=>user()?.id||'',configOwner:()=>typeof MMHVAULT_CONFIG_OWNER==='undefined'?'':MMHVAULT_CONFIG_OWNER,config,currencies:codes,groupOf,isLinkedInvestment:t=>typeof isLinkedInvestmentTx!=='function'||isLinkedInvestmentTx(t)}));render()}).catch(()=>{});
     page().addEventListener('input',e=>{if(e.target.matches('#budgetMonthlyAmountV110,[data-budget-category-input],[data-budget-personal-input]'))renderAllocation()});
     get('budgetMonthV110').addEventListener('change',e=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value))load(e.target.value)});
     get('budgetCurrencyV110').addEventListener('change',e=>changeCurrency(e.target.value));get('budgetSaveV110').addEventListener('click',save);get('budgetClearV110').addEventListener('click',clearMonth);
@@ -33649,52 +33652,75 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
   if(window.__MMHVAULT_BUDGET_DASH_V112)return;window.__MMHVAULT_BUDGET_DASH_V112=true;
   const n=v=>{const x=Number(v);return Number.isFinite(x)?x:0},symbols={USD:'$',THB:'฿',MMK:'K',CNY:'￥'};
   const month=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`};
-  const state={month:'',row:null,owner:'',loading:false,request:0,renderRaf:0};
-  function rate(code){const c=String(code||'USD').toUpperCase();if(c==='USD')return 1;const k={THB:'usd_thb',MMK:'usd_mmk',CNY:'usd_cny'}[c];return k?n(rates?.[k]):0}
-  function fmt(value,currency){return (symbols[currency]||currency)+' '+n(value).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}
-  // Convert presentation only. The saved budget and usage calculations stay in the budget currency.
-  function fmtOverviewBudgetV265(value,currency){
-    if(!Number.isFinite(value))return '—';
-    try{
-      const display=window.mmhOverviewDisplayCurrencyV265?.(),sourceRate=rate(currency);
-      if(!display)return '—';
-      if(display===currency)return fmt(value,currency);
-      if(!(sourceRate>0))return '—';
-      return window.mmhOverviewDisplayMoneyV265?.(value/sourceRate)||'—';
-    }catch(_){return '—'}
+  const state={month:'',row:null,owner:'',epoch:0,loaded:false,loading:false,request:0,renderRaf:0,libs:null};
+  const currentOwner=()=>String((typeof currentSessionUser!=='undefined'?currentSessionUser?.id:null)||'');
+  const epoch=()=>Number(window.__mmhSessionEpochV1239)||0;
+  const current=()=>!!state.owner&&currentOwner()===state.owner&&state.epoch===epoch()&&state.month===month()&&typeof MMHVAULT_CONFIG_OWNER!=='undefined'&&MMHVAULT_CONFIG_OWNER===state.owner;
+  const codes=()=>typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:[...MMHVAULT_ACCOUNT_CURRENCY_CODES_V140];
+  function fmt(value,currency){return Number.isFinite(value)?(symbols[currency]||currency)+' '+value.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):'—'}
+  function snapshot(){
+    if(!state.libs||!current())return null;
+    try{return state.libs.adapter.buildAdapter(state.libs.adapter.makeLegacyPorts(window,{
+      owner:currentOwner,configOwner:()=>MMHVAULT_CONFIG_OWNER,config:()=>MMHVAULT_CONFIG,currencies:codes,
+      groupOf:t=>typeof inferTxGroup==='function'?inferTxGroup(t):'',
+      isLinkedInvestment:t=>typeof isLinkedInvestmentTx!=='function'||isLinkedInvestmentTx(t)
+    })).read()}catch{return null}
   }
-  function group(t){if(!t)return'';if(t.category==='Data Adjustment')return'Data Adjustment';try{if(typeof inferTxGroup==='function')return inferTxGroup(t)}catch(_e){}const cats=window.MMHVAULT_CONFIG?.categories||window.CATS||{};if(t.type==='Expense')return (cats.LoanExpense||[]).includes(t.category)?'Loans':(cats.Personal||[]).includes(t.category)?'Personal':'Expense';return t.type||''}
-  function included(t){return !!t&&t.type==='Expense'&&group(t)==='Expense'&&t.category!=='Investment'&&t.category!=='Data Adjustment'&&!(typeof isLinkedInvestmentTx==='function'&&isLinkedInvestmentTx(t))}
-  function spent(currency){const target=rate(currency);if(!(target>0))return 0;return (Array.isArray(transactions)?transactions:[]).filter(t=>String(t.tx_date||'').slice(0,7)===month()&&included(t)).reduce((sum,t)=>{let usd=0;try{usd=n(t.from_amount)*n(typeof toUSD==='function'?toUSD(t.from_account):0)}catch(_e){}return sum+usd*target},0)}
-  function level(usage){return usage>=100?'over':usage>=80?'watch':'good'}
+  function amounts(){
+    if(!state.libs||!current()||!state.loaded)return null;
+    const source=snapshot(),leaf=state.row?.budget_rollup_mode==='leaf-rollup-v1';
+    const live=()=>current()&&(!leaf||source?.isCurrent?.()===true);
+    const projection=leaf&&live()?window.MMHV11HierarchyLive?.readM004Budget?.({owner:state.owner,month:state.month,currency:state.row.currency,budget:state.row,snapshot:source,configuration:MMHVAULT_CONFIG,isCurrent:live,projectionOnly:true}):null;
+    const totals=state.libs.model.readBudgetTotalsB28({owner:state.owner,month:state.month,budget:state.row,loaded:state.loaded,codes:codes(),current:live,projection});
+    if(totals.status!=='set')return null;
+    const currency=totals.sourceCurrency,budget=totals.totalMinor/100;
+    let used=null,rate=null;
+    if(source?.isCurrent?.()===true){
+      const today=new Date(),end=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+      if(end.slice(0,7)!==state.month)return null;
+      const actual=state.libs.core.summarize({rows:source.rows,scope:{start:state.month+'-01',end,currency},accountRate:source.accountRate,displayRate:source.displayRate,groupOf:source.groupOf,isLinkedInvestment:source.isLinkedInvestment});
+      if(actual.complete&&source.isCurrent()&&Number.isFinite(actual.totals.expense))used=actual.totals.expense;
+      rate=source.displayRate;
+    }
+    if(!current())return null;
+    return {currency,budget,used,rate};
+  }
+  function fmtOverviewBudgetV265(value,currency,rate){
+    if(!Number.isFinite(value))return '—';
+    const display=window.mmhOverviewDisplayCurrencyV265?.();
+    if(!display)return '—';
+    if(display===currency)return fmt(value,currency);
+    const from=currency==='USD'?1:rate?.(currency),to=display==='USD'?1:rate?.(display);
+    return Number.isFinite(from)&&from>0&&Number.isFinite(to)&&to>0?fmt(value/from*to,display):'—';
+  }
+  function level(usage){return usage>100?'over':usage>=80?'watch':'good'}
   function active(){return !!document.getElementById('dashboard')?.classList.contains('active')}
   function render(){
     if(!active())return;
     const host=document.getElementById('mmhPremiumDashboardV500'),kpis=host?.querySelector('.pf-kpis-v500');if(!host||!kpis)return;
     let card=host.querySelector('.pf-budget-v112');
-    const row=state.row,currency=String(row?.currency||'THB').toUpperCase(),budget=Math.max(0,n(row?.monthly_amount));
-    // A positive current-month limit is a real Budget setup. Spending alone isn't a budget.
-    if(!(budget>0)||!state.owner){card?.remove();return}
+    const model=amounts();
+    if(!model){card?.remove();return}
+    const {currency,budget,used,rate}=model;
     if(!card){card=document.createElement('section');card.className='pf-budget-v112';kpis.insertAdjacentElement('afterend',card)}
-    const hasSourceFX=rate(currency)>0,used=spent(currency),remaining=budget-used,usage=used/budget*100,lvl=hasSourceFX?level(usage):'';
-    const shown=[fmtOverviewBudgetV265(budget,currency),hasSourceFX?fmtOverviewBudgetV265(used,currency):'—',hasSourceFX?fmtOverviewBudgetV265(remaining,currency):'—'];
-    const sig=[state.loading,currency,budget.toFixed(4),used.toFixed(4),month(),hasSourceFX,...shown].join('|');if(card.dataset.sig===sig)return;card.dataset.sig=sig;card.className='pf-budget-v112 '+(budget>0?lvl:'');
-    card.innerHTML=`<div class="pf-budget-head-v112"><span>MONTHLY BUDGET</span><strong>${state.loading?'Syncing…':!hasSourceFX?'—':budget>0?(lvl==='over'?'Over budget':lvl==='watch'?'Budget watch':'On track'):'Not set'}</strong><small>Individual Expense · ${month()}</small><button type="button" data-open-budget-v112>Open Budget →</button></div><div class="pf-budget-stat-v112"><span>Budget</span><strong>${state.loading?'—':budget>0?shown[0]:'Not set'}</strong><small>Cloud limit</small></div><div class="pf-budget-stat-v112"><span>Spent</span><strong>${shown[1]}</strong><small>Individual Expense</small></div><div class="pf-budget-stat-v112 ${budget>0&&hasSourceFX?(remaining<0?'over':'good'):''}"><span>Remaining</span><strong>${budget>0?shown[2]:'—'}</strong><small>${budget>0?(hasSourceFX?(remaining<0?'Over limit':'Available'):'—'):'Set a limit'}</small></div><div class="pf-budget-stat-v112 ${budget>0?lvl:''}"><span>Usage</span><strong>${budget>0&&hasSourceFX?usage.toFixed(2)+'%':'—'}</strong><small>${budget>0?(hasSourceFX?(lvl==='over'?'Over budget':lvl==='watch'?'Approaching limit':'Within budget'):'—'):'Budget Center'}</small></div><div class="pf-budget-progress-v112"><i style="width:${budget>0&&hasSourceFX?Math.max(0,Math.min(100,usage)):0}%"></i></div>`;
+    const hasSourceFX=Number.isFinite(used),remaining=hasSourceFX?budget-used:null,usage=hasSourceFX?used/budget*100:null,lvl=hasSourceFX?level(usage):'';
+    const shown=[fmtOverviewBudgetV265(budget,currency,rate),hasSourceFX?fmtOverviewBudgetV265(used,currency,rate):'—',hasSourceFX?fmtOverviewBudgetV265(remaining,currency,rate):'—'];
+    const sig=[state.loading,currency,budget.toFixed(4),hasSourceFX?used.toFixed(4):'unavailable',month(),hasSourceFX,...shown].join('|');if(card.dataset.sig===sig)return;card.dataset.sig=sig;card.className='pf-budget-v112 '+(budget>0?lvl:'');
+    card.innerHTML=`<div class="pf-budget-head-v112"><span>MONTHLY BUDGET</span><strong>${state.loading?'Syncing…':!hasSourceFX?'—':budget>0?(lvl==='over'?'Over budget':lvl==='watch'?'Budget watch':'On track'):'Not set'}</strong><small>Expense + Personal · ${month()}</small><button type="button" data-open-budget-v112>Open Budget →</button></div><div class="pf-budget-stat-v112"><span>Budget</span><strong>${state.loading?'—':budget>0?shown[0]:'Not set'}</strong><small>Cloud limit</small></div><div class="pf-budget-stat-v112"><span>Spent</span><strong>${shown[1]}</strong><small>Expense + Personal</small></div><div class="pf-budget-stat-v112 ${budget>0&&hasSourceFX?(remaining<0?'over':'good'):''}"><span>Remaining</span><strong>${budget>0?shown[2]:'—'}</strong><small>${budget>0?(hasSourceFX?(remaining<0?'Over limit':'Available'):'—'):'Set a limit'}</small></div><div class="pf-budget-stat-v112 ${budget>0?lvl:''}"><span>Usage</span><strong>${budget>0&&hasSourceFX?usage.toFixed(2)+'%':'—'}</strong><small>${budget>0?(hasSourceFX?(lvl==='over'?'Over budget':lvl==='watch'?'Approaching limit':'Within budget'):'—'):'Budget Center'}</small></div><div class="pf-budget-progress-v112"><i style="width:${budget>0&&hasSourceFX?Math.max(0,Math.min(100,usage)):0}%"></i></div>`;
     card.querySelector('[data-open-budget-v112]')?.addEventListener('click',()=>window.setPage?.('budget'));
   }
   async function load(){
     const u=typeof currentSessionUser!=='undefined'?currentSessionUser:null,id=String(u?.id||''),key=month(),request=++state.request;
-    if(state.owner!==id||state.month!==key){state.row=null;state.owner=id}
-    state.month=key;state.loading=true;render();
+    state.row=null;state.owner=id;state.month=key;state.epoch=epoch();state.loaded=false;state.loading=true;render();
     if(!id||typeof db==='undefined'){state.loading=false;state.row=null;render();return}
     try{
-      const {data,error}=await db.from('budgets').select('budget_month,currency,monthly_amount,updated_at').eq('user_id',id).eq('budget_month',key+'-01').maybeSingle();
+      const {data,error}=await db.from('budgets').select('*').eq('user_id',id).eq('budget_month',key+'-01').maybeSingle();
       if(error)throw error;
-      if(request!==state.request||String((typeof currentSessionUser!=='undefined'?currentSessionUser?.id:null)||'')!==id)return;
-      state.row=data||null;
+      if(request!==state.request||!current())return;
+      state.row=data??null;state.loaded=true;
     }catch(err){
       console.warn('[MMHVAULT] dashboard budget load failed',err);
-      // Keep any last known configured card on a transient network error; do not show an empty placeholder.
+      // Failed refresh cannot display a stale budget as current.
     }finally{if(request===state.request){state.loading=false;render()}}
   }
   function schedule(){
@@ -33702,16 +33728,23 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     state.renderRaf=requestAnimationFrame(()=>{state.renderRaf=0;if(active()&&!document.hidden)render()});
   }
   function setup(){
+    Promise.all([import('./js/mmhvault-budget-b28-linked-read-model.mjs?v=b28-r11'),import('./js/mmhvault-cashflow-v2-adapter.mjs?v=b28-r11'),import('./js/mmhvault-cashflow-v2-core.mjs')]).then(([model,adapter,core])=>{state.libs={model,adapter,core};schedule()}).catch(err=>console.warn('[MMHVAULT] combined budget module unavailable',err));
     schedule();load();
     ['mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:budget-changed','mmhvault:config-owner-changed'].forEach(ev=>window.addEventListener(ev,()=>{
-      if(ev==='mmhvault:budget-changed'||state.month!==month()||state.owner!==String((typeof currentSessionUser!=='undefined'?currentSessionUser?.id:null)||''))load();
+      if(ev==='mmhvault:budget-changed'||ev==='mmhvault:config-owner-changed'||state.month!==month()||state.owner!==currentOwner()||state.epoch!==epoch())load();
       else schedule();
     }));
     ['mmhvault:personal-display-currency-changed','mmhvault:market-updated','mmhvault:account-reference-fx-updated'].forEach(ev=>window.addEventListener(ev,schedule));
     window.addEventListener('mmhvault:overview-display-currency-changed',schedule);
+    ['mmhvault:m004-config-state','mmhvault:category-config-changed'].forEach(ev=>window.addEventListener(ev,schedule));
     window.addEventListener('mmhvault:rendered',e=>{if((e?.detail?.page||'')==='dashboard'||active())schedule()},{passive:true});
-    window.addEventListener('mmhvault:page-visible',e=>{if((e?.detail?.page||'')==='dashboard'&&active()){if(state.month!==month()||state.owner!==String((typeof currentSessionUser!=='undefined'?currentSessionUser?.id:null)||''))load();else schedule()}},{passive:true});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden) schedule()},{passive:true});
+    const resume=()=>{
+      if(document.hidden||!active())return;
+      if(state.month!==month()||state.owner!==currentOwner()||state.epoch!==epoch()||(!state.loaded&&!state.loading))load();
+      else schedule();
+    };
+    window.addEventListener('mmhvault:page-visible',e=>{if((e?.detail?.page||'')==='dashboard')resume()},{passive:true});
+    document.addEventListener('visibilitychange',resume,{passive:true});
     setTimeout(schedule,250)
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
@@ -37862,7 +37895,12 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-budget-b21"></script>
+<link rel="stylesheet" href="css/mmhvault-budget-b25-preview.css?v=b28-r54">
+<style id="mmh-budget-b28-r54-css">
+#budget[data-b28-build="candidate"] .budget-shell-v110 > :not(.budget-head-v110):not(#mmhBudgetB28Host){display:none!important}
+#mmhBudgetB28Host{min-width:0;display:grid;gap:12px;color:inherit}#mmhBudgetB28Host [hidden]{display:none!important}#mmhBudgetB28Host .b28-draft{border:0;margin:0;padding:0;min-width:0}#mmhBudgetB28Host .b28-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#mmhBudgetB28Host .b28-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}#mmhBudgetB28Host .b28-status,#mmhBudgetB28Host .b28-review{margin:0;padding:12px;border:1px solid var(--uv-line,#64748b55);border-radius:12px}#mmhBudgetB28Host .b28-review h3{margin:0 0 10px}#mmhBudgetB28Host .b28-review-row,#mmhBudgetB28Host .b28-review-issues li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;flex-wrap:wrap}#mmhBudgetB28Host .b28-review-issues{padding-inline-start:16px}@media(max-width:520px){#mmhBudgetB28Host .b28-actions .btn{flex:1 1 100%}}
+</style>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=b28-r55"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -41193,7 +41231,7 @@ html body #invest#invest #mmhUnifiedHistoryV1 #mmhHistoryRowsV1 .iw226-ledger-fo
 </style>
 <script src="js/mmhvault-market-workspace-v2.js?v=2.0.106-personal-fx" defer></script>
 <link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=2.0.99">
-<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=2.0.99-m019.1-m004-r50"></script>
+<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=b28-r11"></script>
 <style id="mmhInvestUiPolishV227">
 /* Scoped UI-only: use the shared Transaction palette, preserve form actions. */
 html body #editModal#editModal#editModal#editModal #editInvForm#editInvForm :is(#eiSource,label:has(#eiSource) button,.mmh-shared-trigger-v217,.mmh-receipt-cta-p22){

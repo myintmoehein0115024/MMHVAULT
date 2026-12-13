@@ -12,7 +12,7 @@ function planningKit(){
  const goalKinds=['savingsRate','monthlySavings','annualSavings','emergency','purchase','custom'];
  const rowValid=r=>r&&id(r.id)&&name(r.name)&&['income','expense'].includes(r.kind)&&money(r.amount)&&ccy(r.currency);
  const recurringValid=r=>rowValid(r)&&frequencies.includes(r.frequency)&&date(r.start)&&(r.end==null||date(r.end)&&r.end>=r.start)&&typeof r.paused==='boolean'&&(r.datePolicy==null||r.datePolicy==='legacy-clamp');
- const budgetValid=r=>r&&id(r.id)&&bounds(r.period,r.key)&&ccy(r.currency)&&money(r.total)&&Array.isArray(r.categories)&&r.categories.every(c=>name(c.category)&&money(c.amount))&&new Set(r.categories.map(c=>c.category)).size===r.categories.length;
+ const budgetValid=r=>r&&id(r.id)&&bounds(r.period,r.key)&&ccy(r.currency)&&money(r.total)&&Array.isArray(r.categories)&&(r.basis==null||r.basis==='expense-personal')&&r.categories.every(c=>name(c.category)&&money(c.amount)&&(r.basis==='expense-personal'?['Expense','Personal'].includes(c.group):c.group==null))&&new Set(r.categories.map(c=>JSON.stringify([c.group??'Expense',c.category]))).size===r.categories.length;
  const goalValid=r=>r&&id(r.id)&&name(r.name)&&goalKinds.includes(r.kind)&&(r.kind==='savingsRate'?finite(r.target)&&r.target>0&&r.target<=1:money(r.target)&&r.target>0&&ccy(r.currency))&&(['monthlySavings','annualSavings'].includes(r.kind)?!!bounds(r.kind==='monthlySavings'?'month':'year',r.key):true)&&(r.progress==null||money(r.progress))&&(r.due==null||date(r.due));
  const forecastValid=f=>f&&['manual','recurring'].includes(f.mode)&&Array.isArray(f.rows)&&f.rows.every(rowValid)&&new Set(f.rows.map(r=>r.id)).size===f.rows.length&&(f.fxOverrides==null||typeof f.fxOverrides==='object'&&!Array.isArray(f.fxOverrides)&&Object.entries(f.fxOverrides).every(([c,v])=>ccy(c)&&c!=='USD'&&finite(v)&&v>0))&&Array.isArray(f.overrides)&&f.overrides.every(r=>rowValid(r)&&month(r.month)&&f.rows.some(b=>b.id===r.id&&b.kind===r.kind))&&new Set(f.overrides.map(r=>r.month+'\0'+r.id)).size===f.overrides.length;
  function validPlan(p){return !!(p&&p.version===1&&forecastValid(p.forecast)&&['budgets','goals','recurring'].every(k=>Array.isArray(p[k])&&new Set(p[k].map(r=>r?.id)).size===p[k].length)&&p.budgets.every(budgetValid)&&new Set(p.budgets.map(b=>b.period+'\0'+b.key)).size===p.budgets.length&&p.goals.every(goalValid)&&p.goals.filter(g=>g.kind==='savingsRate').length<=1&&p.recurring.every(recurringValid))}
@@ -65,10 +65,11 @@ function planningKit(){
  }
  function budgetStatus(b,actual){
   if(!budgetValid(b))throw new TypeError('Invalid budget');
-  const ok=actual?.complete===true&&actual.currency===b.currency&&finite(actual.totals?.individual)&&Array.isArray(actual.included);
-  const used=ok?actual.totals.individual:null;
+  const combined=b.basis==='expense-personal',totalKey=combined?'expense':'individual';
+  const ok=actual?.complete===true&&actual.currency===b.currency&&finite(actual.totals?.[totalKey])&&Array.isArray(actual.included);
+  const used=ok?actual.totals[totalKey]:null;
   const calc=(total,used)=>({total,used,remaining:finite(used)?total-used:null,ratio:finite(used)&&total>0?used/total:null,over:finite(used)?used>total:null});
-  return {...calc(b.total,used),categories:b.categories.map(c=>({...c,...calc(c.amount,ok?actual.included.filter(r=>r.kind==='expense'&&r.group==='Expense'&&r.category===c.category).reduce((s,r)=>s+r.amount,0):null)}))};
+  return {...calc(b.total,used),categories:b.categories.map(c=>({...c,...calc(c.amount,ok?actual.included.filter(r=>r.kind==='expense'&&r.group===(combined?c.group:'Expense')&&r.category===c.category).reduce((s,r)=>s+r.amount,0):null)}))};
  }
  function goalStatus(g,actual,verifiedProgress){
   if(!goalValid(g))throw new TypeError('Invalid goal');

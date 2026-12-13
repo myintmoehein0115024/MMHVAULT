@@ -6,12 +6,17 @@ import {convertBudgetDisplay} from './mmhvault-budget-link-m002.mjs';
 const valid=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 const monthOk=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 const cap=n=>n===null||valid(n);
-export function nativeBudgetRows({snapshot,configuration,c,month,currency,budget,current}={}){
+export function nativeBudgetRows({snapshot,configuration,c,month,currency,budget,current,projectionOnly=false}={}){
  try{
   const live=()=>current?.()===true&&snapshot?.owner===c?.owner&&snapshot.ready===true&&snapshot.isCurrent?.()===true;
   if(!live()||!monthOk(month)||!Array.isArray(snapshot.rows)||!snapshot.rows.every(r=>r?.user_id===c.owner&&Object.hasOwn(r,'m004_entry'))||c.nested?.links?.length!==0)return null;
   const p=nestedBudgetProjection({snapshot,owner:c.owner,configOwner:c.owner,configuration,nested:c.nested,graph:c.graph,month,currency,budgetLoaded:true,budget,nativeEntries:true});
   if(!live()||!p||!['set','not-set'].includes(p.status)||!Array.isArray(p.groups))return null;
+  // B28: reuse the owner/session-verified, source-currency projection; do not use editor drafts.
+  if(projectionOnly===true){
+   if(p.owner!==c.owner||p.month!==month||p.currency!==currency||!Number.isSafeInteger(p.revision)||p.revision<1||p.revision!==c.nested?.revision||budget?.currency!==currency||budget?.user_id!==c.owner||budget?.budget_month!==month+'-01'||budget.budget_expected_token!==null)return null;
+   return live()?p:null;
+  }
   const rows=[];let count=0;
   for(const g of p.groups)for(const r of g.rows){
    if(!['Expense','Personal'].includes(g.group)||!cap(r.planned)||!valid(r.spent)||!valid(r.unassigned))return null;

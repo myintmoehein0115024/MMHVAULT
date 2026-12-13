@@ -8,7 +8,7 @@ import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r9-boot1';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r3-cloud';
 import {nativeAnalysisRows,verifiedNativeFinancialRollup} from './mmhvault-m004-native-analysis.mjs?v=m004-r46';
-import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
+import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs?v=b28-r11';
 import {nativeSavedDailyBudget} from './mmhvault-m004-native-saved-daily-budget.mjs';
 import {createNativeBudgetTransport} from './mmhvault-m004-native-budget-transport.mjs?v=budget-b21';
 import {nativeSavedFutureBudget} from './mmhvault-m004-native-saved-future-budget.mjs?v=budget-b15';

@@ -1,5 +1,5 @@
 /* V2.0.9: pure verified boundary and report context; no network or writes. */
-import {bounds,budgetStatus,goalStatus,validPlan} from './mmhvault-cashflow-v2-planning.mjs';
+import {bounds,budgetStatus,goalStatus,validPlan} from './mmhvault-cashflow-v2-planning.mjs?v=b28-r11';
 import {previousRange} from './mmhvault-cashflow-v2-periods.mjs';
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
