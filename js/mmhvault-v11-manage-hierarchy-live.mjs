@@ -1291,6 +1291,44 @@ function renderRecentEntry(){
 }
 // Display-only, owner-scoped access to the exact historical path used by History.
 function ownerHistoryPathR19(row){try{const current=owner();if(!m004Live.enabled||!current||window.mmhWalletDataOwnerV191!==current||row?.user_id!==current)return null;const saved=nativeHistoryLabel({enabled:true,owner:current,row,currentGroup:safe(()=>typeof inferTxGroup==='function'?inferTxGroup(row):null,null)});return ['verified','historical-only'].includes(saved.status)?saved:null}catch{return null}}
+
+function overviewHistoryIndexR27(rows,current,loaded){
+ if(!current||loaded!==current||!Array.isArray(rows)||rows.some(r=>r?.user_id!==current))return null;
+ const index=new Map();
+ for(const row of rows){const id=typeof row.id==='number'&&Number.isSafeInteger(row.id)&&row.id>0?String(row.id):typeof row.id==='string'&&/^[1-9]\d*$/.test(row.id)?row.id:null;if(id===null)continue;if(index.has(id))return null;index.set(id,row)}
+ return index;
+}
+// Overview uses the very same saved-path validator as transaction History.
+// Keep the native label in place and replace only its display when verified.
+function refreshOverviewHistoryR27(clear=false){
+ const root=$('dashboard');if(!root)return;
+ const current=owner(),index=!clear&&ready()&&m004Live.enabled?overviewHistoryIndexR27(window.transactions,current,window.mmhWalletDataOwnerV191):null;
+ for(const card of root.querySelectorAll('[data-mmh-dashboard-tx-v143]')){
+  const target=card.querySelector('.pf-tx-copy-v500>b');if(!target)continue;
+  const previous=target.querySelector(':scope > [data-m004-overview-r27]');
+  const row=index?.get(card.dataset.mmhDashboardTxV143);
+  const saved=row?ownerHistoryPathR19(row):null,parts=nativePathPartsR19(row,saved);
+  // Keep mismatched historical paths explicitly marked, with current category first.
+  const label=parts?(saved.status==='historical-only'?String(row.category||row.type)+' · '+tr('Original: ','原分类：','မူလ: '):'')+parts.join(' - '):'';
+  if(previous?.textContent===label&&label)continue;
+  if(previous){previous.remove();for(const child of target.children)if(child.hasAttribute('data-m004-overview-base-r27')){child.replaceWith(...child.childNodes);break;}}
+  if(!label)continue;
+  const base=elt('span');base.setAttribute('data-m004-overview-base-r27','');base.hidden=true;
+  base.append(...target.childNodes);target.append(base);
+  const display=elt('span','',label);display.setAttribute('data-m004-overview-r27','');display.title=label;
+  display.style.cssText='display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+  target.append(display);
+ }
+}
+function installOverviewHistoryR27(){
+ const root=$('dashboard');if(!root)return;
+ const render=()=>refreshOverviewHistoryR27();
+ for(const event of ['mmhvault:rendered','mmhvault:list-rendered','mmhvault:data-loaded','mmhvault:data-change','mmhvault:page-visible','mmhvault:m004-config-state','mmhvault-language-change'])window.addEventListener(event,render);
+ for(const event of ['mmhvault:data-loading','mmhvault:config-owner-changed'])window.addEventListener(event,()=>refreshOverviewHistoryR27(true));
+ if(typeof MutationObserver==='function')new MutationObserver(render).observe(root,{childList:true,subtree:true});
+ render();
+}
+
 function historyPathNodeR19(parts,history=false){
  const span=elt('span','m004-r19-classification');const full=parts.map(String).join(' - ');span.title=(history?'Original classification: ':'')+full;
  if(history)span.append(elt('span','m004-r19-path-separator','Original: '));
@@ -2441,6 +2479,7 @@ function boot(){
   // Calendar initialization belongs to the original application. Recheck on
   // its first insertion and when the native History tab is activated.
   installHistoryPresentation();
+  installOverviewHistoryR27();
   if(typeof MutationObserver==='function'){
     const historyPanel=$('txHistoryPanel')?.querySelector('.panel');
     const historyTab=$('txTabHistory');
