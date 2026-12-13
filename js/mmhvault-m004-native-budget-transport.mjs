@@ -25,14 +25,15 @@ export function createNativeBudgetTransport({enabled=false,target='staging',db,s
  function guard(s){if(!same(s))throw Error('Session changed')}
  async function auth(s){
   guard(s);const u=await db.auth.getUser();guard(s);
-  if(u?.error||u?.data?.user?.id!==s.owner)throw Error('Owner mismatch');
+  if(u?.error||u?.data?.user?.id!==s.owner)throw Object.assign(Error('Owner mismatch'),{code:'BUDGET_SESSION_UNAVAILABLE'});
   // Conditional assurance is a staging candidate only; production remains strict.
   if(target==='staging'){await requireM004Assurance({db,owner:s.owner,guard:()=>guard(s),allowUnenrolled:true});guard(s);return}
   const a=await db.auth.mfa.getAuthenticatorAssuranceLevel();guard(s);
-  if(a?.error||a?.data?.currentLevel!=='aal2')throw Error('MFA required');
+  if(a?.error||!a?.data)throw Object.assign(Error('Assurance unavailable'),{code:'BUDGET_ASSURANCE_UNAVAILABLE'});
+  if(a.data.currentLevel!=='aal2')throw Object.assign(Error('MFA required'),{code:'BUDGET_MFA_REQUIRED'});
  }
- async function readBudget(s,month){guard(s);const r=await db.from('budgets').select(fields).eq('user_id',s.owner).eq('budget_month',month+'-01').maybeSingle();guard(s);if(r?.error||!r?.data||r.data.user_id!==s.owner||r.data.budget_month!==month+'-01'||!Object.hasOwn(r.data,'m004_child_budget'))throw Error('Budget unavailable');return r.data}
- async function readConfig(s){guard(s);const r=await db.from('personal_configuration').select('user_id,config,updated_at,subcategories_m004').eq('user_id',s.owner).maybeSingle();guard(s);if(r?.error||!r?.data)throw Error('Configuration unavailable');return readM004Column(r.data,s.owner)}
+ async function readBudget(s,month){guard(s);const r=await db.from('budgets').select(fields).eq('user_id',s.owner).eq('budget_month',month+'-01').maybeSingle();guard(s);if(r?.error||!r?.data||r.data.user_id!==s.owner||r.data.budget_month!==month+'-01'||!Object.hasOwn(r.data,'m004_child_budget'))throw Object.assign(Error('Budget unavailable'),{code:'BUDGET_READ_UNAVAILABLE'});return r.data}
+ async function readConfig(s){guard(s);const r=await db.from('personal_configuration').select('user_id,config,updated_at,subcategories_m004').eq('user_id',s.owner).maybeSingle();guard(s);if(r?.error||!r?.data)throw Object.assign(Error('Configuration unavailable'),{code:'BUDGET_CONFIG_UNAVAILABLE'});return readM004Column(r.data,s.owner)}
  async function save({kind,input,stamp,generation,request,current}={}){
   if(busy)return reply('busy');
   let s;try{s=session()}catch{return reply('unavailable')}
@@ -66,7 +67,11 @@ export function createNativeBudgetTransport({enabled=false,target='staging',db,s
    if(verifyNativeChildBudgetSave({prepared,row:confirmed,current:()=>same(s)}).status!=='confirmed')return reply('outcome-unknown');
    journal.clear(s.owner,reference);pending.delete(s.owner);reviews.delete(s.owner);notifyConfirmed(confirmed);
    return live()?reply('confirmed',{row:clone(confirmed)}):reply('confirmed-context-changed');
-  }catch{return reply(dispatched?'outcome-unknown':'unavailable')}finally{busy=false}
+  }catch(error){
+   if(dispatched)return reply('outcome-unknown');
+   const status=({BUDGET_MFA_REQUIRED:'mfa-required',BUDGET_ASSURANCE_UNAVAILABLE:'assurance-unavailable',BUDGET_SESSION_UNAVAILABLE:'session-unavailable',BUDGET_READ_UNAVAILABLE:'budget-read-unavailable',BUDGET_CONFIG_UNAVAILABLE:'config-read-unavailable'})[error?.code];
+   return reply(status||'unavailable');
+  }finally{busy=false}
  }
  async function recover(){
   if(busy)return reply('busy');let s;try{s=session()}catch{return reply('unavailable')}
