@@ -624,7 +624,7 @@ function manager(){
     for(const value of ['all','Income','Expense','Transfer']){
       const b=btn(value==='all'?'All Types':value,()=>{if(!current()||!list.isConnected)return;m004R4Filter=value;applyFilter()},'mmh-hier-btn');b.dataset.direction=value;filterButtons.push(b);filters.append(b);
     }
-    listHead.append(filters,search);list.append(listHead);
+    const filterBar=elt('div','m004-r13-filter-bar');filterBar.append(filters,search);listHead.append(filterBar);list.append(listHead);
     const rows=[];
     const rootMap=new Map((overview?.roots??[]).map(r=>[JSON.stringify([r.ids.type,r.ids.transaction,r.ids.category]),r]));
     const goNested=(r,nodeId,source,mode='edit')=>{
@@ -1996,6 +1996,14 @@ function boot(){
       .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#273242!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:7px!important;box-shadow:none!important}
       .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#ef656b!important}
       /* R13: responsive modal and hierarchy accents; no ledger or eligibility changes. */
+      /* R13: compact type filters and search share one toolbar; narrow layouts wrap safely. */
+      ${manageScope} .m004-r13-filter-bar{display:flex!important;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:8px;width:100%;min-width:0;box-sizing:border-box}
+      ${manageScope} .m004-r13-filter-bar>.m004-r4-filter{display:flex!important;flex:0 0 auto;flex-wrap:nowrap!important;align-items:center;gap:6px;max-width:100%;min-width:0}
+      ${manageScope} .m004-r13-filter-bar>.m004-r4-filter>button{box-sizing:border-box!important;flex:0 0 auto;width:auto!important;min-width:0!important;min-height:40px!important;height:40px!important;padding:6px 11px!important;white-space:nowrap!important;font-size:13px!important;font-weight:650!important}
+      ${manageScope} .m004-r13-filter-bar>.m004-r4-search{flex:1 1 180px;width:auto!important;min-width:0!important;max-width:100%;box-sizing:border-box!important;margin:0!important;height:46px!important;min-height:46px!important}
+      ${manageScope} .m004-r13-filter-bar>.m004-r4-search::placeholder{color:var(--m004-manage-muted);opacity:1}
+      @media(max-width:480px){${manageScope} .m004-r13-filter-bar>.m004-r4-filter{flex:1 1 100%;width:100%}${manageScope} .m004-r13-filter-bar>.m004-r4-filter>button{flex:1 1 0;padding:5px 2px!important;font-size:11px!important;min-height:44px!important;height:44px!important}${manageScope} .m004-r13-filter-bar>.m004-r4-search{flex:1 1 100%;width:100%!important;font-size:16px!important}}
+      @media(pointer:coarse){${manageScope} .m004-r13-filter-bar>.m004-r4-filter>button{min-height:44px!important;height:44px!important}}
       ${form} .formgrid>label[data-m004-r13-fixed-transfer]{display:none!important}
       .mmh-hier-overlay .mmh-hier-dialog{box-sizing:border-box!important;width:min(640px,calc(100vw - 32px))!important;max-width:calc(100vw - 32px)!important;max-height:calc(100dvh - 32px)!important;overflow:auto!important;overscroll-behavior:contain}
       #mmhM004LiveManage .m004-r11-dialog{width:min(640px,calc(100vw - 32px))!important;max-height:calc(100dvh - 32px)!important}
