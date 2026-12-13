@@ -21058,6 +21058,35 @@ function goalCopyTextV263(base,el,locale=lang){
  return base;
 }
 
+ // Data Health i18n R1: fixed labels only; preserve counts, dates and diagnostic details.
+function dataHealthCopyR1(base,el,locale){
+ const j=['en','zh','my'].indexOf(locale);
+ if(j<0)return null;
+ if(el.matches('#settings #mmhDataHealthResultsV191 > .data-center-stat-v380 > span')){
+  const rows=[
+   ['Negative balances / 负余额','Negative balances','负余额','အနုတ်လက္ခဏာ လက်ကျန်ငွေများ'],
+   ['Negative crypto holdings / 负持仓','Negative crypto holdings','负数加密货币持仓','အနုတ်လက္ခဏာ Crypto လက်ကျန်များ'],
+   ['Broken Wallet links / 钱包关联','Broken Wallet links','异常钱包关联','ချိတ်ဆက်မှု ပြတ်နေသော Wallet များ'],
+   ['Duplicate wallet hashes / 重复 Hash','Duplicate wallet hashes','重复钱包哈希','ထပ်နေသော Wallet hash များ'],
+   ['Invalid investments / 无效投资','Invalid investments','无效投资','မမှန်ကန်သော ရင်းနှီးမြှုပ်နှံမှုများ']
+  ];
+  for(const [source,...copy] of rows)if(base===source)return copy[j];
+ }
+ if(el.matches('#settings #mmhDataHealthStatusV191')){
+  const rows=[
+   ['Checking / 检查中…','Checking…','检查中…','စစ်ဆေးနေသည်…'],
+   ['Not checked / 尚未检查','Not checked','尚未检查','မစစ်ဆေးရသေးပါ']
+  ];
+  for(const [source,...copy] of rows)if(base===source)return copy[j];
+  const prefixes=[
+   ['Healthy / 健康 · ','Healthy · ','健康 · ','ကောင်းမွန်သည် · '],
+   ['Needs review / 需要核对 · ','Needs review · ','需要核对 · ','ပြန်လည်စစ်ဆေးရန် · '],
+   ['Check unavailable / 检查未完成: ','Check unavailable: ','检查未完成：','စစ်ဆေး၍ မရပါ — ']
+  ];
+  for(const [source,...copy] of prefixes)if(base.startsWith(source))return copy[j]+base.slice(source.length);
+ }
+ return null;
+}
 // V2.0.68: Personal Settings fixed copy only; never translate account or member data.
 function personalSettingsCopyV268(base,el,locale){
  // Fixed, original Settings labels only, including English for legacy bilingual copy.
@@ -21084,7 +21113,7 @@ function personalSettingsCopyV268(base,el,locale){
  if(el.matches('#settings #mmhDataHealthV191 h2')&&base==='Data Health / 数据健康检查')return ['Data Health','数据健康检查','ဒေတာအခြေအနေ စစ်ဆေးခြင်း'][j];
  if(el.matches('#settings #mmhDataHealthV191 .small')&&base==='Read only · 仅检查，不自动修改数据')return ['Read only · No automatic data changes','只读 · 仅检查，不自动修改数据','ဖတ်ရှုရန်သာ · ဒေတာကို အလိုအလျောက် မပြောင်းလဲပါ'][j];
  if(el.matches('#settings #mmhDataHealthRunV191')&&base==='Check / 检查')return ['Check','检查','စစ်ဆေးရန်'][j];
- if(el.matches('#settings #mmhDataHealthStatusV191')&&base==='Not checked / 尚未检查')return ['Not checked','尚未检查','မစစ်ဆေးရသေးပါ'][j];
+  const healthCopy=dataHealthCopyR1(base,el,locale);if(healthCopy!==null)return healthCopy;
  if(el.matches('#settings #selectBackupBtnV433')&&base==='📥 Select Backup / Import JSON')return ['📥 Select Backup / Import JSON','📥 选择备份 / 导入 JSON','📥 အရန်ဖိုင်ရွေးရန် / JSON တင်သွင်းရန်'][j];
  if(el.matches('#settings #stPage_icon .pwa-row .small')&&base==='PWA icon · 192×192 / 512×512')return ['PWA icon · 192×192 / 512×512','PWA 图标 · 192×192 / 512×512','PWA အိုင်ကွန် · 192×192 / 512×512'][j];
  if(el.matches('#settings #stPage_icon .mmh-context-desc-v199')&&base==='Used when you add MMHVAULT to your phone home screen.')return ['Used when you add MMHVAULT to your phone home screen.','当您将 MMHVAULT 添加到手机主屏幕时使用。','MMHVAULT ကို ဖုန်းပင်မမျက်နှာပြင်တွင် ထည့်သွင်းသောအခါ အသုံးပြုသည်။'][j];
