@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r16-visual1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r17-layout1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -459,7 +459,7 @@ function openR13AddItem(initialField='',initialRoot=null){
   placeholder.value='';placeholder.disabled=true;placeholder.selected=true;select.append(placeholder);
   for(const [field,name,available] of fields){const option=elt('option','',name);option.value=field;option.disabled=!available;select.append(option)}
   const form=elt('div','mmh-hier-form m004-r16-choose');form.append(fieldLabel);
-  const rootLabel=elt('label'),rootChoice=elt('select');
+  const rootLabel=elt('label','m004-r16-linked m004-r17-parent'),rootChoice=elt('select');
   rootLabel.append(elt('span','',tr('Parent category','上级分类','မူလအုပ်စု')),rootChoice);
   const empty=elt('option','',tr('Select category','选择分类','အုပ်စုရွေးရန်'));empty.value='';empty.disabled=true;empty.selected=true;rootChoice.append(empty);
   for(const [index,root] of (overview?.roots??[]).entries()){const option=elt('option','',root.label);option.value=String(index);option.dataset.m004Direction=graph.types.find(t=>t.id===root.ids.type)?.ledgerType||'';rootChoice.append(option)}
@@ -2098,7 +2098,9 @@ function boot(){
       /* M004 R10: keep every middle input in one grid column; only an unpaired final Note spans both columns. */
       ${form} .formgrid>label:has(:is(#txDate,#fromAccount,#toAccount,#txGroup,#txCategory,#fromAmount,#toAmount)),${form} #mmhM004LiveEntry .m004-r4-select-field{grid-column:auto!important}
       ${form}:has(#mmhM004LiveEntry:not([hidden]) .m004-v2-fields:not([hidden]) > .m004-r4-select-field.m004-r4-odd-last) .formgrid>label:has(#txNote){grid-column:1/-1!important}
-      /* M004 R12: share the existing V2 logo/ring; never replace account privacy or workspace loading. */
+      /* M004 R17: the final Transfer Note spans the two columns; paired controls stay unchanged. */
+       ${form}:has(#mmhHierarchyDirection [data-mmh-direction=Transfer][aria-pressed=true]) .formgrid>label:has(#txNote){grid-column:1/-1!important}
+       /* M004 R12: share the existing V2 logo/ring; never replace account privacy or workspace loading. */
       #mmhM004LiveManage .m004-r12-loading,body>.m004-r12-legacy-loading{position:fixed;inset:0;z-index:9997;display:grid;place-items:center;background:transparent;pointer-events:auto}
       body>.m004-r12-legacy-loading{z-index:2147482501}
       body>.m004-r12-legacy-loading>.mmh-local-loading-v2115{width:92px;height:92px}
@@ -2199,13 +2201,16 @@ function boot(){
       .m004-r15-notice,.m004-r14-path,.m004-r14-summary{border:1px solid var(--uv-line,#344052);background:var(--uv-raised,#273242);border-radius:12px;padding:16px!important;line-height:1.65!important;overflow-wrap:anywhere}
       .m004-r15-notice::before{content:"ⓘ";display:inline-block;color:var(--uv-accent,#9bb7fb);font-weight:700;margin-inline-end:8px}
       .m004-r15-warning{border-color:#b85b68!important}.m004-r15-warning::before{color:#ef656b;content:"!"}
-      #mmhM004LiveManage .m004-r12-loading,body>.m004-r12-legacy-loading{background:rgba(7,13,23,.52)!important;backdrop-filter:blur(3px)}
-      body.light #mmhM004LiveManage .m004-r12-loading,body.light>.m004-r12-legacy-loading{background:rgba(237,243,251,.72)!important}
+      #mmhM004LiveManage .m004-r12-loading,body>.m004-r12-legacy-loading,body>.m004-r17-loading{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;display:grid;place-items:center;z-index:2147482501;background:var(--mmh-v2-load-bg,#111720)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;pointer-events:auto}
+      body.light :is(.m004-r12-loading,.m004-r17-loading){background:var(--mmh-v2-load-bg,#f4f7fb)!important}
+       body>.m004-r17-loading>.mmh-local-loading-v2115{width:92px;height:92px}
+       body:has(#mmhP947AccountGuard:not([hidden]))>.m004-r17-loading,body:has(#dataLoadOverlayV384.show)>.m004-r17-loading{display:none!important}
       @media(max-width:480px){html body .mmh-hier-overlay.mmh-hier-overlay .mmh-hier-dialog.mmh-hier-dialog[data-m004-r15-wizard],#mmhM004LiveManage#mmhM004LiveManage dialog.m004-r14-dialog[data-m004-r15-wizard]{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;height:min(650px,calc(100dvh - 20px))!important;max-height:calc(100dvh - 20px)!important;border-radius:16px!important}html body .mmh-hier-overlay.mmh-hier-overlay .mmh-hier-dialog.mmh-hier-dialog[data-m004-r15-wizard],#mmhM004LiveManage#mmhM004LiveManage dialog.m004-r14-dialog[data-m004-r15-wizard]>.m004-r11-panel{padding:14px!important}.m004-r14-steps>span{font-size:11px}}
 
       /* R16: wizard only — balanced selection and semantic color, without changing save paths. */
       html body .mmh-hier-overlay.mmh-hier-overlay .mmh-hier-dialog.mmh-hier-dialog[data-m004-r15-wizard] .m004-r16-choose{justify-content:safe center!important;gap:18px!important}
-      html body .mmh-hier-overlay .mmh-hier-dialog[data-m004-r15-wizard] .m004-r16-choose>label:not([hidden]){padding:12px 14px!important;border:1px solid var(--uv-line,#344052);border-radius:12px;background:color-mix(in srgb,var(--uv-accent,#9bb7fb) 7%,var(--uv-card,#1c2531))}
+      html body .mmh-hier-overlay .mmh-hier-dialog[data-m004-r15-wizard] .m004-r16-choose>label:not([hidden]){padding:0!important;border:0!important;border-radius:0;background:transparent!important}
+       html body .mmh-hier-overlay.mmh-hier-overlay .mmh-hier-dialog.mmh-hier-dialog[data-m004-r15-wizard] .m004-r16-choose:has(.m004-r17-parent:not([hidden])){justify-content:start!important;gap:14px!important}
       [data-m004-r15-wizard]{--r16-blue:#9bb7fb;--r16-green:#7cd5ad;--r16-purple:#c8b4fa;--r16-red:#f4a1aa;--r16-neutral:var(--uv-text,#edf0f6)}
       body.light [data-m004-r15-wizard]{--r16-blue:#315eae;--r16-green:#166c48;--r16-purple:#6845a9;--r16-red:#a33b49;--r16-neutral:var(--uv-text,#202c3b)}
       [data-m004-r15-wizard] [data-m004-item=transaction],[data-m004-r15-wizard] [data-m004-tone=transaction],[data-m004-r15-wizard] [data-m004-tone=Transfer],[data-m004-r15-wizard] [data-m004-direction=Transfer]{--r16-tone:var(--r16-blue)}
