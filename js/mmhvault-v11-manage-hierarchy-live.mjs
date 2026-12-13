@@ -1300,9 +1300,10 @@ function overviewHistoryIndexR27(rows,current,loaded){
 }
 // Overview uses the very same saved-path validator as transaction History.
 // Keep the native label in place and replace only its display when verified.
+let overviewHistorySuspendedR27=false;
 function refreshOverviewHistoryR27(clear=false){
  const root=$('dashboard');if(!root)return;
- const current=owner(),index=!clear&&ready()&&m004Live.enabled?overviewHistoryIndexR27(window.transactions,current,window.mmhWalletDataOwnerV191):null;
+ const current=owner(),index=!clear&&!overviewHistorySuspendedR27&&ready()&&m004Live.enabled?overviewHistoryIndexR27(window.transactions,current,window.mmhWalletDataOwnerV191):null;
  for(const card of root.querySelectorAll('[data-mmh-dashboard-tx-v143]')){
   const target=card.querySelector('.pf-tx-copy-v500>b');if(!target)continue;
   const previous=target.querySelector(':scope > [data-m004-overview-r27]');
@@ -1313,7 +1314,7 @@ function refreshOverviewHistoryR27(clear=false){
   if(previous?.textContent===label&&label)continue;
   if(previous){previous.remove();for(const child of target.children)if(child.hasAttribute('data-m004-overview-base-r27')){child.replaceWith(...child.childNodes);break;}}
   if(!label)continue;
-  const base=elt('span');base.setAttribute('data-m004-overview-base-r27','');base.hidden=true;
+  const base=elt('span');base.setAttribute('data-m004-overview-base-r27','');base.hidden=true;base.style.setProperty('display','none','important');
   base.append(...target.childNodes);target.append(base);
   const display=elt('span','',label);display.setAttribute('data-m004-overview-r27','');display.title=label;
   display.style.cssText='display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
@@ -1323,8 +1324,9 @@ function refreshOverviewHistoryR27(clear=false){
 function installOverviewHistoryR27(){
  const root=$('dashboard');if(!root)return;
  const render=()=>refreshOverviewHistoryR27();
- for(const event of ['mmhvault:rendered','mmhvault:list-rendered','mmhvault:data-loaded','mmhvault:data-change','mmhvault:page-visible','mmhvault:m004-config-state','mmhvault-language-change'])window.addEventListener(event,render);
- for(const event of ['mmhvault:data-loading','mmhvault:config-owner-changed'])window.addEventListener(event,()=>refreshOverviewHistoryR27(true));
+ for(const event of ['mmhvault:rendered','mmhvault:list-rendered','mmhvault:data-change','mmhvault:page-visible','mmhvault:m004-config-state','mmhvault-language-change'])window.addEventListener(event,render);
+ window.addEventListener('mmhvault:data-loaded',e=>{overviewHistorySuspendedR27=e.detail?.ok!==true;render()});
+ for(const event of ['mmhvault:data-loading','mmhvault:config-owner-changed'])window.addEventListener(event,()=>{overviewHistorySuspendedR27=true;refreshOverviewHistoryR27(true)});
  if(typeof MutationObserver==='function')new MutationObserver(render).observe(root,{childList:true,subtree:true});
  render();
 }
