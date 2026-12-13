@@ -147,13 +147,13 @@ export function mountM004ManageView({host,port,newId}={}){
   host.append(tree);
   if(v.status==='review-required'){renderReview();return}
   if(!v.editable)return;
-  if(visible()&&queuedOpen){const q=queuedOpen;queuedOpen=null;if(q.ticket===v.viewTicket&&q.root===rootKey){const n=byId.get(q.parent);if(q.mode==='add')addPopup(n??null);else if(n)editPopup(n)}}
+  if(visible()&&queuedOpen){const q=queuedOpen;queuedOpen=null;if(q.ticket===v.viewTicket&&q.root===rootKey){const n=byId.get(q.parent);if(q.mode==='archive')archivePopup();else if(q.mode==='add'&&(!q.parent||n))addPopup(n??null);else if(q.mode==='edit'&&n)editPopup(n)}}
   autoCheck();
  }
  render();
  if(typeof d.defaultView?.IntersectionObserver==='function'){observer=new d.defaultView.IntersectionObserver(entries=>{if(!active)return;const shown=syncVisibility();if(shown&&entries.some(x=>x.isIntersecting)&&!dialog)render()});observer.observe(host)}
  function selectRoot(ids,parentId='',expectedTicket,mode='edit'){
-  if(!active||running)return false;
+  if(!active||running||!['add','edit','archive'].includes(mode))return false;
   let v;try{v=port.view()}catch{return false}
   if(!v.editable||v.busy||v.pending||!v.snapshot||v.viewTicket!==expectedTicket)return false;
   const root=v.snapshot.roots.find(r=>key(r.ids)===key(ids));
