@@ -30,7 +30,7 @@ function budgetVersionVisible(row,verified){
  const next=Date.parse(row.updated_at),floor=Date.parse(verified.updatedAt);
  return typeof row.budget_write_token==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(row.budget_write_token)&&row.budget_write_token!=='00000000-0000-0000-0000-000000000000'&&Number.isFinite(next)&&Number.isFinite(floor)&&next>floor;
 }
-export function createM004NativeAppIntegration({enabled=false,financialEnabled=false,target='staging',db,scope,readRoot,document:doc,origin,newOperationId,newCategoryId,notice,financialChanged=()=>{},budgetChanged=()=>{}}={}){
+export function createM004NativeAppIntegration({enabled=false,financialEnabled=false,readOnlyFinancialEnabled=financialEnabled,target='staging',db,scope,readRoot,document:doc,origin,newOperationId,newCategoryId,notice,financialChanged=()=>{},budgetChanged=()=>{}}={}){
  if(enabled!==true)return off();
  if(!isM004NativeTarget(target,origin,db?.supabaseUrl)||!doc||typeof scope!=='function'||typeof readRoot!=='function'||typeof newOperationId!=='function'||typeof newCategoryId!=='function'||typeof notice!=='function')return blocked();
  // Release candidate: exact target verified above. Server-side conditional MFA must be installed before production release.
@@ -163,7 +163,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
   return r;
  }
  function verifiedFinancialRead(snapshot,bounds,canonical,project){
-  if(financialEnabled!==true)return null;
+  if(readOnlyFinancialEnabled!==true)return null;
   try{
    const m=mounted;
    if(!m||!present(m)||m.saving||m.refreshing||m.recovering||entry.pendingOperation())return null;
