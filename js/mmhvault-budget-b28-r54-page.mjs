@@ -49,8 +49,11 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
  function showMappingIssues(){
   const c=controller.readPreview();
   if(!c||c.current?.()!==true)return false;
-  const issues=budgetMappingIssuesR59(projectLeafBudgetB24({projection:c.projection,budget:c.budget,edits:[]}));
+  const rollup=projectLeafBudgetB24({projection:c.projection,budget:c.budget,edits:[]});
+  const issues=budgetMappingIssuesR59(rollup);
   if(!issues?.length)return false;
+  const savedSummary=savedBudgetTotalsR67({projection:c.projection,budget:c.budget,rollup});
+  if(savedSummary){mappingBox.replaceChildren();add(mappingBox,'p','b25-note',t('Archived categories remain hidden and their saved amounts are included in the monthly totals. Editing remains protected until archived balances can be safely preserved during saving.','归档分类保持隐藏，已保存金额计入月度汇总。当前保存机制尚需兼容归档余额，暂保留编辑保护，无需恢复归档分类。','သိမ်းဆည်းထားသော အမျိုးအစားများကို မပြဘဲ စုစုပေါင်းတွင် ထည့်ထားသည်။'));phase='mapping-blocked';message(t('Saved totals verified. Currency summary preview is available; no data has been changed.','已核对保存汇总，可预览币种换算，尚未修改任何数据。','သိမ်းထားသော စုစုပေါင်းကို စစ်ဆေးပြီးပါပြီ။'));show();return true;}
   mappingBox.replaceChildren();add(mappingBox,'h3',null,t('Saved budgets that need attention','需要处理的已保存预算','စစ်ဆေးရန် ဘတ်ဂျက်များ'));
   const money=n=>new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100)+' '+c.projection.currency;
   const labels={
