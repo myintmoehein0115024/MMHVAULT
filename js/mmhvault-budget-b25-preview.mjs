@@ -1,10 +1,11 @@
 /* B25 isolated, source-currency preview. No network, save, or production imports. */
+import {savedBudgetTotalsR67} from './mmhvault-budget-b28-r67-archive-summary.mjs?v=b28-r67';
 export function budgetCurrencyIconB25(code){
  const regions={USD:'US',THB:'TH',MMK:'MM',CNY:'CN',AMD:'AM',JPY:'JP',KRW:'KR',KPW:'KP',HKD:'HK',MOP:'MO',TWD:'TW',MNT:'MN',BND:'BN',IDR:'ID',KHR:'KH',LAK:'LA',MYR:'MY',PHP:'PH',SGD:'SG',VND:'VN',AFN:'AF',BDT:'BD',BTN:'BT',INR:'IN',LKR:'LK',MVR:'MV',NPR:'NP',PKR:'PK',KGS:'KG',KZT:'KZ',TJS:'TJ',TMT:'TM',UZS:'UZ',AZN:'AZ',GEL:'GE',AED:'AE',BHD:'BH',ILS:'IL',IQD:'IQ',IRR:'IR',JOD:'JO',KWD:'KW',LBP:'LB',OMR:'OM',QAR:'QA',SAR:'SA',SYP:'SY',TRY:'TR',YER:'YE',EUR:'EU',RUB:'RU',EGP:'EG',AUD:'AU'};
  const region=Object.hasOwn(regions,code)?regions[code]:null;
  return region?String.fromCodePoint(...[...region].map(ch=>0x1F1E6+ch.charCodeAt(0)-65)):'◉';
 }
-export function buildBudgetPreviewB25({projection,rollup,locale='en'}={}){
+export function buildBudgetPreviewB25({projection,rollup,savedBudget=null,locale='en'}={}){
  const unavailable=()=>({status:'unavailable',writeEnabled:false});
  try{
   if(!projection||!rollup||!['preview-ready','review-required'].includes(rollup.status)||rollup.writeEnabled!==false||!Array.isArray(rollup.groups)||!Array.isArray(projection.groups)||!Number.isSafeInteger(rollup.monthlyMinor)||rollup.monthlyMinor<0||!Array.isArray(rollup.review)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(projection.month)||!/^[A-Z]{3}$/.test(projection.currency))return unavailable();
@@ -34,7 +35,9 @@ export function buildBudgetPreviewB25({projection,rollup,locale='en'}={}){
    return {group:g.group,metrics:metrics(g.amountMinor,p.spent),rows};
   });
   const rows=groups.flatMap(g=>g.rows);
-  return {status:rollup.status,writeEnabled:false,currency:projection.currency,month:projection.month,monthly:metrics(combinedMinor,combinedSpent),groups,rows,reviewCount:rollup.review.length,formatAmount:amount};
+  const savedSummary=savedBudgetTotalsR67({projection,budget:savedBudget,rollup});
+  if(savedSummary)for(const g of groups)g.metrics=metrics(savedSummary.groups.find(s=>s.group===g.group).amountMinor,g.metrics.spent);
+  return {status:rollup.status,writeEnabled:false,currency:projection.currency,month:projection.month,monthly:metrics(savedSummary?.monthlyMinor??combinedMinor,combinedSpent),groups,rows,savedSummary:!!savedSummary,reviewCount:rollup.review.length,formatAmount:amount};
  }catch{return unavailable()}
 }
 export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate=(en)=>en}={}){
@@ -48,7 +51,7 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
   const stamp=JSON.stringify([ctx.projection.owner,ctx.projection.month,ctx.projection.currency,ctx.budget?.budget_write_token,ctx.projection.revision,ctx.generation]);
   if(stamp!==scope){if(metricsOnly)return false;scope=stamp;edits.clear();expanded.clear();initialExpansion=false}
   const result=calculate({projection:ctx.projection,budget:ctx.budget,edits:[...edits].map(([id,amount])=>({id,amount}))});
-  const view=buildBudgetPreviewB25({projection:ctx.projection,rollup:result,locale});
+  const view=buildBudgetPreviewB25({projection:ctx.projection,rollup:result,savedBudget:edits.size===0?ctx.budget:null,locale});
   const scroll=host.querySelector('.b25-table-wrap')?.scrollLeft||0;
   const panel=doc.createElement('section');panel.className='b25-preview';panel.setAttribute('aria-label',t('Budget preview','预算预览'));
   if(view.status==='unavailable'){if(!metricsOnly){add(panel,'p','b25-note',t('Budget preview unavailable.','预算预览暂不可用。'));host.replaceChildren(panel)}return false}
@@ -67,7 +70,8 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
   money(top,view.monthly.amountText,'b25-total');
   const stats=add(top,'div','b25-stats');for(const [label,value] of [[t('Spent','已支出'),view.monthly.spentText],[t('Remaining','剩余'),view.monthly.remainingText],[t('Used','已使用'),view.monthly.usageText]]){const s=add(stats,'div');add(s,'span','b25-muted',label);label===t('Used','已使用')?add(s,'strong',null,value):money(s,value,'b25-stat-value')}
   const bar=add(top,'div','b25-track');const fill=add(bar,'div','b25-fill '+view.monthly.tone);fill.style.width=view.monthly.progress+'%';
-  add(top,'p','b25-note',t('Edit the lowest-level category amounts. Parent amounts update automatically. Changes are not saved until you confirm.','直接编辑末级分类的预算金额，父级金额自动汇总，确认保存前不会写入。','အောက်ဆုံးအမျိုးအစား ပမာဏကို ပြင်ပါ။ အပေါ်အဆင့် ပမာဏ အလိုအလျောက်တွက်ပါသည်။ အတည်ပြုမှ သိမ်းပါမည်။'));
+  if(view.savedSummary)add(top,'p','b25-note',t('Saved totals include hidden archived categories. Visible rows show the active hierarchy; editing is protected until reconciliation is supported.','已保存汇总包含隐藏的归档分类金额。下方仅展示有效分类，核对兼容完成前仍保留编辑保护。','သိမ်းထားသော စုစုပေါင်းတွင် သိမ်းဆည်းထားသည့် အမျိုးအစားများ ပါဝင်သည်။'));
+  else add(top,'p','b25-note',t('Edit the lowest-level category amounts. Parent amounts update automatically. Changes are not saved until you confirm.','直接编辑末级分类的预算金额，父级金额自动汇总，确认保存前不会写入。','အောက်ဆုံးအမျိုးအစား ပမာဏကို ပြင်ပါ။ အပေါ်အဆင့် ပမာဏ အလိုအလျောက်တွက်ပါသည်။ အတည်ပြုမှ သိမ်းပါမည်။'));
   if(view.reviewCount){const warning=add(panel,'p','b25-warning',t('Existing budgets require review before conversion. Saved amounts remain unchanged.','旧预算需要核对后转换，已保存金额保持不变。'));warning.setAttribute('role','status')}
   const live=()=>!disposed&&scope===stamp&&ctx.current?.()===true;
   {
