@@ -3,7 +3,7 @@ import {summarize,project,reconcile} from './mmhvault-cashflow-v2-core.mjs';
 import {dateRange,previousRange,trend,actualRange} from './mmhvault-cashflow-v2-periods.mjs?v=2.0.37';
 import {analyze,compare,health,history} from './mmhvault-cashflow-v2-analytics.mjs';
 import {types as reportTypes,range as reportRange,report as makeReport} from './mmhvault-cashflow-v2-report.mjs?v=2.0.42';
-import * as planKit from './mmhvault-cashflow-v2-planning.mjs';
+import * as planKit from './mmhvault-cashflow-v2-planning.mjs?v=b28-r1';
 import * as planView from './mmhvault-cashflow-v2-planning-view.mjs';
 import {reportContext} from './mmhvault-cashflow-v2-report-context.mjs';
 import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=2.0.99-m019.1';
@@ -12,7 +12,7 @@ import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflo
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
 import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
-import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs';
+import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r1';
 const D={
  m004Daily:['Daily subcategory budget','每日子分类预算','နေ့စဉ် အမျိုးအစားခွဲ ဘတ်ဂျက်'],
  m004DailyGuide:['Current month, all accounts · daily guide, no rollover','本月全部账户 · 每日参考额度，不结转','ယခုလ အကောင့်အားလုံး · နေ့စဉ် သတ်မှတ်ချက်၊ လက်ကျန် မလွှဲပါ'],
@@ -34,7 +34,7 @@ const D={
 
  analysisBy:['Analysis by','分析对象','ခွဲခြမ်းစိတ်ဖြာမည့်အရာ'],
  goalSaved:['Saved','已存金额','စုဆောင်းပြီးငွေ'],goalCompleted:['Completed','已完成','ပြီးစီးသည်'],scheduleStatus:['Status','状态','အခြေအနေ'],scheduleType:['Type','类型','အမျိုးအစား'],scheduleTransfer:['Transfer','转账','ငွေလွှဲ'],scheduleWeekly:['Weekly','每周','အပတ်စဉ်'],scheduleMonthly:['Monthly','每月','လစဉ်'],scheduleYearly:['Yearly','每年','နှစ်စဉ်'],scheduleNote:['Scheduled only · not counted as actual cash flow','仅计划收支 · 不计入实际现金流','စီစဉ်ထားသောစာရင်းသာ · အမှန်တကယ် ငွေစီးဆင်းမှုတွင် မပါဝင်ပါ'],goalsNote:['Current saved progress · not historical balances','当前已保存进度 · 非历史余额','လက်ရှိသိမ်းထားသော တိုးတက်မှု · ယခင်လက်ကျန်မဟုတ်ပါ'],
- budgetCurrent:['Current monthly budget','当前月度预算','ယခုလ အသုံးစရိတ်အစီအစဉ်'],budgetUtilization:['Budget utilization','预算使用率','အသုံးစရိတ်အစီအစဉ် အသုံးပြုမှုနှုန်း'],budgetLimit:['Budget limit','预算限额','အသုံးစရိတ် ကန့်သတ်ချက်'],budgetBasis:['Individual expenses only · current month · budget currency','仅个人日常支出 · 当前月 · 预算原币','တစ်ဦးချင်း အသုံးစရိတ်သာ · ယခုလ · မူရင်းငွေကြေး'],
+ budgetCurrent:['Current monthly budget','当前月度预算','ယခုလ အသုံးစရိတ်အစီအစဉ်'],budgetUtilization:['Budget utilization','预算使用率','အသုံးစရိတ်အစီအစဉ် အသုံးပြုမှုနှုန်း'],budgetLimit:['Budget limit','预算限额','အသုံးစရိတ် ကန့်သတ်ချက်'],budgetBasis:['Individual expenses only · current month · budget currency','仅个人日常支出 · 当前月 · 预算原币','တစ်ဦးချင်း အသုံးစရိတ်သာ · ယခုလ · မူရင်းငွေကြေး'],budgetCombinedBasis:['Expense + Personal · current month · budget currency','Expense + Personal · 当前月 · 预算原币','Expense + Personal · ယခုလ · မူရင်းငွေကြေး'],
  expenseCount:['Expense records','支出笔数','အသုံးစရိတ် အရေအတွက်'],topThreeShare:['Top 3 categories share','前三支出类别占比','ထိပ်ဆုံး အသုံးစရိတ် ၃ မျိုး အချိုး'],movementCount:['Records','笔数','မှတ်တမ်း အရေအတွက်'],investmentUnavailable:['Investment data source not ready or unavailable','投资数据来源未就绪或不可用','ရင်းနှီးမြှုပ်နှံမှု ဒေတာ မရရှိသေးပါ'],investmentFiltered:['Investment P/L is unavailable with account, category or original-currency filters','账户、类别或原币筛选下暂不显示投资盈亏','အကောင့်၊ အမျိုးအစား သို့မဟုတ် မူရင်းငွေကြေး စစ်ထုတ်မှုတွင် ရင်းနှီးမြှုပ်နှံမှု အမြတ်/အရှုံး မရနိုင်ပါ'],
  reportSelectAll:['Select all','全选','အားလုံးရွေးရန်'],reportContent:['Report content','报表内容','အစီရင်ခံစာ အကြောင်းအရာ'],reportContentHint:['Choose the sections for preview and all exports','勾选需要预览及导出的内容','ကြည့်ရှုရန်နှင့် ထုတ်ယူရန် အပိုင်းများကို ရွေးပါ'],reportExport:['Export','导出','ထုတ်ယူရန်'],reportChoose:['Choose at least one section','请至少勾选一个内容模块','အနည်းဆုံး တစ်ပိုင်း ရွေးပါ'],
  calendarMonthly:['Monthly','按月','လစဉ်'],calendarYearly:['Yearly','按年','နှစ်စဉ်'],calendarPrev:['Previous period','上一期','ယခင်ကာလ'],calendarNext:['Next period','下一期','နောက်ကာလ'],calendarPick:['Select period','选择周期','ကာလရွေးရန်'],
@@ -195,7 +195,7 @@ export function mountCashflowV2(root,adapter){
  function configuredPlanning(s){
   const valid=!!s.planModel&&planKit.validPlan(s.plan),p=valid?s.plan:{budgets:[],goals:[],recurring:[]},m=s.planModel,cards=[];
   if(p.budgets.length){const b=m.budget;
-   const current=b?'<p class="cfv2-muted">'+e(b.key+' · '+tr('budgetBasis'))+'</p><div class="cfv2-metrics">'+metric('budgetLimit',fmt(b.total,b.currency))+metric('used',fmt(b.used,b.currency),'negative')+metric('remaining',fmt(b.remaining,b.currency),tone(b.remaining))+metric('budgetUtilization',pct(b.ratio),b.over?'negative':'')+'</div>'+(safeNum(b.ratio)?'<progress max="100" value="'+Math.max(0,Math.min(100,b.ratio*100))+'"></progress>':'')+(b.categories.length?detailTable(['category','budgetLimit','used','remaining'],b.categories.map(c=>[e(c.category),amountCell(c.amount,'',b.currency),amountCell(c.used,'negative',b.currency),amountCell(c.remaining,tone(c.remaining),b.currency)])):''):'';
+   const current=b?'<p class="cfv2-muted">'+e(b.key+' · '+tr(b.basis==='expense-personal'?'budgetCombinedBasis':'budgetBasis'))+'</p><div class="cfv2-metrics">'+metric('budgetLimit',fmt(b.total,b.currency))+metric('used',fmt(b.used,b.currency),'negative')+metric('remaining',fmt(b.remaining,b.currency),tone(b.remaining))+metric('budgetUtilization',pct(b.ratio),b.over?'negative':'')+'</div>'+(safeNum(b.ratio)?'<progress max="100" value="'+Math.max(0,Math.min(100,b.ratio*100))+'"></progress>':'')+(b.categories.length?detailTable(['category','budgetLimit','used','remaining'],b.categories.map(c=>[e(c.group?c.category+' · '+c.group:c.category),amountCell(c.amount,'',b.currency),amountCell(c.used,'negative',b.currency),amountCell(c.remaining,tone(c.remaining),b.currency)])):''):'';
    const other=p.budgets.filter(x=>!b||x.id!==b.id);
    cards.push(card(b&&adapter.releaseReadOnly?'budgetCurrent':'budget',current+(other.length?detailTable(['period','budgetLimit'],other.map(x=>[e(x.key+' · '+tr(x.period+'Group')),amountCell(x.total,'',x.currency)])):'')))}
   if(p.goals.length)cards.push(card('goals','<div class="cfv2-list">'+m.goals.map(g=>'<div><span>'+e(g.name)+'</span><strong>'+e(g.kind==='savingsRate'?pct(g.progress)+' / '+pct(g.target):fmt(g.progress,g.currency)+' / '+fmt(g.target,g.currency))+'</strong></div>').join('')+'</div>'));
@@ -238,7 +238,7 @@ export function mountCashflowV2(root,adapter){
   const d=s.dailyBudget;if(!d?.rows.length)return '';
   const excess=d.rows.filter(x=>x.over===true);
   const warning=excess.length?'<p class="cfv2-warning" role="status">'+e(tr('dailyOver')+' · '+excess.map(x=>x.category+' +'+fmt(-x.remaining,d.currency)).join(' · '))+'</p>':'';
-  return card('dailyBudget','<p class="cfv2-muted">'+e(d.date+' · '+tr('dailyNote')+' ('+d.days+')')+'</p>'+warning+(!d.complete?empty('missing'):'')+detailTable(['category','budgetLimit','dailyLimit','spentToday','remaining'],d.rows.map(x=>[e(x.category),amountCell(x.monthly,'',d.currency),amountCell(x.limit,'',d.currency),amountCell(x.spent,x.over?'negative':'',d.currency),amountCell(x.remaining,tone(x.remaining),d.currency)])));
+  return card('dailyBudget','<p class="cfv2-muted">'+e(d.date+' · '+tr('dailyNote')+' ('+d.days+')')+'</p>'+warning+(!d.complete?empty('missing'):'')+detailTable(['category','budgetLimit','dailyLimit','spentToday','remaining'],d.rows.map(x=>[e(x.group?x.category+' · '+x.group:x.category),amountCell(x.monthly,'',d.currency),amountCell(x.limit,'',d.currency),amountCell(x.spent,x.over?'negative':'',d.currency),amountCell(x.remaining,tone(x.remaining),d.currency)])));
  }
  function expenseDetailsPanel(s){
   const groups=expenseDetails(s.data);
