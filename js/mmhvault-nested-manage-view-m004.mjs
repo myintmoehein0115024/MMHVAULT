@@ -17,12 +17,13 @@ export function mountM004ManageView({host,port,newId}={}){
  const collapsed=new Set();
  const deleteEnabled=port.deleteEnabled===true&&typeof port.deleteEligibility==='function';
  let eligibility=null,attempted='',checking=false,dialog=null,observer=null,queuedOpen=null,visibilityEpoch=0,wasVisible=false;
- let modalOnly=false,flowBack=null,eligibilityUpdated=null;
+ let modalOnly=false,flowBack=null,eligibilityUpdated=null,loadingLayer=null;
+ const clearLoading=()=>{loadingLayer?.remove();loadingLayer=null};
  const finishFlow=()=>{modalOnly=false;flowBack=null;queuedOpen=null;eligibilityUpdated=null;host.removeAttribute('data-m004-r14-active')};
  const clearDelete=()=>{eligibility=null;attempted=''};
  const visible=()=>host.isConnected&&(!host.getClientRects||host.getClientRects().length>0);
  const closeDialog=()=>{const old=dialog;dialog=null;eligibilityUpdated=null;if(old){try{old.close()}catch{}old.remove()}};
- const syncVisibility=()=>{const shown=visible();if(shown!==wasVisible){wasVisible=shown;visibilityEpoch++;clearDelete();if(!shown){closeDialog();finishFlow()}}return shown};
+ const syncVisibility=()=>{const shown=visible();if(shown!==wasVisible){wasVisible=shown;visibilityEpoch++;clearDelete();if(!shown){clearLoading();closeDialog();finishFlow()}}return shown};
  let pickerDisposers=[];
  const clearPickers=()=>{const old=pickerDisposers;pickerDisposers=[];for(const dispose of old)try{dispose()}catch{}};
  const mountPicker=select=>{try{const dispose=d.defaultView?.MMHM004PickerR4?.mount(select);if(typeof dispose==='function')pickerDisposers.push(dispose)}catch{/* Native select fallback */}};
@@ -42,7 +43,7 @@ export function mountM004ManageView({host,port,newId}={}){
   syncVisibility();
   const version=++renderId;
   if(dialog&&modalOnly&&!running)finishFlow();
-  closeDialog();clearPickers();host.replaceChildren();
+  closeDialog();clearLoading();clearPickers();host.replaceChildren();
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
   const snap=v.snapshot;
   const identity=Number.isSafeInteger(v.identityEpoch)?v.identityEpoch:v.viewTicket;
@@ -50,7 +51,7 @@ export function mountM004ManageView({host,port,newId}={}){
   if(lastTicket!==v.viewTicket){queuedOpen=null;lastTicket=v.viewTicket??null;localError=false;clearDelete()}
   const details={'mfa-required':'Complete MFA verification and reload.','session-mismatch':'Sign in again to verify your account.','configuration-missing':'Cloud configuration has not loaded. Reload configuration.','configuration-request':'Cloud configuration could not be read. Reload configuration.','hierarchy-missing':'Saved category structure is not available.','hierarchy-invalid':'Saved category structure needs review.','hierarchy-conflict':'Existing classification data needs review.','configuration-invalid':'Cloud configuration could not be verified.'};
   const status=el('p',running||v.busy?'Syncing…':localError?'Action unavailable. Reload or review before trying again.':(v.status==='unavailable'&&details[v.reason])||messages[v.status]||messages.unavailable);status.className='mmh-hier-muted m004-v2-status';status.setAttribute('role','status');const heading=el('div');heading.className='m004-v2-heading';heading.append(el('h4','Subcategory Settings'),status);status.dataset.busy=String(running||v.busy);host.setAttribute('aria-busy',String(running||v.busy));host.append(heading);
-  if(running){const loading=el('div');loading.className='m004-r12-loading';loading.setAttribute('role','status');const mark=el('div','Saving subcategories…');mark.className='mmh-local-loading-v2115';loading.append(mark);host.append(loading)}
+  if((running||v.busy)&&visible()&&d.body){const loading=el('div');loading.className='m004-r17-loading';loading.setAttribute('role','status');const mark=el('div','Syncing subcategories…');mark.className='mmh-local-loading-v2115';loading.append(mark);d.body.append(loading);loadingLayer=loading}
   const valid=()=>active&&version===renderId&&!running&&!v.busy;
   const button=(label,fn,disabled=false)=>{
    const n=el('button',label);n.type='button';n.className='mmh-hier-btn m004-v2-action'+((label==='Add subcategory'||label==='Add child category')?' m004-v2-primary':'');n.disabled=disabled||running||v.busy;
@@ -190,5 +191,5 @@ export function mountM004ManageView({host,port,newId}={}){
   if(modalOnly&&!dialog){finishFlow();return false}
   return !!dialog;
  }
- return Object.freeze({refresh:render,selectRoot,dispose(){active=false;renderId++;queuedOpen=null;observer?.disconnect();closeDialog();finishFlow();clearDelete();clearPickers();host.replaceChildren()}});
+ return Object.freeze({refresh:render,selectRoot,dispose(){active=false;renderId++;queuedOpen=null;observer?.disconnect();closeDialog();clearLoading();finishFlow();clearDelete();clearPickers();host.replaceChildren()}});
 }
