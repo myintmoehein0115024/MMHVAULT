@@ -17,9 +17,31 @@ export function reportTone(section,row,i){
  return '';
 }
 
+export function appendM004ReportSection(model,roll,owner,label){
+ try{
+  if(!model?.exportable||!Array.isArray(model.sections)||model.sections.some(s=>s.key==='m004ReportDirect')||roll?.status!=='complete'||roll.owner!==owner||roll.currency!==model.scope?.currency||!Array.isArray(roll.nodes))return model;
+  if(!['monthly','annual','incomeExpense','category','custom'].includes(model.type))return model;
+  const scopeKeys=['start','end','currency','accounts','categories','originalCurrencies'];
+  if(scopeKeys.some(k=>JSON.stringify(roll.scope?.[k]??[])!==JSON.stringify(model.scope[k]??[])))return model;
+  const index=new Map(roll.nodes.map(n=>[n.key,n]));
+  if(index.size!==roll.nodes.length)return model;
+  const rows=[];
+  for(const n of roll.nodes){
+   if(!['Income','Expense','Personal'].includes(n.group))continue;
+   if(!Number.isFinite(n.direct)||n.direct<0||!Number.isFinite(n.total)||n.direct>n.total+1e-8*Math.max(1,n.total)||typeof n.name!=='string')return model;
+   if(n.direct===0)continue;
+   const names=[n.name];let parent=n.parent;
+   while(parent!==null){const p=index.get(parent);if(!p||names.length>=64||p.group!==n.group||p.category!==n.category||typeof p.name!=='string')return model;names.unshift(p.name);parent=p.parent}
+   rows.push([label(n.group==='Income'?'income':n.group==='Personal'?'personal':'individual'),[n.category,...names].join(' / ')+(n.archived?' · '+label('m004Archived'):''),n.direct,model.scope.currency]);
+  }
+  if(!rows.length)return model;
+  const keys=['type','category','amount','unit'];
+  return {...model,sections:[...model.sections,{key:'m004ReportDirect',name:label('m004ReportDirect'),keys,headers:keys.map(label),rows}]};
+ }catch{return model}
+}
 export function reportChoices(model,locale='en'){
  if(!model)return [];
- const rank=['reportSummary','sources','expenseDetails','accounts','balance','movements','investmentReport','priorNote','history','records','liveContext','budget','goalsCurrent','recurringCurrent'];
+ const rank=['reportSummary','sources','expenseDetails','m004ReportDirect','accounts','balance','movements','investmentReport','priorNote','history','records','liveContext','budget','goalsCurrent','recurringCurrent'];
  const titles=locale.startsWith('zh')?'支出分类明细':locale.startsWith('my')?'အသုံးစရိတ် အမျိုးအစား အသေးစိတ်':'Expense category details';
  return model.sections.flatMap(section=>{
   let key=section.key;
