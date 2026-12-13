@@ -12,8 +12,8 @@ const password=x=>typeof x==='string'&&x.length>=32&&x.length<=128&&!/[\x00-\x1f
 const originOk=x=>typeof x==='string'&&/^https:\/\/[a-z0-9-]+-staging\.netlify\.app$/.test(x);
 const scopeOk=x=>shape(x,'adminId,origin,start,until')&&uuid(x.adminId)&&originOk(x.origin)&&Number.isSafeInteger(x.start)&&x.start>=0&&Number.isSafeInteger(x.until)&&x.until>x.start&&x.until-x.start<=300000;
 const fail=()=>new Response('{"ok":false,"error":"admin_service_unavailable"}',{status:503,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive','Referrer-Policy':'no-referrer'}});
-export function createAdminRuntime({enabled=false,approvedRuntime=false,approvedAdmin=false,reviewedIsolation=false,approvedMfa=false,approvedEnrollment=false,approvedAuthorityEndpoint=false,approvedScope,readSecret,Client,createClient,createVerifier,createAuthority,createService,clock=Date.now}={}){
- const ready=[enabled,approvedRuntime,approvedAdmin,reviewedIsolation,approvedMfa,approvedAuthorityEndpoint].every(v=>v===true)&&scopeOk(approvedScope)&&[readSecret,Client,createClient,createVerifier,createAuthority,createService,clock].every(v=>typeof v==='function');
+export function createAdminRuntime({enabled=false,approvedRuntime=false,approvedAdmin=false,reviewedIsolation=false,approvedMfa=false,approvedEnrollment=false,approvedAuthorityEndpoint=false,approvedScope,readSecret,Client,createClient,createVerifier,createAuthority,createService,clock=Date.now,connectionMode='direct',approvedSessionPooler=false}={}){
+ const ready=(connectionMode==='direct'||(connectionMode==='session_pooler'&&approvedSessionPooler===true))&&[enabled,approvedRuntime,approvedAdmin,reviewedIsolation,approvedMfa,approvedAuthorityEndpoint].every(v=>v===true)&&scopeOk(approvedScope)&&[readSecret,Client,createClient,createVerifier,createAuthority,createService,clock].every(v=>typeof v==='function');
  const scope=ready?Object.freeze({...approvedScope}):null;
  const active=()=>{if(!scope)return false;const t=clock();return Number.isSafeInteger(t)&&t>=scope.start&&t<scope.until};
  return async function handle(req){
@@ -39,7 +39,7 @@ export function createAdminRuntime({enabled=false,approvedRuntime=false,approved
    const base=()=>({projectRef,ca:c.ca,start:scope.start,until:scope.until});
    const readAdminConfig=()=>{guard();return {...base(),passwords:{admin:c.adminPassword}}};
    const readCredentialConfig=()=>{guard();return {...base(),passwords:{credential:c.credentialPassword}}};
-   const options={enabled:true,approvedRuntime:true,Client,clock};
+   const options={enabled:true,approvedRuntime:true,Client,clock,connectionMode,approvedSessionPooler};
    let boundary;
    if(roster){
     const {connectAdmin}=createStagingAdminConnection({...options,readConfig:readAdminConfig});
