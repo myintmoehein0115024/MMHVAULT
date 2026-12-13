@@ -1,0 +1,56 @@
+{
+  "sourceCommit": "1973f362d0a14598fef346ca54213b06e7eb21b0",
+  "scope": "Auth-Staging read-only transport compatibility assessment",
+  "projectRef": "ldivswlhtgmznzwhzsoi",
+  "observations": {
+    "dashboardEnforceSsl": false,
+    "serverSsl": "on",
+    "minimumTls": "TLSv1.2",
+    "otherClientSessions": 5,
+    "otherTlsSessions": 4,
+    "otherNonTlsSessions": 1,
+    "unknownTlsSessions": 0,
+    "customerServiceConnections": 0,
+    "classification": [
+      {
+        "transport": "loopback",
+        "roleCategory": "platform_service_role",
+        "tls": true,
+        "sessions": 4
+      },
+      {
+        "transport": "loopback",
+        "roleCategory": "platform_service_role",
+        "tls": false,
+        "sessions": 1
+      }
+    ],
+    "activeEdgeFunctions": 35,
+    "edgeFunctionsTotal": 35
+  },
+  "limitations": [
+    "Point-in-time aggregate of database-side connections, excluding the inspection connection; not an inventory of every client or pooler frontend.",
+    "The non-TLS loopback connection is under a platform-service role; exact service and compatibility with enforcement not established.",
+    "ACTIVE deployment metadata does not demonstrate successful execution of each function.",
+    "No actual new TLS handshake, credential activation or network probe was executed."
+  ],
+  "officialReferences": [
+    "https://supabase.com/docs/guides/platform/ssl-enforcement",
+    "https://supabase.com/kb/troubleshooting/pg_stat_ssl-shows-ssl-false-when-connecting-via-the-connection-pooler-59edc3"
+  ],
+  "decision": {
+    "globalSslChange": false,
+    "reason": "Shared pooler connections are disconnected when enforcement is toggled; other workloads are not yet independently verified.",
+    "preferredNext": "Evaluate direct TLS connectivity first, using a separately authorized synthetic-only probe and strict certificate and hostname validation. Confirm actual IPv6 reachability without credentials first where feasible.",
+    "fallback": "If IPv6 unavailable, retain closed state. Consider scheduled Auth-Staging SSL enforcement only after explicit approval, baseline and service-specific recovery checks. Do not weaken backend TLS guard or use privileged database credentials.",
+    "rollback": "No changes in this assessment. If a later global change is approved, separately approve any rollback after checking token access dependencies and expected connection interruption."
+  },
+  "validation": {
+    "databaseReadOnly": true,
+    "newTestsRun": false,
+    "productionChanged": false,
+    "authenticationChanged": false,
+    "secretsCreated": false,
+    "deployed": false
+  }
+}
