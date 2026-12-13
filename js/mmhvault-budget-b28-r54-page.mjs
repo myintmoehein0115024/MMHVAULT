@@ -28,8 +28,7 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
  function show(){
   if(!live())return;fieldset.disabled=busy||!['ready','mapping-blocked','readonly'].includes(phase);mappingBox.hidden=phase!=='mapping-blocked';save.textContent=legacy?t('Review existing budget','核对旧版预算','မူလ ဘတ်ဂျက် စစ်ဆေးရန်'):t('Save Budget','保存预算','ဘတ်ဂျက် သိမ်းရန်');commit.textContent=phase==='server-review'?t('Confirm conversion','确认转换','ပြောင်းလဲမှု အတည်ပြုရန်'):t('Confirm and save','确认保存','အတည်ပြုပြီး သိမ်းရန်');fieldset.hidden=!preview||['pending','blocked','waiting','saved-refresh'].includes(phase);
   const actionsOnTop=legacy||phase!=='ready';
-  if(actionsOnTop&&actions.previousElementSibling!==reviewBox){host.insertBefore(reviewBox,fieldset);host.insertBefore(actions,fieldset)}
-  else if(actionsOnTop&&fieldset.nextElementSibling===reviewBox){host.insertBefore(reviewBox,fieldset);host.insertBefore(actions,fieldset)}
+  if(actionsOnTop&&actions.nextElementSibling!==fieldset){host.insertBefore(reviewBox,fieldset);host.insertBefore(actions,fieldset)}
   else if(!actionsOnTop&&host.lastElementChild!==actions){host.append(reviewBox,actions)}
   if(busy||phase!=='ready')currencyBox.hidden=true;
   reviewBox.hidden=!['local-review','server-review','ready-confirm'].includes(phase);
@@ -122,7 +121,7 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
  }
  function reloadSaved(){
   if(!live()||busy||phase!=='saved-refresh'||typeof reload!=='function')return;
-  return run(()=>reload(),()=>{if(live())message(t('Saved budget has not refreshed yet. Reload again before editing.','已保存预算尚未刷新，请重新加载后再编辑。','ဘတ်ဂျက် ပြန်ဖွင့်ပြီးမှ ပြင်ပါ။'))});
+  return run(async()=>{try{await reload()}catch{}},()=>{if(live())message(t('Saved budget has not refreshed yet. Reload again before editing.','已保存预算尚未刷新，请重新加载后再编辑。','ဘတ်ဂျက် ပြန်ဖွင့်ပြီးမှ ပြင်ပါ။'))});
  }
  function recoverResult(){
   if(phase!=='pending'||!pendingMatch)return;
