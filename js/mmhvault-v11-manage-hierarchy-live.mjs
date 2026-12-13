@@ -176,14 +176,18 @@ function refreshBudgetB28(){
  if(!b28Mount){controller.dispose();b28MountKey='';host.textContent=tr('Budget unavailable.','预算暂不可用。','ဘတ်ဂျက် မရရှိနိုင်ပါ။')}
 }
 function scheduleBudgetB28(){if(b28Frame)return;b28Frame=requestAnimationFrame(()=>{b28Frame=0;refreshBudgetB28()})}
-// R61: reuse the existing currency picker and verified FX source for a saved-value preview only.
+// R65: saved-budget picker is preview-only; never fall through to the legacy change handler.
 document.addEventListener('change',event=>{
  const select=event.target,st=window.MMHBudgetV110?.state;
- if(select?.id!=='budgetCurrencyV110'||!b28Candidate()||!$('budget')?.classList.contains('active')||!b28Mount||!st?.row||!ready()||!owner()||configOwner()!==owner()||cloudConflict||st.loading||st.saveBusy||st.currencyDraft)return;
- const next=select.value,source=st.currency;if(next===source)return;
+ if(select?.id!=='budgetCurrencyV110'||!b28Candidate()||!st?.row)return;
+ const next=select.value,source=st.currency;
+ select.value=source;event.stopImmediatePropagation();
+ if(next===source)return;
+ const uid=owner();
+ if(!$('budget')?.classList.contains('active')||!b28Mount||!ready()||!uid||configOwner()!==uid||cloudConflict||st.guardEnabled!==true||st.loadedOwner!==uid||st.loadedMonth!==st.month||st.loading||st.saveBusy||st.currencyDraft)return;
  const codes=typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140);
  const rate=c=>{if(c==='USD')return 1;try{const n=window.MMHExchangeEffectiveFXV2?.getUsdRate?.(c);return typeof n==='number'&&Number.isFinite(n)&&n>0?n:null}catch{return null}};
- if(b28Mount.previewCurrency(next,codes,rate)===true){select.value=source;event.stopImmediatePropagation()}
+ if(b28Mount.previewCurrency(next,codes,rate)!==true)window.MMHUI?.message?.(tr('Currency preview is not ready. Check the budget status first.','币种预览尚未就绪，请先检查预算状态。','ငွေကြေး အစမ်းကြည့်ရန် ဘတ်ဂျက် အခြေအနေကို စစ်ဆေးပါ။'),'Budget',{type:'warn'});
 },true);
 
 let childBudgetMount=null,childBudgetKey='',childBudgetSlot=null;
