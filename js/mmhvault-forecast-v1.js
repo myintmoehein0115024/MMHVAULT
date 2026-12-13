@@ -1,5 +1,5 @@
 /* MMHVAULT · Future Asset Forecast v1.7 · Compact extras and mobile month layout
- * Owner-scoped what-if estimates. M002 reads only the selected owner's monthly budget; never writes ledger, investments, FX or Supabase.
+ * Owner-scoped what-if estimates. Forecast is independent of saved Budget data; never writes ledger, investments, FX or Supabase.
  */
 (()=>{'use strict';
  if(window.__MMH_FORECAST_V1)return;window.__MMH_FORECAST_V1=true;
@@ -106,6 +106,8 @@
   "Forecast end assets": "ခန့်မှန်းကာလအဆုံး ပိုင်ဆိုင်မှု",
   "Projected gain": "ခန့်မှန်းတိုးလာမည့် ပမာဏ",
   "Regular monthly income & spending": "ပုံမှန် လစဉ်ဝင်ငွေနှင့် အသုံးစရိတ်",
+  "Total regular spending": "ပုံမှန် အသုံးစရိတ် စုစုပေါင်း",
+  "Unnamed item": "အမည်မရှိသော အမျိုးအစား",
   "Edit your recurring income and expenses. Only this forecast changes.": "ပုံမှန်ဝင်ငွေနှင့် အသုံးစရိတ်ကို ပြင်ပါ။ ဤခန့်မှန်းချက်သာ ပြောင်းလဲမည်။",
   "MONTHLY PLAN": "လစဉ်အစီအစဉ်",
   "Regular monthly cash-flow breakdown": "ပုံမှန် လစဉ်ငွေဝင်ငွေထွက် အသေးစိတ်",
@@ -312,7 +314,7 @@
     try{localStorage.setItem(localKey(activeOwner),JSON.stringify({...state,viewCurrency:validViewCcy(viewChoice)?viewChoice:undefined,version:3}));dirty=false;updateSaveStatus();return true}
     catch(e){console.warn('[MMHVAULT Forecast] Storage unavailable',e);showWarning(tr('Could not save settings on this device. Check browser storage.','保存失败，请检查浏览器存储是否可用。'));return false}
   }
- function syncOwner(){const id=owner();if(id!==activeOwner){budgetRefM002=null;activeOwner=id;viewChoice=readViewChoice(id);state=getState(id);dirty=false;lastFirst='';selectedMonth='';extraRate='JPY';modal='';modalReturn=[];modalOrigin='';monthScroll=0;if(!id)el('mmhDailyDashboardV13')?.remove()}if(state)state.viewCurrency=resolveViewCurrency(id,viewChoice)}
+ function syncOwner(){const id=owner();if(id!==activeOwner){activeOwner=id;viewChoice=readViewChoice(id);state=getState(id);dirty=false;lastFirst='';selectedMonth='';extraRate='JPY';modal='';modalReturn=[];modalOrigin='';monthScroll=0;if(!id)el('mmhDailyDashboardV13')?.remove()}if(state)state.viewCurrency=resolveViewCurrency(id,viewChoice)}
  function active(){return !!el(PAGE)?.classList.contains('active')}
  function ratesNow(){
   const obj=window.rates||(typeof rates!=='undefined'?rates:null);
@@ -562,91 +564,6 @@
   return `<div class="fc-dialog-overlay"><section class="fc-dialog" role="dialog" aria-modal="true" aria-labelledby="fc-dialog-title"><header class="fc-dialog-header"><div class="fc-row-actions">${modalReturn.length?iconButton('back',tr('Back','返回'),'data-fc-back-modal="1"'):''}<h2 id="fc-dialog-title">${esc(title)}</h2></div>${iconButton('close',tr('Close','关闭'),'data-fc-close-modal="1"')}</header><div class="fc-dialog-body"><p class="fc-warning" id="fc-dialog-warning" role="status" hidden></p>${content}</div><footer class="fc-dialog-footer">${['plan','fx','target','edit','daily'].includes(modal)?`<small>${tr('Forecast changes are saved using Save settings.','预测调整通过保存设置生效。')}</small><button type="button" class="fc-btn fc-save-primary" data-fc-action="save">${tr('Save settings','保存设置')}</button>`:''}<button type="button" class="fc-btn" data-fc-close-modal="1">${tr('Done','完成')}</button></footer></section></div>`
  }
 
- // M002: same-month saved Budget comparison. Never alters the scenario or ledger.
- let budgetRefM002=null;
- const budgetTextM002=(en,zh,my)=>language()==='my'?my:language()==='zh'?zh:en;
- const budgetOwnerM002=()=>!!activeOwner&&activeOwner===owner()&&typeof MMHVAULT_CONFIG_OWNER!=='undefined'&&MMHVAULT_CONFIG_OWNER===activeOwner&&window.mmhWalletDataOwnerV191===activeOwner&&['ready','dirty'].includes(window.mmhvaultDataStateV334?.status);
- const budgetCurrentM002=ref=>!!ref&&ref===budgetRefM002&&active()&&budgetOwnerM002()&&ref.owner===activeOwner&&ref.month===selectedMonth&&ref.state===state;
- function budgetPanelM002(){
-  const t=budgetTextM002;
-  return '<section class="fc-panel" id="fc-budget-reference-m002" aria-live="polite"><h2>'+esc(t('Monthly budget comparison','月度预算对比','လစဉ် ဘတ်ဂျက် နှိုင်းယှဉ်မှု'))+'</h2><p class="fc-muted" id="fc-budget-note-m002"></p><div class="fc-breakdown">'+[
-   ['income',t('Forecast income','预测收入','ခန့်မှန်း ဝင်ငွေ')],
-   ['personal',t('Forecast personal spending','预测个人消费','ခန့်မှန်း ကိုယ်ပိုင်အသုံးစရိတ်')],
-   ['budget',t('Saved monthly budget','已保存月度预算','သိမ်းထားသော လစဉ်ဘတ်ဂျက်')],
-   ['difference',t('Budget minus forecast spending','预算与预测支出差额','ဘတ်ဂျက်နှင့် ခန့်မှန်းအသုံးစရိတ် ကွာခြားချက်')]
-  ].map(([key,label])=>'<div><small id="fc-budget-'+key+'-label-m002">'+esc(label)+'</small><strong id="fc-budget-'+key+'-m002">—</strong><em id="fc-budget-'+key+'-share-m002"></em></div>').join('')+'</div></section>';
- }
- function renderBudgetReferenceM002(out){
-  if(!el('fc-budget-reference-m002'))return;
-  el('fc-m004-category-reference')?.remove();
-  const t=budgetTextM002,set=(key,value)=>{const node=el('fc-budget-'+key+'-m002');if(node)node.textContent=value};
-  const pct=n=>Number.isFinite(n)?(n*100).toFixed(1)+'%':'—';
-  for(const key of ['income','personal','budget','difference']){set(key,'—');set(key+'-share','')}
-  const month=selectedMonth,row=out.rows.find(r=>r.date===month),note=value=>set('note',monthLabel(month)+' · '+value);
-  if(!budgetOwnerM002()||!validMonth(month)||!row||row.invalidCcy||!validDisplayRate(out.fx)){budgetRefM002=null;note(t('Data or exchange rate unavailable','数据或汇率暂不可用','အချက်အလက် သို့ ငွေလဲနှုန်း မရရှိသေးပါ'));return}
-  set('income',displayMoney(row.incomeU,out.fx));set('personal',displayMoney(row.personalU,out.fx));
-  set('personal-label',t('Forecast personal spending','预测个人消费','ခန့်မှန်း ကိုယ်ပိုင်အသုံးစရိတ်'));set('budget-label',t('Saved monthly budget','已保存月度预算','သိမ်းထားသော လစဉ်ဘတ်ဂျက်'));
-  set('personal-share',pct(row.incomeU>0?row.personalU/row.incomeU:null));
-  if(!budgetCurrentM002(budgetRefM002)){
-   const ref={owner:activeOwner,month,state,status:'loading',row:null,helpers:null};budgetRefM002=ref;
-   Promise.resolve().then(async()=>{
-    if(!budgetCurrentM002(ref)||typeof db==='undefined')throw Error('Unavailable');
-    const fields='user_id,budget_month,currency,monthly_amount'+(window.MMHV11HierarchyLive?.m004NativeEnabled===true?',category_budgets,budget_write_token,budget_expected_token,m004_child_budget,updated_at':''),read=columns=>db.from('budgets').select(columns).eq('user_id',ref.owner).eq('budget_month',ref.month+'-01').maybeSingle();
-    const [helpers,initial]=await Promise.all([import('./mmhvault-budget-link-m002.mjs?v=m002'),read(fields+',personal_category_budgets')]);
-    let result=initial,extended=!initial.error;
-    if(initial.error?.code==='42703'&&String(initial.error.message||'').includes('personal_category_budgets')){extended=false;if(!budgetCurrentM002(ref))return;result=await read(fields)}
-    if(!budgetCurrentM002(ref))return;
-    if(result.error)throw result.error;
-    const data=result.data;
-    if(data&&(data.user_id!==ref.owner||data.budget_month!==ref.month+'-01'))throw Error('Unavailable');
-    ref.helpers=helpers;ref.row=data||null;
-    if(extended&&data&&Object.hasOwn(data,'personal_category_budgets')){ref.m003=await import('./mmhvault-budget-details-m003.mjs?v=m003');if(!budgetCurrentM002(ref))return;}
-    ref.status='ready';
-   }).catch(()=>{if(budgetCurrentM002(ref))ref.status='unavailable'}).finally(()=>{if(budgetCurrentM002(ref))renderBudgetReferenceM002(calculate())});
-  }
-  const ref=budgetRefM002;
-  if(ref.status!=='ready'){note(ref.status==='loading'?t('Reading saved budget…','正在读取已保存预算…','သိမ်းထားသော ဘတ်ဂျက်ကို ဖတ်နေသည်…'):t('Saved budget unavailable','已保存预算暂不可用','သိမ်းထားသော ဘတ်ဂျက် မရရှိသေးပါ'));return}
-  const codes=typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140);
-  const rate=c=>{if(c==='USD')return 1;const n=out.fx[c];if(Number.isFinite(n)&&n>0)return n;try{const saved=window.MMHExchangeEffectiveFXV2?.getUsdRate?.(c);return typeof saved==='number'&&Number.isFinite(saved)&&saved>0?saved:null}catch{return null}};
-  const params={snapshot:{owner:ref.owner,ready:true,currencies:codes,displayRate:rate,isCurrent:()=>budgetCurrentM002(ref)},owner:ref.owner,month,currency:'USD',budgetLoaded:true,budget:ref.row};
-  let result;
-  if(ref.m003){
-   const d=ref.m003.savedForecastBudgetM003({...params,forecast:{owner:ref.owner,month,incomeUsd:row.incomeU,expenseUsd:row.expenseU}});
-   set('personal-label',t('Forecast total spending','预测总支出','ခန့်မှန်း စုစုပေါင်းအသုံးစရိတ်'));set('budget-label',t('Expense + Personal budget','Expense + Personal 总预算','စုစုပေါင်း ဘတ်ဂျက်'));
-   set('personal',displayMoney(d?.forecastSpending,out.fx));set('personal-share',pct(d?.forecastShare));
-   result=d?{budgetState:d.status,budget:d.planned,budgetShare:d.plannedShare,difference:d.difference}:null;
-  }else result=ref.helpers.futureBudgetComparison({...params,forecast:{owner:ref.owner,month,incomeUsd:row.incomeU,personalUsd:row.personalU}});
-  if(!result||result.budgetState!=='set'){note(result?.budgetState==='not-set'?t('No budget saved for this month','本月未设置预算','ယခုလအတွက် ဘတ်ဂျက် မသတ်မှတ်ရသေးပါ'):t('Budget or exchange rate unavailable','预算或汇率暂不可用','ဘတ်ဂျက် သို့ ငွေလဲနှုန်း မရရှိသေးပါ'));return}
-  set('budget',displayMoney(result.budget,out.fx));set('budget-share',pct(result.budgetShare));
-  set('difference',displaySigned(result.difference,out.fx));
-  note(t('Read-only reference · forecast exchange rates · not added to expenses','只读参考 · 按预测汇率换算 · 不重复计入支出','ဖတ်ရန်သာ · ခန့်မှန်းငွေလဲနှုန်း · အသုံးစရိတ်ထဲ ထပ်မထည့်ပါ'));
-  try{
-   const view=window.MMHV11HierarchyLive?.readM004Future?.({owner:ref.owner,budget:ref.row,month,currency:'USD',rate,income:row.incomeU,isCurrent:()=>budgetCurrentM002(ref)});
-   const saved=window.MMHV11HierarchyLive?.readM004SavedFuture?.({owner:ref.owner,budget:ref.row,month,currency:'USD',codes,rate,forecast:{owner:ref.owner,month,incomeUsd:row.incomeU,expenseUsd:row.expenseU},isCurrent:()=>budgetCurrentM002(ref)});
-   const verifiedSaved=saved?.status==='ready'&&saved.nonAdditive===true&&saved.owner===ref.owner&&saved.month===month&&saved.currency==='USD'&&Array.isArray(saved.rows)&&Number.isFinite(saved.forecast?.planned)&&Math.abs(saved.forecast.planned-result.budget)<=1e-8*Math.max(1,Math.abs(result.budget));
-   if((!view?.rows?.length&&!(verifiedSaved&&saved.rows.length))||!budgetCurrentM002(ref))return;
-   const panel=document.createElement('div');panel.id='fc-m004-category-reference';panel.className='fc-muted';
-   const add=(parent,tag,value)=>{const n=document.createElement(tag);n.textContent=value;parent.append(n);return n};
-   add(panel,'h3',t('Category budget mapping','分类预算映射','အမျိုးအစား ဘတ်ဂျက် ချိတ်ဆက်မှု'));
-   if(!verifiedSaved||!saved.rows.length)add(panel,'p',t('Saved parent limits only; child limits not available. Not added to forecast spending.','仅显示已保存父分类额度；子分类额度暂不可用，不计入预测支出。','မိခင်အမျိုးအစား ကန့်သတ်ချက်သာ၊ အမျိုးအစားခွဲ ဘတ်ဂျက် မရသေးပါ။'));
-   for(const r of view?.rows||[]){
-    const d=add(panel,'details','');add(d,'summary',r.group+' / '+r.category+' · '+(r.planned===null?'—':displayMoney(r.planned,out.fx))+(r.incomeShare===null?'':' · '+pct(r.incomeShare)));
-    const ul=add(d,'ul','');for(const path of r.paths)add(ul,'li',path.join(' / '));
-   }
-   if(verifiedSaved&&saved.rows.length){
-    add(panel,'h3',t('Saved subcategory allocations','已保存子分类预算','သိမ်းထားသော အမျိုးအစားခွဲ ဘတ်ဂျက်'));
-    add(panel,'p',t('Included in parent limits, not extra forecast spending.','已包含在父分类额度内，不增加预测支出。','မိခင်ဘတ်ဂျက်တွင် ပါဝင်ပြီး ထပ်မထည့်ပါ။'));
-    for(const r of saved.rows){
-     const d=add(panel,'details','');add(d,'summary',r.group+' / '+r.category+' · '+displayMoney(r.allocated,out.fx)+' · '+pct(r.incomeShare));
-     add(d,'p',t('Parent limit','父分类额度','မိခင်ဘတ်ဂျက်')+' '+displayMoney(r.planned,out.fx)+' · '+t('Allocated','已分配','ခွဲဝေထားသော')+' '+displayMoney(r.allocated,out.fx)+' · '+t('Unallocated','未分配','မခွဲဝေရသေးသော')+' '+displayMoney(r.unallocated,out.fx));
-     const ul=add(d,'ul','');for(const p of r.paths){const li=add(ul,'li',p.path.join(' / ')+' · '+displayMoney(p.planned,out.fx)+' · '+pct(p.incomeShare)+(p.archived?' · '+t('Archived','已归档','သိမ်းဆည်းထားသော'):''));if(Number.isFinite(p.allocated)&&p.allocated>0&&Number.isFinite(p.unallocated))add(li,'small',' · '+t('Allocated','已分配','ခွဲဝေထားသော')+' '+displayMoney(p.allocated,out.fx)+' · '+t('Unallocated','未分配','မခွဲဝေရသေးသော')+' '+displayMoney(p.unallocated,out.fx));}
-    }
-   }
-   if(budgetCurrentM002(ref))el('fc-budget-reference-m002')?.append(panel);
-  }catch{}
- }
- function invalidateBudgetReferenceM002(){budgetRefM002=null;if(active()&&state&&el('fc-budget-reference-m002'))renderBudgetReferenceM002(calculate())}
-
  function layout(){
   const root=el(ROOT);if(!root)return;
   const first=startKey(),end=effectiveEnd(first),max=shift(first,239),dates=range(first,end);
@@ -662,10 +579,9 @@
     <div class="fc-stats"><div class="fc-stat"><span>${tr('Current total assets','当前总资产')}</span><strong id="fc-start">—</strong><small>${tr('Dashboard value, including receivables','Dashboard 实时资产，含应收款')}</small></div><div class="fc-stat good"><span>${tr('Regular monthly savings','每月常规净储蓄')}</span><strong id="fc-saving">—</strong><small>${tr('Before bonus and extra spending','未计奖金与额外消费')}</small></div><div class="fc-stat"><span>${tr('Forecast end assets','预测期末总资产')}</span><strong id="fc-result">—</strong><small id="fc-result-date">—</small></div><div class="fc-stat"><span>${tr('Projected gain','预计增长')}</span><strong id="fc-gain">—</strong><small id="fc-count">—</small></div></div>
     ${salaryIsConfigured(state.dailyMonth)?dailyPanelHTML():''}
     <section class="fc-panel fc-regular-panel"><div class="fc-regular-intro"><div><h2>${tr('Regular monthly income & spending','设置每月常规收支')}</h2><p class="fc-muted">${tr('Edit your recurring income and expenses. Only this forecast changes.','规划固定收入与支出；不会更改真实账户数据。')}</p></div><div class="fc-row-actions">${iconButton('edit',tr('Edit monthly plan','编辑月度计划'),'data-fc-open-modal="plan"')}${iconButton('fx',tr('Forecast exchange rates','预测换算汇率'),'data-fc-open-modal="fx"')}${iconButton('goal',tr('Savings rate target (%)','目标储蓄率 (%)'),'data-fc-open-modal="target"')}</div></div>
-      <div class="fc-breakdown" aria-label="${esc(tr('Regular monthly cash-flow breakdown','每月常规现金流明细'))}">
-       <div><small>${tr('Regular income','每月收入合计')}</small><strong id="fc-base-income">—</strong><em id="fc-base-income-detail">—</em></div>
-       <div><small>${tr('Personal spending','个人支出')}</small><strong id="fc-summary-personal">—</strong><em id="fc-base-personal-detail">—</em></div>
-       <div><small>${tr('Family + Special transfer','家庭 + Special Transfer')}</small><strong id="fc-summary-family">—</strong><em id="fc-base-family-detail">—</em></div>
+      <div class="fc-breakdown fc-regular-breakdown-r1" aria-label="${esc(tr('Regular monthly cash-flow breakdown','每月常规现金流明细'))}">
+       <div><small>${tr('Regular income','每月收入合计')}</small><strong id="fc-base-income">—</strong><ul class="fc-regular-details-r1" id="fc-base-income-detail"></ul></div>
+       <div><small>${tr('Total regular spending','每月总支出')}</small><strong id="fc-summary-expense-r1">—</strong><ul class="fc-regular-details-r1" id="fc-base-expense-detail-r1"></ul></div>
       </div>
       <div class="fc-savings-goal"><div class="fc-rate-heading"><span>${tr('Regular savings rate','常规储蓄率')}</span><strong id="fc-savings-rate">—</strong><small id="fc-rate-difference">—</small></div><div class="fc-rate-target"><span>${tr('Savings rate target (%)','目标储蓄率 (%)')}</span><strong id="fc-target-summary">${state.targetSavingsRate}%</strong></div><div class="fc-rate-track" role="progressbar" aria-label="${esc(tr('Progress toward target','储蓄率目标进度'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="fc-savings-progress"><i id="fc-savings-progress-fill"></i></div></div>
       <div class="fc-end-row"><div class="fc-field fc-end-control"><span>${tr('Forecast through (year / month)','预测结束年月（自定义）')}</span>${monthChoice(range(first,max),'end',end,tr('Forecast through (year / month)','预测结束年月（自定义）'))}</div><div class="fc-bar"><span class="fc-range-note" id="fc-range-label">—</span><div class="fc-btns"><button class="fc-btn" type="button" data-fc-action="export">↓ ${tr('Export CSV','导出 CSV')}</button><button class="fc-btn alt" type="button" data-fc-action="reset">${tr('Reset scenario','恢复默认方案')}</button></div></div></div>
@@ -674,7 +590,6 @@
     </section>
     <section class="fc-panel"><h2>${tr('Projected asset growth','预计资产增长曲线')}</h2><p class="fc-muted">${tr('Monthly cash-flow estimates; no assumed investment gains.','按每月现金流计算；不预设投资收益。')}</p><div class="fc-chart" id="fc-chart" style="margin-top:8px"></div></section>
     <section class="fc-panel fc-month-panel"><div class="fc-monthhead"><div><h2>${tr('Month-by-month forecast','逐月资产预测')}</h2><p>${tr('Choose a month to adjust its individual plan.','选择月份，单独调整该月计划。')}</p></div><div class="fc-row-actions">${dates.length?monthChoice(dates):''}${iconButton('list',tr('All months','全部月份'),'data-fc-open-modal="months"')}</div></div>${selectedMonth?monthTable([selectedMonth]):''}</section>
-    ${budgetPanelM002()}
     <p class="fc-footer">${tr('Forecast settings are stored locally for each user, not in Supabase or cloud backup. Changing a currency automatically converts the current number to preserve its estimated USD value; you can then edit it. Real income/expenses and exchange rates are never changed. Current Dashboard assets, saved exchange rates, and the current month are re-read whenever this forecast refreshes. Future crypto/gold prices are assumed unchanged.','所有预测设置仅存于当前浏览器，按用户分别保存，不写入 Supabase 或云端备份。切换币种时会自动换算原金额以维持其美元估值，随后可修改数字；不影响任何真实收支或正式汇率。刷新时重新读取 Dashboard 资产、已保存汇率和当前月份。未来加密货币及黄金价格暂视为不变。')}</p>
   </div>${modalHTML(dates,regular,fx,target)}`;
   syncForecastOverlay();
@@ -705,15 +620,24 @@
   set('fc-count',tr('Forecast months: ','预测月数：')+out.rows.length);
   set('fc-range-label',monthLabel(out.first)+' → '+monthLabel(out.end)+' · '+['THB','CNY','MMK'].map(c=>`1 U = ${out.fx[c]>0?fmt(out.fx[c]):'—'} ${c}`).join(' · '));
   set('fc-base-income',!out.invalidCcy?displayMoney(out.normal.incomeU,out.fx):'—');
-  set('fc-summary-personal',!out.invalidCcy?displayMoney(out.normal.personalU,out.fx):'—');
-  set('fc-summary-family',!out.invalidCcy?displayMoney(out.normal.familyU,out.fx):'—');
+  set('fc-summary-expense-r1',!out.invalidCcy?displayMoney(out.normal.expenseU,out.fx):'—');
   for(const f of regularFields()){
    const node=el('fc-base-'+f.key);if(node&&document.activeElement!==node)node.value=baseAmount(f);
   }
-  const groupAmounts=type=>regularFields().filter(f=>f.type===type).map(f=>fmt(baseAmount(f))+' '+baseCurrency(f)).join(' + ')||'—';
-  set('fc-base-income-detail',groupAmounts('income'));
-  set('fc-base-personal-detail',groupAmounts('personal'));
-  set('fc-base-family-detail',groupAmounts('family'));
+  // Use the same enabled regular fields as the editor and retain each native currency.
+  function renderRegularDetails(id,income){
+   const host=el(id);if(!host)return;
+   const rows=regularFields().filter(f=>income?f.type==='income':f.type!=='income').map(f=>{
+    const row=document.createElement('li'),name=document.createElement('span'),amount=document.createElement('span');
+    name.textContent=String(fieldLabel(f)||'').trim()||tr('Unnamed item','未命名项目');
+    amount.textContent=fmt(baseAmount(f))+' '+baseCurrency(f);
+    row.append(name,amount);return row;
+   });
+   if(!rows.length){const row=document.createElement('li');row.textContent='—';rows.push(row)}
+   host.replaceChildren(...rows);
+  }
+  renderRegularDetails('fc-base-income-detail',true);
+  renderRegularDetails('fc-base-expense-detail-r1',false);
   const byDate=new Map(out.rows.map(r=>[r.date,r]));
   el(ROOT)?.querySelectorAll('[data-fc-overview]').forEach(tr=>{const r=byDate.get(tr.dataset.fcOverview),net=tr.querySelector('[data-fc-overview-net]'),total=tr.querySelector('[data-fc-overview-total]');net.textContent=out.valid&&r?displaySigned(r.net,out.fx):'—';net.className=out.valid&&r?(r.net>=0?'fc-positive':'fc-negative'):'';total.textContent=out.valid&&r?displayMoney(r.total,out.fx):'—'});
   el('fc-month-list')?.querySelectorAll('[data-fc-card]').forEach(card=>{
@@ -739,7 +663,6 @@
    });
   });
   drawChart(out);
-  renderBudgetReferenceM002(out);
   syncDailyPanelVisibility();
   updateDailyPanel();
   mountDashboardDaily();
@@ -792,7 +715,7 @@
   const input=e.target;if(!(input instanceof HTMLInputElement))return;
   if(input.dataset.fcLabel){
     const item=state.customItems.find(x=>x.key===input.dataset.fcLabel);
-    if(item){item.label=input.value.slice(0,48);save()}
+    if(item){item.label=input.value.slice(0,48);save();updateOutputs()}
     return;
    }
    if(input.id==='fc-savings-target'){
@@ -901,7 +824,7 @@
  function dateChanged(){syncOwner();resetDailyMonthOnCalendarChange();if(active()){if(lastFirst!==startKey()){layout();return}updateOutputs()}else if(el('dashboard')?.classList.contains('active'))mountDashboardDaily()}
  function stopMidnight(){if(midnightTimer){clearTimeout(midnightTimer);midnightTimer=0}}
  function scheduleMidnight(){stopMidnight();if(!(active()||el('dashboard')?.classList.contains('active'))||document.hidden)return;const now=new Date(),tomorrow=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,2);midnightTimer=setTimeout(()=>{midnightTimer=0;dateChanged();scheduleMidnight()},Math.max(1000,tomorrow-now))}
- function onVisible(){syncOwner();resetDailyMonthOnCalendarChange();if(active()){layout();scheduleMidnight()}else{budgetRefM002=null;const overlay=el(ROOT)?.querySelector('.fc-dialog-overlay');if(overlay?.hasAttribute('popover')&&overlay.matches(':popover-open'))overlay.hidePopover();closeForecastPickers();modal='';modalReturn=[];modalOrigin='';stopMidnight();if(el('dashboard')?.classList.contains('active'))mountDashboardDaily()}}
+ function onVisible(){syncOwner();resetDailyMonthOnCalendarChange();if(active()){layout();scheduleMidnight()}else{const overlay=el(ROOT)?.querySelector('.fc-dialog-overlay');if(overlay?.hasAttribute('popover')&&overlay.matches(':popover-open'))overlay.hidePopover();closeForecastPickers();modal='';modalReturn=[];modalOrigin='';stopMidnight();if(el('dashboard')?.classList.contains('active'))mountDashboardDaily()}}
  function init(){
   syncPlanningNavV263();
   for(const event of ['mmhvault-language-change','languagechange','mmhvault:page-visible'])window.addEventListener(event,syncPlanningNavV263,{passive:true});
@@ -935,8 +858,6 @@
   for(const name of ['mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault-language-change','languagechange']){
    window.addEventListener(name,()=>{if(active()){if(['mmhvault-language-change','languagechange','mmhvault:config-owner-changed'].includes(name))onVisible();else dateChanged()}else{if(name==='mmhvault:config-owner-changed')syncOwner();if(name==='mmhvault:page-visible'){onVisible()}if(el('dashboard')?.classList.contains('active')){if(['mmhvault-language-change','languagechange'].includes(name)){el('mmhDailyDashboardV13')?.remove()}watchDashboard();scheduleMidnight()}}},{passive:true});
   }
-  window.addEventListener('mmhvault:budget-changed',invalidateBudgetReferenceM002,{passive:true});
-  window.addEventListener('mmhvault:m004-config-state',()=>{if(active()&&state&&el('fc-budget-reference-m002'))renderBudgetReferenceM002(calculate())},{passive:true});
   window.addEventListener('mmhvault:personal-display-currency-changed',()=>{syncOwner();if(active())layout()},{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMidnight();else onVisible()},{passive:true});
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
