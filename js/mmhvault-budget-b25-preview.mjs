@@ -56,7 +56,7 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
   money(top,view.monthly.amountText,'b25-total');
   const stats=add(top,'div','b25-stats');for(const [label,value] of [[t('Spent','已支出'),view.monthly.spentText],[t('Remaining','剩余'),view.monthly.remainingText],[t('Used','已使用'),view.monthly.usageText]]){const s=add(stats,'div');add(s,'span','b25-muted',label);label===t('Used','已使用')?add(s,'strong',null,value):money(s,value,'b25-stat-value')}
   const bar=add(top,'div','b25-track');const fill=add(bar,'div','b25-fill '+view.monthly.tone);fill.style.width=view.monthly.progress+'%';
-  add(top,'p','b25-note',t('Calculated from all active Expense and Personal leaf budgets. Preview only; no cloud writes.','根据全部有效 Expense 与 Personal 叶子预算自动汇总。仅预览，不保存至云端。'));
+  add(top,'p','b25-note',t('Calculated from all active Expense and Personal leaf budgets. Changes are not saved until you confirm.','根据全部有效 Expense 与 Personal 叶子预算自动汇总。确认保存前不会写入。'));
   if(view.reviewCount){const warning=add(panel,'p','b25-warning',t('Existing budgets require review before conversion. Saved amounts remain unchanged.','旧预算需要核对后转换，已保存金额保持不变。'));warning.setAttribute('role','status')}
   const live=()=>!disposed&&scope===stamp&&ctx.current?.()===true;
   {
