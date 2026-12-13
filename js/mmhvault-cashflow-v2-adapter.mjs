@@ -12,11 +12,13 @@ function buildAdapter(ports){
  const asia='AFN AMD AZN BDT BHD BND BTN CNY GEL HKD IDR ILS INR IQD IRR JOD JPY KGS KHR KPW KRW KWD KZT LAK LBP LKR MMK MNT MOP MVR MYR NPR OMR PHP PKR QAR RUB SAR SGD SYP THB TJS TMT TRY TWD UZS VND YER AED USD'.split(' ');
  const owned=s=>Array.isArray(s?.rows)&&s.rows.every(r=>r?.user_id===s.owner);
  function read(){
-  const uid=ports.owner(),epoch=ports.epoch();
+  const uid=ports.owner(),epoch=ports.epoch(),revision=ports.revision?.();
   if(!uid||ports.guard()!==true||ports.configOwner()!==uid)return null;
   const state=ports.data();
   if(state?.owner!==uid||state?.ready!==true||!owned(state)||!Array.isArray(state.accounts)||!Array.isArray(state.categories))return null;
-  const same=()=>ports.owner()===uid&&ports.epoch()===epoch&&ports.configOwner()===uid&&ports.guard()===true;
+  const currentData=()=>{try{if(typeof ports.dataCurrent==='function')return ports.dataCurrent(state)===true;const latest=ports.data();return latest?.owner===uid&&latest.ready===true&&latest.rows===state.rows}catch{return false}};
+  let valid=true;
+  const same=()=>valid=(valid&&ports.owner()===uid&&ports.epoch()===epoch&&ports.revision?.()===revision&&ports.configOwner()===uid&&ports.guard()===true&&currentData());
   if(!same())return null;
   const accounts=state.accounts.map(a=>({id:a.id,name:String(a.name??''),currency:code(a.currency),fxPerUSD:positive(a.fxPerUSD),active:a.active!==false}));
   const byName=new Map();
@@ -73,14 +75,15 @@ function buildAdapter(ports){
 function makeLegacyPorts(host,bindings){
  const owner=()=>bindings.owner()||'';
  return {
-  owner,epoch:()=>Number(host.__mmhSessionEpochV1239)||0,configOwner:bindings.configOwner,releaseReadOnly:bindings.releaseReadOnly===true,
+  owner,epoch:()=>Number(host.__mmhSessionEpochV1239)||0,revision:bindings.revision,configOwner:bindings.configOwner,releaseReadOnly:bindings.releaseReadOnly===true,
   guard:()=>{const layer=host.document.getElementById('mmhP947AccountGuard');return !layer||layer.hidden||layer.style.display==='none'},
   today:()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},
   language:()=>host.document.documentElement.lang?.slice(0,2)||'en',
   data:()=>{
    const uid=owner(),ds=host.mmhvaultDataStateV334,raw=bindings.config();
-   return {owner:host.mmhWalletDataOwnerV191,ready:!!uid&&['ready','dirty'].includes(ds?.status)&&Number(host.__mmhLastCloudLoadAtV1235)>0,rows:host.transactions,accounts:raw?.accounts,categories:Object.values(raw?.categories||{}).filter(Array.isArray).flat(),currencies:bindings.currencies()};
+   return {owner:host.mmhWalletDataOwnerV191,ready:!!uid&&['ready','dirty'].includes(ds?.status)&&Number(host.__mmhLastCloudLoadAtV1235)>0,rows:host.transactions,configRef:raw,cloudAt:Number(host.__mmhLastCloudLoadAtV1235),accounts:raw?.accounts,categories:Object.values(raw?.categories||{}).filter(Array.isArray).flat(),currencies:bindings.currencies()};
   },
+  dataCurrent:state=>host.mmhWalletDataOwnerV191===state.owner&&['ready','dirty'].includes(host.mmhvaultDataStateV334?.status)&&Number(host.__mmhLastCloudLoadAtV1235)>0&&Number(host.__mmhLastCloudLoadAtV1235)===state.cloudAt&&host.transactions===state.rows&&bindings.config()===state.configRef,
   rate:(c,uid)=>{
    if(owner()!==uid)return null;
    if(c==='USD')return 1;
