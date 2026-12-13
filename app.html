@@ -11287,10 +11287,10 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
   function birthTimeSync(){
     const h=byId('mmhBirthHourR1'),m=byId('mmhBirthMinuteR1'),time=byId('mmhBirthTimeV271');
     time.value=h.value!==''&&m.value!==''?h.value+':'+m.value:'';
-    byId('mmhBirthInputErrorR1').hidden=true;
+    byId('mmhBirthInputErrorR1').hidden=true;birthPreview();
   }
   function birthPreview(){
-    const el=byId('mmhBirthSelectionR1');if(el)el.textContent=dialogDate?formatBirthday(validBirth(dialogDate)):birthdayText('Choose a day','请选择日期','ရက် ရွေးပါ');
+    const el=byId('mmhBirthSelectionR1'),d=validBirth(dialogDate),t=byId('mmhBirthTimeV271')?.value||'';if(el)el.textContent=d?formatBirthday(d,t):birthdayText('Choose a day','请选择日期','ရက် ရွေးပါ');
   }
   function calendarRender(){
     const year=byId('mmhBirthYearV271'),month=byId('mmhBirthMonthV271'),grid=byId('mmhBirthDaysV271');
@@ -11301,7 +11301,10 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     grid.replaceChildren();for(let a=0;a<7;a++){const h=document.createElement('span');h.textContent=new Intl.DateTimeFormat(birthdayLocale(),{weekday:'short'}).format(new Date(2024,0,7+a));grid.append(h);}
     for(let a=0;a<new Date(y,m,1).getDay();a++)grid.append(document.createElement('span'));
     for(let a=1;a<=new Date(y,m+1,0).getDate();a++){const b=document.createElement('button');b.type='button';const value=y+'-'+pad(m+1)+'-'+pad(a);b.textContent=String(a);b.disabled=!validBirth(value);b.setAttribute('aria-pressed',String(value===dialogDate));b.addEventListener('click',()=>{dialogDate=value;for(const el of grid.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el===b));birthPreview();byId('mmhBirthInputErrorR1').hidden=true;});grid.append(b);}
+    while(grid.children.length<49){const blank=document.createElement('span');blank.setAttribute('aria-hidden','true');grid.append(blank);}
     birthPreview();
+    byId('mmhBirthPrevV271').setAttribute('aria-label',birthdayText('Previous month','上个月','ယခင်လ'));
+    byId('mmhBirthNextV271').setAttribute('aria-label',birthdayText('Next month','下个月','နောက်လ'));
     byId('mmhBirthPrevV271').disabled=y===1900&&m===0;
     byId('mmhBirthNextV271').disabled=y===now.getFullYear()&&m>=now.getMonth();
   }
@@ -11315,15 +11318,15 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     for(const id of ['mmhBirthYearV271','mmhBirthMonthV271'])byId(id).addEventListener('change',()=>{const y=Number(byId('mmhBirthYearV271').value),now=new Date();let m=Number(byId('mmhBirthMonthV271').value);if(y===now.getFullYear())m=Math.min(m,now.getMonth());dialogMonth=new Date(y,m,1);calendarRender();});
     for(const [id,delta] of [['mmhBirthPrevV271',-1],['mmhBirthNextV271',1]])byId(id).addEventListener('click',()=>{const n=new Date(dialogMonth.getFullYear(),dialogMonth.getMonth()+delta,1);const now=new Date();if(n.getFullYear()>=1900&&n<=new Date(now.getFullYear(),now.getMonth(),1)){dialogMonth=n;calendarRender();}});
     byId('mmhBirthClearV271').addEventListener('click',()=>{dialogDate='';birthTimeSet();byId('mmhBirthInputErrorR1').hidden=true;calendarRender();});
-    byId('mmhBirthClearTimeV271').addEventListener('click',()=>{birthTimeSet();byId('mmhBirthInputErrorR1').hidden=true;});
+    byId('mmhBirthClearTimeV271').addEventListener('click',()=>{birthTimeSet();birthPreview();byId('mmhBirthInputErrorR1').hidden=true;});
     byId('mmhBirthConfirmV271').addEventListener('click',()=>{
       if(!dialogOwner||dialogOwner!==scopedKey()){closeBirthdayDialogs();return;}
-      const t=time.value;if((hour.value==='')!==(minute.value==='')||(!dialogDate&&t)){byId('mmhBirthInputErrorR1').hidden=false;return;}if((dialogDate&&!validBirth(dialogDate))||(t&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)))return;
+      birthTimeSync();const t=time.value;if((hour.value==='')!==(minute.value==='')||(!dialogDate&&t)){byId('mmhBirthInputErrorR1').hidden=false;return;}if((dialogDate&&!validBirth(dialogDate))||(t&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)))return;
       try{localStorage.setItem(dialogOwner,dialogDate+(dialogDate&&t?'T'+t:''));}catch(_){byId('mmhBirthErrorV271').hidden=false;return;}
       picker.close();render();window.dispatchEvent(new CustomEvent('mmhvault-birthday-change'));
     });
     for(const d of [picker,details]){d.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation();});d.querySelectorAll('[data-birth-close]').forEach(b=>b.addEventListener('click',()=>d.close()));}
-    picker.addEventListener('close',()=>{dialogOwner=null;dialogDate='';birthTimeSet();byId('mmhBirthInputErrorR1').hidden=true;byId('mmhBirthErrorV271').hidden=true;});
+    picker.addEventListener('close',()=>{if(picker.open)return;dialogOwner=null;dialogDate='';birthTimeSet();byId('mmhBirthInputErrorR1').hidden=true;byId('mmhBirthErrorV271').hidden=true;});
   }
   const birthdayLang=()=>{const lang=(document.documentElement.lang||'en').toLowerCase();return lang.startsWith('zh')?'zh':lang.startsWith('my')?'my':'en';};
   const birthdayText=(en,zh,my)=>({en,zh,my})[birthdayLang()];
@@ -11350,6 +11353,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     const v=document.getElementById('mmhSettingsAgeValueV34215'), n=document.getElementById('mmhSettingsBirthdayValueV34215'), c=document.getElementById('mmhSettingsBirthdayCountdownV34215');
     const input=document.getElementById('mmhBirthDateInputV34215');
     const key=scopedKey(),iso=getBirthISO(),changed=renderedKey!==key;renderedKey=key;
+    if(changed&&dialogOwner&&dialogOwner!==key)closeBirthdayDialogs();
     if(input){input.disabled=!key;if(changed){if(editingKey!==null||document.activeElement===input)editInvalidated=true;editingKey=null;input.setCustomValidity('');}if(changed||document.activeElement!==input){if(input.value!==iso)input.value=iso;}}
     birthdayLabels();
     const open=byId('mmhBirthOpenV271'),label=byId('mmhBirthDisplayV271'),time=getBirthTime();
@@ -13012,11 +13016,18 @@ window.MMHPersonalDisplayCurrenciesV265=Object.freeze(["USD","THB","MMK","CNY","
 #mmhBirthPickerV271 #mmhBirthSelectionR1{margin:8px 0 14px;padding:10px 12px;border:1px solid var(--st-border,GrayText);border-radius:10px;color:var(--uv-text,CanvasText);font-weight:600}
 #mmhBirthPickerV271 #mmhBirthClearTimeV271{width:auto!important;min-height:38px!important;margin:8px 0 0;justify-self:start}
 #mmhBirthPickerV271 #mmhBirthInputErrorR1:not([hidden]){color:var(--uv-danger,#d65b60);font-size:.85em}
+#mmhBirthPickerV271 .mmh-birth-days-v271{grid-auto-rows:minmax(36px,auto);gap:4px!important}
+#mmhBirthPickerV271 .mmh-birth-days-v271 button{min-height:36px!important;border-radius:9px!important}
+#mmhBirthPickerV271 .mmh-birth-days-v271 button[aria-pressed="true"]{background:var(--st-gold,#ad8b57)!important;color:#17120c!important;border-color:var(--st-gold,#ad8b57)!important;font-weight:700}
+#mmhBirthPickerV271 .mmh-birth-actions-v271{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important}
+#mmhBirthPickerV271 .mmh-birth-actions-v271 button{width:100%;min-width:0;min-height:44px;overflow-wrap:anywhere}
+#mmhBirthPickerV271 .mmh-birth-actions-v271 #mmhBirthConfirmV271{background:var(--st-gold,#ad8b57)!important;color:#17120c!important;font-weight:700}
+@media(max-width:390px){#mmhBirthPickerV271{padding:12px!important}#mmhBirthPickerV271 .mmh-birth-calendar-controls-v271{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 30px!important;gap:4px!important}#mmhBirthPickerV271 .mmh-birth-days-v271{grid-auto-rows:minmax(32px,auto);gap:3px!important}#mmhBirthPickerV271 .mmh-birth-days-v271 button{min-height:32px!important}}
 #mmhBirthPickerV271 [hidden]{display:none!important}
 </style>
 <dialog id="mmhBirthPickerV271" class="mmh-birth-dialog-v271" aria-labelledby="mmhBirthPickerTitleV271">
 <h3 id="mmhBirthPickerTitleV271" data-i18n-en="Choose date and time" data-i18n-zh="选择日期与时间" data-i18n-my="ရက်စွဲနှင့် အချိန် ရွေးပါ">Choose date and time</h3>
-<div class="mmh-birth-calendar-controls-v271"><button type="button" id="mmhBirthPrevV271" ><span data-i18n-en="‹" data-i18n-zh="‹" data-i18n-my="‹">‹</span></button><label><span data-i18n-en="Year" data-i18n-zh="年" data-i18n-my="နှစ်">Year</span><select id="mmhBirthYearV271"></select></label><label><span data-i18n-en="Month" data-i18n-zh="月" data-i18n-my="လ">Month</span><select id="mmhBirthMonthV271"></select></label><button type="button" id="mmhBirthNextV271" ><span data-i18n-en="›" data-i18n-zh="›" data-i18n-my="›">›</span></button></div>
+<div class="mmh-birth-calendar-controls-v271"><button type="button" id="mmhBirthPrevV271" aria-label="Previous month"><span data-i18n-en="‹" data-i18n-zh="‹" data-i18n-my="‹">‹</span></button><label><span data-i18n-en="Year" data-i18n-zh="年" data-i18n-my="နှစ်">Year</span><select id="mmhBirthYearV271"></select></label><label><span data-i18n-en="Month" data-i18n-zh="月" data-i18n-my="လ">Month</span><select id="mmhBirthMonthV271"></select></label><button type="button" id="mmhBirthNextV271" aria-label="Next month"><span data-i18n-en="›" data-i18n-zh="›" data-i18n-my="›">›</span></button></div>
 <div class="mmh-birth-days-v271" id="mmhBirthDaysV271"></div>
 <div id="mmhBirthSelectionR1" aria-live="polite"></div>
 <div class="mmh-birth-time-v271"><span data-i18n-en="Birth time (optional)" data-i18n-zh="出生时间（选填）" data-i18n-my="မွေးချိန် (မဖြည့်လည်းရ)">Birth time (optional)</span><div id="mmhBirthTimeControlsR1"><label><span data-i18n-en="Hour (24h)" data-i18n-zh="小时（24小时制）" data-i18n-my="နာရီ (၂၄ နာရီစနစ်)">Hour (24h)</span><select id="mmhBirthHourR1"><option value="">—</option></select></label><label><span data-i18n-en="Minute" data-i18n-zh="分钟" data-i18n-my="မိနစ်">Minute</span><select id="mmhBirthMinuteR1"><option value="">—</option></select></label></div><input id="mmhBirthTimeV271" type="hidden" value=""></div>
