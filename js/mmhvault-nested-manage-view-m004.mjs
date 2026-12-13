@@ -16,10 +16,11 @@ export function mountM004ManageView({host,port,newId}={}){
  let active=true,renderId=0,running=false,rootKey='',nodeId='',editNodeId='',typeId='',groupId='',lastTicket=null,lastIdentity=null,localError=false;
  const collapsed=new Set();
  const deleteEnabled=port.deleteEnabled===true&&typeof port.deleteEligibility==='function';
- let eligibility=null,attempted='',checking=false,dialog=null,observer=null,queuedOpen=null;
+ let eligibility=null,attempted='',checking=false,dialog=null,observer=null,queuedOpen=null,visibilityEpoch=0,wasVisible=false;
  const clearDelete=()=>{eligibility=null;attempted=''};
  const visible=()=>host.isConnected&&(!host.getClientRects||host.getClientRects().length>0);
  const closeDialog=()=>{const old=dialog;dialog=null;if(old){try{old.close()}catch{}old.remove()}};
+ const syncVisibility=()=>{const shown=visible();if(shown!==wasVisible){wasVisible=shown;visibilityEpoch++;clearDelete();if(!shown)closeDialog()}return shown};
  let pickerDisposers=[];
  const clearPickers=()=>{const old=pickerDisposers;pickerDisposers=[];for(const dispose of old)try{dispose()}catch{}};
  const mountPicker=select=>{try{const dispose=d.defaultView?.MMHM004PickerR4?.mount(select);if(typeof dispose==='function')pickerDisposers.push(dispose)}catch{/* Native select fallback */}};
@@ -27,6 +28,7 @@ export function mountM004ManageView({host,port,newId}={}){
  const field=(label,input)=>{const n=el('label');n.className='m004-v2-field';n.append(el('span',label),input);return n};
  function render(){
   if(!active)return;
+  syncVisibility();
   const version=++renderId;
   closeDialog();clearPickers();host.replaceChildren();
   let v;try{v=port.view()}catch{host.append(el('p',messages.unavailable));return}
@@ -98,7 +100,7 @@ export function mountM004ManageView({host,port,newId}={}){
   function editPopup(n){if(!isActive(n))return;popup('Edit subcategory',(panel,dismiss)=>{panel.append(el('p',root.label+' / '+n.name));const rename=el('input');rename.type='text';rename.className='m004-r4-rename';rename.maxLength=100;rename.value=n.name;panel.append(field('Name',rename));const actions=el('div');actions.className='m004-r4-actions';const save=button('Save name',()=>{if(!rename.value.trim())throw Error('Name required');return change({kind:'rename',id:n.id,name:rename.value})});rename.addEventListener('input',()=>{save.disabled=!rename.value.trim()||!fresh()});const siblings=(groups.get(n.parent)||[]).map(x=>x.id),idx=siblings.indexOf(n.id);const move=delta=>{const ids=[...siblings];[ids[idx],ids[idx+delta]]=[ids[idx+delta],ids[idx]];return change({kind:'reorder',parent:n.parent,ids})};actions.append(button('Move up',()=>move(-1),idx<=0),button('Move down',()=>move(1),idx>=siblings.length-1),local('Cancel',dismiss),save);panel.append(actions)})}
   function deletePopup(n){if(!eligible(n.id))return;popup('Delete subcategory',(panel,dismiss)=>{panel.append(el('p','Permanently delete '+n.name+'? This action cannot be undone.'));const actions=el('div');actions.className='m004-r4-actions';const commit=button('Delete',()=>{if(!eligible(n.id))throw Error('Deletion not verified');clearDelete();return change({kind:'delete',id:n.id})});commit.classList.add('m004-r11-danger');actions.append(local('Cancel',dismiss),commit);panel.append(actions)})}
   function archivePopup(){popup('Archive Center',(panel,dismiss)=>{let count=0;for(const target of roots){const map=new Map(target.nodes.map(n=>[n.id,n]));const parentActive=n=>{let depth=0;for(let x=n.parent===null?null:map.get(n.parent);x;x=x.parent===null?null:map.get(x.parent)){if(x.archived||++depth>64)return false}return true};for(const n of target.nodes.filter(n=>n.archived)){count++;const row=el('div');row.className='m004-r11-archive-row';const info=el('div');info.append(el('strong',n.name),el('p',target.label));const actions=el('div');actions.className='m004-r4-actions';actions.append(button('Restore',()=>change({kind:'restore',id:n.id},target),!parentActive(n)));if(key(target.ids)===rootKey&&eligible(n.id))actions.append(icon(local('Delete',()=>{closeDialog();deletePopup(n)}),'delete','Delete '+n.name));row.append(info,actions);panel.append(row)}}if(!count)panel.append(el('p','No archived subcategories.'));panel.append(local('Close',dismiss))})}
-  function autoCheck(){if(!deleteEnabled||!fresh()||!root.nodes.length||checking||attempted===requestKey)return;attempted=requestKey;checking=true;const requestedRoot=rootKey;Promise.resolve().then(()=>port.deleteEligibility({...root.ids})).then(result=>{if(!active)return;let now;try{now=port.view()}catch{return}if(rootKey!==requestedRoot||now.viewTicket!==v.viewTicket||now.snapshot?.ticket!==snap.ticket||now.snapshot?.revision!==snap.revision||now.snapshot?.stamp!==snap.stamp)return;if(result?.status==='ready'&&result.ticket===snap.ticket&&result.revision===snap.revision&&result.stamp===snap.stamp&&key(result.ids)===requestedRoot)eligibility=result}).catch(()=>{}).finally(()=>{checking=false;if(active&&!dialog)render()})}
+  function autoCheck(){if(!deleteEnabled||!fresh()||!root.nodes.length||checking||attempted===requestKey)return;attempted=requestKey;checking=true;const requestedRoot=rootKey,requestedVisibility=visibilityEpoch;Promise.resolve().then(()=>active&&visible()&&requestedVisibility===visibilityEpoch?port.deleteEligibility({...root.ids}):null).then(result=>{if(!active||!visible()||requestedVisibility!==visibilityEpoch)return;let now;try{now=port.view()}catch{return}if(rootKey!==requestedRoot||now.viewTicket!==v.viewTicket||now.snapshot?.ticket!==snap.ticket||now.snapshot?.revision!==snap.revision||now.snapshot?.stamp!==snap.stamp)return;if(result?.status==='ready'&&result.ticket===snap.ticket&&result.revision===snap.revision&&result.stamp===snap.stamp&&key(result.ids)===requestedRoot)eligibility=result}).catch(()=>{}).finally(()=>{checking=false;if(active&&visible()&&!dialog)render()})}
   const tree=el('div');tree.className='m004-r3-tree m004-r7-record-list';tree.setAttribute('role','group');tree.setAttribute('aria-label','Subcategory hierarchy');
   const rootButton=local('+ Add Subcategory',()=>addPopup());rootButton.classList.add('m004-v2-primary');const archiveCenter=icon(local('Archive Center',archivePopup),'archive','Archive Center');const tools=el('div');tools.className='m004-r4-actions m004-r11-toolbar';tools.append(rootButton,archiveCenter);heading.append(tools);const treeHead=el('div');treeHead.className='m004-r7-record-head';const treeTitle=el('div');treeTitle.className='m004-r7-record-title';treeTitle.append(el('h4','Subcategory List'),el('span',categoryLabel(root)+' · '+root.nodes.filter(isActive).length+' active'));treeHead.append(treeTitle);tree.append(treeHead);
   if(!root.nodes.length){const empty=el('p','No subcategories yet.');empty.className='m004-r7-empty';tree.append(empty)}
@@ -131,7 +133,7 @@ export function mountM004ManageView({host,port,newId}={}){
   autoCheck();
  }
  render();
- if(typeof d.defaultView?.IntersectionObserver==='function'){observer=new d.defaultView.IntersectionObserver(entries=>{if(!active)return;if(entries.some(x=>x.isIntersecting)&&!dialog)render();else if(!visible())closeDialog()});observer.observe(host)}
+ if(typeof d.defaultView?.IntersectionObserver==='function'){observer=new d.defaultView.IntersectionObserver(entries=>{if(!active)return;const shown=syncVisibility();if(shown&&entries.some(x=>x.isIntersecting)&&!dialog)render()});observer.observe(host)}
  function selectRoot(ids,parentId='',expectedTicket,mode='edit'){
   if(!active||running)return false;
   let v;try{v=port.view()}catch{return false}
