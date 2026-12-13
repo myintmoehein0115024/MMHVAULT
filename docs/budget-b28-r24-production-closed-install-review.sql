@@ -1,4 +1,4 @@
--- B28 R24 closed production install CANDIDATE; do not execute without approval.
+-- B28 R25 closed production install CANDIDATE; do not execute without approval.
 -- R23 production metadata: 2 tables, 12 policies, 5 triggers, 9 constraints.
 -- Reuse pinned B27 and R18/R19 code. No staging fixture/identity allowlist.
 -- docs/budget-b27-r18-actual-save-review.sql cc190f93845d37852ddc42ee8f12bbae8d86aba5
@@ -9,6 +9,8 @@
 BEGIN;
 SET LOCAL statement_timeout='20s';
 SET LOCAL lock_timeout='2s';
+-- PostgreSQL 17: only unavoidable creator ADMIN membership; no automatic SET/INHERIT.
+SET LOCAL createrole_self_grant='';
 DO $pre$
 BEGIN
  IF current_user<>'postgres' OR to_regnamespace('mmh_budget_b27_private') IS NOT NULL
@@ -662,7 +664,10 @@ BEGIN
  OR EXISTS(SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid WHERE c.relnamespace=s)
  THEN RAISE EXCEPTION 'R24 private objects mismatch'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='mmh_budget_b27_writer' AND NOT rolcanlogin AND NOT rolinherit AND NOT rolbypassrls AND NOT rolsuper)
- OR EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid IN (m.roleid,m.member) WHERE r.rolname='mmh_budget_b27_writer')
+ OR EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles wr ON wr.oid IN (m.roleid,m.member)
+ WHERE wr.rolname='mmh_budget_b27_writer'
+ AND NOT (m.roleid=wr.oid AND m.member='postgres'::regrole AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option))
+ OR (SELECT count(*) FROM pg_auth_members m WHERE m.roleid='mmh_budget_b27_writer'::regrole AND m.member='postgres'::regrole AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option)<>1
  THEN RAISE EXCEPTION 'R24 role boundary'; END IF;
  FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role','authenticator','mmh_budget_b27_writer'] LOOP
   IF has_schema_privilege(r,s,'USAGE') OR has_schema_privilege(r,s,'CREATE')
