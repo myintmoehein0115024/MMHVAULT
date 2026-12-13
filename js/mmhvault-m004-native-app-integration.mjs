@@ -10,8 +10,8 @@ import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-trans
 import {nativeAnalysisRows,verifiedNativeFinancialRollup} from './mmhvault-m004-native-analysis.mjs?v=m004-r46';
 import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
 import {nativeSavedDailyBudget} from './mmhvault-m004-native-saved-daily-budget.mjs';
-import {createNativeBudgetTransport} from './mmhvault-m004-native-budget-transport.mjs';
-import {nativeSavedFutureBudget} from './mmhvault-m004-native-saved-future-budget.mjs';
+import {createNativeBudgetTransport} from './mmhvault-m004-native-budget-transport.mjs?v=budget-b15';
+import {nativeSavedFutureBudget} from './mmhvault-m004-native-saved-future-budget.mjs?v=budget-b15';
 import {isM004NativeTarget} from './mmhvault-m004-native-target.mjs';
 import {createM004DeleteEligibilityReader} from './mmhvault-m004-delete-client-candidate.mjs?v=m004-r9-delete1';
 // Compile-time gate; keep false until database and APP acceptance are approved.

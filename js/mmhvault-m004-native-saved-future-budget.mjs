@@ -13,6 +13,10 @@ const numeric=x=>typeof x==='number'||typeof x==='string'&&x.trim()!==''?Number(
 const minor=x=>{const n=numeric(x),m=Math.round(n*100);if(!valid(n)||!Number.isSafeInteger(m)||Math.abs(m/100-n)>=1e-8)throw Error('Invalid cap');return m};
 const rk=ids=>JSON.stringify([ids.type,ids.transaction,ids.category]);
 const nk=(ids,node)=>JSON.stringify([ids.type,ids.transaction,ids.category,node]);
+function allocationBreakdown(own,children){
+ if(!Number.isSafeInteger(own)||own<0||!Number.isSafeInteger(children)||children<0||children>own)throw Error('Invalid allocation breakdown');
+ return {allocatedMinor:children,unallocatedMinor:own-children};
+}
 export function nativeSavedFutureBudget({enabled=false,configuration:c,budget:b,month,currency,codes,rate,forecast,current}={}){
  if(enabled!==true)return {status:'closed'};
  try{
@@ -67,7 +71,7 @@ export function nativeSavedFutureBudget({enabled=false,configuration:c,budget:b,
    const paths=[];
    function walk(root,n,path){
     const names=[...path,n.name],child=n.children.reduce((sum,x)=>sum+walk(root,x,names),0),own=allocations.get(nk(root.ids,n.id));
-    if(own!==undefined){const planned=convert(own);paths.push({path:names,planned,incomeShare:share(planned),archived:n.archived});}
+    if(own!==undefined){const planned=convert(own),split=allocationBreakdown(own,child),allocated=convert(split.allocatedMinor),unallocated=convert(split.unallocatedMinor);paths.push({path:names,planned,allocated,unallocated,incomeShare:share(planned),archived:n.archived});}
     return own??child;
    }
    const allocated=row.roots.reduce((sum,root)=>sum+root.children.reduce((a,n)=>a+walk(root,n,[]),0),0);

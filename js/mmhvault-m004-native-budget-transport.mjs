@@ -7,6 +7,7 @@ import {prepareNativeChildBudgetSave,verifyNativeChildBudgetSave} from './mmhvau
 import {prepareNativeParentBudgetRebase} from './mmhvault-m004-native-parent-budget-rebase.mjs';
 import {prepareNativeCategoryBudgetRebase} from './mmhvault-m004-native-category-budget-rebase.mjs';
 import {isM004NativeTarget} from './mmhvault-m004-native-target.mjs';
+import {requireM004Assurance} from './mmhvault-m004-assurance.mjs?v=m004-r3-cloud';
 const fields='user_id,budget_month,currency,monthly_amount,category_budgets,personal_category_budgets,budget_write_token,budget_expected_token,m004_child_budget,updated_at';
 const stable=x=>JSON.stringify(x,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -22,7 +23,14 @@ export function createNativeBudgetTransport({enabled=false,target='staging',db,s
  function session(){const s=scope();if(!s?.ready||s.conflict||!uuid(s.owner)||s.owner!==s.configOwner||!Number.isSafeInteger(s.generation)||s.generation<0)throw Error('Unavailable session');return {owner:s.owner,generation:s.generation}}
  function same(s){try{const n=session();return n.owner===s.owner&&n.generation===s.generation}catch{return false}}
  function guard(s){if(!same(s))throw Error('Session changed')}
- async function auth(s){guard(s);const u=await db.auth.getUser();guard(s);if(u?.error||u?.data?.user?.id!==s.owner)throw Error('Owner mismatch');const a=await db.auth.mfa.getAuthenticatorAssuranceLevel();guard(s);if(a?.error||a?.data?.currentLevel!=='aal2')throw Error('MFA required')}
+ async function auth(s){
+  guard(s);const u=await db.auth.getUser();guard(s);
+  if(u?.error||u?.data?.user?.id!==s.owner)throw Error('Owner mismatch');
+  // Conditional assurance is a staging candidate only; production remains strict.
+  if(target==='staging'){await requireM004Assurance({db,owner:s.owner,guard:()=>guard(s),allowUnenrolled:true});guard(s);return}
+  const a=await db.auth.mfa.getAuthenticatorAssuranceLevel();guard(s);
+  if(a?.error||a?.data?.currentLevel!=='aal2')throw Error('MFA required');
+ }
  async function readBudget(s,month){guard(s);const r=await db.from('budgets').select(fields).eq('user_id',s.owner).eq('budget_month',month+'-01').maybeSingle();guard(s);if(r?.error||!r?.data||r.data.user_id!==s.owner||r.data.budget_month!==month+'-01'||!Object.hasOwn(r.data,'m004_child_budget'))throw Error('Budget unavailable');return r.data}
  async function readConfig(s){guard(s);const r=await db.from('personal_configuration').select('user_id,config,updated_at,subcategories_m004').eq('user_id',s.owner).maybeSingle();guard(s);if(r?.error||!r?.data)throw Error('Configuration unavailable');return readM004Column(r.data,s.owner)}
  async function save({kind,input,stamp,generation,request,current}={}){
