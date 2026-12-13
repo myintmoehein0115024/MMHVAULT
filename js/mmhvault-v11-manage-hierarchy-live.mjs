@@ -480,20 +480,22 @@ function openR13AddItem(initialField='',initialRoot=null){
   if(fields.some(([f,,ok])=>f===initialField&&ok))select.value=initialField;if(initialRoot){const index=overview?.roots?.findIndex(r=>JSON.stringify(r.ids)===JSON.stringify(initialRoot));if(Number.isInteger(index)&&index>=0)rootChoice.value=String(index)}next.disabled=true;select.addEventListener('change',update);rootChoice.addEventListener('change',update);update();
   footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),()=>close(),'mmh-hier-btn'),next);dialog.append(footer);select.focus();
 }
-function drawDelete(item){
+function drawDelete(item,returnToTree=false){
   if(!modalCurrent())return;
-  if(controller.status(modalField,item.id)!=='unused'||(modalField==='transaction'&&controller.read().categories.some(c=>c.parentId===item.id))){drawModal();return;}
+  if(controller.status(modalField,item.id)!=='unused'||(modalField==='transaction'&&controller.read().categories.some(c=>c.parentId===item.id))){if(returnToTree)close();else drawModal();return;}
   const dialog=overlay.querySelector('.mmh-hier-dialog');dialog.replaceChildren();
   dialog.dataset.mmhCoachMode='delete';
   const title=elt('h3','',tr('Delete unused item?','删除未使用的项目？','မသုံးရသေးသော အရာကိုဖျက်မလား'));
-  title.id='mmhHierarchyDialogTitle';dialog.append(title);
+  title.id='mmhHierarchyDialogTitle';
+  const leave=returnToTree?()=>close():drawModal;
+  const head=elt('header','m004-r14-head'),back=btn('‹ Back',()=>{if(!managePaintBusy)leave()},'mmh-hier-btn'),x=btn('×',()=>{if(!managePaintBusy)close()},'mmh-hier-btn mmh-hier-close');x.setAttribute('aria-label','Close');head.append(back,title,x);dialog.append(head);
   dialog.append(elt('p','mmh-hier-muted',item.label));
   const footer=elt('div','mmh-hier-footer');
-  footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),drawModal,'mmh-hier-btn'));
-  footer.append(btn(tr('Delete','确认删除','ဖျက်'),()=>{if(modalCurrent()&&controller.status(modalField,item.id)==='unused'&&!(modalField==='transaction'&&controller.read().categories.some(c=>c.parentId===item.id)))attempt(()=>controller.delete(modalField,item.id),drawModal)},'mmh-hier-btn mmh-hier-danger'));
+  footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),()=>{if(!managePaintBusy)leave()},'mmh-hier-btn'));
+  footer.append(btn(tr('Delete','确认删除','ဖျက်'),()=>{if(modalCurrent()&&controller.status(modalField,item.id)==='unused'&&!(modalField==='transaction'&&controller.read().categories.some(c=>c.parentId===item.id)))attempt(()=>controller.delete(modalField,item.id),leave)},'mmh-hier-btn mmh-hier-danger'));
   dialog.append(footer);footer.querySelector('button')?.focus();
 }
-function drawEditor(item,inline=null,fromAdd=false){
+function drawEditor(item,inline=null,fromAdd=false,returnToTree=false){
   const field=inline?.field??modalField;
   if((!overlay&&!inline)||field==='type'||cloudConflict||(!inline&&!modalCurrent())||inline&&(!inline.current()||item))return;
   const graph=controller.read(),graphKey=JSON.stringify(graph);
@@ -640,10 +642,10 @@ function drawEditor(item,inline=null,fromAdd=false){
         if(!purpose)throw Error('Select a valid Type before saving');
         controller.addTransaction(value,parentChoice.value,purpose);
       }else controller.addCategory(value,parentChoice.value);
-    },inline?inline.saved:drawModal);
+    },inline?inline.saved:(returnToTree||fromAdd)?()=>close():drawModal);
   });
   const footer=elt('div','mmh-hier-footer');
-  footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),inline?inline.cancel:fromAdd?()=>close():drawModal,'mmh-hier-btn'));
+  footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),inline?inline.cancel:(fromAdd||returnToTree)?()=>{if(!managePaintBusy)close()}:drawModal,'mmh-hier-btn'));
   const save=elt('button','mmh-hier-btn'+(inline||fromAdd?' m004-r4-primary':''),inline?tr('+ Add','+ 添加','+ ထည့်ရန်'):fromAdd?tr('Continue','继续','ဆက်လုပ်ရန်'):tr('Save','保存','သိမ်း'));save.type='submit';footer.append(save);
   const summary=elt('section','m004-r14-summary');summary.hidden=true;
   const details=[...form.children];
@@ -752,7 +754,7 @@ function manager(){
         if(mode==='archive'){attempt(()=>controller.archive(kind,freshItem.id,!freshItem.archived));return}
         if(controller.status(kind,freshItem.id)!=='unused')return;
         if(mode==='delete'&&kind==='transaction'&&fresh.categories.some(x=>x.parentId===item.id))return;
-        open(kind,'editor');if(!overlay)return;mode==='edit'?drawEditor(freshItem):drawDelete(freshItem);
+        open(kind,'editor');if(!overlay)return;mode==='edit'?drawEditor(freshItem,null,false,true):drawDelete(freshItem,true);
       };
       const used=safe(()=>controller.status(kind,item.id),'unknown'),hasChildren=kind==='transaction'&&graph.categories.some(x=>x.parentId===item.id);
       if(!item.archived&&used==='unused')actions.append(btn('Edit',()=>act('edit'),'mmh-hier-btn'));
