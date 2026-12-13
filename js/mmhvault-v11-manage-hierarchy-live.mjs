@@ -7,11 +7,11 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r46';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r55';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
-import {mountNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor-host.mjs';
+import {mountNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor-host.mjs?v=m004-r55';
 import {createM004BudgetReferenceHost} from './mmhvault-m004-native-budget-reference-host.mjs';
 (()=>{
 'use strict';
@@ -165,11 +165,55 @@ function refreshChildBudgetM004(){
   recover:async()=>{if(!validIdentity())return {status:'unavailable'};const r=await m004Live.budgetRecover();if(r.status==='confirmed')try{await reload()}catch{}return validIdentity()?r:{status:'unavailable'}},accept:async reviewId=>{if(!validIdentity())return {status:'unavailable'};const r=await m004Live.budgetAccept({reviewId,acknowledge:true});if(r.status==='reconciled')try{await reload()}catch{}return validIdentity()?r:{status:'unavailable'}}
  });
 }
+// R38: independent saved-budget reader. Never load/render the Budget page or use its drafts.
+// Existing child-budget feature gate remains closed.
+function createR38DailyBudgetReader({scope,load,changed}){
+ let cached=null;
+ const identity=()=>{try{const s=scope();return s?.owner&&Number.isSafeInteger(s.generation)&&s.generation>=0?{owner:s.owner,generation:s.generation}:null}catch{return null}};
+ const same=(a,b)=>!!a&&!!b&&a.owner===b.owner&&a.generation===b.generation;
+ const invalidate=()=>{cached=null};
+ function read(month){
+  const s=identity();
+  if(!s||typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){invalidate();return null}
+  if(cached&&(!same(cached,s)||cached.month!==month))invalidate();
+  if(!cached){
+   const ticket={...s,month,status:'loading',row:null};cached=ticket;
+   const current=()=>cached===ticket&&same(identity(),s);
+   void Promise.resolve().then(()=>{
+    if(!current())return null;
+    return load(s.owner,month);
+   }).then(result=>{
+    if(!current()){if(cached===ticket)invalidate();return}
+    if(!result||result.error)throw Error('Budget unavailable');
+    const row=result.data;
+    if(row!==null&&(!row||row.user_id!==s.owner||row.budget_month!==month+'-01'||!Object.hasOwn(row,'m004_child_budget')||row.budget_expected_token!==null||typeof row.budget_write_token!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(row.budget_write_token)||row.budget_write_token==='00000000-0000-0000-0000-000000000000'))throw Error('Unverified saved budget');
+    ticket.row=row;ticket.status='ready';
+   }).catch(()=>{if(current())ticket.status='unavailable';else if(cached===ticket)invalidate()}).finally(()=>{if(current())try{changed()}catch{}});
+  }
+  const ticket=cached;
+  if(ticket.status!=='ready'||!ticket.row)return null;
+  return {row:ticket.row,current:()=>cached===ticket&&ticket.status==='ready'&&same(identity(),s)};
+ }
+ return Object.freeze({read,invalidate});
+}
+const dailyBudgetReaderR38=createR38DailyBudgetReader({
+ scope:()=>{
+  const uid=owner(),generation=Number(window.__mmhSessionEpochV1239||0);
+  return m004FinancialEnabled&&uid&&uid===configOwner()&&ready()&&!cloudConflict&&!m004Live.budgetBusy()&&!m004Live.budgetPending()&&!window.MMHBudgetV110?.state?.saveBusy?{owner:uid,generation}:null;
+ },
+ load:(uid,month)=>db.from('budgets').select('user_id,budget_month,currency,monthly_amount,category_budgets,personal_category_budgets,budget_write_token,budget_expected_token,m004_child_budget,updated_at').eq('user_id',uid).eq('budget_month',month+'-01').maybeSingle(),
+ changed:()=>window.dispatchEvent(new Event('mmhvault:m004-config-state'))
+});
+if(m004FinancialEnabled){
+ const invalidateDailyR38=()=>{dailyBudgetReaderR38.invalidate();queueMicrotask(()=>window.dispatchEvent(new Event('mmhvault:m004-config-state')))};
+ for(const event of ['mmhvault:budget-changed','mmhvault:config-owner-changed','mmhvault:data-loaded'])window.addEventListener(event,invalidateDailyR38);
+}
 function savedDailyM004(source,today,currency){
  try{
-  const input=savedBudgetContextM004(today.slice(0,7));
-  if(!input||source?.owner!==input.owner||source.isCurrent?.()!==true||!Object.hasOwn(input.budget||{},'m004_child_budget'))return null;
-  return m004Live.daily({...input,snapshot:source,today,currency,isCurrent:()=>input.isCurrent()&&source.isCurrent?.()===true});
+  if(!m004FinancialEnabled||source?.owner!==owner()||source.isCurrent?.()!==true||typeof today!=='string')return null;
+  const month=today.slice(0,7),saved=dailyBudgetReaderR38.read(month),configuration=config();
+  if(!saved||!saved.current()||!configuration)return null;
+  return m004Live.daily({owner:source.owner,snapshot:source,configuration,month,today,currency,budget:saved.row,isCurrent:()=>saved.current()&&source.isCurrent?.()===true&&configuration===config()});
  }catch{return null}
 }
 let managePaintBusy=false;
