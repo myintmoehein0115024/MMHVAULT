@@ -7,11 +7,11 @@ import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m00
 import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r17-layout1';
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r9-boot1';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r3-cloud';
-import {nativeAnalysisRows,verifiedNativeFinancialRollup} from './mmhvault-m004-native-analysis.mjs';
+import {nativeAnalysisRows,verifiedNativeFinancialRollup} from './mmhvault-m004-native-analysis.mjs?v=m004-r28';
 import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
 import {nativeSavedDailyBudget} from './mmhvault-m004-native-saved-daily-budget.mjs';
 import {createNativeBudgetTransport} from './mmhvault-m004-native-budget-transport.mjs';
-import {nativeSavedFutureBudget} from './mmhvault-m004-native-saved-future-budget.mjs';
+import {nativeSavedFutureBudget} from './mmhvault-m004-native-saved-future-budget.mjs?v=m004-r28';
 import {isM004NativeTarget} from './mmhvault-m004-native-target.mjs';
 import {createM004DeleteEligibilityReader} from './mmhvault-m004-delete-client-candidate.mjs?v=m004-r9-delete1';
 // Compile-time gate; keep false until database and APP acceptance are approved.
