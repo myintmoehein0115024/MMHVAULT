@@ -25,6 +25,15 @@ export function mountM004ManageView({host,port,newId}={}){
  const clearPickers=()=>{const old=pickerDisposers;pickerDisposers=[];for(const dispose of old)try{dispose()}catch{}};
  const mountPicker=select=>{try{const dispose=d.defaultView?.MMHM004PickerR4?.mount(select);if(typeof dispose==='function')pickerDisposers.push(dispose)}catch{/* Native select fallback */}};
  const el=(tag,label)=>{const n=d.createElement(tag);if(label!==undefined)n.textContent=label;return n};
+ // Give the existing logo a paint opportunity before starting a write.
+ const paintLoading=()=>new Promise(resolve=>{
+  const w=d.defaultView;
+  if(!w||typeof w.requestAnimationFrame!=='function'){resolve();return}
+  let done=false,first=0,second=0,timer=0;
+  const finish=()=>{if(done)return;done=true;w.clearTimeout(timer);w.cancelAnimationFrame?.(first);w.cancelAnimationFrame?.(second);resolve()};
+  timer=w.setTimeout(finish,120);
+  first=w.requestAnimationFrame(()=>{second=w.requestAnimationFrame(finish)});
+ });
  const field=(label,input)=>{const n=el('label');n.className='m004-v2-field';n.append(el('span',label),input);return n};
  function render(){
   if(!active)return;
@@ -48,7 +57,15 @@ export function mountM004ManageView({host,port,newId}={}){
     let now;try{now=port.view()}catch{render();return}
     if(!Number.isSafeInteger(v.viewTicket)||now.viewTicket!==v.viewTicket||now.snapshot?.ticket!==snap?.ticket||now.status!==v.status||now.busy){render();return}
     running=true;localError=false;
-    try{const task=fn();render();await task}catch{if(active)localError=true}
+    try{
+     const shownAt=visibilityEpoch;
+     render();
+     await paintLoading();
+     if(!active||!syncVisibility()||shownAt!==visibilityEpoch)return;
+     const latest=port.view();
+     if(latest.viewTicket!==now.viewTicket||latest.identityEpoch!==now.identityEpoch||latest.status!==now.status||latest.busy||latest.pending!==now.pending||latest.snapshot?.ticket!==now.snapshot?.ticket||latest.snapshot?.stamp!==now.snapshot?.stamp||latest.snapshot?.revision!==now.snapshot?.revision)return;
+     await fn();
+    }catch{if(active)localError=true}
     finally{running=false;if(active)render()}
    });return n;
   };
