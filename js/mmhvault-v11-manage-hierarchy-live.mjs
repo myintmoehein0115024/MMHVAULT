@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r12-unified1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r12-unified2';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -170,10 +170,29 @@ function savedDailyM004(source,today,currency){
   return m004Live.daily({...input,snapshot:source,today,currency,isCurrent:()=>input.isCurrent()&&source.isCurrent?.()===true});
  }catch{return null}
 }
+let managePaintBusy=false;
 const attempt=(action,success)=>{
+  if(managePaintBusy||cloudConflict)return false;
   if(!ready()){notify(tr('Finish loading your account first.','请等账号数据加载完成后再操作。','အကောင့်ဒေတာ ပြည့်စုံအောင် စောင့်ပါ။'));return false;}
-  try{action();if(success)success();schedule();return true}
-  catch(error){notify(String(error?.message||'Could not save this change.'));return false;}
+  const currentOwner=owner(),epoch=Number(window.__mmhSessionEpochV1239)||0,originalConfig=config(),originalOverlay=overlay,field=modalField,tab=m004R4Tab,graphKey=safe(()=>JSON.stringify(controller.read()));
+  if(!graphKey)return false;
+  const layer=elt('div','m004-r12-loading m004-r12-legacy-loading'),mark=elt('div','mmh-local-loading-v2115',tr('Saving settings…','正在保存设置…','ဆက်တင်များ သိမ်းနေပါသည်…'));
+  layer.setAttribute('role','status');layer.append(mark);
+  managePaintBusy=true;document.body.append(layer);
+  let done=false,first=0,second=0,timer=0;
+  const finish=()=>{
+    if(done)return;done=true;clearTimeout(timer);window.cancelAnimationFrame?.(first);window.cancelAnimationFrame?.(second);
+    let failure='';
+    try{
+      const panel=$('mmhManagerCategoriesPanelV445');
+      if(!ready()||cloudConflict||owner()!==currentOwner||configOwner()!==currentOwner||(Number(window.__mmhSessionEpochV1239)||0)!==epoch||config()!==originalConfig||overlay!==originalOverlay||modalField!==field||m004R4Tab!==tab||!panel?.getClientRects().length||safe(()=>JSON.stringify(controller.read()))!==graphKey)return;
+      action();if(success)success();schedule();
+    }catch(error){failure=String(error?.message||'Could not save this change.')}
+    finally{layer.remove();managePaintBusy=false;if(failure&&owner()===currentOwner&&(Number(window.__mmhSessionEpochV1239)||0)===epoch)notify(failure)}
+  };
+  timer=setTimeout(finish,120);
+  if(typeof window.requestAnimationFrame==='function')first=window.requestAnimationFrame(()=>{second=window.requestAnimationFrame(finish)});
+  return true;
 };
 function style(){
   if($('mmhHierarchyStyle'))return;
@@ -1921,7 +1940,9 @@ function boot(){
       ${form} .formgrid>label:has(:is(#txDate,#fromAccount,#toAccount,#txGroup,#txCategory,#fromAmount,#toAmount)),${form} #mmhM004LiveEntry .m004-r4-select-field{grid-column:auto!important}
       ${form}:has(#mmhM004LiveEntry:not([hidden]) .m004-v2-fields:not([hidden]) > .m004-r4-select-field.m004-r4-odd-last) .formgrid>label:has(#txNote){grid-column:1/-1!important}
       /* M004 R12: share the existing V2 logo/ring; never replace account privacy or workspace loading. */
-      #mmhM004LiveManage .m004-r12-loading{position:fixed;inset:0;z-index:9997;display:grid;place-items:center;background:transparent;pointer-events:auto}
+      #mmhM004LiveManage .m004-r12-loading,body>.m004-r12-legacy-loading{position:fixed;inset:0;z-index:9997;display:grid;place-items:center;background:transparent;pointer-events:auto}
+      body>.m004-r12-legacy-loading{z-index:2147482501}
+      body>.m004-r12-legacy-loading>.mmh-local-loading-v2115{width:92px;height:92px}
       #mmhM004LiveManage .m004-r12-loading>.mmh-local-loading-v2115{width:92px;height:92px}
       body:has(#mmhP947AccountGuard:not([hidden])) .m004-r12-loading,body:has(#dataLoadOverlayV384.show) .m004-r12-loading{display:none!important}
       #mmhHierarchyManage .m004-r12-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:14px 0}
