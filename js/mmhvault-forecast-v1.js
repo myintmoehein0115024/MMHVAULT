@@ -26,6 +26,24 @@
  const language=()=>{try{return localStorage.getItem('mmhvault_language_v3363')||'en'}catch(_){return 'en'}};
  const isZh=()=>language()==='zh';
  const myLabels=Object.freeze({
+  "Future Assets": "အနာဂတ်ပိုင်ဆိုင်မှု",
+  "Independent income and spending plan": "သီးခြား ဝင်ငွေ အသုံးစရိတ် အစီအစဉ်",
+  "Monthly income": "လစဉ်ဝင်ငွေ",
+  "Monthly spending": "လစဉ်အသုံးစရိတ်",
+  "Monthly net": "လစဉ်အသားတင်ငွေ",
+  "Cumulative net": "စုစုပေါင်းအသားတင်ငွေ",
+  "Cumulative income": "စုစုပေါင်းဝင်ငွေ",
+  "Cumulative spending": "စုစုပေါင်းအသုံးစရိတ်",
+  "Total spending": "စုစုပေါင်းအသုံးစရိတ်",
+  "Selected month": "ရွေးထားသောလ",
+  "Cumulative": "စုစုပေါင်း",
+  "Choose a classification": "အမျိုးအစား ရွေးပါ",
+  "Classifications loading or unavailable.": "အမျိုးအစားများ ရယူနေသည် သို့မဟုတ် မရနိုင်ပါ။",
+  "No unused active classifications": "ထည့်ရန် အမျိုးအစား မရှိပါ",
+  "Add manual item": "ကိုယ်တိုင် အမျိုးအစား ထည့်ရန်",
+  "Plan unavailable.": "အစီအစဉ် မရနိုင်ပါ။",
+  "Sign in to edit your plan.": "အစီအစဉ် ပြင်ရန် ဝင်ရောက်ပါ။",
+  "Plan only. Amounts are stored for this account on this device; no transactions, budgets or asset balances are changed. Classifications are copied as labels and identifiers only.": "အစီအစဉ်အတွက်သာ ဖြစ်ပါသည်။ ဤစက်တွင်သာ သိမ်းဆည်းပြီး ငွေစာရင်း၊ ဘတ်ဂျက်နှင့် လက်ကျန်ငွေ မပြောင်းလဲပါ။",
   "Actions":"လုပ်ဆောင်ချက်များ",
   "View month":"လအလိုက် ကြည့်ရန်",
   "Edit monthly plan":"လစဉ်အစီအစဉ် ပြင်ရန်",
@@ -510,7 +528,7 @@
   const regularInputs=monthGroup('income')+monthGroup('expense');
   const extraInputs=FIELDS.filter(f=>!f.base).map(f=>rowField(date,f,overrides,ccys)).join('');
   const hasExtraChanges=FIELDS.some(f=>!f.base&&(Object.prototype.hasOwnProperty.call(overrides,f.key)||Object.prototype.hasOwnProperty.call(ccys,f.key)));
-  return `<div class="fc-month" data-fc-card="${date}"><div class="fc-month-detail-summary"><div class="fc-month-name">${esc(monthLabel(date))}<small>${tr('Month ','第')}${i+1}${tr('','个月')}</small></div><div class="fc-month-data"><small>${tr('Total income','总收入')}</small><strong data-fc-income="${date}">—</strong></div><div class="fc-month-data"><small>${tr('Personal spending','个人支出')}</small><strong class="fc-cost" data-fc-personal="${date}">—</strong><em class="fc-native" data-fc-personal-native="${date}">—</em></div><div class="fc-month-data"><small>${tr('Family transfers','家庭支出')}</small><strong class="fc-cost" data-fc-family="${date}">—</strong><em class="fc-native" data-fc-family-native="${date}">—</em></div><div class="fc-month-net"><small>${tr('Monthly change','当月净变化')}</small><strong data-fc-net="${date}">—</strong><em class="fc-native" data-fc-month-rate="${date}">—</em></div><div class="fc-month-total"><small>${tr('Cumulative net','累计净额')}</small><strong data-fc-total="${date}">—</strong></div></div>${editable?`<div class="fc-month-fields"><div class="fc-month-hint">${tr('Changes here apply to this month only. Leave a value blank to use the regular amount.','这里的调整仅用于本月，留空将沿用常规金额。')}</div>
+  return `<div class="fc-month" data-fc-card="${date}"><div class="fc-month-detail-summary"><div class="fc-month-name">${esc(monthLabel(date))}<small>${tr('Month ','第')}${i+1}${tr('','个月')}</small></div><div class="fc-month-data"><small>${tr('Total income','总收入')}</small><strong data-fc-income="${date}">—</strong></div><div class="fc-month-data"><small>${tr('Total spending','总支出')}</small><strong class="fc-cost" data-fc-spending="${date}">—</strong></div><div class="fc-month-net"><small>${tr('Monthly change','当月净变化')}</small><strong data-fc-net="${date}">—</strong><em class="fc-native" data-fc-month-rate="${date}">—</em></div><div class="fc-month-total"><small>${tr('Cumulative net','累计净额')}</small><strong data-fc-total="${date}">—</strong></div></div><div class="fc-period-r2" data-fc-period="${date}"></div>${editable?`<div class="fc-month-fields"><div class="fc-month-hint">${tr('Changes here apply to this month only. Leave a value blank to use the regular amount.','这里的调整仅用于本月，留空将沿用常规金额。')}</div>
      <div class="fc-month-category-grid">${regularInputs}</div>
      <details class="fc-month-additional"${hasExtraChanges?' open':''}><summary><span class="fc-additional-icon" aria-hidden="true">＋</span><span class="fc-additional-title">${tr('Bonuses & extra spending','奖金与额外支出')}</span><span class="fc-additional-hint">${tr('Optional','可选')}</span><span class="fc-additional-chevron" aria-hidden="true">⌄</span></summary><div class="fc-month-additional-fields">${extraInputs}</div></details>
      <div class="fc-month-extra" data-fc-extra-note="${date}">—</div><div class="fc-month-actions"><button type="button" class="fc-btn alt" data-fc-clear-month="${date}">${tr('Clear month changes','清除本月调整')}</button></div></div>`:`<p class="fc-month-extra" data-fc-extra-note="${date}">—</p>`}</div>`;
@@ -579,7 +597,7 @@
       <p class="fc-warning" id="fc-warning" hidden></p>
       <div class="fc-save-bar"><span id="fc-save-status" role="status"></span><div class="fc-save-actions"><button type="button" class="fc-btn alt" data-fc-action="discard">${tr('Discard changes','撤销未保存修改')}</button><button id="fc-save-btn" type="button" class="fc-btn fc-save-primary" data-fc-action="save">✓ ${tr('Save settings','保存设置')}</button></div></div>
     </section>
-    <section class="fc-panel fc-month-panel"><div class="fc-monthhead"><div><h2>${tr('Month-by-month forecast','逐月资产预测')}</h2><p>${tr('Choose a month to adjust its individual plan.','选择月份，单独调整该月计划。')}</p></div><div class="fc-row-actions">${dates.length?monthChoice(dates):''}${iconButton('list',tr('All months','全部月份'),'data-fc-open-modal="months"')}</div></div>${selectedMonth?monthTable([selectedMonth]):''}</section>
+    <section class="fc-panel fc-month-panel"><div class="fc-monthhead"><div><h2>${tr('Month-by-month forecast','逐月资产预测')}</h2><p>${tr('Choose a month to adjust its individual plan.','选择月份，单独调整该月计划。')}</p></div><div class="fc-row-actions">${dates.length?monthChoice(dates):''}${iconButton('list',tr('All months','全部月份'),'data-fc-open-modal="months"')}</div></div>${selectedMonth?monthTable([selectedMonth])+`<div class="fc-period-r2" data-fc-period="${selectedMonth}"></div>`:''}</section>
     <p class="fc-footer">${tr('Plan only. Amounts are stored for this account on this device; no transactions, budgets or asset balances are changed. Classifications are copied as labels and identifiers only.','仅供规划。金额按账户保存在当前设备，不修改交易、预算或资产余额。分类只复制名称与标识。')}</p>
   </div>${modalHTML(dates,regular,fx,target)}`;
   syncForecastOverlay();
@@ -630,13 +648,34 @@
   renderRegularDetails('fc-base-income-detail',true);
   renderRegularDetails('fc-base-expense-detail-r1',false);
   const byDate=new Map(out.rows.map(r=>[r.date,r]));
+   // Per-category monthly and accumulated values from scenario inputs only.
+   for(const host of el(ROOT)?.querySelectorAll('[data-fc-period]')||[]){
+    const current=byDate.get(host.dataset.fcPeriod);
+    if(!current||!out.valid){host.textContent='—';continue}
+    const through=out.rows.filter(r=>r.date<=current.date);
+    const totals={income:through.reduce((n,r)=>n+r.incomeU,0),expense:through.reduce((n,r)=>n+r.expenseU,0)};
+    const heading=(label,value)=>`<div><small>${label}</small><strong>${esc(displayMoney(value,out.fx))}</strong></div>`;
+    const group=(income)=>{
+     const monthly=income?current.incomeU:current.expenseU,overall=income?totals.income:totals.expense;
+     const rows=allFields().filter(f=>income?f.type==='income':f.type!=='income').map(f=>{
+      const read=r=>toUSD(r.v[f.key].amount,r.v[f.key].currency,out.fx);
+      const amount=read(current),sum=through.reduce((n,r)=>n+read(r),0);
+      if(!amount&&!sum&&!f.base)return '';
+      const ratio=(n,d)=>d>0?(n/d*100).toFixed(1)+'%':'—';
+      return `<li><span class="fc-period-name-r2">${esc(fieldLabel(f))}</span><span>${esc(displayMoney(amount,out.fx))}<small>${ratio(amount,monthly)}</small></span><span>${esc(displayMoney(sum,out.fx))}<small>${ratio(sum,overall)}</small></span></li>`;
+     }).filter(Boolean);
+     return `<section><h3>${income?tr('Income','收入'):tr('Expenses','支出')}</h3><ul class="fc-period-list-r2"><li class="fc-period-label-r2"><span>${tr('Category','分类')}</span><span>${tr('Selected month','所选月')}</span><span>${tr('Cumulative','累计')}</span></li>${rows.join('')||'<li>—</li>'}</ul></section>`;
+    };
+    host.innerHTML=`<div class="fc-period-title-r2"><strong>${esc(monthLabel(current.date))}</strong><small>${esc(monthLabel(out.first)+' → '+monthLabel(current.date))}</small></div><div class="fc-period-totals-r2">${heading(tr('Cumulative income','累计收入'),totals.income)}${heading(tr('Cumulative spending','累计支出'),totals.expense)}</div><div class="fc-period-groups-r2">${group(true)}${group(false)}</div>`;
+   }
   el(ROOT)?.querySelectorAll('[data-fc-overview]').forEach(tr=>{const r=byDate.get(tr.dataset.fcOverview),net=tr.querySelector('[data-fc-overview-net]'),total=tr.querySelector('[data-fc-overview-total]');net.textContent=out.valid&&r?displaySigned(r.net,out.fx):'—';net.className=out.valid&&r?(r.net>=0?'fc-positive':'fc-negative'):'';total.textContent=out.valid&&r?displayMoney(r.total,out.fx):'—'});
   el('fc-month-list')?.querySelectorAll('[data-fc-card]').forEach(card=>{
    const date=card.dataset.fcCard,row=byDate.get(date);
    if(!row)return;
    const fill=(key,str,cls)=>{const node=card.querySelector(`[data-fc-${key}]`);if(node){node.textContent=out.valid?str:'—';if(cls)node.className=cls}};
    fill('income',displayMoney(row.incomeU,out.fx));
-   fill('personal',displayMoney(row.personalU,out.fx));
+   fill('spending',displayMoney(row.expenseU,out.fx));
+    fill('personal',displayMoney(row.personalU,out.fx));
    fill('family',displayMoney(row.familyU,out.fx));
    fill('personal-native',fmt(row.v.personal.amount)+' '+row.v.personal.currency);
    fill('family-native',fmt(row.v.family.amount)+' '+row.v.family.currency);
@@ -653,7 +692,6 @@
     input.placeholder=String(placeholder);
    });
   });
-  drawChart(out);
   syncDailyPanelVisibility();
   updateDailyPanel();
   mountDashboardDaily();
@@ -863,7 +901,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMidnight();else onVisible()},{passive:true});
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
   let chartResizeFrame=0;
-  window.addEventListener('resize',()=>{if(!active()||!state)return;closeForecastPickers();cancelAnimationFrame(chartResizeFrame);chartResizeFrame=requestAnimationFrame(()=>{if(active()&&state)drawChart(calculate())})},{passive:true});
+  window.addEventListener('resize',()=>{if(!active()||!state)return;closeForecastPickers();cancelAnimationFrame(chartResizeFrame);chartResizeFrame=requestAnimationFrame(()=>{if(active()&&state)updateOutputs()})},{passive:true});
   window.addEventListener('pageshow',onVisible,{passive:true});window.addEventListener('focus',()=>{dateChanged();scheduleMidnight()},{passive:true});
   document.addEventListener('click',e=>{if(e.target.closest('#mmhDailyDashboardV13 [data-mmh-open-daily]')){e.preventDefault();window.setPage?.('forecast')}});
   syncOwner();onVisible();
