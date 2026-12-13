@@ -33541,7 +33541,8 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     const currency=totals.sourceCurrency,budget=totals.totalMinor/100,source=snapshot();
     let used=null,rate=null;
     if(source?.isCurrent?.()===true){
-      const [y,m]=state.month.split('-').map(Number),end=state.month+'-'+new Date(Date.UTC(y,m,0)).getUTCDate();
+      const today=new Date(),end=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+      if(end.slice(0,7)!==state.month)return null;
       const actual=state.libs.core.summarize({rows:source.rows,scope:{start:state.month+'-01',end,currency},accountRate:source.accountRate,displayRate:source.displayRate,groupOf:source.groupOf,isLinkedInvestment:source.isLinkedInvestment});
       if(actual.complete&&source.isCurrent()&&Number.isFinite(actual.totals.expense))used=actual.totals.expense;
       rate=source.displayRate;
@@ -33557,7 +33558,7 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     const from=currency==='USD'?1:rate?.(currency),to=display==='USD'?1:rate?.(display);
     return Number.isFinite(from)&&from>0&&Number.isFinite(to)&&to>0?fmt(value/from*to,display):'—';
   }
-  function level(usage){return usage>=100?'over':usage>=80?'watch':'good'}
+  function level(usage){return usage>100?'over':usage>=80?'watch':'good'}
   function active(){return !!document.getElementById('dashboard')?.classList.contains('active')}
   function render(){
     if(!active())return;
