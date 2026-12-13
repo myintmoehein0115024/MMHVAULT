@@ -11282,7 +11282,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
   let birthChoiceKind='',birthHourR3=null,birthMinuteR3=null;
   function loadBirthTimeDraftR3(value=''){birthHourR3=value?Number(value.slice(0,2)):null;birthMinuteR3=value?Number(value.slice(3,5)):null;byId('mmhBirthTimeV271').value=value;}
   function birthTimePartialR3(){return (birthHourR3===null)!==(birthMinuteR3===null);}
-  function syncBirthPreviewR3(){const el=byId('mmhBirthPreviewR3'),d=validBirth(dialogDate);if(el)el.textContent=d?formatBirthday(d):birthdayText('Choose a date','请选择日期','ရက်စွဲ ရွေးပါ');}
+  function syncBirthPreviewR3(){const el=byId('mmhBirthPreviewR3'),d=validBirth(dialogDate),t=byId('mmhBirthTimeV271')?.value||'';const value=d?formatBirthday(d)+(t?' · '+t:''):birthdayText('Choose a date','请选择日期','ရက်စွဲ ရွေးပါ');if(el&&el.textContent!==value)el.textContent=value;}
   function birthTimeErrorR3(show=false){byId('mmhBirthTimeRequiredR3').hidden=!show;}
   function closeBirthChoice(restoreFocus=false){
     const previous=birthChoiceKind;birthChoiceKind='';
@@ -11342,7 +11342,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
         button.setAttribute('aria-label',label+' '+pad(value));button.setAttribute('aria-pressed',String(value===(part==='hour'?birthHourR3:birthMinuteR3)));
         button.addEventListener('click',()=>{
           if(part==='hour')birthHourR3=value;else birthMinuteR3=value;
-          time.value=birthHourR3!==null&&birthMinuteR3!==null?pad(birthHourR3)+':'+pad(birthMinuteR3):'';syncBirthTimeR2();birthTimeErrorR3();done.disabled=birthTimePartialR3();
+          time.value=birthHourR3!==null&&birthMinuteR3!==null?pad(birthHourR3)+':'+pad(birthMinuteR3):'';syncBirthTimeR2();syncBirthPreviewR3();birthTimeErrorR3();done.disabled=birthTimePartialR3();
           for(const item of columns)for(const b of item.list.querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.value)===(item.part==='hour'?birthHourR3:birthMinuteR3)));
         });
         list.append(button);
@@ -11351,6 +11351,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     }
     grid.hidden=true;panel.hidden=false;trigger.setAttribute('aria-expanded','true');
     panel.append(done);
+    panel.scrollIntoView({block:'nearest',inline:'nearest'});
     const initialFocus=columns[0].list.querySelector('[aria-pressed=true]')||columns[0].list.querySelector('button');initialFocus?.focus({preventScroll:true});
     for(const {list} of columns){const selected=list.querySelector('[aria-pressed=true]');if(selected)list.scrollTop=selected.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop-list.clientHeight/2+selected.offsetHeight/2;}
   }
@@ -11380,10 +11381,10 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     for(const id of ['mmhBirthYearV271','mmhBirthMonthV271'])byId(id).addEventListener('change',()=>{const now=new Date(),y=Number(byId('mmhBirthYearV271').value),m=Number(byId('mmhBirthMonthV271').value);dialogMonth=new Date(y,y===now.getFullYear()?Math.min(m,now.getMonth()):m,1);calendarRender();});
     for(const [id,delta] of [['mmhBirthPrevV271',-1],['mmhBirthNextV271',1]])byId(id).addEventListener('click',()=>{const n=new Date(dialogMonth.getFullYear(),dialogMonth.getMonth()+delta,1);const now=new Date();if(n.getFullYear()>=1900&&n<=new Date(now.getFullYear(),now.getMonth(),1)){dialogMonth=n;calendarRender();}});
     byId('mmhBirthClearV271').addEventListener('click',()=>{dialogDate='';loadBirthTimeDraftR3();birthTimeErrorR3();byId('mmhBirthDateRequiredR2').hidden=true;calendarRender();});
-    byId('mmhBirthClearTimeV271').addEventListener('click',()=>{loadBirthTimeDraftR3();birthTimeErrorR3();byId('mmhBirthDateRequiredR2').hidden=true;closeBirthChoice();syncBirthTimeR2();});
+    byId('mmhBirthClearTimeV271').addEventListener('click',()=>{loadBirthTimeDraftR3();birthTimeErrorR3();byId('mmhBirthDateRequiredR2').hidden=true;closeBirthChoice(true);syncBirthTimeR2();syncBirthPreviewR3();});
     byId('mmhBirthConfirmV271').addEventListener('click',()=>{
       if(!dialogOwner||dialogOwner!==scopedKey()){closeBirthdayDialogs();return;}
-      if(birthTimePartialR3()){birthTimeErrorR3(true);return;}
+      if(birthTimePartialR3()){birthTimeErrorR3(true);if(birthChoiceKind!=='Time')toggleBirthTimeR2();return;}
       const t=time.value;if(t&&!dialogDate){closeBirthChoice();byId('mmhBirthDateRequiredR2').hidden=false;return;}if((dialogDate&&!validBirth(dialogDate))||(t&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)))return;
       try{localStorage.setItem(dialogOwner,dialogDate+(dialogDate&&t?'T'+t:''));}catch(_){byId('mmhBirthErrorV271').hidden=false;return;}
       picker.close();render();window.dispatchEvent(new CustomEvent('mmhvault-birthday-change'));
