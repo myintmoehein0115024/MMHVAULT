@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r13-stage5';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r14-modal1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -396,15 +396,14 @@ function drawModal(){
   closeButton.focus();
 }
 // R13 stage4: shared Add item entry; reuse guarded editors without changing writes.
-function r13OpenNested(ids,nodeId,ticket,mode){
-  const view=m004Live.manageOverview?.();
-  if(!ready()||cloudConflict||managePaintBusy||!view?.editable||view.ticket!==ticket||
+function r13OpenNested(ids,nodeId,ticket,mode,onBack=null){
+  const view=m004Live.manageOverview?.(),currentOwner=owner(),epoch=Number(window.__mmhSessionEpochV1239)||0;
+  if(!ready()||cloudConflict||managePaintBusy||m004R4Tab!=='category'||!view?.editable||view.ticket!==ticket||
     !view.roots.some(r=>JSON.stringify(r.ids)===JSON.stringify(ids)))return false;
-  close();m004R4Tab='subcategory';m004R4Inline=null;manager();
-  if(m004Live.focusManage?.(ids,nodeId,ticket,mode)===true){
-    $('mmhM004LiveManage')?.scrollIntoView?.({block:'nearest'});return true;
-  }
-  m004R4Tab='category';manager();notify('Refresh categories before making a change.');return false;
+  const goBack=typeof onBack==='function'?()=>{if(ready()&&!cloudConflict&&owner()===currentOwner&&configOwner()===currentOwner&&epoch===(Number(window.__mmhSessionEpochV1239)||0)&&m004R4Tab==='category')onBack()}:null;
+  close(); // The native dialog opens above the unchanged classification tree.
+  if(m004Live.focusManage?.(ids,nodeId,ticket,mode,goBack)===true)return true;
+  notify('Refresh categories before making a change.');return false;
 }
 // R13: one archive entry, preserving existing per-level restore and deletion safeguards.
 function openR13Archive(){
@@ -432,7 +431,7 @@ function openR13Archive(){
     if(!modalCurrent()||!row.isConnected)return;
     const v=m004Live.manageOverview?.(),first=v?.roots?.[0];
     if(!v?.editable||v.ticket!==overview?.ticket||!first)return;
-    r13OpenNested(first.ids,'',v.ticket,'archive');
+    r13OpenNested(first.ids,'',v.ticket,'archive',openR13Archive);
   },'mmh-hier-btn');action.disabled=!overview?.editable||!overview?.roots?.length;row.append(action);dialog.append(row);
   dismiss.focus();
 }
@@ -471,10 +470,10 @@ function openR13AddItem(){
     if(field==='subcategory'){
       const v=m004Live.manageOverview?.(),chosen=rootChoice.value===''?null:overview?.roots?.[Number(rootChoice.value)];
       if(!chosen||!v?.editable||v.ticket!==overview.ticket)return;
-      r13OpenNested(chosen.ids,'',v.ticket,'add');return;
+      r13OpenNested(chosen.ids,'',v.ticket,'add',openR13AddItem);return;
     }
     if(!['transaction','category'].includes(field)||!canAddItem(fresh,owner(),field))return;
-    modalField=field;modalMode='editor';drawEditor(null);
+    modalField=field;modalMode='editor';drawEditor(null,null,true);
   },'mmh-hier-btn m004-r4-primary');
   const update=()=>{rootLabel.hidden=select.value!=='subcategory';rootLabel.style.display=rootLabel.hidden?'none':'';next.disabled=!fields.some(([field,,available])=>field===select.value&&available)||(select.value==='subcategory'&&!rootChoice.value)};
   next.disabled=true;select.addEventListener('change',update);rootChoice.addEventListener('change',update);update();
@@ -493,14 +492,15 @@ function drawDelete(item){
   footer.append(btn(tr('Delete','确认删除','ဖျက်'),()=>{if(modalCurrent()&&controller.status(modalField,item.id)==='unused'&&!(modalField==='transaction'&&controller.read().categories.some(c=>c.parentId===item.id)))attempt(()=>controller.delete(modalField,item.id),drawModal)},'mmh-hier-btn mmh-hier-danger'));
   dialog.append(footer);footer.querySelector('button')?.focus();
 }
-function drawEditor(item,inline=null){
+function drawEditor(item,inline=null,fromAdd=false){
   const field=inline?.field??modalField;
   if((!overlay&&!inline)||field==='type'||cloudConflict||(!inline&&!modalCurrent())||inline&&(!inline.current()||item))return;
   const graph=controller.read(),graphKey=JSON.stringify(graph);
   const dialog=inline?.host??overlay.querySelector('.mmh-hier-dialog');dialog.replaceChildren();
   dialog.dataset.mmhCoachMode=item?'edit':'add';
   const title=elt('h3','',tr(item?'Edit ':'Add ',item?'编辑 ':'添加 ',item?'ပြင်ရန် ':'အသစ်ထည့်ရန် ')+label(field));
-  if(!inline){title.id='mmhHierarchyDialogTitle';dialog.append(title)}
+  let confirmStage=false,stageBar=null,backButton=null;
+  if(!inline){const head=elt('header','m004-r14-head'),mainTitle=fromAdd?elt('h3','',tr('Add item','添加项目','အရာထည့်ရန်')):title;mainTitle.id='mmhHierarchyDialogTitle';backButton=btn('‹ Back',()=>{if(!modalCurrent()||managePaintBusy)return;if(confirmStage){setConfirm(false);return}if(fromAdd){openR13AddItem();return}close()},'mmh-hier-btn');const x=btn('×',()=>{if(!managePaintBusy)close()},'mmh-hier-btn mmh-hier-close');x.setAttribute('aria-label','Close');head.append(backButton,mainTitle,x);dialog.append(head);if(fromAdd){stageBar=elt('div','m004-r14-steps');dialog.append(stageBar);dialog.append(title)}}
   const form=elt('form','mmh-hier-form'+(inline?' m004-r4-inline-form':''));
   const control=(title,node)=>{
     const l=elt('label');l.append(elt('span','',title),node);form.append(l);return node;
@@ -628,6 +628,7 @@ function drawEditor(item,inline=null){
     if(!item&&((field==='type'&&!typeChoice?.value)||
       (field==='transaction'&&(!parentChoice?.value||(advancedToggle?.checked&&!kindChoice?.value)))||
       (field==='category'&&!parentChoice?.value)))return;
+    if(fromAdd&&!confirmStage){setConfirm(true);return;}
     attempt(()=>{
       if(item)controller.rename(field,item.id,value);
       else if(field==='type')controller.addType(value,typeChoice.value);
@@ -641,9 +642,21 @@ function drawEditor(item,inline=null){
     },inline?inline.saved:drawModal);
   });
   const footer=elt('div','mmh-hier-footer');
-  footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),inline?inline.cancel:drawModal,'mmh-hier-btn'));
-  const save=elt('button','mmh-hier-btn'+(inline?' m004-r4-primary':''),inline?tr('+ Add','+ 添加','+ ထည့်ရန်'):tr('Save','保存','သိမ်း'));save.type='submit';footer.append(save);
-  form.append(footer);dialog.append(form);if(!inline)name.focus();
+  footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),inline?inline.cancel:fromAdd?()=>close():drawModal,'mmh-hier-btn'));
+  const save=elt('button','mmh-hier-btn'+(inline||fromAdd?' m004-r4-primary':''),inline?tr('+ Add','+ 添加','+ ထည့်ရန်'):fromAdd?tr('Continue','继续','ဆက်လုပ်ရန်'):tr('Save','保存','သိမ်း'));save.type='submit';footer.append(save);
+  const summary=elt('section','m004-r14-summary');summary.hidden=true;
+  const details=[...form.children];
+  const setConfirm=next=>{
+    confirmStage=next;
+    if(stageBar){stageBar.replaceChildren();for(const [i,labelText] of ['1. Choose Type','2. Details','3. Confirm'].entries()){const step=elt('span','',labelText);step.dataset.current=String(i===(next?2:1));stageBar.append(step)}}
+    // Keep original required controls and all validation/special-accounting guards intact.
+    form.classList.toggle('m004-r14-confirming',next);summary.hidden=!next;
+    if(next){summary.replaceChildren(elt('h4','',tr('Confirm new item','确认新项目','အရာအသစ် အတည်ပြုရန်')),elt('p','',title.textContent),elt('strong','',name.value.trim()));if(parentChoice?.selectedOptions?.[0])summary.append(elt('p','',parentChoice.selectedOptions[0].textContent));if(advancedToggle?.checked&&kindChoice?.selectedOptions?.[0])summary.append(elt('p','',kindChoice.selectedOptions[0].textContent));}
+    save.textContent=next?tr('Save','保存','သိမ်း'):tr('Continue','继续','ဆက်လုပ်ရန်');
+    if(next)save.focus();else if(fromAdd)name.focus();
+  };
+  if(fromAdd){for(const n of details)n.classList.add('m004-r14-details');form.append(summary);}
+  form.append(footer);dialog.append(form);if(fromAdd)setConfirm(false);if(!inline)name.focus();
 }
 let m004R4Tab='category',m004R4Owner='',m004R4Generation=-1,m004R4Inline=null,m004R4Filter='all',m004R4Search='';
 const m004R4Expanded=new Set();
@@ -2111,6 +2124,23 @@ function boot(){
       .mmh-hier-overlay .mmh-hier-dialog>header{background:#273242!important;background-image:none!important;color:inherit!important;border:1px solid #344052!important;border-radius:8px!important;box-shadow:none!important}
       .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#273242!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:7px!important;box-shadow:none!important}
       .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#ef656b!important}
+      /* R14: keep the native editor mounted in its original owner-scoped host.
+         Only the native modal (top layer) and in-flight logo may be visible. */
+      #mmhManagerCategoriesPanelV445[data-m004-r4-tab=category]>#mmhM004LiveManage[data-m004-r14-active]{display:block!important;position:fixed!important;inset:0 auto auto 0!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;pointer-events:none!important}
+      #mmhManagerCategoriesPanelV445[data-m004-r4-tab=category]>#mmhM004LiveManage[data-m004-r14-active]>:not(dialog):not(.m004-r12-loading){display:none!important}
+      #mmhM004LiveManage[data-m004-r14-active]>dialog[open]{pointer-events:auto!important;position:fixed!important;inset:0!important;margin:auto!important;max-height:calc(100dvh - 32px)!important}
+      #mmhM004LiveManage[data-m004-r14-active]>.m004-r12-loading{pointer-events:auto!important}
+      .mmh-hier-dialog .m004-r14-head,#mmhM004LiveManage .m004-r14-head{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;align-items:center;gap:12px!important}
+      .m004-r14-head h3,.m004-r14-head h4{text-align:center;margin:0!important}
+      .m004-r14-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px}
+      .m004-r14-steps>span{padding:10px 4px;border-bottom:2px solid #61718b66;text-align:center;font-size:12px;color:inherit;opacity:.7}
+      .m004-r14-steps>span[data-current=true]{border-color:#9bb7fb;opacity:1;font-weight:700}
+      .mmh-hier-dialog .m004-r14-confirming>.m004-r14-details,.mmh-hier-dialog .m004-r14-summary[hidden]{display:none!important}
+      .m004-r14-summary,.m004-r14-path{padding:12px;border:1px solid var(--m004-manage-line,#344052);border-radius:9px;overflow-wrap:anywhere}
+      .m004-r14-summary{display:grid;gap:8px}
+      .m004-r14-summary :is(h4,p){margin:0}
+      .m004-r14-secondary{padding-top:8px;border-top:1px solid var(--m004-manage-line,#344052)}
+      #mmhM004LiveManage .m004-r14-footer{padding-top:12px;border-top:1px solid var(--m004-manage-line,#344052)}
       /* R13: responsive modal and hierarchy accents; no ledger or eligibility changes. */
       /* R13: owner-linked transaction branches group existing category rows. */
       ${manageScope} .m004-r13-transaction-branch{min-width:0;border:1px solid var(--m004-manage-line);border-radius:8px;padding:0 10px;margin:0;background:var(--m004-manage-surface)}
