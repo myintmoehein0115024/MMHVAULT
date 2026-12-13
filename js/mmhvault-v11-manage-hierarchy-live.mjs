@@ -7,11 +7,11 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=budget-b15';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=budget-b18';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
-import {mountNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor-host.mjs?v=budget-b17';
+import {mountNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor-host.mjs?v=budget-b18';
 (()=>{
 'use strict';
 if(window.MMHV11HierarchyLive)return;
@@ -2549,8 +2549,10 @@ function boot(){
       const page=$('budget');if(!page?.classList.contains('active'))return;
       const st=window.MMHBudgetV110?.state;
       if(childBudgetMount?.integrated?.())page.dataset.b16Mode='ready';
-      else if(st&&!st.loading&&(st.currencyDraft||st.loadedOwner===owner()&&st.loadedMonth===st.month&&!st.row||childBudgetSlot?.isConnected))page.dataset.b16Mode='parent';
-      // When data is incomplete, leave the bounded loading state; the controller releases it after six seconds.
+      else if(st&&!st.loading&&!!owner()&&st.loadedOwner===owner()&&st.loadedMonth===st.month&&ready()&&!cloudConflict&&!m004Live.budgetPending()&&(st.currencyDraft||!st.row))page.dataset.b16Mode='parent';
+      else if(childBudgetSlot?.isConnected||m004Live.budgetPending())page.dataset.b16Mode='blocked';
+      else if(page.dataset.b16Mode==='ready'||page.dataset.b16Mode==='parent')page.dataset.b16Mode='waiting';
+      // The bounded wait can only move to a blocked state, never to the legacy layout.
     };
     for(const name of ['mmhvault:m004-config-state','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loading','mmhvault:data-loaded','mmhvault:data-change','mmhvault:budget-changed','mmhvault-language-change','mmhvault:exchange-reference-updated'])window.addEventListener(name,refreshBudget);
     const list=$('budgetCategoryListV110'),page=$('budget');
