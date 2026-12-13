@@ -1,8 +1,9 @@
 /* R55: candidate page receipt-state handling; uses the unchanged R53 controller. */
-import {mountBudgetPreviewB25} from './mmhvault-budget-b25-preview.mjs?v=b28-r62';
+import {mountBudgetPreviewB25} from './mmhvault-budget-b25-preview.mjs?v=b28-r67';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
 import {budgetMappingIssuesR59} from './mmhvault-budget-b28-r59-mapping-diagnostics.mjs?v=b28-r59';
 import {previewBudgetCurrencyR60} from './mmhvault-budget-b28-r60-currency-preview.mjs?v=b28-r60';
+import {savedBudgetTotalsR67,previewSavedTotalsR67} from './mmhvault-budget-b28-r67-archive-summary.mjs?v=b28-r67';
 export function mountBudgetPageB28({host,controller,current,scope,reload,translate=(en)=>en,locale='en'}={}){
  if(!host?.ownerDocument||!controller||typeof current!=='function')return null;
  const doc=host.ownerDocument,t=translate,live=()=>!disposed&&current()===true;
@@ -66,20 +67,21 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
   phase='mapping-blocked';message(t('Saved budget mapping needs attention. No changes were made.','已保存预算的分类映射需要处理，尚未修改任何数据。','ဘတ်ဂျက် အမျိုးအစားကို စစ်ဆေးပါ။'));show();return true;
  }
  function previewCurrency(next,codes,rate){
-  if(!live()||busy||phase!=='ready'||!preview?.ready())return false;
+  if(!live()||busy||!['ready','mapping-blocked'].includes(phase)||!preview?.ready())return false;
   const c=controller.readPreview();
   if(!c?.budget||c.current?.()!==true||next===c.projection.currency||!Array.isArray(codes)||!codes.includes(next))return false;
   const source=c.projection.currency;
   let result=null;
   // R66: legacy budgets with fully reconciled saved amounts can also be previewed safely.
-  try{result=previewBudgetCurrencyR60({rollup:projectLeafBudgetB24({projection:c.projection,budget:c.budget,edits:[]}),source,target:next,codes,sourceRate:rate(source),targetRate:rate(next)})}catch{}
+  try{const rollup=projectLeafBudgetB24({projection:c.projection,budget:c.budget,edits:[]});const sourceRate=rate(source),targetRate=rate(next);if(phase==='mapping-blocked'){const summary=savedBudgetTotalsR67({projection:c.projection,budget:c.budget,rollup});if(!summary)return false;result=previewSavedTotalsR67({summary,target:next,codes,sourceRate,targetRate});}else result=previewBudgetCurrencyR60({rollup,source,target:next,codes,sourceRate,targetRate})}catch{}
   currencyBox.replaceChildren();
   add(currencyBox,'h3',null,t('Saved budget currency preview','已保存预算币种预览','သိမ်းထားသော ဘတ်ဂျက် ငွေကြေး အစမ်းကြည့်ရန်')+' · '+source+' → '+next);
-  if(result?.status==='preview-ready'){
+  if(['preview-ready','saved-summary-preview'].includes(result?.status)){
    const fmt=new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2});
    const money=(n,code)=>fmt.format(n/100)+' '+code;
    const totals=[...result.groups.map(g=>[g.group==='Expense'?t('Expense','支出','အသုံးစရိတ်'):t('Personal','个人','ကိုယ်ရေးကိုယ်တာ'),g.beforeMinor,g.afterMinor]),[t('Total','合计','စုစုပေါင်း'),result.beforeMinor,result.afterMinor]];
    for(const [label,before,after] of totals){const row=add(currencyBox,'div','b28-review-row');add(row,'span',null,label);add(row,'strong',null,money(before,source)+' → '+money(after,next))}
+   if(result.status==='saved-summary-preview')add(currencyBox,'p','b25-note',t('Group-level estimate includes hidden archived budget amounts; not a saved currency change.','按组估算，包含隐藏归档预算金额；不会实际更改已保存币种。','သိမ်းထားသော ငွေကြေး မပြောင်းပါ။'));
   }else add(currencyBox,'p','b25-note',legacy&&result?.reason==='mapping review required'?t('Review and confirm the old budget format before previewing another currency.','请先核对并确认旧版预算格式，再预览其他币种。','မူလ ဘတ်ဂျက်ပုံစံကို အရင် စစ်ဆေးပါ။'):t('Currency preview unavailable. Check the exchange rate and saved budget totals.','币种预览暂不可用，请核对汇率及已保存预算汇总。','ငွေလဲနှုန်းနှင့် ဘတ်ဂျက်ကို စစ်ဆေးပါ။'));
   add(currencyBox,'p','b25-note',t('Preview of saved values only, excluding unsaved edits. The saved currency and all amounts remain unchanged.','仅预览已保存金额，不包含未保存的编辑。原币种及所有金额保持不变。','သိမ်းထားသော ပမာဏကိုသာ ပြသပါသည်။ မူလငွေကြေးနှင့် ပမာဏ မပြောင်းပါ။'));
   const close=add(currencyBox,'button','btn',t('Close preview','关闭预览','အစမ်းကြည့်ခြင်း ပိတ်ရန်'));close.type='button';close.addEventListener('click',()=>{if(live())currencyBox.hidden=true});
