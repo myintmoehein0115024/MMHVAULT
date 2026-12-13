@@ -33093,6 +33093,36 @@ body.light .mmh-account-detail-v830 .mmh-account-flow-v830>div,body.light .mmh-a
     '</div>';
   }
   function recentHTML(rows,a){if(!rows.length)return '<div class="mmh-account-empty-v830">No transaction history linked to this account yet.</div>';return '<div class="mmh-account-recent-list-v830">'+rows.slice(0,5).map(t=>{const isIn=mmhAccountNameEqV182(t?.to_account,a.name)&&N(t?.to_amount)>0;const amount=isIn?N(t.to_amount):N(t.from_amount);const label=t?.category||t?.type||'Transaction';const sub=(t?.type||'Transaction')+(t?.note?' · '+t.note:'');return '<button type="button" class="mmh-account-recent-v830" data-tx-id="'+E(t.id)+'"><time>'+E(t.tx_date||'—')+'</time><span class="copy"><b>'+E(label)+'</b><small>'+E(sub)+'</small></span><span class="amt '+(isIn?'in':'out')+'">'+(isIn?'+':'−')+E(nativeMoney(amount,a))+'</span></button>'}).join('')+'</div>'}
+  // Account-side cash movements only, not a financial report or balance adjustment.
+  function accountSubcategoryMovementsR30({rows,owner,loadedOwner,account,readPath,equal}){
+    if(!owner||owner!==loadedOwner||!Array.isArray(rows)||!account?.name||typeof readPath!=='function'||typeof equal!=='function'||rows.some(r=>r?.user_id!==owner))return null;
+    const seen=new Set(),groups=new Map();
+    for(const r of rows){
+      const id=typeof r.id==='number'&&Number.isSafeInteger(r.id)&&r.id>0?String(r.id):typeof r.id==='string'&&/^[1-9]\d*$/.test(r.id)?r.id:null;
+      if(!id||seen.has(id))return null;seen.add(id);
+      const incoming=r.type==='Income'&&equal(r.to_account,account.name),outgoing=r.type==='Expense'&&equal(r.from_account,account.name);
+      if(!incoming&&!outgoing)continue;
+      const saved=readPath(r);if(saved?.status!=='verified'||typeof saved.label!=='string')continue;
+      const entry=r.m004_entry,raw=incoming?r.to_amount:r.from_amount;
+      const amount=typeof raw==='number'||typeof raw==='string'&&raw.trim()!==''?Number(raw):NaN;
+      if(!Number.isFinite(amount)||amount<0||!entry?.ids||!Array.isArray(entry.path)||!entry.path.length)return null;
+      const key=JSON.stringify([r.type,entry.ids.type,entry.ids.transaction,entry.ids.category,...entry.path.map(n=>n.id)]);
+      const g=groups.get(key)||{direction:r.type,label:saved.label,amount:0,count:0};
+      g.amount+=amount;g.count++;if(!Number.isFinite(g.amount))return null;groups.set(key,g);
+    }
+    return [...groups.values()].sort((a,b)=>a.direction.localeCompare(b.direction)||b.amount-a.amount||a.label.localeCompare(b.label));
+  }
+  function accountSubcategoryHTMLR30(rows,a){
+    try{
+      const uid=currentSessionUser?.id,epoch=window.__mmhSessionEpochV1239,readPath=window.MMHV11HierarchyLive?.readM004HistoryPath;
+      const groups=accountSubcategoryMovementsR30({rows,owner:uid,loadedOwner:window.mmhWalletDataOwnerV191,account:a,readPath,equal:mmhAccountNameEqV182});
+      if(!groups?.length||currentSessionUser?.id!==uid||window.__mmhSessionEpochV1239!==epoch||window.mmhWalletDataOwnerV191!==uid)return '';
+      const tr=(en,zh,my)=>typeof window.mmhRuntimeTranslateV1==='function'?window.mmhRuntimeTranslateV1(en,zh,my):T(en);
+      const title=tr('Subcategory movements','子分类收支','အမျိုးအစားခွဲ ဝင်ငွေထွက်ငွေ');
+      const scope=tr('Verified classified records only · all loaded dates · transfers excluded','仅已核验分类记录 · 已加载日期 · 不含转账','စစ်ဆေးပြီးသော မှတ်တမ်းများသာ · လွှဲပြောင်းမှု မပါ');
+      return '<details class="mmh-account-section-v830"><summary class="mmh-account-section-head-v830"><strong>'+E(title)+'</strong><span>'+E(String(groups.length))+'</span></summary><div class="mmh-account-empty-v830">'+E(scope)+'</div><div class="mmh-account-recent-list-v830">'+groups.map(g=>'<div class="mmh-account-recent-v830" style="grid-template-columns:minmax(0,1fr) auto"><span class="copy" style="min-width:0;overflow-wrap:anywhere"><b>'+E(g.label)+'</b><small>'+E(T(g.direction)+' · '+String(g.count))+'</small></span><span class="amt '+(g.direction==='Income'?'in':'out')+'">'+(g.direction==='Income'?'+':'−')+E(nativeMoney(g.amount,a))+'</span></div>').join('')+'</div></details>';
+    }catch{return ''}
+  }
   function body(a){
     const rows=accountTx(a),invRows=accountInvestments(a),customRows=customInvs().filter(x=>mmhAccountNameEqV182(x?.source_account,a.name)),f=usdFactor(a),bal=nativeBalance(a),cashUSD=bal*f,wallet=walletSnapshot(a),linkedUSD=a.type==='crypto'?N(wallet.total):investmentValueUSD(invRows),totalUSD=a.type==='crypto'?linkedUSD:cashUSD+linkedUSD,totalNative=f>0?totalUSD/f:bal,share=wealthShare(a,a.type==='crypto'?0:cashUSD,linkedUSD),flows=flow(rows,a),meta=visualMeta(a),symbols=a.type==='crypto'?(wallet.tokens||[]).map(x=>x.sym):[...new Set(invRows.map(x=>x?.asset==='Gold'?'Gold':String(x?.symbol||'').toUpperCase()).filter(Boolean))],walletRows=walletMoves(a);
     const related=rows.length+invRows.length+customRows.length+walletRows.length,status=T(a.active===false?'Archived':'Active');
@@ -33100,6 +33130,7 @@ body.light .mmh-account-detail-v830 .mmh-account-flow-v830>div,body.light .mmh-a
       '<div class="mmh-tx-detail-hero-v800"><div><div class="mmh-tx-detail-eyebrow-v800">'+E(T("Account detail"))+'</div><div class="mmh-tx-detail-title-v800">'+E(a.name)+'</div><span class="mmh-tx-detail-chip-v800">'+E(code(a)+' · '+typeLabel(a)+' · '+status)+'</span></div><div class="mmh-tx-detail-amount-v800 mmh-hint-anchor-v195" data-mmh-hint="'+E(a.type==='crypto'?'Total · USDT '+usdMoney(cashUSD)+' + Other crypto '+usdMoney(Math.max(0,linkedUSD-cashUSD)):(f>0?usdMoney(cashUSD)+' '+T('converted'):T('Conversion unavailable')))+'">'+E(a.type==='crypto'?nativeMoney(totalNative,a):nativeMoney(bal,a))+'</div></div>'+
       '<div class="mmh-tx-detail-grid-v800 mmh-account-topgrid-v148">'+item('Currency',code(a)==='CNY'?'RMB / CNY':code(a))+item('Account type',typeLabel(a))+item('Wealth contribution',Number.isFinite(share)?share.toFixed(2)+'%':'— · FX pending')+item('Related records',String(related))+'</div>'+
       accountBalanceCardsHTML(a,bal,cashUSD,linkedUSD,flows,wallet,invRows,customRows)+
+      accountSubcategoryHTMLR30(rows,a)+
       (a.active===false?'<div class="mmh-account-archived-note-v143">'+E(T("Restore this account before recording new activity."))+'</div>':'')+
       walletHoldingsHTML(a,wallet)+
       (a.type==='crypto'?'<div class="mmh-account-wallet-summary-compact-v183"><div><strong class="mmh-hint-anchor-v195" data-mmh-hint="Wallet transfers only change asset location. Network fees are the only wallet activity that reduces total holdings.">'+E(T("Wallet summary"))+'</strong><span>'+E(String(walletRows.length)+' transfer'+(walletRows.length===1?'':'s')+' · '+String(symbols.length)+' assets')+'</span></div><div class="mmh-account-invest-tags-v830">'+symbols.map(s=>'<span>'+E(s)+'</span>').join('')+'</div></div>':'<div class="mmh-account-section-v830"><div class="mmh-account-section-head-v830"><strong>'+E(T("Linked investments"))+'</strong><span>'+E(String(invRows.length+customRows.length)+' '+T('records')+' · '+usdMoney(linkedUSD))+'</span></div>'+(symbols.length?'<div class="mmh-account-invest-tags-v830">'+symbols.map(s=>'<span>'+E(s)+'</span>').join('')+'</div>':'<div class="mmh-account-empty-v830">'+E(T("No linked investment records."))+'</div>')+'</div>')+
