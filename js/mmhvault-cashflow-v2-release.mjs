@@ -22,13 +22,14 @@ export function installCashflowRelease(doc,win,bindings,mount=mountAppCashflowV2
  }
  const reset=()=>{if(destroyed)return;if(handle&&ready()&&mountedOwner===owner()&&mountedEpoch===epoch()){sync();return}dispose();sync()},hide=()=>{if(destroyed)return;suspended=true;dispose()},show=()=>{if(destroyed)return;suspended=false;sync()};
  const language=()=>{if(!handle&&active())status(phase==='error')};
+ const visibility=()=>{if(!destroyed&&!doc.hidden&&active())sync()};
  const budgetChanged=()=>{if(active())void budgetBridge?.refresh()};
  const goalsChanged=()=>{if(active())void configuredBridge?.refresh('goals')};
  const recurringChanged=()=>{if(active())void configuredBridge?.refresh('recurring')};
  const events=['mmhvault:page-visible','mmhvault:data-state','mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:sync-complete'];
- events.forEach(e=>win.addEventListener(e,sync));win.addEventListener('mmhvault:config-owner-changed',reset);win.addEventListener('pagehide',hide);win.addEventListener('pageshow',show);win.addEventListener('mmhvault-language-change',language);win.addEventListener('mmhvault:budget-changed',budgetChanged);win.addEventListener('mmhvault:goals-changed',goalsChanged);win.addEventListener('mmhvault:recurring-changed',recurringChanged);
+ doc.addEventListener('visibilitychange',visibility);events.forEach(e=>win.addEventListener(e,sync));win.addEventListener('mmhvault:config-owner-changed',reset);win.addEventListener('pagehide',hide);win.addEventListener('pageshow',show);win.addEventListener('mmhvault-language-change',language);win.addEventListener('mmhvault:budget-changed',budgetChanged);win.addEventListener('mmhvault:goals-changed',goalsChanged);win.addEventListener('mmhvault:recurring-changed',recurringChanged);
  const observer=new win.MutationObserver(sync);observer.observe(page,{attributes:true,attributeFilter:['class']});
- sync();return {active:()=>!!handle,destroy(){if(destroyed)return;destroyed=true;suspended=true;observer.disconnect();events.forEach(e=>win.removeEventListener(e,sync));win.removeEventListener('mmhvault:config-owner-changed',reset);win.removeEventListener('pagehide',hide);win.removeEventListener('pageshow',show);win.removeEventListener('mmhvault-language-change',language);win.removeEventListener('mmhvault:budget-changed',budgetChanged);win.removeEventListener('mmhvault:goals-changed',goalsChanged);win.removeEventListener('mmhvault:recurring-changed',recurringChanged);dispose();delete root.dataset.cfv2Installed}}
+ sync();return {active:()=>!!handle,destroy(){if(destroyed)return;destroyed=true;suspended=true;observer.disconnect();doc.removeEventListener('visibilitychange',visibility);events.forEach(e=>win.removeEventListener(e,sync));win.removeEventListener('mmhvault:config-owner-changed',reset);win.removeEventListener('pagehide',hide);win.removeEventListener('pageshow',show);win.removeEventListener('mmhvault-language-change',language);win.removeEventListener('mmhvault:budget-changed',budgetChanged);win.removeEventListener('mmhvault:goals-changed',goalsChanged);win.removeEventListener('mmhvault:recurring-changed',recurringChanged);dispose();delete root.dataset.cfv2Installed}}
 }
 if(typeof document!=='undefined'&&typeof window!=='undefined'){
  window.mmhRenderTransactionSummaryRatiosV299=(totals,locale,valid)=>{
