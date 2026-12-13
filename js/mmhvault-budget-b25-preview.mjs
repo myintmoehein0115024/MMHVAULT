@@ -39,11 +39,11 @@ export function buildBudgetPreviewB25({projection,rollup,locale='en'}={}){
 }
 export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate=(en)=>en}={}){
  if(!host?.ownerDocument||typeof read!=='function'||typeof calculate!=='function')return null;
- const doc=host.ownerDocument,t=translate,edits=new Map(),expanded=new Set();let disposed=false,scope=null,available=false;
+ const doc=host.ownerDocument,t=translate,edits=new Map(),expanded=new Set();let disposed=false,scope=null,available=false,viewStatus='unavailable';
  const add=(parent,tag,cls,txt)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;parent.append(el);return el};
  function render(metricsOnly=false){
   if(disposed)return false;
-  available=false;
+  available=false;viewStatus='unavailable';
   const ctx=read();if(!ctx||ctx.current?.()!==true){edits.clear();expanded.clear();scope=null;host.replaceChildren();return false}
   const stamp=JSON.stringify([ctx.projection.owner,ctx.projection.month,ctx.projection.currency,ctx.budget?.budget_write_token,ctx.projection.revision,ctx.generation]);
   if(stamp!==scope){if(metricsOnly)return false;scope=stamp;edits.clear();expanded.clear()}
@@ -53,8 +53,8 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
   const panel=doc.createElement('section');panel.className='b25-preview';panel.setAttribute('aria-label',t('Budget preview','预算预览'));
   if(view.status==='unavailable'){if(!metricsOnly){add(panel,'p','b25-note',t('Budget preview unavailable.','预算预览暂不可用。'));host.replaceChildren(panel)}return false}
   const currencyIcon=parent=>{const icon=add(parent,'span','b25-currency-icon',budgetCurrencyIconB25(view.currency));icon.setAttribute('role','img');icon.setAttribute('aria-label',view.currency);icon.title=view.currency;return icon};
-  const money=(parent,value,cls='')=>{if(value==='—')return add(parent,'span',cls,value);const el=add(parent,'span','b25-money '+cls);currencyIcon(el);add(el,'span','b25-number',value.endsWith(' '+view.currency)?value.slice(0,-view.currency.length-1):value);return el};
-  const top=add(panel,'div','b25-summary');const head=add(top,'div','b25-head');add(head,'h2',null,t('Monthly Budget','月度预算'));add(head,'span','b25-auto',t('Auto calculated','自动汇总'));
+  const money=(parent,value,cls='')=>{if(value==='—')return add(parent,'span',cls,value);const el=add(parent,'span','b25-money '+cls);add(el,'span','b25-number',value.endsWith(' '+view.currency)?value.slice(0,-view.currency.length-1):value);return el};
+  const top=add(panel,'div','b25-summary');const head=add(top,'div','b25-head');const monthlyTitle=add(head,'h2','b25-title',t('Monthly Budget','月度预算'));currencyIcon(monthlyTitle);add(monthlyTitle,'span','b25-currency-code',view.currency);add(head,'span','b25-auto',t('Auto calculated','自动汇总'));
   money(top,view.monthly.amountText,'b25-total');
   const stats=add(top,'div','b25-stats');for(const [label,value] of [[t('Spent','已支出'),view.monthly.spentText],[t('Remaining','剩余'),view.monthly.remainingText],[t('Used','已使用'),view.monthly.usageText]]){const s=add(stats,'div');add(s,'span','b25-muted',label);label===t('Used','已使用')?add(s,'strong',null,value):money(s,value,'b25-stat-value')}
   const bar=add(top,'div','b25-track');const fill=add(bar,'div','b25-fill '+view.monthly.tone);fill.style.width=view.monthly.progress+'%';
@@ -62,7 +62,7 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
   if(view.reviewCount){const warning=add(panel,'p','b25-warning',t('Existing budgets require review before conversion. Saved amounts remain unchanged.','旧预算需要核对后转换，已保存金额保持不变。'));warning.setAttribute('role','status')}
   const live=()=>!disposed&&scope===stamp&&ctx.current?.()===true;
   {
-   const group=add(panel,'section','b25-group');const gh=add(group,'div','b25-head');add(gh,'h3',null,t('Category Budgets','分类预算'));add(gh,'span','b25-muted',String(view.rows.length)+' '+t('categories','个分类'));
+   const group=add(panel,'section','b25-group');const gh=add(group,'div','b25-head');const categoryTitle=add(gh,'h3','b25-title',t('Category Budgets','分类预算'));currencyIcon(categoryTitle);add(categoryTitle,'span','b25-currency-code',view.currency);add(gh,'span','b25-muted',String(view.rows.length)+' '+t('categories','个分类'));
    const wrap=add(group,'div','b25-table-wrap'),table=add(wrap,'table','b25-table'),thead=add(table,'thead'),h=add(thead,'tr');
    for(const name of [t('Category','分类'),t('Spent','已支出'),t('Budget','预算'),t('Remaining','剩余'),t('Used %','使用比例'),t('Budget / income','预算 / 收入'),t('Daily guide','每日额度')]){const cell=add(h,'th',null,name);cell.scope='col'}
    const body=add(table,'tbody');
@@ -77,7 +77,7 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
     if(n.depth===0&&view.rows.some(other=>other.id!==n.id&&other.name===n.name))add(identity,'span','b25-muted',n.group);
     money(add(tr,'td'),n.metrics.spentText);
     const budget=add(tr,'td');
-    if(n.editable){const inputBox=add(budget,'div','b25-input-wrap');currencyIcon(inputBox);const input=add(inputBox,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.placeholder='0.00';input.value=n.metrics.budget===0?'':String(n.metrics.budget);input.setAttribute('aria-label',n.name+' '+t('budget','预算')+' ('+view.currency+')');input.dataset.b25Node=n.id;input.dataset.b25Value=String(n.metrics.budget);input.addEventListener('change',()=>{if(live())flush()});input.addEventListener('input',()=>input.setCustomValidity(''))}
+    if(n.editable){const inputBox=add(budget,'div','b25-input-wrap');const input=add(inputBox,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.placeholder='0.00';input.value=n.metrics.budget===0?'':String(n.metrics.budget);input.setAttribute('aria-label',n.name+' '+t('budget','预算')+' ('+view.currency+')');input.dataset.b25Node=n.id;input.dataset.b25Value=String(n.metrics.budget);input.addEventListener('change',()=>{if(live())flush()});input.addEventListener('input',()=>input.setCustomValidity(''))}
     else {money(budget,n.metrics.amountText,'b25-readonly');if(n.auto)add(budget,'span','b25-auto',t('Auto total','自动汇总'))}
     money(add(tr,'td',n.metrics.remaining!==null&&n.metrics.remaining<0?'b25-negative':null),n.metrics.remainingText);
     const used=add(tr,'td','b25-'+n.metrics.tone,n.metrics.usageText),track=add(used,'div','b25-track'),f=add(track,'div','b25-fill '+n.metrics.tone);f.style.width=n.metrics.progress+'%';
@@ -92,7 +92,7 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
    previous.querySelector('.b25-summary').replaceWith(panel.querySelector('.b25-summary'));
    for(let i=0;i<oldRows.length;i++){const cells=[...newRows[i].children];for(let col=1;col<7;col++){if(col===2&&oldRows[i].querySelector('input'))continue;oldRows[i].children[col].replaceWith(cells[col]);}}
   }else{host.replaceChildren(panel);const wrap=host.querySelector('.b25-table-wrap');if(wrap)wrap.scrollLeft=scroll;}
-  available=true;return true;
+  available=true;viewStatus=view.status;return true;
  }
  function flush(){
   if(disposed||!available)return false;
@@ -108,5 +108,5 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
   for(const {input,value} of values)input.dataset.b25Value=String(value);
   return true;
  }
- render();return Object.freeze({refresh:()=>render(),flush,ready:()=>available,dispose(){disposed=true;available=false;edits.clear();expanded.clear();host.replaceChildren()}});
+ render();return Object.freeze({refresh:()=>render(),flush,ready:()=>available,status:()=>viewStatus,dispose(){disposed=true;available=false;edits.clear();expanded.clear();host.replaceChildren()}});
 }
