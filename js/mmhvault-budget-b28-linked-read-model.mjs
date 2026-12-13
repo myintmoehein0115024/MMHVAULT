@@ -12,7 +12,15 @@ export function readBudgetTotalsB28({owner,month,budget,loaded,codes,current}={}
   const mode=budget.budget_rollup_mode??"legacy";
   if(!["legacy","leaf-rollup-v1"].includes(mode))return fail();
   const expenseMinor=minor(budget.monthly_amount),categoryMinor=Object.values(budget.category_budgets).map(minor).reduce(add,0),personalMinor=Object.values(budget.personal_category_budgets).map(minor).reduce(add,0),totalMinor=add(expenseMinor,personalMinor);
-  if(mode==="leaf-rollup-v1"&&(expenseMinor!==categoryMinor||!obj(budget.m004_child_budget)||budget.m004_child_budget.owner!==owner||budget.m004_child_budget.month!==month||budget.m004_child_budget.currency!==budget.currency||budget.m004_child_budget.parentToken!==budget.budget_write_token))return fail();
+  if(mode==="leaf-rollup-v1"){
+   const child=budget.m004_child_budget,token=budget.budget_write_token;
+   const keys=["version","owner","month","currency","parentToken","categoryRevision","revision","allocations"];
+   const positiveRevision=v=>Number.isSafeInteger(v)&&v>0;
+   const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)&&v!=="00000000-0000-0000-0000-000000000000";
+   if(expenseMinor!==categoryMinor||!obj(child)||Object.keys(child).length!==keys.length||!keys.every(k=>Object.hasOwn(child,k))||child.version!==1||child.owner!==owner||child.month!==month||child.currency!==budget.currency||!uuid(token)||child.parentToken!==token||!positiveRevision(child.categoryRevision)||!positiveRevision(child.revision)||!obj(child.allocations))return fail();
+   const allocations=Object.values(child.allocations);
+   if(allocations.length>2000||!allocations.every(v=>Number.isSafeInteger(v)&&v>0))return fail();
+  }
   return current()===true?{status:totalMinor>0?"set":"not-set",owner,month,sourceCurrency:budget.currency,expenseMinor,personalMinor,totalMinor,mode,writeEnabled:false}:fail();
  }catch{return fail()}
 }
