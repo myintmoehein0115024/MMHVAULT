@@ -126,7 +126,7 @@ export function mountM004ManageView({host,port,newId}={}){
    if(depth>64)return;
    for(const n of groups.get(parent)||[]){
     if(!isActive(n))continue;
-    const row=el('div');row.className='m004-r3-node';row.style.setProperty('--m004-depth',String(Math.min(depth,6)));row.dataset.archived=String(!isActive(n));
+    const row=el('div');row.className='m004-r3-node';row.style.setProperty('--m004-depth',String(Math.min(depth,6)));row.dataset.m004R13Depth=String(Math.min(depth,3));row.dataset.archived=String(!isActive(n));
     const branchKey=rootKey+'|'+n.id;const kids=groups.get(n.id)||[];
     if(kids.length){const toggle=el('button',collapsed.has(branchKey)?'›':'⌄');toggle.type='button';toggle.className='mmh-hier-btn m004-v2-action m004-r4-tree-toggle';toggle.setAttribute('aria-label','Toggle '+n.name);toggle.setAttribute('aria-expanded',String(!collapsed.has(branchKey)));toggle.disabled=running||v.busy;toggle.addEventListener('click',()=>{if(valid()){collapsed.has(branchKey)?collapsed.delete(branchKey):collapsed.add(branchKey);render()}});row.append(toggle)}else{const spacer=el('span');spacer.className='m004-r7-tree-spacer';spacer.setAttribute('aria-hidden','true');row.append(spacer)}
     const chooseNode=el('button',n.name+(isActive(n)?'':' (Archived)'));chooseNode.type='button';chooseNode.className='mmh-hier-btn m004-v2-action m004-r3-node-name';chooseNode.setAttribute('aria-pressed',String(nodeId===n.id));chooseNode.disabled=running||v.busy;
