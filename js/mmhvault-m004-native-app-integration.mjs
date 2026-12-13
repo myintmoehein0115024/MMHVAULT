@@ -7,7 +7,7 @@ import {createM004ManagePort} from './mmhvault-nested-manage-port-m004.mjs?v=m00
 import {mountM004ManageView} from './mmhvault-nested-manage-view-m004.mjs?v=m004-r17-layout1';
 import {mountM004TransactionSelect} from './mmhvault-nested-transaction-select-m004.mjs?v=m004-r9-boot1';
 import {createM004NativeEntryTransport} from './mmhvault-m004-native-entry-transport.mjs?v=m004-r3-cloud';
-import {nativeAnalysisRows} from './mmhvault-m004-native-analysis.mjs';
+import {nativeAnalysisRows,verifiedNativeFinancialRollup} from './mmhvault-m004-native-analysis.mjs';
 import {nativeBudgetRows,nativeFutureRows} from './mmhvault-m004-native-budget-reference.mjs';
 import {nativeSavedDailyBudget} from './mmhvault-m004-native-saved-daily-budget.mjs';
 import {createNativeBudgetTransport} from './mmhvault-m004-native-budget-transport.mjs';
@@ -21,8 +21,8 @@ import {mountM004PathEditView} from './mmhvault-m004-path-edit-view-candidate.mj
 import {prepareM004NativePathEdit,confirmM004NativePathEdit} from './mmhvault-m004-native-path-edit-candidate.mjs?v=m004-r9-edit1';
 import {requireM004Assurance} from './mmhvault-m004-assurance.mjs?v=m004-r3-cloud';
 const key=x=>JSON.stringify(x||null);
-const off=()=>Object.freeze({enabled:false,sync:()=>{},reset:()=>{},capture:()=>true,analysis:()=>null,budget:()=>null,future:()=>null,daily:()=>null,savedFuture:()=>null,budgetContext:()=>null,budgetPending:()=>false,budgetBusy:()=>false,budgetSave:async()=>({status:'closed'}),budgetRecover:async()=>({status:'closed'}),budgetAccept:async()=>({status:'closed'}),save:async()=>({status:'legacy'})});
-const blocked=()=>Object.freeze({enabled:true,sync:()=>{},reset:()=>{},capture:()=>false,analysis:()=>null,budget:()=>null,future:()=>null,daily:()=>null,savedFuture:()=>null,budgetContext:()=>null,budgetPending:()=>true,budgetBusy:()=>false,budgetSave:async()=>({status:'unavailable'}),budgetRecover:async()=>({status:'unavailable'}),budgetAccept:async()=>({status:'unavailable'}),save:async()=>({status:'unavailable'})});
+const off=()=>Object.freeze({enabled:false,sync:()=>{},reset:()=>{},capture:()=>true,analysis:()=>null,financialRollup:()=>null,budget:()=>null,future:()=>null,daily:()=>null,savedFuture:()=>null,budgetContext:()=>null,budgetPending:()=>false,budgetBusy:()=>false,budgetSave:async()=>({status:'closed'}),budgetRecover:async()=>({status:'closed'}),budgetAccept:async()=>({status:'closed'}),save:async()=>({status:'legacy'})});
+const blocked=()=>Object.freeze({enabled:true,sync:()=>{},reset:()=>{},capture:()=>false,analysis:()=>null,financialRollup:()=>null,budget:()=>null,future:()=>null,daily:()=>null,savedFuture:()=>null,budgetContext:()=>null,budgetPending:()=>true,budgetBusy:()=>false,budgetSave:async()=>({status:'unavailable'}),budgetRecover:async()=>({status:'unavailable'}),budgetAccept:async()=>({status:'unavailable'}),save:async()=>({status:'unavailable'})});
 function budgetVersionVisible(row,verified){
  if(!verified)return true;
  if(row?.user_id!==verified.owner||row.budget_month!==verified.month||row.budget_expected_token!==null)return false;
@@ -162,7 +162,7 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
   if(r.status==='root-only'&&r.legacyAllowed===true)return {status:'legacy'};
   return r;
  }
- function analysis(snapshot,bounds,canonical){
+ function verifiedFinancialRead(snapshot,bounds,canonical,project){
   if(financialEnabled!==true)return null;
   try{
    const m=mounted;
@@ -170,9 +170,11 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    const c=manage.financialConfig();
    if(!c||!same(c,m.scope))return null;
    const current=()=>{const next=manage.financialConfig();return present(m)&&!m.saving&&!m.refreshing&&!m.recovering&&!entry.pendingOperation()&&same(next,c)&&next.stamp===c.stamp&&next.revision===c.revision};
-   return nativeAnalysisRows({snapshot,bounds,canonical,configuration:c,current});
+   return project({snapshot,bounds,canonical,configuration:c,current});
   }catch{return null}
  }
+ const analysis=(snapshot,bounds,canonical)=>verifiedFinancialRead(snapshot,bounds,canonical,nativeAnalysisRows);
+ const financialRollup=(snapshot,bounds,canonical)=>verifiedFinancialRead(snapshot,bounds,canonical,verifiedNativeFinancialRollup);
  function budgetContext(input){
   if(financialEnabled!==true)return null;
   try{
@@ -273,5 +275,5 @@ export function createM004NativeAppIntegration({enabled=false,financialEnabled=f
    return m.manager?.selectRoot(ids,nodeId,ticket,mode,onBack)===true;
   }catch{return false}
  }
- return Object.freeze({enabled:true,sync,reset,capture,save,analysis,startupState,mountPathEdit,preparePathEdit,verifyPathEdit,manageOverview,focusManage,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>financialEnabled===true&&(!budgetTransport.enabled||budgetTransport.pending()),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
+ return Object.freeze({enabled:true,sync,reset,capture,save,analysis,financialRollup,startupState,mountPathEdit,preparePathEdit,verifyPathEdit,manageOverview,focusManage,budget:input=>reference('budget',input),future:input=>reference('future',input),daily:input=>reference('daily',input),savedFuture:input=>reference('savedFuture',input),budgetContext,budgetPending:()=>financialEnabled===true&&(!budgetTransport.enabled||budgetTransport.pending()),budgetBusy:()=>budgetReadBusy!==0,budgetSave:args=>runBudget('save',args),budgetRecover:()=>runBudget('recover'),budgetAccept:args=>runBudget('acceptReviewed',args)});
 }
