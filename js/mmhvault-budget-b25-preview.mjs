@@ -39,26 +39,35 @@ export function buildBudgetPreviewB25({projection,rollup,locale='en'}={}){
 }
 export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate=(en)=>en}={}){
  if(!host?.ownerDocument||typeof read!=='function'||typeof calculate!=='function')return null;
- const doc=host.ownerDocument,t=translate,edits=new Map(),expanded=new Set();let disposed=false,scope=null,available=false,viewStatus='unavailable';
+ const doc=host.ownerDocument,t=translate,edits=new Map(),expanded=new Set();let disposed=false,scope=null,available=false,viewStatus='unavailable',initialExpansion=false;
  const add=(parent,tag,cls,txt)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;parent.append(el);return el};
  function render(metricsOnly=false){
   if(disposed)return false;
   available=false;viewStatus='unavailable';
-  const ctx=read();if(!ctx||ctx.current?.()!==true){edits.clear();expanded.clear();scope=null;host.replaceChildren();return false}
+  const ctx=read();if(!ctx||ctx.current?.()!==true){edits.clear();expanded.clear();scope=null;initialExpansion=false;host.replaceChildren();return false}
   const stamp=JSON.stringify([ctx.projection.owner,ctx.projection.month,ctx.projection.currency,ctx.budget?.budget_write_token,ctx.projection.revision,ctx.generation]);
-  if(stamp!==scope){if(metricsOnly)return false;scope=stamp;edits.clear();expanded.clear()}
+  if(stamp!==scope){if(metricsOnly)return false;scope=stamp;edits.clear();expanded.clear();initialExpansion=false}
   const result=calculate({projection:ctx.projection,budget:ctx.budget,edits:[...edits].map(([id,amount])=>({id,amount}))});
   const view=buildBudgetPreviewB25({projection:ctx.projection,rollup:result,locale});
   const scroll=host.querySelector('.b25-table-wrap')?.scrollLeft||0;
   const panel=doc.createElement('section');panel.className='b25-preview';panel.setAttribute('aria-label',t('Budget preview','预算预览'));
   if(view.status==='unavailable'){if(!metricsOnly){add(panel,'p','b25-note',t('Budget preview unavailable.','预算预览暂不可用。'));host.replaceChildren(panel)}return false}
+  // Open small verified editable trees by default. Large trees open their first level only.
+  // A user's later collapse choices survive refresh within the same verified scope.
+  if(!initialExpansion&&!metricsOnly){
+   initialExpansion=true;
+   const branches=[];let count=0,editable=false;
+   const visit=n=>{count++;editable=editable||n.editable;if(n.children.length){branches.push(n);for(const c of n.children)visit(c)}};
+   for(const n of view.rows)visit(n);
+   if(editable){for(const n of branches)if(count<=120||n.depth===0)expanded.add(n.id)}
+  }
   const currencyIcon=parent=>{const icon=add(parent,'span','b25-currency-icon',budgetCurrencyIconB25(view.currency));icon.setAttribute('role','img');icon.setAttribute('aria-label',view.currency);icon.title=view.currency;return icon};
   const money=(parent,value,cls='')=>{if(value==='—')return add(parent,'span',cls,value);const el=add(parent,'span','b25-money '+cls);add(el,'span','b25-number',value.endsWith(' '+view.currency)?value.slice(0,-view.currency.length-1):value);return el};
   const top=add(panel,'div','b25-summary');const head=add(top,'div','b25-head');const monthlyTitle=add(head,'h2','b25-title',t('Monthly Budget','月度预算'));currencyIcon(monthlyTitle);add(monthlyTitle,'span','b25-currency-code',view.currency);add(head,'span','b25-auto',t('Auto calculated','自动汇总'));
   money(top,view.monthly.amountText,'b25-total');
   const stats=add(top,'div','b25-stats');for(const [label,value] of [[t('Spent','已支出'),view.monthly.spentText],[t('Remaining','剩余'),view.monthly.remainingText],[t('Used','已使用'),view.monthly.usageText]]){const s=add(stats,'div');add(s,'span','b25-muted',label);label===t('Used','已使用')?add(s,'strong',null,value):money(s,value,'b25-stat-value')}
   const bar=add(top,'div','b25-track');const fill=add(bar,'div','b25-fill '+view.monthly.tone);fill.style.width=view.monthly.progress+'%';
-  add(top,'p','b25-note',t('Calculated from all active Expense and Personal leaf budgets. Changes are not saved until you confirm.','根据全部有效 Expense 与 Personal 叶子预算自动汇总。确认保存前不会写入。'));
+  add(top,'p','b25-note',t('Edit the lowest-level category amounts. Parent amounts update automatically. Changes are not saved until you confirm.','直接编辑末级分类的预算金额，父级金额自动汇总，确认保存前不会写入。','အောက်ဆုံးအမျိုးအစား ပမာဏကို ပြင်ပါ။ အပေါ်အဆင့် ပမာဏ အလိုအလျောက်တွက်ပါသည်။ အတည်ပြုမှ သိမ်းပါမည်။'));
   if(view.reviewCount){const warning=add(panel,'p','b25-warning',t('Existing budgets require review before conversion. Saved amounts remain unchanged.','旧预算需要核对后转换，已保存金额保持不变。'));warning.setAttribute('role','status')}
   const live=()=>!disposed&&scope===stamp&&ctx.current?.()===true;
   {
