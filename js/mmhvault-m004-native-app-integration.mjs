@@ -17,7 +17,7 @@ import {createM004DeleteEligibilityReader} from './mmhvault-m004-delete-client-c
 // Compile-time gate; keep false until database and APP acceptance are approved.
 const M004_DELETE_BUILD_ENABLED=true;
 const M004_PATH_EDIT_BUILD_ENABLED=true;
-import {mountM004PathEditView} from './mmhvault-m004-path-edit-view-candidate.mjs?v=m004-r9-edit1';
+import {mountM004PathEditView} from './mmhvault-m004-path-edit-view-candidate.mjs?v=m004-r19-direct1';
 import {prepareM004NativePathEdit,confirmM004NativePathEdit} from './mmhvault-m004-native-path-edit-candidate.mjs?v=m004-r9-edit1';
 import {requireM004Assurance} from './mmhvault-m004-assurance.mjs?v=m004-r3-cloud';
 const key=x=>JSON.stringify(x||null);

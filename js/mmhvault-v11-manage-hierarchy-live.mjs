@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r17-layout1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r19-direct1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -1290,7 +1290,15 @@ function renderRecentEntry(){
   fitRecentEntry();
 }
 // Display-only, owner-scoped access to the exact historical path used by History.
-window.MMHNativeHistoryPathR8=Object.freeze({label(row){try{const current=owner();if(!m004Live.enabled||!current||window.mmhWalletDataOwnerV191!==current||row?.user_id!==current)return '';const saved=nativeHistoryLabel({enabled:true,owner:current,row,currentGroup:safe(()=>typeof inferTxGroup==='function'?inferTxGroup(row):null,null)});return ['verified','historical-only'].includes(saved.status)?saved.label:''}catch{return ''}}});
+function ownerHistoryPathR19(row){try{const current=owner();if(!m004Live.enabled||!current||window.mmhWalletDataOwnerV191!==current||row?.user_id!==current)return null;const saved=nativeHistoryLabel({enabled:true,owner:current,row,currentGroup:safe(()=>typeof inferTxGroup==='function'?inferTxGroup(row):null,null)});return ['verified','historical-only'].includes(saved.status)?saved:null}catch{return null}}
+function historyPathNodeR19(parts,history=false){
+ const span=elt('span','m004-r19-classification');const full=parts.map(String).join(' - ');span.title=(history?'Original classification: ':'')+full;
+ if(history)span.append(elt('span','m004-r19-path-separator','Original: '));
+ parts.forEach((p,i)=>{if(i)span.append(elt('span','m004-r19-path-separator','-'));const n=elt('span','m004-r19-path-level',String(p));n.dataset.level=String(i===0?0:1+(i-1)%3);span.append(n)});
+ return span;
+}
+function nativePathPartsR19(row,saved){const entry=row?.m004_entry;if(!saved||!Array.isArray(entry?.path))return null;const parts=[entry.canonical?.category,...entry.path.map(n=>n.name)];return parts.every(p=>typeof p==='string')&&parts.join(' / ')===saved.label?parts:null}
+window.MMHNativeHistoryPathR8=Object.freeze({label(row){return ownerHistoryPathR19(row)?.label||''},markup(row){const saved=ownerHistoryPathR19(row),parts=nativePathPartsR19(row,saved);return parts?historyPathNodeR19(parts,saved.status==='historical-only').outerHTML:''}});
 window.addEventListener('mmhvault:m004-config-state',()=>schedule());
 function schedule(){
   if(queued)return;queued=true;
@@ -1524,12 +1532,15 @@ function installHistoryPresentation(){
       ${root} .filter-grid>label:has(#txFilterGroup){grid-column:1!important}
       ${root} .filter-grid>label:has(#txFilterCategory){grid-column:2/4!important}
       ${root} #mmhHistoryRecordsV2{width:100%;min-width:0;border:1px solid var(--tv-line);border-radius:8px;background:var(--tv-card);overflow:hidden}
-      ${root} #mmhHistoryRecordsV2 .mh-row{display:grid;grid-template-columns:minmax(90px,.85fr) minmax(0,1.7fr) minmax(0,1.25fr) minmax(0,.85fr) minmax(0,1.3fr) 16px;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--tv-line);min-width:0}
+      ${root} #mmhHistoryRecordsV2 .mh-row{display:grid;grid-template-columns:minmax(90px,.85fr) minmax(0,2.4fr) minmax(0,1.1fr) minmax(0,.7fr) minmax(0,1.45fr) 16px;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--tv-line);min-width:0}
       ${root} #mmhHistoryRecordsV2 .mh-header{font-size:12px;color:var(--tv-muted);background:var(--tv-raised);font-weight:500}
       ${root} #mmhHistoryRecordsV2 button.mh-row{width:100%!important;text-align:left!important;background:transparent!important;border:0!important;border-bottom:1px solid var(--tv-line)!important;border-radius:0!important;color:var(--tv-text)!important;min-height:56px!important;font:500 13px/1.4 system-ui,sans-serif!important;cursor:pointer;box-shadow:none!important}
       ${root} #mmhHistoryRecordsV2 button.mh-row:hover{background:var(--tv-raised)!important}
       ${root} #mmhHistoryRecordsV2 .mh-cell{min-width:0;overflow-wrap:anywhere}
-      ${root} #mmhHistoryRecordsV2 .mh-description{font-weight:650}
+      ${root} #mmhHistoryRecordsV2 .mh-description{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+      ${root} #mmhHistoryRecordsV2 button.mh-row{box-sizing:border-box!important;height:64px!important;min-height:64px!important;max-height:64px!important;overflow:hidden}
+      ${root} #mmhHistoryRecordsV2 .mh-account{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      ${root} #mmhHistoryRecordsV2 .mh-amount{max-height:2.8em;overflow:hidden}
       ${root} #mmhHistoryRecordsV2 .mh-description small{display:block;font-size:11px;font-weight:400;color:var(--tv-muted);margin-top:3px}
       ${root} #mmhHistoryRecordsV2 .mh-date,${root} #mmhHistoryRecordsV2 .mh-account{color:var(--tv-muted)}
       ${root} #mmhHistoryRecordsV2 .mh-amount{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
@@ -1557,7 +1568,9 @@ function installHistoryPresentation(){
         ${root} #mmhHistoryRecordsV2 button.mh-row{grid-template-columns:minmax(0,1fr) minmax(0,40%) 12px;gap:4px 8px;padding:11px 10px}
         ${root} #mmhHistoryRecordsV2 .mh-description{grid-column:1;grid-row:1}
         ${root} #mmhHistoryRecordsV2 .mh-date{grid-column:1;grid-row:2;font-size:11px}
-        ${root} #mmhHistoryRecordsV2 .mh-account,${root} #mmhHistoryRecordsV2 .mh-type{display:none}
+        ${root} #mmhHistoryRecordsV2 button.mh-row{height:88px!important;min-height:88px!important;max-height:88px!important;grid-template-rows:repeat(3,minmax(0,1fr))}
+        ${root} #mmhHistoryRecordsV2 .mh-account{display:block;grid-column:1;grid-row:3;font-size:11px}
+        ${root} #mmhHistoryRecordsV2 .mh-type{display:block;grid-column:2;grid-row:3;text-align:right;font-size:11px}
         ${root} #mmhHistoryRecordsV2 .mh-amount{grid-column:2;grid-row:1/3}
         ${root} #mmhHistoryRecordsV2 .mh-chevron{grid-column:3;grid-row:1/3}
       }
@@ -1866,11 +1879,16 @@ function renderHistoryReference(){
     button.dataset.direction=t.type;
     const savedPath=nativeHistoryLabel({enabled:m004Live.enabled,owner:current,row:t,currentGroup:m004Live.enabled?safe(()=>typeof inferTxGroup==='function'?inferTxGroup(t):null,null):undefined});
     const nestedLabel=savedPath.status==='legacy'||savedPath.status==='closed'?nestedM004.historyLabel(t):null;
-    const desc=elt('span','mh-cell mh-description',savedPath.status==='verified'?savedPath.label:nestedLabel?.status==='verified'?nestedLabel.label:String(t.category||type));
-    desc.append(elt('small','',[account,t.transaction_group||type].filter(Boolean).join(' · ')));
-    if(savedPath.status==='historical-only')desc.append(elt('small','',tr('Original classification: ','原分类：','မူလအမျိုးအစား: ')+savedPath.label));
+    const desc=elt('span','mh-cell mh-description');
+    const verified=nativePathPartsR19(t,savedPath);
+    if(verified&&savedPath.status==='verified')desc.append(historyPathNodeR19(verified));
+    else if(verified&&savedPath.status==='historical-only'){desc.append(elt('span','',String(t.category||type)+' · '),historyPathNodeR19(verified,true));}
+    else if(nestedLabel?.status==='verified')desc.append(historyPathNodeR19(nestedLabel.label.split(' / ')));
+    else desc.append(historyPathNodeR19([String(t.category||type)]));
+    desc.title=desc.textContent;
     const value=income?'+'+amount(t.to_amount,t.to_account):expense?'−'+amount(t.from_amount,t.from_account):amount(t.from_amount,t.from_account)+' → '+amount(t.to_amount,t.to_account);
-    button.append(elt('span','mh-cell mh-date',String(t.tx_date||'—')),desc,elt('span','mh-cell mh-account',account||'—'),elt('span','mh-cell mh-type',type),elt('span','mh-cell mh-amount',value),elt('span','mh-chevron','›'));view.append(button);
+    const accountCell=elt('span','mh-cell mh-account',account||'—'),amountCell=elt('span','mh-cell mh-amount',value);accountCell.title=account||'—';amountCell.title=value;
+    button.append(elt('span','mh-cell mh-date',String(t.tx_date||'—')),desc,accountCell,elt('span','mh-cell mh-type',type),amountCell,elt('span','mh-chevron','›'));view.append(button);
   }
   if(!rows.length){const empty=elt('div','mh-footer',tr('No matching transactions','没有符合条件的记录','ကိုက်ညီသော မှတ်တမ်း မရှိပါ'));view.append(empty);}
   const footer=elt('div','mh-footer');

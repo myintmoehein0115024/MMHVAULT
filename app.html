@@ -15665,7 +15665,7 @@ function editTx(id){
       <label>Type<select id="eType"><option value="Income" ${t.type==='Income'?'selected':''}>Income</option><option value="Expense" ${t.type==='Expense'?'selected':''}>Expense</option><option value="Transfer" ${t.type==='Transfer'?'selected':''}>Transfer</option></select></label>
       <label>Transaction<select id="eGroup"></select></label>
       <label>Category<select id="eCat"></select></label>
-      ${savedPathR8&&savedPathR8!==t.category?`<label class="full">Saved classification<input readonly value="${esc(savedPathR8)}" aria-label="Saved subcategory path"></label>`:''}
+      ${savedPathR8&&savedPathR8!==t.category?`<label class="full m004-r19-saved-fallback">Saved classification<input readonly value="${esc(savedPathR8)}" aria-label="Saved subcategory path"></label>`:''}
       <div id="mmhPathEditR9" class="full" hidden></div>
       <div class="mmh-form-section-v1 full"><span data-en="Accounts & amounts" data-zh="账户与金额">Accounts & amounts</span></div>
       <label>From Account<select id="eFrom">${mmhVaultAllAccountNames().map(a=>`<option ${t.from_account===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
@@ -15744,7 +15744,7 @@ function editTx(id){
   window.MMHV11TxFieldPrefs?.attachEdit?.();
   const pathHostR9=$('mmhPathEditR9');
   const pathViewR9=window.MMHM004PathEditR9?.mount?.({host:pathHostR9,form:editFormV11,row:t,readCanonical:()=>({type:$('eType')?.value,group:$('eGroup')?.value,category:$('eCat')?.value})});
-  if(pathViewR9&&pathHostR9)pathHostR9.hidden=false;
+  if(pathViewR9&&pathHostR9){pathHostR9.hidden=false;editFormV11.classList.add('m004-r19-inline-edit');}
   let pathBusyR9=false,pathOutcomeUnknownR9=false;
 
   const receiptManageTxV3309=$('editReceiptManageV3309');
@@ -25408,7 +25408,7 @@ button[data-mmh-busy="1"],.btn[data-mmh-busy="1"]{position:relative;cursor:wait!
     const receipt=hasReceipt(t),savedPathR8=window.MMHNativeHistoryPathR8?.label(t)||'';
     return '<div class="mmh-tx-detail-v800" data-mmh-tx-direction="'+E(t.type||'')+'">'+
       '<div class="mmh-tx-detail-hero-v800"><div><div class="mmh-tx-detail-eyebrow-v800">Transaction detail</div><div class="mmh-tx-detail-title-v800">'+E(t.category||group(t)||'Transaction')+'</div><span class="mmh-tx-detail-chip-v800">'+E([t.type||'Transaction',group(t)].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' · '))+'</span></div><div class="mmh-tx-detail-amount-v800">'+E(primary(t))+'</div></div>'+
-      '<div class="mmh-tx-detail-grid-v800">'+item('Date',t.tx_date||'—')+item('Category',t.category||'—')+(savedPathR8&&savedPathR8!==t.category?item('Saved classification',savedPathR8):'')+item('From account',t.from_account||'—')+item('From amount',N(t.from_amount)?money(t.from_amount,t.from_account):'—')+item('To account',t.to_account||'—')+item('To amount',N(t.to_amount)?money(t.to_amount,t.to_account):'—')+'</div>'+
+      '<div class="mmh-tx-detail-grid-v800">'+item('Date',t.tx_date||'—')+item('Category',t.category||'—')+(savedPathR8&&savedPathR8!==t.category?'<div class="mmh-tx-detail-item-v800 m004-r19-full-path"><div class="mmh-tx-detail-label-v800">Saved classification</div><div class="mmh-tx-detail-value-v800">'+(window.MMHNativeHistoryPathR8?.markup(t)||E(savedPathR8))+'</div></div>':'')+item('From account',t.from_account||'—')+item('From amount',N(t.from_amount)?money(t.from_amount,t.from_account):'—')+item('To account',t.to_account||'—')+item('To amount',N(t.to_amount)?money(t.to_amount,t.to_account):'—')+'</div>'+
       '<div class="mmh-tx-detail-note-v800"><strong style="color:#d9e8f6">Note</strong><br>'+(t.note?'<span data-mmh-tx-user-copy>'+E(t.note)+'</span>':'No note')+'</div>'+
       '<div class="mmh-tx-detail-receipt-v800"><span>▧</span><strong>Receipt</strong><span>'+E(receipt?'Attached':'No receipt attached')+'</span></div>'+
       '<div class="mmh-tx-reuse-hint-v142"><span>↻</span><div><strong>Use Again</strong><small>Creates a new transaction with the same category, accounts, amount and note. The date resets to today and the old receipt is never copied.</small></div></div>'+
@@ -30212,7 +30212,7 @@ function init(){
  const fresh=[...document.querySelectorAll('#mmhHistoryRowsV1 .iw226-trade-record')].find(x=>x.dataset.investmentId===id&&x.dataset.investmentKind===kind);
  fresh?.querySelector('[data-history-action="'+result+'"]')?.click();
 }
- function open(card,page){if(page==='invest'&&card.matches('#mmhHistoryRowsV1 .iw226-trade-record')){void openTrade224(card);return;}origin=page;savedScroll=mmhWorkspaceScrollYV2();detailOwner=currentSessionUser?.id||'';const clone=card.cloneNode(true);clone.removeAttribute('tabindex');clone.removeAttribute('role');clone.classList.add('open');const buttons=[...card.querySelectorAll('button')];clone.querySelectorAll('button').forEach((b,i)=>{b.onclick=e=>{e.stopPropagation();if(currentSessionUser?.id!==detailOwner)return;buttons[i]?.click()}});const detailTitle=page==='transactions'?'Transaction details':card.classList.contains('mmh-history-card')?'Investment details':'Holding details';document.getElementById('ldTitle').dataset.i18nBase=detailTitle;document.getElementById('ldTitle').textContent=detailTitle;if(page==='invest'&&card.matches('#mmhUnifiedListV1 [data-invest-holding-v144]'))window.mmhInvestWorkspaceV2?.appendHoldingAllocation?.(card,clone);if(page==='transactions'){const t=(window.transactions||[]).find(x=>String(x.id)===card.dataset.txId&&x.user_id===detailOwner);const path=t&&window.MMHNativeHistoryPathR8?.label(t);const grid=clone.querySelector('.tx-mobile-details-v371');if(path&&path!==t.category&&grid){const field=document.createElement('div'),label=document.createElement('div'),value=document.createElement('div');field.className='tx-mobile-detail-v371';field.style.gridColumn='1/-1';label.className='tx-mobile-detail-label-v371';label.textContent='Saved classification';value.className='tx-mobile-detail-value-v371';value.textContent=path;field.append(label,value);grid.prepend(field)}}document.getElementById('ldBody').replaceChildren(clone);setPage('ledger-detail');mmhWorkspaceScrollToV2({top:0,behavior:'instant'});document.getElementById('ldBack').focus({preventScroll:true});if(page==='transactions'||card.classList.contains('mmh-overview-card')||card.classList.contains('mmh-history-card')){const host=document.getElementById('ledger-detail');requestAnimationFrame(()=>{if(!host.classList.contains('active'))return;for(const el of [document.scrollingElement,host.closest('main'),host])if(el)el.scrollTop=0;mmhWorkspaceScrollToV2({top:0,behavior:'instant'});});}}
+ function open(card,page){if(page==='invest'&&card.matches('#mmhHistoryRowsV1 .iw226-trade-record')){void openTrade224(card);return;}origin=page;savedScroll=mmhWorkspaceScrollYV2();detailOwner=currentSessionUser?.id||'';const clone=card.cloneNode(true);clone.removeAttribute('tabindex');clone.removeAttribute('role');clone.classList.add('open');const buttons=[...card.querySelectorAll('button')];clone.querySelectorAll('button').forEach((b,i)=>{b.onclick=e=>{e.stopPropagation();if(currentSessionUser?.id!==detailOwner)return;buttons[i]?.click()}});const detailTitle=page==='transactions'?'Transaction details':card.classList.contains('mmh-history-card')?'Investment details':'Holding details';document.getElementById('ldTitle').dataset.i18nBase=detailTitle;document.getElementById('ldTitle').textContent=detailTitle;if(page==='invest'&&card.matches('#mmhUnifiedListV1 [data-invest-holding-v144]'))window.mmhInvestWorkspaceV2?.appendHoldingAllocation?.(card,clone);if(page==='transactions'){const t=(window.transactions||[]).find(x=>String(x.id)===card.dataset.txId&&x.user_id===detailOwner);const meta=clone.querySelector('.tx-mobile-sub-v371');if(t&&meta)meta.textContent=[t.type,transactionGroupFor(t)].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' · ');const path=t&&window.MMHNativeHistoryPathR8?.label(t);const grid=clone.querySelector('.tx-mobile-details-v371');if(path&&path!==t.category&&grid){const field=document.createElement('div'),label=document.createElement('div'),value=document.createElement('div');field.className='tx-mobile-detail-v371';field.style.gridColumn='1/-1';label.className='tx-mobile-detail-label-v371';label.textContent='Saved classification';value.className='tx-mobile-detail-value-v371';value.innerHTML=window.MMHNativeHistoryPathR8?.markup(t)||'';if(!value.firstChild)value.textContent=path;field.append(label,value);grid.prepend(field)}}document.getElementById('ldBody').replaceChildren(clone);setPage('ledger-detail');mmhWorkspaceScrollToV2({top:0,behavior:'instant'});document.getElementById('ldBack').focus({preventScroll:true});if(page==='transactions'||card.classList.contains('mmh-overview-card')||card.classList.contains('mmh-history-card')){const host=document.getElementById('ledger-detail');requestAnimationFrame(()=>{if(!host.classList.contains('active'))return;for(const el of [document.scrollingElement,host.closest('main'),host])if(el)el.scrollTop=0;mmhWorkspaceScrollToV2({top:0,behavior:'instant'});});}}
  document.addEventListener('click',e=>{const card=e.target.closest('#txMobileListV371 .tx-mobile-card-v371,#mmhUnifiedListV1 .mmh-overview-card,#mmhHistoryRowsV1 .iw226-trade-record');if(!card||e.target.closest('button,a,input,select'))return;e.preventDefault();e.stopImmediatePropagation();open(card,card.closest('#transactions')?'transactions':'invest')},true);
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('#txMobileListV371 .tx-mobile-card-v371,#mmhUnifiedListV1 .mmh-overview-card,#mmhHistoryRowsV1 .iw226-trade-record')){e.preventDefault();e.target.click()}});
  const decorate=()=>{const selector=document.getElementById('transactions')?.classList.contains('active')?'#txMobileListV371 .tx-mobile-card-v371':document.getElementById('invest')?.classList.contains('active')?'#mmhUnifiedListV1 .mmh-overview-card,#mmhHistoryRowsV1 .iw226-trade-record':'';if(!selector)return;document.querySelectorAll(selector).forEach(x=>{x.tabIndex=0;x.setAttribute('role','button');if(!x.matches('.iw226-trade-record'))x.setAttribute('aria-label','Open '+(x.querySelector('b')?.textContent||'record')+' details')});};
@@ -37665,7 +37665,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r17-layout1"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r19-direct1"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -39535,6 +39535,32 @@ html body #transactions#transactions#transactions#transactions #category-manage 
 @media(pointer:coarse){html body #mmhCategoryPickerV2 button{min-height:44px!important}}
 </style>
 
+<style id="mmhM004R19RecordVisual">
+/* Read-only color hierarchy, never applied to entry/edit input fields. */
+.m004-r19-classification{--r19-root:#9bb7fb;--r19-mid:#c5acef;--r19-deep:#75d5bb;--r19-extra:#e4c080}
+body.light .m004-r19-classification{--r19-root:#315eae;--r19-mid:#704c9e;--r19-deep:#166e59;--r19-extra:#835b13}
+.m004-r19-classification .m004-r19-path-level[data-level="0"]{color:var(--r19-root)!important}
+.m004-r19-classification .m004-r19-path-level[data-level="1"]{color:var(--r19-mid)!important}
+.m004-r19-classification .m004-r19-path-level[data-level="2"]{color:var(--r19-deep)!important}
+.m004-r19-classification .m004-r19-path-level[data-level="3"]{color:var(--r19-extra)!important}
+.m004-r19-path-separator{color:var(--uv-muted,#a3afbf)!important;margin:0 .22em}
+#mmhHistoryRecordsV2 .m004-r19-classification{white-space:nowrap}
+#ldBody .m004-r19-classification,.mmh-tx-detail-v800 .m004-r19-classification{white-space:normal;overflow-wrap:anywhere;line-height:1.6}
+.mmh-tx-detail-v800 .m004-r19-full-path{grid-column:1/-1;min-width:0}
+#editTxForm.m004-r19-inline-edit .m004-r19-saved-fallback{display:none!important}
+#editTxForm #mmhPathEditR9.m004-r19-path-edit{min-width:0;grid-column:1/-1}
+#editTxForm .m004-r19-edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+#editTxForm .m004-r19-edit-field,#editTxForm .m004-r19-edit-field label,#editTxForm .m004-r19-edit-field select{min-width:0;width:100%}
+#editTxForm .m004-r19-edit-field label{display:flex;flex-direction:column;gap:6px}
+#editTxForm .m004-r19-edit-field select{min-height:44px}
+#editTxForm .m004-r19-reset{margin-top:8px}
+#editTxForm label:has(:is(#eFrom,#eFromAmt,#eTo,#eToAmt):disabled){display:none!important}
+#editTxForm label:has(#eNote){grid-column:1/-1!important}
+@media(max-width:420px){#editTxForm .m004-r19-edit-fields{gap:8px}}
+/* Keep verified refresh in the same centered, non-black visual as entry saving.
+   Do not expose the workspace during first paint, auth or account switching. */
+html:not(.mmh-v2-first-paint) body.mmh-workspace-active:not(.auth-page-active):not(:has(#mmhP947AccountGuard:not([hidden]))) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-refresh-logo-v2115.show .data-load-card-v384{width:62px!important;min-width:62px!important;height:62px!important;display:grid!important;place-items:center!important;margin:0!important;padding:0!important;background:transparent!important}
+</style>
 <style id="mmhM004R17LoadingVisual">
 /* Presentation only: preserve existing loading lifecycle and account guard. */
 html body.mmh-workspace-active:has(#transactions.active) #dataLoadOverlayV384#dataLoadOverlayV384.show{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
