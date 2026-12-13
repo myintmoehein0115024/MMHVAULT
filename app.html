@@ -15657,7 +15657,6 @@ function editTx(id){
   const t=transactions.find(x=>x.id===id);
   if(!t)return;
   const group=inferTxGroup(t);
-  const savedPathR8=window.MMHNativeHistoryPathR8?.label(t)||'';
   openEditModal('Edit Transaction',`<form id="editTxForm">
     <div class="formgrid">
       <div class="mmh-form-section-v1 full"><span data-en="Basic information" data-zh="基本信息">Basic information</span></div>
@@ -15665,7 +15664,6 @@ function editTx(id){
       <label>Type<select id="eType"><option value="Income" ${t.type==='Income'?'selected':''}>Income</option><option value="Expense" ${t.type==='Expense'?'selected':''}>Expense</option><option value="Transfer" ${t.type==='Transfer'?'selected':''}>Transfer</option></select></label>
       <label>Transaction<select id="eGroup"></select></label>
       <label>Category<select id="eCat"></select></label>
-      ${savedPathR8&&savedPathR8!==t.category?`<label class="full m004-r19-saved-fallback">Saved classification<input readonly value="${esc(savedPathR8)}" aria-label="Saved subcategory path"></label>`:''}
       <div id="mmhPathEditR9" class="full" hidden></div>
       <div class="mmh-form-section-v1 full"><span data-en="Accounts & amounts" data-zh="账户与金额">Accounts & amounts</span></div>
       <label>From Account<select id="eFrom">${mmhVaultAllAccountNames().map(a=>`<option ${t.from_account===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
@@ -15744,7 +15742,7 @@ function editTx(id){
   window.MMHV11TxFieldPrefs?.attachEdit?.();
   const pathHostR9=$('mmhPathEditR9');
   const pathViewR9=window.MMHM004PathEditR9?.mount?.({host:pathHostR9,form:editFormV11,row:t,readCanonical:()=>({type:$('eType')?.value,group:$('eGroup')?.value,category:$('eCat')?.value})});
-  if(pathViewR9&&pathHostR9){pathHostR9.hidden=false;editFormV11.classList.add('m004-r19-inline-edit');}
+  if(pathViewR9&&pathHostR9)pathHostR9.hidden=false;
   let pathBusyR9=false,pathOutcomeUnknownR9=false;
 
   const receiptManageTxV3309=$('editReceiptManageV3309');
@@ -39547,7 +39545,6 @@ body.light .m004-r19-classification{--r19-root:#315eae;--r19-mid:#704c9e;--r19-d
 #mmhHistoryRecordsV2 .m004-r19-classification{white-space:nowrap}
 #ldBody .m004-r19-classification,.mmh-tx-detail-v800 .m004-r19-classification{white-space:normal;overflow-wrap:anywhere;line-height:1.6}
 .mmh-tx-detail-v800 .m004-r19-full-path{grid-column:1/-1;min-width:0}
-#editTxForm.m004-r19-inline-edit .m004-r19-saved-fallback{display:none!important}
 #editTxForm #mmhPathEditR9.m004-r19-path-edit{min-width:0;grid-column:1/-1}
 #editTxForm .m004-r19-edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
 #editTxForm .m004-r19-edit-field,#editTxForm .m004-r19-edit-field label,#editTxForm .m004-r19-edit-field select{min-width:0;width:100%}
