@@ -395,6 +395,46 @@ function drawModal(){
   overlay=overlayNode;document.body.append(overlay);document.body.classList.add('mmh-hier-modal-open');
   closeButton.focus();
 }
+// R13 stage4: shared Add item entry; reuse guarded editors without changing writes.
+function openR13AddItem(){
+  if(!ready()||cloudConflict||managePaintBusy)return;
+  open('category','list');
+  if(!modalCurrent())return;
+  const dialog=overlay.querySelector('.mmh-hier-dialog');
+  if(!dialog)return;
+  dialog.replaceChildren();dialog.dataset.mmhCoachMode='add';
+  const head=elt('header'),title=elt('h3','',tr('Add item','添加项目','အရာထည့်ရန်'));
+  title.id='mmhHierarchyDialogTitle';
+  const dismiss=btn('×',()=>close(),'mmh-hier-btn mmh-hier-close');
+  dismiss.setAttribute('aria-label',tr('Close','关闭','ပိတ်ရန်'));
+  head.append(title,dismiss);dialog.append(head);
+  const fieldLabel=elt('label'),select=elt('select');
+  fieldLabel.append(elt('span','',tr('Item type','项目类型','အရာအမျိုးအစား')),select);
+  select.setAttribute('aria-label',tr('Item type','项目类型','အရာအမျိုးအစား'));
+  const graph=controller.read();
+  const fields=[['transaction',label('transaction'),canAddItem(graph,owner(),'transaction')],
+    ['category',label('category'),canAddItem(graph,owner(),'category')],
+    ['subcategory',tr('Subcategory','子分类','အုပ်စုခွဲငယ်'),m004Live.manageOverview?.()?.editable===true]];
+  const placeholder=elt('option','',tr('Select item type','选择项目类型','အမျိုးအစားရွေးရန်'));
+  placeholder.value='';placeholder.disabled=true;placeholder.selected=true;select.append(placeholder);
+  for(const [field,name,available] of fields){const option=elt('option','',name);option.value=field;option.disabled=!available;select.append(option)}
+  const form=elt('div','mmh-hier-form');form.append(fieldLabel);dialog.append(form);
+  const footer=elt('div','mmh-hier-footer');
+  const next=btn(tr('Continue','继续','ဆက်လုပ်ရန်'),()=>{
+    if(!modalCurrent()||!select.isConnected||managePaintBusy)return;
+    const field=select.value,fresh=controller.read();
+    if(field==='subcategory'){
+      if(m004Live.manageOverview?.()?.editable!==true)return;
+      close(false);m004R4Tab='subcategory';m004R4Inline=null;manager();
+      $('mmhM004LiveManage')?.scrollIntoView?.({block:'nearest'});
+      return;
+    }
+    if(!['transaction','category'].includes(field)||!canAddItem(fresh,owner(),field))return;
+    modalField=field;modalMode='editor';drawEditor(null);
+  },'mmh-hier-btn m004-r4-primary');
+  next.disabled=true;select.addEventListener('change',()=>{next.disabled=!fields.some(([field,,available])=>field===select.value&&available)});
+  footer.append(btn(tr('Cancel','取消','မလုပ်တော့'),()=>close(),'mmh-hier-btn'),next);dialog.append(footer);select.focus();
+}
 function drawDelete(item){
   if(!modalCurrent())return;
   if(controller.status(modalField,item.id)!=='unused'||(modalField==='transaction'&&controller.read().categories.some(c=>c.parentId===item.id))){drawModal();return;}
@@ -604,6 +644,7 @@ function manager(){
     tab.dataset.m004Tab=field;tab.setAttribute('aria-pressed',String(m004R4Tab===field));tabs.append(tab);
   }
   root.append(tabs);
+  if(m004R4Tab==='subcategory')root.append(btn(tr('Back to classification tree','返回分类树','အုပ်စုခွဲစာရင်းသို့ ပြန်ရန်'),()=>{if(!current())return;m004R4Tab='category';m004R4Inline=null;manager()},'mmh-hier-btn'));
   const overview=m004Live.manageOverview?.();
   if(m004R4Tab!=='subcategory'&&overview&&(overview.pending||overview.status==='review-required')){
     const review=btn('Review pending subcategory change',()=>{if(!root.isConnected||owner()!==buildOwner||buildGeneration!==(Number(window.__mmhSessionEpochV1239)||0))return;m004R4Tab='subcategory';m004R4Inline=null;manager()},'mmh-hier-btn');
@@ -612,9 +653,9 @@ function manager(){
   if(m004R4Tab!=='subcategory'){
     const field=m004R4Tab,items=graph?.[field==='transaction'?'transactions':'categories']||[];
     m004R4Inline=null;
-    const canAdd=!!graph&&current()&&!host.closest('form')&&canAddItem(graph,owner(),field);
+    const canAdd=!!graph&&current()&&!host.closest('form')&&(canAddItem(graph,owner(),'transaction')||canAddItem(graph,owner(),'category')||overview?.editable===true);
     const toolbar=elt('div','m004-r12-toolbar'),heading=elt('h4','',field==='category'?'Manage categories':label(field)+' Settings'),tools=elt('div','m004-r4-actions');
-    const add=btn('+ Add '+label(field),()=>{if(!current()||!canAdd||m004R4Tab!==field)return;open(field,'editor');if(overlay)drawEditor(null)},'mmh-hier-btn m004-r4-primary');
+    const add=btn(tr('+ Add item','+ 添加项目','+ အရာထည့်ရန်'),()=>{if(!current()||!canAdd||m004R4Tab!==field)return;openR13AddItem()},'mmh-hier-btn m004-r4-primary');
     add.disabled=!canAdd;
     const archive=btn('',()=>{if(current()&&m004R4Tab===field)open(field,'archive')},'mmh-hier-btn m004-r4-icon-action');archive.dataset.m004Action='archive';archive.setAttribute('aria-label','Archive Center');archive.title='Archive Center';archive.disabled=!current();
     tools.append(add,archive);toolbar.append(heading,tools);root.append(toolbar);
