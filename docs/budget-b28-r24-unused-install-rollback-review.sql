@@ -1,11 +1,13 @@
--- B28 R24 independent rollback CANDIDATE: unused closed installation ONLY.
--- Install review blob: b685a7a5e7e007442bfe395e00334420b4ba4b7e
+-- B28 R25 independent rollback CANDIDATE: unused closed installation ONLY.
+-- Install review blob: b9d2537e4a60e06973bbfc9e2ab0345675672b01
 -- Do not execute without separate approval. Abort if any financial evidence exists,
 -- the role gained permissions, the feature was enabled, or objects were changed.
 BEGIN;
 SET LOCAL statement_timeout='20s';
 SET LOCAL lock_timeout='2s';
 LOCK TABLE public.budgets IN ACCESS EXCLUSIVE MODE;
+-- Prevent a concurrent receipt write between evidence verification and removal.
+LOCK TABLE mmh_budget_b27_private.review_receipts,mmh_budget_b27_private.recovery_snapshots,mmh_budget_b27_private.operation_receipts IN ACCESS EXCLUSIVE MODE;
 DO $pre$
 DECLARE s oid:=to_regnamespace('mmh_budget_b27_private'); r text;
 BEGIN
@@ -14,7 +16,10 @@ BEGIN
  IF (SELECT count(*) FROM pg_proc WHERE pronamespace=s)<>14
  OR (SELECT count(*) FROM pg_class WHERE relnamespace=s AND relkind='r')<>3
  OR EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace=s AND proname NOT IN ('session_owner','catalog','check_totals','check_transition','route_mode','locked_catalog','commit_candidate','read_candidate_receipt','validate_write','prepare_review_candidate','b28_prepare_review','b28_commit_once','b28_read_receipt','b28_prune_unused_reviews'))
- OR EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid IN (m.roleid,m.member) WHERE r.rolname='mmh_budget_b27_writer')
+ OR EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles wr ON wr.oid IN (m.roleid,m.member)
+ WHERE wr.rolname='mmh_budget_b27_writer'
+ AND NOT (m.roleid=wr.oid AND m.member='postgres'::regrole AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option))
+ OR (SELECT count(*) FROM pg_auth_members m WHERE m.roleid='mmh_budget_b27_writer'::regrole AND m.member='postgres'::regrole AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option)<>1
  OR EXISTS(SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid WHERE c.relnamespace=s)
  THEN RAISE EXCEPTION 'R24 rollback object drift'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.budgets'::regclass AND conname='b27_rollup_closed' AND pg_get_constraintdef(oid) LIKE '%budget_rollup_mode = ''legacy''%')
