@@ -1,6 +1,6 @@
 /* Budget V2 presentation only. All amounts and identities come from the R55 editor.
  * Existing parent input nodes and existing save callbacks remain authoritative. */
-export function mountBudgetTreeB01({doc,view,month,sourceCurrency,sourceMonthly,translate:t,active,preview,canEdit=()=>true,onParentDirty=()=>{},expanded=new Map()}={}){
+export function mountBudgetTreeB01({doc,view,month,sourceCurrency,sourceMonthly,translate:t,active,saveChild,canEdit=()=>true,onParentDirty=()=>{},expanded=new Map(),draftState={value:null}}={}){
  const off=()=>({attached:()=>false,dispose(){}});
  if(!doc||!Array.isArray(view?.groups)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||'')||typeof t!=='function')return off();
  const savedMonthly=typeof sourceMonthly==='number'||typeof sourceMonthly==='string'&&sourceMonthly.trim()!==''?Number(sourceMonthly):NaN;
@@ -36,7 +36,9 @@ export function mountBudgetTreeB01({doc,view,month,sourceCurrency,sourceMonthly,
  const parentDirty=()=>baseline.some(([input,value])=>!input.isConnected||!page.contains(input)||input.validity?.badInput||!Number.isFinite(Number(input.value))||Number(input.value)!==value);
  const childReady=()=>!disposed&&!parentDirty()&&canEdit();
  let hint=null;
- function syncControls(){const dirty=parentDirty();for(const [input,button,editable] of controls){input.disabled=button.disabled=!editable||!childReady()}if(hint)hint.hidden=!dirty;onParentDirty(dirty);for(const row of mounted)row.classList.toggle('b02-parent-draft',dirty)}
+ const hasDraft=()=>controls.some(c=>c.input.value!==c.initial);
+ function syncControls(){const dirty=parentDirty(),selected=controls.find(c=>c.input.value!==c.initial);for(const c of controls){const changed=c.input.value!==c.initial;c.input.disabled=!c.editable||!childReady()||!!selected&&selected!==c;c.button.disabled=c.input.disabled||!changed;c.cancel.hidden=!changed;c.cancel.disabled=!active();}if(hint)hint.hidden=!dirty;onParentDirty(dirty);for(const row of mounted)row.classList.toggle('b02-parent-draft',dirty)}
+ function remember(c){draftState.value=c.input.value===c.initial?null:{key:c.key,initial:c.initial,value:c.input.value};}
  const onParentInput=e=>{if(parentInputs.includes(e.target))syncControls()};
  const add=(p,tag,txt,cls)=>{const e=doc.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;p.append(e);return e};
  const own=(e)=>{owned.push(e);return e};
@@ -76,7 +78,7 @@ html body #budget#budget.page.active .b01-parent>.budget-category-input-v110 inp
 #budget .b01-parent>.budget-category-input-v110{grid-column:3;grid-row:1;min-width:0;width:100%;margin:0}
 #budget .b01-spent{grid-column:2;grid-row:1}#budget .b01-cap{grid-column:3;grid-row:1}#budget .b01-remaining{grid-column:4;grid-row:1}#budget .b01-used{grid-column:5;grid-row:1}#budget .b01-share{grid-column:6;grid-row:1}#budget .b01-daily{grid-column:7;grid-row:1}
 #budget .b01-cell{font-size:11px;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}#budget .b01-mobile-label{display:none}#budget .b01-value{font-weight:650}#budget .b01-name{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}#budget .b01-toggle{border:0;background:transparent;color:inherit;padding:4px 6px;cursor:pointer;font-size:15px;line-height:1;flex-shrink:0}#budget .b01-track{display:block;height:4px;margin-top:4px;border-radius:4px;background:rgba(127,145,165,.2);overflow:hidden}#budget .b01-track>span{display:block;height:100%;background:currentColor;border-radius:inherit}#budget .b01-good{color:#36b99a}#budget .b01-watch{color:#c69b35}#budget .b01-over{color:#e16b80}
-#budget .b01-branch{grid-column:1/-1;min-width:0;border-inline-start:1px solid rgba(127,145,165,.25);margin-inline-start:8px;padding-inline-start:6px}#budget .b01-branch[hidden]{display:none!important}#budget .b01-child{padding:7px 0;border-top:1px solid rgba(127,145,165,.17)}#budget .b01-child .b01-name{grid-column:1;grid-row:1;border-inline-start:2px solid var(--b01-accent,#769ce5);padding-inline-start:7px;margin-inline-start:calc(min(var(--b01-depth,1),5)*8px)}#budget .b01-child input{width:100%;min-width:0;box-sizing:border-box;color:inherit;background:transparent;border:1px solid rgba(127,145,165,.4);border-radius:6px;padding:6px;font:inherit}#budget .b01-child button.btn{margin-top:4px;padding:4px 7px;min-height:0;font-size:10px}#budget .b01-caption{grid-column:1/-1;font-size:10px;opacity:.75;margin:3px 0}
+#budget .b01-branch{grid-column:1/-1;min-width:0;border-inline-start:1px solid rgba(127,145,165,.25);margin-inline-start:8px;padding-inline-start:6px}#budget .b01-branch[hidden]{display:none!important}#budget .b01-child{padding:7px 0;border-top:1px solid rgba(127,145,165,.17)}#budget .b01-child .b01-name{grid-column:1;grid-row:1;border-inline-start:2px solid var(--b01-accent,#769ce5);padding-inline-start:7px;margin-inline-start:calc(min(var(--b01-depth,1),5)*8px)}#budget .b01-child input{width:100%;min-width:0;box-sizing:border-box;color:inherit;background:transparent;border:1px solid rgba(127,145,165,.4);border-radius:6px;padding:6px;font:inherit}#budget .b01-child button.btn{margin-top:4px;padding:4px 7px;min-height:0;font-size:10px}#budget .b01-caption{grid-column:1/-1;font-size:10px;opacity:.75;margin:3px 0}#budget .b17-row-status{display:block;font-size:11px;margin-top:3px;overflow-wrap:anywhere}#budget .b17-row-status:empty,#budget .b01-child button[hidden]{display:none!important}
 @media(max-width:1050px){#budget .b01-head{display:none!important}#budget .b01-parent,#budget .b01-child{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}#budget .b01-parent>.budget-category-copy-v110,#budget .b01-child>.b01-name{grid-column:1/-1;grid-row:1}#budget .b01-parent>.budget-category-input-v110,#budget .b01-cap{grid-column:2;grid-row:2}#budget .b01-spent{grid-column:1;grid-row:2}#budget .b01-remaining{grid-column:3;grid-row:2}#budget .b01-used{grid-column:1;grid-row:3}#budget .b01-share{grid-column:2;grid-row:3}#budget .b01-daily{grid-column:3;grid-row:3}#budget .b01-mobile-label{display:block;opacity:.75;font-size:10px;margin-bottom:3px}#budget .b01-branch{margin-inline-start:2px;padding-inline-start:3px}#budget .b01-child .b01-name{margin-inline-start:0}#budget .b01-child input{font-size:16px}}
 /* B06: override existing V2 two-column rules only on mounted Budget rows. */
 html body.mmh-workspace-active #budget#budget.page.active .budget-category-list-v110.b01-list{grid-template-columns:minmax(0,1fr)!important;container-type:inline-size;gap:5px!important}
@@ -108,8 +110,17 @@ html body.mmh-workspace-active #budget#budget.page.active .budget-category-row-v
     const name=add(child,'div',undefined,'b01-name');add(name,'span',n.name);
     const cap=add(child,'div',undefined,'b01-cell b01-cap');add(cap,'span',labels[2]+' · '+sourceCurrency,'b01-mobile-label');
     const inp=add(cap,'input');inp.type='text';inp.inputMode='decimal';inp.value=n.allocationMinor===null?'':String(n.allocationMinor/100);inp.disabled=n.budgetEditable!==true||!canEdit();inp.placeholder=sourceCurrency;inp.setAttribute('aria-label',[...path,n.name].join(' / ')+' · '+sourceCurrency);
-    const btn=add(cap,'button',t('Preview','预览','အစမ်းကြည့်ရန်'),'btn');btn.type='button';btn.disabled=inp.disabled;btn.addEventListener('click',()=>{if(!disposed&&active()&&!btn.disabled&&childReady())preview({ids:root.ids,nodeId:n.id,amountText:inp.value===''?'0':inp.value})});
-    controls.push([inp,btn,n.budgetEditable===true]);metrics(child,n,false);
+    const initial=inp.value;
+    if(n.budgetEditable===true&&draftState.value?.key===nodeKey&&draftState.value.initial===initial)inp.value=draftState.value.value;
+    const btn=add(cap,'button',t('Save','保存','သိမ်းရန်'),'btn');btn.type='button';
+    const cancel=add(cap,'button',t('Cancel','取消','ပယ်ဖျက်ရန်'),'btn');cancel.type='button';cancel.hidden=true;
+    const status=add(cap,'span','','b17-row-status');status.setAttribute('role','status');
+    const c={input:inp,button:btn,cancel,editable:n.budgetEditable===true,initial,key:nodeKey};
+    const report=message=>{if(!disposed)status.textContent=message};
+    inp.addEventListener('input',()=>{if(disposed||!active()||inp.disabled)return;remember(c);report('');syncControls()});
+    cancel.addEventListener('click',()=>{if(disposed||!active()||cancel.disabled)return;inp.value=initial;remember(c);report('');syncControls()});
+    btn.addEventListener('click',()=>{if(!disposed&&active()&&!btn.disabled&&childReady()&&typeof saveChild==='function')void saveChild({ids:root.ids,nodeId:n.id,amountText:inp.value===''?'0':inp.value},report)});
+    controls.push(c);metrics(child,n,false);
     if(n.children.some(c=>c.archived!==true)){const nest=add(child,'div',undefined,'b01-branch');const b=toggle(name,nest,nodeKey,n.name,false);name.prepend(b);for(const c of n.children)walk(root,c,nest,depth+1,[...path,n.name]);if(finite(n.direct)&&n.direct>0)add(nest,'div',t('Direct spending','直接消费','တိုက်ရိုက် အသုံးစရိတ်')+' · '+fmt(n.direct),'b01-caption b03-direct')}
    }
    for(const {root,n} of children)walk(root,n,branch,1,[r.name]);
@@ -121,8 +132,9 @@ html body.mmh-workspace-active #budget#budget.page.active .budget-category-row-v
    const visible=[...doc.getElementById(id).children].filter(r=>Object.hasOwn(r.dataset,key)&&!r.classList.contains('b16-config-archived')&&!r.classList.contains('b16-tree-archived')).length;
    el.textContent=visible+' categor'+(visible===1?'y':'ies');
   }
+  if(draftState.value&&!controls.some(c=>c.key===draftState.value.key&&c.input.value!==c.initial))draftState.value=null;
   page?.addEventListener('input',onParentInput);page?.addEventListener('change',onParentInput);syncControls();
-  return {attached:()=>!disposed&&Array.from(lists).every(l=>l.isConnected)&&mounted.every(r=>r.isConnected&&r.classList.contains('b01-parent')),parentDirty,dispose};
+  return {attached:()=>!disposed&&Array.from(lists).every(l=>l.isConnected)&&mounted.every(r=>r.isConnected&&r.classList.contains('b01-parent')),parentDirty,hasDraft,syncControls,dispose};
  }catch{dispose();return off()}
 }
 
