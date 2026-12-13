@@ -1,6 +1,6 @@
 /* B28 shared read-only financial page candidate. No production import, network or writes. */
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs';
-export function readBudgetTotalsB28({owner,month,budget,loaded,codes,current}={}){
+export function readBudgetTotalsB28({owner,month,budget,loaded,codes,current,projection}={}){
  const fail=()=>({status:"unavailable",owner,month,writeEnabled:false});
  try{
   if(typeof current!=="function"||current()!==true||typeof owner!=="string"||!owner||!(/^\d{4}-(0[1-9]|1[0-2])$/).test(month)||!Array.isArray(codes)||loaded!==true)return fail();
@@ -20,6 +20,10 @@ export function readBudgetTotalsB28({owner,month,budget,loaded,codes,current}={}
    if(expenseMinor!==categoryMinor||!obj(child)||Object.keys(child).length!==keys.length||!keys.every(k=>Object.hasOwn(child,k))||child.version!==1||child.owner!==owner||child.month!==month||child.currency!==budget.currency||!uuid(token)||child.parentToken!==token||!positiveRevision(child.categoryRevision)||!positiveRevision(child.revision)||!obj(child.allocations))return fail();
    const allocations=Object.values(child.allocations);
    if(allocations.length>2000||!allocations.every(v=>Number.isSafeInteger(v)&&v>0))return fail();
+   // Leaf budgets require a verified current category projection; summary-only readers stay closed.
+   if(!projection||projection.owner!==owner||projection.month!==month||projection.currency!==budget.currency||projection.revision!==child.categoryRevision)return fail();
+   const rollup=projectLeafBudgetB24({projection,budget,edits:[]});
+   if(rollup.status!=="preview-ready"||rollup.writeEnabled!==false||rollup.monthlyMinor!==totalMinor||!Array.isArray(rollup.review)||rollup.review.length!==0||rollup.groups?.find(g=>g.group==="Expense")?.amountMinor!==expenseMinor||rollup.groups?.find(g=>g.group==="Personal")?.amountMinor!==personalMinor)return fail();
   }
   return current()===true?{status:totalMinor>0?"set":"not-set",owner,month,sourceCurrency:budget.currency,expenseMinor,personalMinor,totalMinor,mode,writeEnabled:false}:fail();
  }catch{return fail()}
@@ -91,7 +95,7 @@ function buildLinkedBudgetCoreB28({totals,projection,rollup,displayCurrency,code
  }catch(e){return fail(e.message||"invalid")}
 }
 export function buildLinkedBudgetB28({owner,month,budget,loaded,codes,current,projection,displayCurrency,rate,forecast=null}={}){
- const totals=readBudgetTotalsB28({owner,month,budget,loaded,codes,current});
+ const totals=readBudgetTotalsB28({owner,month,budget,loaded,codes,current,projection});
  const rollup=totals.mode==='leaf-rollup-v1'?projectLeafBudgetB24({projection,budget,edits:[]}):null;
  return buildLinkedBudgetCoreB28({totals,projection,rollup,displayCurrency,codes,rate,current,forecast});
 }
