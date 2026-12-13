@@ -599,7 +599,7 @@ function manager(){
   const tabs=elt('div','m004-r4-manage-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Classification level');
   for(const field of ['transaction','category','subcategory']){
     const items=field==='subcategory'?null:graph?.[field==='transaction'?'transactions':'categories']||[];
-    const title=field==='subcategory'?'Subcategory':label(field)+' ('+items.filter(x=>!x.archived).length+')';
+    const title=field==='category'?'All items':field==='subcategory'?'Subcategory':label(field)+' ('+items.filter(x=>!x.archived).length+')';
     const tab=btn(title,()=>{if(!root.isConnected||owner()!==buildOwner)return;if(m004R4Tab!==field){m004R4Inline=null;m004R4Search='';m004R4Filter='all'}m004R4Tab=field;manager()},'mmh-hier-btn');
     tab.dataset.m004Tab=field;tab.setAttribute('aria-pressed',String(m004R4Tab===field));tabs.append(tab);
   }
@@ -613,19 +613,19 @@ function manager(){
     const field=m004R4Tab,items=graph?.[field==='transaction'?'transactions':'categories']||[];
     m004R4Inline=null;
     const canAdd=!!graph&&current()&&!host.closest('form')&&canAddItem(graph,owner(),field);
-    const toolbar=elt('div','m004-r12-toolbar'),heading=elt('h4','',label(field)+' Settings'),tools=elt('div','m004-r4-actions');
+    const toolbar=elt('div','m004-r12-toolbar'),heading=elt('h4','',field==='category'?'Manage categories':label(field)+' Settings'),tools=elt('div','m004-r4-actions');
     const add=btn('+ Add '+label(field),()=>{if(!current()||!canAdd||m004R4Tab!==field)return;open(field,'editor');if(overlay)drawEditor(null)},'mmh-hier-btn m004-r4-primary');
     add.disabled=!canAdd;
     const archive=btn('',()=>{if(current()&&m004R4Tab===field)open(field,'archive')},'mmh-hier-btn m004-r4-icon-action');archive.dataset.m004Action='archive';archive.setAttribute('aria-label','Archive Center');archive.title='Archive Center';archive.disabled=!current();
     tools.append(add,archive);toolbar.append(heading,tools);root.append(toolbar);
-    const list=elt('section','m004-r4-list'),listHead=elt('div','m004-r4-list-head');listHead.append(elt('h4','',label(field)+' List'));
+    const list=elt('section','m004-r4-list'),listHead=elt('div','m004-r4-list-head');listHead.append(elt('h4','',field==='category'?'Classification tree':label(field)+' List'));
     const filters=elt('div','m004-r4-filter'),search=elt('input','m004-r4-search');search.type='search';search.placeholder='Search category…';search.setAttribute('aria-label','Search category');search.value=m004R4Search;
     const filterButtons=[];
     for(const value of ['all','Income','Expense','Transfer']){
       const b=btn(value==='all'?'All Types':value,()=>{if(!current()||!list.isConnected)return;m004R4Filter=value;applyFilter()},'mmh-hier-btn');b.dataset.direction=value;filterButtons.push(b);filters.append(b);
     }
     const filterBar=elt('div','m004-r13-filter-bar');filterBar.append(filters,search);listHead.append(filterBar);list.append(listHead);
-    const rows=[];
+    const rows=[],transactionBranches=new Map();
     const rootMap=new Map((overview?.roots??[]).map(r=>[JSON.stringify([r.ids.type,r.ids.transaction,r.ids.category]),r]));
     const goNested=(r,nodeId,source,mode='edit')=>{
       if(!current()||!source.isConnected||!overview?.editable||m004R4Tab!=='category')return;
@@ -635,34 +635,72 @@ function manager(){
       if(!nodeId||mode==='add')target?.querySelector('.m004-r3-new-name')?.focus();else target?.querySelector('.m004-r4-rename')?.focus();
     };
     const noMatches=elt('p','mmh-hier-muted','No matching items');noMatches.hidden=true;
-    function applyFilter(){let count=0;const q=m004R4Search.trim().toLowerCase();for(const r of rows){const show=(m004R4Filter==='all'||r.direction===m004R4Filter)&&(!q||r.name.includes(q));r.node.hidden=!show;if(show)count++}for(const b of filterButtons)b.setAttribute('aria-pressed',String(b.dataset.direction===m004R4Filter));noMatches.hidden=count!==0}
+    function applyFilter(){
+      let count=0;const q=m004R4Search.trim().toLowerCase();
+      const directionMatches=d=>m004R4Filter==='all'||d===m004R4Filter;
+      for(const branch of transactionBranches.values())branch.matches=0;
+      for(const r of rows){
+        const show=directionMatches(r.direction)&&(!q||r.name.includes(q));
+        r.node.hidden=!show;if(show){count++;if(r.branch)r.branch.matches++}
+        if(r.nested){const expanded=!!q&&show||m004R4Expanded.has(r.rootKey);r.nested.hidden=!expanded;r.toggle.textContent=expanded?'⌄':'›';r.toggle.setAttribute('aria-expanded',String(expanded))}
+      }
+      for(const branch of transactionBranches.values()){
+        const show=directionMatches(branch.direction)&&(!q||branch.matches>0||branch.name.includes(q));
+        branch.node.hidden=!show;if(show)count++;
+        const expanded=!!q&&show||!m004R4Expanded.has(branch.key);
+        branch.children.hidden=!expanded;branch.toggle.textContent=expanded?'⌄':'›';branch.toggle.setAttribute('aria-expanded',String(expanded));
+      }
+      for(const b of filterButtons)b.setAttribute('aria-pressed',String(b.dataset.direction===m004R4Filter));
+      noMatches.hidden=count===0;
+    }
     search.addEventListener('input',()=>{if(!current()||!list.isConnected)return;m004R4Search=search.value;applyFilter()});
+    // Reuse the existing guarded legacy actions for both levels; no new writes.
+    function legacyActions(kind,item,actions,source){
+      const act=mode=>{
+        if(!current()||!source.isConnected||!list.isConnected)return;
+        const fresh=safe(()=>controller.read()),freshItem=fresh?.[kind==='transaction'?'transactions':'categories']?.find(x=>x.id===item.id);
+        if(!freshItem||freshItem.archived!==item.archived||freshItem.label!==item.label||freshItem.parentId!==item.parentId)return;
+        if(mode==='archive'){attempt(()=>controller.archive(kind,freshItem.id,!freshItem.archived));return}
+        if(controller.status(kind,freshItem.id)!=='unused')return;
+        if(mode==='delete'&&kind==='transaction'&&fresh.categories.some(x=>x.parentId===item.id))return;
+        open(kind,'editor');if(!overlay)return;mode==='edit'?drawEditor(freshItem):drawDelete(freshItem);
+      };
+      const used=safe(()=>controller.status(kind,item.id),'unknown'),hasChildren=kind==='transaction'&&graph.categories.some(x=>x.parentId===item.id);
+      if(!item.archived&&used==='unused')actions.append(btn('Edit',()=>act('edit'),'mmh-hier-btn'));
+      actions.append(btn(item.archived?'Restore':'Archive',()=>act('archive'),'mmh-hier-btn'));
+      if(used==='unused'&&!hasChildren)actions.append(btn('Delete',()=>act('delete'),'mmh-hier-btn mmh-hier-danger'));
+      for(const b of actions.children){b.disabled=!current();const action=({Edit:'edit',Archive:'archive',Restore:'restore',Delete:'delete'})[b.textContent];if(action){b.dataset.m004Action=action;b.classList.add('m004-r4-icon-action');b.setAttribute('aria-label',b.textContent+' '+item.label);b.title=b.textContent}}
+    }
+    if(field==='category'&&graph){
+      const referenced=new Set(items.filter(x=>!x.archived).map(x=>x.parentId));
+      for(const tx of graph.transactions.filter(x=>!x.archived||referenced.has(x.id))){
+        const type=graph.types.find(x=>x.id===tx.parentId),key='transaction:'+tx.id;
+        const node=elt('section','m004-r13-transaction-branch'),row=elt('div','m004-r4-row m004-r13-transaction-row'),info=elt('div','m004-r4-row-info'),actions=elt('div','m004-r4-actions'),children=elt('div','m004-r13-category-branches');
+        const toggle=btn('⌄',()=>{if(!current()||!node.isConnected||!list.isConnected)return;m004R4Expanded.has(key)?m004R4Expanded.delete(key):m004R4Expanded.add(key);applyFilter()},'mmh-hier-btn m004-r4-expander');
+        toggle.setAttribute('aria-label','Toggle '+tx.label);
+        info.append(toggle,elt('strong','',tx.label),elt('span','mmh-hier-muted',[type?.label,tx.archived?'Archived':'Transaction'].filter(Boolean).join(' · ')));
+        legacyActions('transaction',tx,actions,node);
+        row.append(info,actions);node.append(row,children);list.append(node);
+        transactionBranches.set(tx.id,{node,children,toggle,key,direction:type?.ledgerType,name:[tx.label,type?.label].filter(Boolean).join(' ').toLowerCase(),matches:0});
+      }
+    }
     for(const item of items.filter(x=>!x.archived)){
       const row=elt('div','m004-r4-row'),info=elt('div','m004-r4-row-info'),actions=elt('div','m004-r4-actions');
       const group=field==='transaction'?graph.types.find(x=>x.id===item.parentId):graph.transactions.find(x=>x.id===item.parentId);
       info.append(elt('strong','',item.label),elt('span','mmh-hier-muted',[group?.label,item.archived?'Archived':'Active'].filter(Boolean).join(' · ')));
-      const act=(mode)=>{if(!current())return;const fresh=safe(()=>controller.read());const freshItem=fresh?.[field==='transaction'?'transactions':'categories']?.find(x=>x.id===item.id);if(!freshItem||freshItem.archived!==item.archived||freshItem.label!==item.label||freshItem.parentId!==item.parentId)return;
-        if(mode==='archive'){attempt(()=>controller.archive(field,freshItem.id,!freshItem.archived));return}
-        const unused=controller.status(field,freshItem.id)==='unused';if(!unused)return;
-        if(mode==='delete'&&field==='transaction'&&fresh.categories.some(x=>x.parentId===item.id))return;
-        open(field,'editor');if(!overlay)return;mode==='edit'?drawEditor(freshItem):drawDelete(freshItem);
-      };
-      const used=safe(()=>controller.status(field,item.id),'unknown'),children=field==='transaction'&&graph.categories.some(x=>x.parentId===item.id);
-      if(!item.archived&&used==='unused')actions.append(btn('Edit',()=>act('edit'),'mmh-hier-btn'));
-      actions.append(btn(item.archived?'Restore':'Archive',()=>act('archive'),'mmh-hier-btn'));
-      if(used==='unused'&&!children)actions.append(btn('Delete',()=>act('delete'),'mmh-hier-btn mmh-hier-danger'));
-      for(const b of actions.children){b.disabled=!ready()||cloudConflict;const action=({Edit:'edit',Archive:'archive',Restore:'restore',Delete:'delete'})[b.textContent];if(action){b.dataset.m004Action=action;b.classList.add('m004-r4-icon-action');b.setAttribute('aria-label',b.textContent+' '+item.label);b.title=b.textContent}}
+      legacyActions(field,item,actions,row);
       const direction=field==='transaction'?group?.ledgerType:graph.types.find(x=>x.id===group?.parentId)?.ledgerType;
       const entry=elt('div','m004-r4-list-entry'),r=field==='category'?rootMap.get(JSON.stringify([group?.parentId,group?.id,item.id])):null;
-      const treeNames=[];
+      const treeNames=[];let nestedFilter=null,rootFilterKey='',toggleFilter=null;
       if(r&&overview?.editable){
         const rootKey=JSON.stringify([r.ids.type,r.ids.transaction,r.ids.category]),nested=elt('div','m004-r4-inline-tree');
         const children=new Map(),byId=new Map(r.nodes.map(n=>[n.id,n]));
-        for(const n of r.nodes){const a=children.get(n.parent)||[];a.push(n);children.set(n.parent,a);treeNames.push(n.name)}
+        for(const n of r.nodes){const a=children.get(n.parent)||[];a.push(n);children.set(n.parent,a)}
         for(const a of children.values())a.sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
         const activeNode=n=>{let depth=0;for(let x=n;x;x=x.parent===null?null:byId.get(x.parent)){if(x.archived||++depth>64)return false}return true};
         const toggle=btn(m004R4Expanded.has(rootKey)?'⌄':'›',()=>{if(!current()||!entry.isConnected)return;const expand=!m004R4Expanded.has(rootKey);expand?m004R4Expanded.add(rootKey):m004R4Expanded.delete(rootKey);nested.hidden=!expand;toggle.textContent=expand?'⌄':'›';toggle.setAttribute('aria-expanded',String(expand))},'mmh-hier-btn m004-r4-expander');
         toggle.setAttribute('aria-label','Toggle '+item.label);toggle.setAttribute('aria-expanded',String(m004R4Expanded.has(rootKey)));
+        nestedFilter=nested;rootFilterKey=rootKey;toggleFilter=toggle;
         info.prepend(toggle);
         info.append(elt('span','mmh-hier-muted m004-r4-count',String(r.nodes.filter(activeNode).length)+' subcategories'));
         const plus=btn('+',()=>goNested(r,'',plus,'add'),'mmh-hier-btn m004-r4-icon');plus.setAttribute('aria-label','Add subcategory to '+item.label);plus.title='Add subcategory';actions.prepend(plus);
@@ -670,6 +708,7 @@ function manager(){
           if(depth>64)return;
           for(const n of children.get(parent)||[]){
             if(!activeNode(n))continue;
+            treeNames.push(n.name);
             const child=elt('div','m004-r4-child-row'),name=elt('span','',n.name+(activeNode(n)?'':' (Archived)'));
             child.dataset.m004R13Depth=String(Math.min(depth,3));
             child.style.paddingInlineStart=(Math.min(depth,5)*12)+'px';
@@ -684,7 +723,9 @@ function manager(){
         nested.hidden=!m004R4Expanded.has(rootKey);
         row.append(info,actions);entry.append(row,nested);
       }else{row.append(info,actions);entry.append(row)}
-      list.append(entry);rows.push({node:entry,direction,name:[item.label,group?.label,...treeNames].filter(Boolean).join(' ').toLowerCase()});
+      const branch=field==='category'?transactionBranches.get(item.parentId):null;
+      if(branch){entry.classList.add('m004-r13-category-entry');branch.children.append(entry)}else list.append(entry);
+      rows.push({node:entry,direction,branch,nested:nestedFilter,rootKey:rootFilterKey,toggle:toggleFilter,name:[item.label,group?.label,branch?.name,...treeNames].filter(Boolean).join(' ').toLowerCase()});
     }
     list.append(noMatches);applyFilter();root.append(list);
   }
@@ -1996,6 +2037,14 @@ function boot(){
       .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#273242!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:7px!important;box-shadow:none!important}
       .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#ef656b!important}
       /* R13: responsive modal and hierarchy accents; no ledger or eligibility changes. */
+      /* R13: owner-linked transaction branches group existing category rows. */
+      ${manageScope} .m004-r13-transaction-branch{min-width:0;border:1px solid var(--m004-manage-line);border-radius:8px;padding:0 10px;margin:0;background:var(--m004-manage-surface)}
+      ${manageScope} .m004-r13-transaction-row{border-top:0!important}
+      ${manageScope} .m004-r13-transaction-row .m004-r4-row-info>strong{color:var(--m004-r13-depth0)!important}
+      ${manageScope} .m004-r13-category-branches{min-width:0;margin-inline-start:12px;padding-inline-start:10px;border-inline-start:1px solid var(--m004-manage-line)}
+      ${manageScope} .m004-r13-category-entry>.m004-r4-row .m004-r4-row-info>strong{color:var(--m004-r13-depth1)!important}
+      ${manageScope} .m004-r13-category-entry .m004-r4-inline-tree{margin-inline-start:8px;padding-inline-start:12px}
+      @media(max-width:480px){${manageScope} .m004-r13-transaction-branch{padding:0 6px}${manageScope} .m004-r13-category-branches{margin-inline-start:3px;padding-inline-start:5px}}
       /* R13: compact type filters and search share one toolbar; narrow layouts wrap safely. */
       ${manageScope} .m004-r13-filter-bar{display:flex!important;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:8px;width:100%;min-width:0;box-sizing:border-box}
       ${manageScope} .m004-r13-filter-bar>.m004-r4-filter{display:flex!important;flex:0 0 auto;flex-wrap:nowrap!important;align-items:center;gap:6px;max-width:100%;min-width:0}
