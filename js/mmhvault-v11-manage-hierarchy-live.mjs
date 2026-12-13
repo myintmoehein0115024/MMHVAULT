@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r12-unified2';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r13-stage1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -671,6 +671,7 @@ function manager(){
           for(const n of children.get(parent)||[]){
             if(!activeNode(n))continue;
             const child=elt('div','m004-r4-child-row'),name=elt('span','',n.name+(activeNode(n)?'':' (Archived)'));
+            child.dataset.m004R13Depth=String(Math.min(depth,3));
             child.style.paddingInlineStart=(Math.min(depth,5)*12)+'px';
             const actions=elt('div','m004-r4-actions');
             if(activeNode(n)&&depth<63){const add=btn('+',()=>goNested(r,n.id,add,'add'),'mmh-hier-btn m004-r4-icon');add.setAttribute('aria-label','Add child to '+n.name);add.title='Add child';actions.append(add)}
@@ -897,6 +898,8 @@ function form(){
   if(!t||!g||!c||!f||rendering)return;
   rendering=true;
   try{
+    // R13: reset on every render, including loading/account changes.
+    c.closest('label')?.removeAttribute('data-m004-r13-fixed-transfer');
     ensureDirectionButtons(f,t);
     t.closest('label')?.setAttribute('data-mmh-compact-type','');
     const save=f.querySelector('.actions button:not([type="button"])');
@@ -956,6 +959,9 @@ function form(){
       awaiting?.categoryTransaction===selection.transaction)
       selection.category=cats[0].id;
     put(c,cats,selection.category,'category');selection.category=selected(c);
+    // Presentation only: keep the canonical selected option and all save guards.
+    const fixedTransfer=directionFilter==='Transfer'&&!cloudConflict&&types.some(x=>x.id===selection.type&&x.value==='Transfer')&&txns.some(x=>x.id===selection.transaction&&x.parentType===selection.type&&x.value==='Transfer')&&cats.length===1&&cats[0].value==='Transfer'&&selection.category===cats[0].id&&c.value==='Transfer';
+    if(fixedTransfer)c.closest('label')?.setAttribute('data-m004-r13-fixed-transfer','');
     awaitingMissing={owner:owner(),direction:directionFilter,
       typeMissing:!!directionFilter&&!activeTypes.length,
       transactionType:selection.type&&!txns.some(x=>x.parentType===selection.type)?selection.type:'',
@@ -1989,6 +1995,20 @@ function boot(){
       .mmh-hier-overlay .mmh-hier-dialog>header{background:#273242!important;background-image:none!important;color:inherit!important;border:1px solid #344052!important;border-radius:8px!important;box-shadow:none!important}
       .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#273242!important;color:#edf0f6!important;border:1px solid #344052!important;border-radius:7px!important;box-shadow:none!important}
       .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#ef656b!important}
+      /* R13: responsive modal and hierarchy accents; no ledger or eligibility changes. */
+      ${form} .formgrid>label[data-m004-r13-fixed-transfer]{display:none!important}
+      .mmh-hier-overlay .mmh-hier-dialog{box-sizing:border-box!important;width:min(640px,calc(100vw - 32px))!important;max-width:calc(100vw - 32px)!important;max-height:calc(100dvh - 32px)!important;overflow:auto!important;overscroll-behavior:contain}
+      #mmhM004LiveManage .m004-r11-dialog{width:min(640px,calc(100vw - 32px))!important;max-height:calc(100dvh - 32px)!important}
+      @media(max-width:480px){.mmh-hier-overlay .mmh-hier-dialog,#mmhM004LiveManage .m004-r11-dialog{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;max-height:calc(100dvh - 20px)!important}.mmh-hier-overlay .mmh-hier-dialog input,.mmh-hier-overlay .mmh-hier-dialog select{font-size:16px!important}}
+      #mmhManagerCategoriesPanelV445{--m004-r13-depth0:#9bb7fb;--m004-r13-depth1:#8ed9cd;--m004-r13-depth2:#c5b4f5;--m004-r13-depth3:#efc68b;--m004-r13-delete:#ef656b}
+      body.light #mmhManagerCategoriesPanelV445{--m004-r13-depth0:#365fae;--m004-r13-depth1:#246b62;--m004-r13-depth2:#68519e;--m004-r13-depth3:#986020;--m004-r13-delete:#bd243a}
+      #mmhHierarchyManage .m004-r4-child-row[data-m004-r13-depth="0"],#mmhM004LiveManage .m004-r3-node[data-m004-r13-depth="0"]{--m004-r13-ink:var(--m004-r13-depth0)}
+      #mmhHierarchyManage .m004-r4-child-row[data-m004-r13-depth="1"],#mmhM004LiveManage .m004-r3-node[data-m004-r13-depth="1"]{--m004-r13-ink:var(--m004-r13-depth1)}
+      #mmhHierarchyManage .m004-r4-child-row[data-m004-r13-depth="2"],#mmhM004LiveManage .m004-r3-node[data-m004-r13-depth="2"]{--m004-r13-ink:var(--m004-r13-depth2)}
+      #mmhHierarchyManage .m004-r4-child-row[data-m004-r13-depth="3"],#mmhM004LiveManage .m004-r3-node[data-m004-r13-depth="3"]{--m004-r13-ink:var(--m004-r13-depth3)}
+      ${manageScope} .m004-r4-child-row[data-m004-r13-depth]>span:first-child{color:var(--m004-r13-ink)!important;border-inline-start:2px solid var(--m004-r13-ink);padding-inline-start:8px;overflow-wrap:anywhere}
+      ${root}#transactions#transactions#transactions #mmhM004LiveManage#mmhM004LiveManage .m004-r3-node[data-m004-r13-depth] .m004-r3-node-name{color:var(--m004-r13-ink)!important;border-inline-start:2px solid var(--m004-r13-ink)!important}
+      ${manageScope} .m004-r4-actions>button[data-m004-action=delete]::before,#mmhM004LiveManage .m004-r7-row-actions>button[data-m004-action=delete]::before{background:var(--m004-r13-delete,#ef656b)!important}
       body.light .mmh-hier-overlay .mmh-hier-dialog{background:#fff!important;color:#202a3a!important;border-color:#d8dfe9!important}
       body.light .mmh-hier-overlay .mmh-hier-dialog>header,body.light .mmh-hier-overlay .mmh-hier-dialog :is(.mmh-hier-btn,input[type=text],select){background:#eef2f8!important;color:#202a3a!important;border-color:#d8dfe9!important}
       body.light .mmh-hier-overlay .mmh-hier-dialog .mmh-hier-danger{color:#bd243a!important}
