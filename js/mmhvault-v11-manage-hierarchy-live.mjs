@@ -7,7 +7,7 @@ import {ledgerKind,canAddItem,regularLedgerKind} from './mmhvault-v11-manage-hie
 import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
-import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r15-stable1';
+import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=m004-r16-visual1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=2.0.99';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -458,11 +458,11 @@ function openR13AddItem(initialField='',initialRoot=null){
   const placeholder=elt('option','',tr('Select item type','选择项目类型','အမျိုးအစားရွေးရန်'));
   placeholder.value='';placeholder.disabled=true;placeholder.selected=true;select.append(placeholder);
   for(const [field,name,available] of fields){const option=elt('option','',name);option.value=field;option.disabled=!available;select.append(option)}
-  const form=elt('div','mmh-hier-form');form.append(fieldLabel);
+  const form=elt('div','mmh-hier-form m004-r16-choose');form.append(fieldLabel);
   const rootLabel=elt('label'),rootChoice=elt('select');
   rootLabel.append(elt('span','',tr('Parent category','上级分类','မူလအုပ်စု')),rootChoice);
   const empty=elt('option','',tr('Select category','选择分类','အုပ်စုရွေးရန်'));empty.value='';empty.disabled=true;empty.selected=true;rootChoice.append(empty);
-  for(const [index,root] of (overview?.roots??[]).entries()){const option=elt('option','',root.label);option.value=String(index);rootChoice.append(option)}
+  for(const [index,root] of (overview?.roots??[]).entries()){const option=elt('option','',root.label);option.value=String(index);option.dataset.m004Direction=graph.types.find(t=>t.id===root.ids.type)?.ledgerType||'';rootChoice.append(option)}
   rootLabel.hidden=true;form.append(rootLabel);dialog.append(form);
   const footer=elt('div','mmh-hier-footer');
   const next=btn(tr('Continue','继续','ဆက်လုပ်ရန်'),()=>{
@@ -513,10 +513,10 @@ function drawEditor(item,inline=null,fromAdd=false,returnToTree=false){
   dialog.dataset.mmhCoachMode=item?'edit':'add';if(fromAdd)dialog.dataset.m004R15Wizard='true';else delete dialog.dataset.m004R15Wizard;
   const title=elt('h3','',tr(item?'Edit ':'Add ',item?'编辑 ':'添加 ',item?'ပြင်ရန် ':'အသစ်ထည့်ရန် ')+label(field));
   let confirmStage=false,stageBar=null,backButton=null;
-  if(!inline){const head=elt('header','m004-r14-head'),mainTitle=fromAdd?elt('h3','',tr('Add item','添加项目','အရာထည့်ရန်')):title;mainTitle.id='mmhHierarchyDialogTitle';backButton=btn('‹ Back',()=>{if(!modalCurrent()||managePaintBusy)return;if(confirmStage){setConfirm(false);return}if(fromAdd){openR13AddItem(field);return}close()},'mmh-hier-btn');const x=btn('×',()=>{if(!managePaintBusy)close()},'mmh-hier-btn mmh-hier-close');x.setAttribute('aria-label','Close');head.append(backButton,mainTitle,x);dialog.append(head);if(fromAdd){dialog.append(elt('p','m004-r15-subtitle',tr('Create a new transaction, category, or subcategory.','创建新的交易分类或子分类。','Transaction၊ အုပ်စု သို့မဟုတ် အုပ်စုခွဲ အသစ်ထည့်ရန်။')));stageBar=elt('div','m004-r14-steps');dialog.append(stageBar);title.classList.add('m004-r15-section-title');dialog.append(title)}}
+  if(!inline){const head=elt('header','m004-r14-head'),mainTitle=fromAdd?elt('h3','',tr('Add item','添加项目','အရာထည့်ရန်')):title;mainTitle.id='mmhHierarchyDialogTitle';backButton=btn('‹ Back',()=>{if(!modalCurrent()||managePaintBusy)return;if(confirmStage){setConfirm(false);return}if(fromAdd){openR13AddItem(field);return}close()},'mmh-hier-btn');const x=btn('×',()=>{if(!managePaintBusy)close()},'mmh-hier-btn mmh-hier-close');x.setAttribute('aria-label','Close');head.append(backButton,mainTitle,x);dialog.append(head);if(fromAdd){dialog.append(elt('p','m004-r15-subtitle',tr('Create a new transaction, category, or subcategory.','创建新的交易分类或子分类。','Transaction၊ အုပ်စု သို့မဟုတ် အုပ်စုခွဲ အသစ်ထည့်ရန်။')));stageBar=elt('div','m004-r14-steps');dialog.append(stageBar);title.classList.add('m004-r15-section-title');title.dataset.m004Item=field;dialog.append(title)}}
   const form=elt('form','mmh-hier-form'+(inline?' m004-r4-inline-form':''));
   const control=(title,node)=>{
-    const l=elt('label');l.append(elt('span','',title),node);form.append(l);return node;
+    const l=elt('label');if(fromAdd)l.classList.add(node.tagName==='SELECT'?'m004-r16-linked':'m004-r16-name');l.append(elt('span','',title),node);form.append(l);return node;
   };
   const name=elt('input');name.type='text';name.maxLength=40;name.required=true;
   name.value=item?.label||'';
@@ -566,6 +566,7 @@ function drawEditor(item,inline=null,fromAdd=false,returnToTree=false){
       'သာမန် ဝင်ငွေ၊ အသုံးစရိတ်နှင့် ငွေလွှဲသည် Type ကို လိုက်နာသည်။ အထူးစာရင်းအတွက်သာ အထက်ပါ ရွေးချယ်မှုကိုဖွင့်ပါ။')));
     const redrawKinds=()=>{
       const parent=graph.types.find(x=>x.id===parentChoice.value);
+      if(fromAdd)inherited.dataset.m004Direction=parent?.ledgerType||'';
       inherited.textContent=parent?
         tr('Balance effect: ','资金变化：','ငွေလက်ကျန်: ')+directionLabel(parent.ledgerType):
         tr('Choose a Type first. Its financial direction is inherited automatically.',
@@ -601,7 +602,7 @@ function drawEditor(item,inline=null,fromAdd=false,returnToTree=false){
     for(const t of graph.transactions.filter(x=>!x.archived&&
       graph.types.some(type=>type.id===x.parentId&&!type.archived))){
       const parent=graph.types.find(x=>x.id===t.parentId);
-      parentChoice.append(makeOption(t.id,(parent?.label||'')+' → '+t.label,t.id));
+      const option=makeOption(t.id,(parent?.label||'')+' → '+t.label,t.id);option.dataset.m004Direction=parent?.ledgerType||'';parentChoice.append(option);
     }
     control(tr('Linked Transaction','关联 Transaction','ချိတ်ဆက်ထားသော Transaction'),parentChoice);
     // Existing native financial reports encode Transfer and Data Adjustment
@@ -664,7 +665,14 @@ function drawEditor(item,inline=null,fromAdd=false,returnToTree=false){
     if(stageBar){stageBar.replaceChildren();for(const [i,labelText] of ['1. Choose Type','2. Details','3. Confirm'].entries()){const step=elt('span','',labelText);step.dataset.current=String(i===(next?2:1));stageBar.append(step)}}
     // Keep original required controls and all validation/special-accounting guards intact.
     form.classList.toggle('m004-r14-confirming',next);summary.hidden=!next;
-    if(next){summary.replaceChildren(elt('h4','',tr('Confirm new item','确认新项目','အရာအသစ် အတည်ပြုရန်')),elt('p','',title.textContent),elt('strong','',name.value.trim()));if(parentChoice?.selectedOptions?.[0])summary.append(elt('p','',parentChoice.selectedOptions[0].textContent));if(advancedToggle?.checked&&kindChoice?.selectedOptions?.[0])summary.append(elt('p','',kindChoice.selectedOptions[0].textContent));}
+    if(next){
+      summary.replaceChildren(elt('h4','',tr('Confirm new item','确认新项目','အရာအသစ် အတည်ပြုရန်')));
+      const row=(caption,value,tone='')=>{const r=elt('div','m004-r16-summary-row');r.append(elt('span','m004-r16-caption',caption));const v=elt('strong','m004-r16-value',value);if(tone)v.dataset.m004Tone=tone;r.append(v);summary.append(r)};
+      row(tr('Item type','项目类型','အရာအမျိုးအစား'),label(field),field);
+      row(tr('Name','名称','အမည်'),name.value.trim());
+      if(parentChoice?.selectedOptions?.[0]){const parent=field==='transaction'?graph.types.find(t=>t.id===parentChoice.value):graph.types.find(t=>t.id===graph.transactions.find(x=>x.id===parentChoice.value)?.parentId);row(field==='transaction'?tr('Linked Type','关联 Type','ချိတ်ဆက်ထားသော Type'):tr('Linked Transaction','关联 Transaction','ချိတ်ဆက်ထားသော Transaction'),parentChoice.selectedOptions[0].textContent,parent?.ledgerType||'')}
+      if(advancedToggle?.checked&&kindChoice?.selectedOptions?.[0])row(tr('Special accounting purpose','特殊记账用途','အထူးစာရင်းအမျိုးအစား'),kindChoice.selectedOptions[0].textContent);
+    }
     save.textContent=next?tr('Save','保存','သိမ်း'):tr('Continue','继续','ဆက်လုပ်ရန်');
     if(next)save.focus();else if(fromAdd)name.focus();
   };
@@ -2191,6 +2199,28 @@ function boot(){
       #mmhM004LiveManage .m004-r12-loading,body>.m004-r12-legacy-loading{background:rgba(7,13,23,.52)!important;backdrop-filter:blur(3px)}
       body.light #mmhM004LiveManage .m004-r12-loading,body.light>.m004-r12-legacy-loading{background:rgba(237,243,251,.72)!important}
       @media(max-width:480px){html body .mmh-hier-overlay.mmh-hier-overlay .mmh-hier-dialog.mmh-hier-dialog[data-m004-r15-wizard],#mmhM004LiveManage#mmhM004LiveManage dialog.m004-r14-dialog[data-m004-r15-wizard]{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;height:min(650px,calc(100dvh - 20px))!important;max-height:calc(100dvh - 20px)!important;border-radius:16px!important}html body .mmh-hier-overlay.mmh-hier-overlay .mmh-hier-dialog.mmh-hier-dialog[data-m004-r15-wizard],#mmhM004LiveManage#mmhM004LiveManage dialog.m004-r14-dialog[data-m004-r15-wizard]>.m004-r11-panel{padding:14px!important}.m004-r14-steps>span{font-size:11px}}
+
+      /* R16: wizard only — balanced selection and semantic color, without changing save paths. */
+      html body .mmh-hier-overlay.mmh-hier-overlay .mmh-hier-dialog.mmh-hier-dialog[data-m004-r15-wizard] .m004-r16-choose{justify-content:safe center!important;gap:18px!important}
+      html body .mmh-hier-overlay .mmh-hier-dialog[data-m004-r15-wizard] .m004-r16-choose>label:not([hidden]){padding:12px 14px!important;border:1px solid var(--uv-line,#344052);border-radius:12px;background:color-mix(in srgb,var(--uv-accent,#9bb7fb) 7%,var(--uv-card,#1c2531))}
+      [data-m004-r15-wizard]{--r16-blue:#9bb7fb;--r16-green:#7cd5ad;--r16-purple:#c8b4fa;--r16-red:#f4a1aa;--r16-neutral:var(--uv-text,#edf0f6)}
+      body.light [data-m004-r15-wizard]{--r16-blue:#315eae;--r16-green:#166c48;--r16-purple:#6845a9;--r16-red:#a33b49;--r16-neutral:var(--uv-text,#202c3b)}
+      [data-m004-r15-wizard] [data-m004-item=transaction],[data-m004-r15-wizard] [data-m004-tone=transaction],[data-m004-r15-wizard] [data-m004-tone=Transfer],[data-m004-r15-wizard] [data-m004-direction=Transfer]{--r16-tone:var(--r16-blue)}
+      [data-m004-r15-wizard] [data-m004-item=category],[data-m004-r15-wizard] [data-m004-tone=category],[data-m004-r15-wizard] [data-m004-tone=Income],[data-m004-r15-wizard] [data-m004-direction=Income]{--r16-tone:var(--r16-green)}
+      [data-m004-r15-wizard] [data-m004-item=subcategory],[data-m004-r15-wizard] [data-m004-tone=subcategory]{--r16-tone:var(--r16-purple)}
+      [data-m004-r15-wizard] [data-m004-tone=Expense],[data-m004-r15-wizard] [data-m004-direction=Expense]{--r16-tone:var(--r16-red)}
+      [data-m004-r15-wizard] .m004-r15-section-title,[data-m004-r15-wizard] .m004-r14-path{border-inline-start:3px solid var(--r16-tone,var(--r16-purple))!important;color:var(--r16-tone,var(--r16-purple))!important;background:color-mix(in srgb,var(--r16-tone,var(--r16-purple)) 8%,var(--uv-card,#1c2531))!important}
+      [data-m004-r15-wizard] .m004-r16-name>span:first-child{color:var(--r16-blue)!important}
+      [data-m004-r15-wizard] .m004-r16-linked>span:first-child{color:var(--r16-green)!important}
+      [data-m004-r15-wizard] .mmh-hier-help[data-m004-direction]{color:var(--r16-tone,var(--uv-muted))!important}
+      [data-m004-r15-wizard] .m004-r14-summary{display:grid;gap:0;align-content:start}
+      [data-m004-r15-wizard] .m004-r14-summary[hidden]{display:none!important}
+      [data-m004-r15-wizard] .m004-r14-summary>h4{padding:0 0 10px;color:var(--r16-blue)!important}
+      [data-m004-r15-wizard] .m004-r16-summary-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:start;gap:8px;padding:10px 0;border-top:1px solid var(--uv-line,#344052)}
+      [data-m004-r15-wizard] .m004-r16-caption{font-size:12px;color:var(--uv-muted,#aab7ca)}
+      [data-m004-r15-wizard] .m004-r16-value{min-width:0;justify-self:end;text-align:end;font-size:13px;overflow-wrap:anywhere;color:var(--r16-tone,var(--r16-neutral))!important}
+      [data-m004-r15-wizard] .m004-r16-value[data-m004-tone]{padding:3px 8px;border-radius:8px;background:color-mix(in srgb,var(--r16-tone,var(--r16-neutral)) 12%,transparent)}
+      @media(max-height:560px){html body .mmh-hier-overlay.mmh-hier-overlay .mmh-hier-dialog.mmh-hier-dialog[data-m004-r15-wizard] .m004-r16-choose{justify-content:start!important}}
       /* R13: responsive modal and hierarchy accents; no ledger or eligibility changes. */
       /* R13: owner-linked transaction branches group existing category rows. */
       ${manageScope} .m004-r13-transaction-branch{min-width:0;border:1px solid var(--m004-manage-line);border-radius:8px;padding:0 10px;margin:0;background:var(--m004-manage-surface)}
