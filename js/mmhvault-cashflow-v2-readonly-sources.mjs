@@ -8,7 +8,8 @@ export function budgetPlan(row,owner,month,codes){
  if(!owner||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return null;
  const plan={version:1,forecast:{mode:'manual',rows:[],overrides:[]},budgets:[],goals:[],recurring:[]};
  if(row===null)return plan;
- const totals=readBudgetTotalsB28({owner,month,budget:row,loaded:true,codes,current:()=>true});
+ const registry=Array.isArray(codes)?codes:codes instanceof Set?[...codes]:[];
+ const totals=readBudgetTotalsB28({owner,month,budget:row,loaded:true,codes:registry,current:()=>true});
  if(!['set','not-set'].includes(totals.status))return null;
  const categories=[];
  for(const [group,map] of [['Expense',row.category_budgets],['Personal',row.personal_category_budgets]])for(const [category,v] of Object.entries(map)){
