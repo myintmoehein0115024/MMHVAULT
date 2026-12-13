@@ -22,6 +22,8 @@ const D={
  m004MonthRemaining:['Monthly remaining','本月剩余','ယခုလ ကျန်ငွေ'],
  m004ReportDirect:['Subcategory direct amounts (excluding descendants)','子分类直接金额（不含下级）','အမျိုးအစားခွဲ တိုက်ရိုက်ပမာဏ (အောက်ဆင့်မပါ)'],
  m004Flow:['Subcategory cash flow','子分类现金流','အမျိုးအစားခွဲ ငွေစီးဆင်းမှု'],
+ m004ExpenseShare:['Share of expenses','占总支出','စုစုပေါင်း အသုံးစရိတ် အချိုး'],
+ m004IncomeShare:['Share of income','占总收入','စုစုပေါင်း ဝင်ငွေ အချိုး'],
  m004Subcategory:['Subcategory spending','子分类消费','အမျိုးအစားခွဲ အသုံးစရိတ်'],
  m004NonAdditive:['Parent amounts include their children. Existing totals are unchanged.','父分类金额包含下级分类，不重复计入原有总额。','မိခင်အမျိုးအစားတွင် အမျိုးအစားခွဲများ ပါဝင်ပြီး မူလစုစုပေါင်း မပြောင်းလဲပါ။'],
  m004Archived:['Archived','已归档','သိမ်းဆည်းထားသော'],
@@ -265,7 +267,7 @@ export function mountCashflowV2(root,adapter){
  }
  function m004AnalysisPanel(s){
   if(!Array.isArray(s.m004Analysis)||!s.m004Analysis.length)return '';
-  return card('m004Subcategory','<p class="cfv2-muted">'+e(tr('m004NonAdditive'))+'</p>'+detailTable(['category','amount'],s.m004Analysis.map(r=>[e([r.group,r.category,...r.path].join(' / ')+(r.archived?' · '+tr('m004Archived'):'')),amountCell(r.total,'negative')])));
+  return card('m004Subcategory','<p class="cfv2-muted">'+e(tr('m004NonAdditive'))+'</p>'+detailTable(['category','amount','m004ExpenseShare','m004IncomeShare'],s.m004Analysis.map(r=>[e([r.group,r.category,...r.path].join(' / ')+(r.archived?' · '+tr('m004Archived'):'')),amountCell(r.total,'negative'),e(ratioPercent(r.share,locale())),e(ratioPercent(r.incomeShare,locale()))])));
  }
  function analysisPage(s){
   const bal=s.bal;
