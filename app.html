@@ -37665,7 +37665,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
      The original V11 script remains in Git history for rollback; no DB migration. -->
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r16-visual1"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=0.16.8-v2113-m004-r17-layout1"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -39535,6 +39535,12 @@ html body #transactions#transactions#transactions#transactions #category-manage 
 @media(pointer:coarse){html body #mmhCategoryPickerV2 button{min-height:44px!important}}
 </style>
 
+<style id="mmhM004R17LoadingVisual">
+/* Presentation only: preserve existing loading lifecycle and account guard. */
+html body.mmh-workspace-active:has(#transactions.active) #dataLoadOverlayV384#dataLoadOverlayV384.show{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;display:grid!important;place-items:center!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html body.mmh-workspace-active:has(#transactions.active) #dataLoadOverlayV384#dataLoadOverlayV384.mmh-refresh-logo-v2115.show{background:var(--mmh-v2-load-bg,#111720)!important}
+html body.mmh-workspace-active:has(#transactions.active) #mmhEntrySpinnerV2113{position:fixed!important;inset:0!important;margin:0!important;padding:0!important;align-items:center!important;justify-content:center!important}
+</style>
 <style id="mmhM004R16PickerVisual">
 html body #mmhCategoryPickerV2.m004-r16-group-menu .m004-r16-picker-groups{display:flex;flex:none;gap:4px;overflow-x:auto;min-width:0}
 html body #mmhCategoryPickerV2.m004-r16-group-menu .m004-r16-picker-groups>button{justify-content:center!important;min-height:30px!important;padding:5px 8px!important;flex:1 0 auto;border-color:var(--uv-line)!important;font-size:12px!important}
