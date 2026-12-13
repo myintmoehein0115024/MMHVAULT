@@ -2646,7 +2646,38 @@ function boot(){
   }
   schedule();
 }
-window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,onLedgerInserted:ledgerInserted,saveM004Entry:(event,id,row,group)=>m004Live.save(event,id,row,group),readM004Analysis:(snapshot,bounds,canonical)=>m004Live.analysis(snapshot,bounds,canonical),readM004FinancialRollup:(snapshot,bounds,canonical)=>m004Live.financialRollup(snapshot,bounds,canonical),readM004HistoryPath:ownerHistoryPathR19,readM004Budget:input=>m004Live.budget(input),readM004Future:input=>m004Live.future(input),readM004Daily:savedDailyM004,readM004SavedFuture:input=>m004Live.savedFuture(input),/* Compatibility: existing Budget and Forecast consumers use this flag. */m004NativeEnabled:m004FinancialEnabled,m004TransactionsEnabled:m004Live.enabled,m004FinancialEnabled,m004BudgetPending:()=>m004Live.budgetBusy()||m004Live.budgetPending(),saveM004ParentBudget:async draft=>{if(b28Candidate())return {status:'closed'};const c=activeBudgetContextM004();if(!c)return {status:'unavailable'};return m004Live.budgetSave({...c,kind:'parent-rebase',request:{draft,expectedRevision:c.input.budget?.m004_child_budget?.revision}})}};
+// Future plan: classification metadata only. No ledger amounts, Budget or persistence port.
+function readFuturePlanCategories(requestOwner){
+ try{
+  const current=()=>!!requestOwner&&requestOwner===owner()&&requestOwner===configOwner()&&ready()&&!cloudConflict;
+  if(!current())return null;
+  const graph=controller.read(),overview=m004Live.manageOverview?.();
+  if(!graph||!overview?.editable||!Array.isArray(overview.roots))return null;
+  const rootMap=new Map(overview.roots.map(r=>[JSON.stringify([r.ids.type,r.ids.transaction,r.ids.category]),r]));
+  const rows=[];
+  const add=(direction,ids,labels)=>rows.push({direction,key:JSON.stringify(ids),label:labels.join(' — ')});
+  for(const type of graph.types.filter(t=>!t.archived&&['Income','Expense'].includes(t.ledgerType))){
+   for(const tx of graph.transactions.filter(t=>!t.archived&&t.parentId===type.id)){
+    for(const cat of graph.categories.filter(c=>!c.archived&&c.parentId===tx.id)){
+     const ids=[type.id,tx.id,cat.id],labels=[tx.label,cat.label],root=rootMap.get(JSON.stringify(ids));
+     if(!root)continue; // Fail closed if native hierarchy is not verified for this category.
+     const children=new Map();
+     for(const node of root.nodes||[]){if(node.archived)continue;const list=children.get(node.parent)||[];list.push(node);children.set(node.parent,list)}
+     function walk(parent,path,names,depth){
+      if(depth>63)return;
+      const next=children.get(parent)||[];
+      if(!next.length){add(type.ledgerType,path,names);return}
+      for(const n of next){if(path.includes(n.id))continue;walk(n.id,[...path,n.id],[...names,n.name],depth+1)}
+     }
+     walk(null,ids,labels,0);
+    }
+   }
+  }
+  const fresh=m004Live.manageOverview?.();
+  return current()&&fresh?.editable&&fresh.ticket===overview.ticket?rows:null;
+ }catch{return null}
+}
+window.MMHV11HierarchyLive={version:'0.16-fixed-type-manager-entry-memory-v2113',refresh:schedule,readFuturePlanCategories,onLedgerInserted:ledgerInserted,saveM004Entry:(event,id,row,group)=>m004Live.save(event,id,row,group),readM004Analysis:(snapshot,bounds,canonical)=>m004Live.analysis(snapshot,bounds,canonical),readM004FinancialRollup:(snapshot,bounds,canonical)=>m004Live.financialRollup(snapshot,bounds,canonical),readM004HistoryPath:ownerHistoryPathR19,readM004Budget:input=>m004Live.budget(input),readM004Future:input=>m004Live.future(input),readM004Daily:savedDailyM004,readM004SavedFuture:input=>m004Live.savedFuture(input),/* Compatibility: existing Budget and Forecast consumers use this flag. */m004NativeEnabled:m004FinancialEnabled,m004TransactionsEnabled:m004Live.enabled,m004FinancialEnabled,m004BudgetPending:()=>m004Live.budgetBusy()||m004Live.budgetPending(),saveM004ParentBudget:async draft=>{if(b28Candidate())return {status:'closed'};const c=activeBudgetContextM004();if(!c)return {status:'unavailable'};return m004Live.budgetSave({...c,kind:'parent-rebase',request:{draft,expectedRevision:c.input.budget?.m004_child_budget?.revision}})}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
 else boot();
 })();
