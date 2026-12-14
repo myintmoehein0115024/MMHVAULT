@@ -19,6 +19,7 @@ export function createDatabaseGuestCore({query,crypto,verifyCaptcha,now=Date.now
  const digest=async token=>assertHash(await crypto.digest(assertHash(token)));
  const random=()=>assertHash(crypto.random());
  async function active(hash){const r=await q('select mmh_guest_support_r4.active_guest($1) as id',[hash]);if(!UUID.test(r[0]?.id||''))fail('verification_required');return r[0].id}
+ async function assertSession(token){return active(await digest(token))}
  async function start({email,name='',captcha,rateKey}){
   const [mail,nick]=contact(email,name);
   if(typeof captcha!=='string'||!captcha||captcha.length>2048||typeof rateKey!=='string'||!TOKEN.test(rateKey))fail('verification_required');
@@ -33,18 +34,19 @@ export function createDatabaseGuestCore({query,crypto,verifyCaptcha,now=Date.now
  async function history(token){const hash=await digest(token);await active(hash);const rows=await q('select * from mmh_guest_support_r4.history($1)',[hash]);return {messages:rows.slice().reverse().map(r=>({id:r.message_id,side:r.side,text:r.body,createdAt:new Date(r.created_at).getTime(),photos:r.photo_ids.map(id=>({id}))}))}}
  async function send(token,{requestId,text='',photos=[]}){
   const hash=await digest(token);await active(hash);
-  if(typeof requestId!=='string'||!REQ.test(requestId)||typeof text!=='string'||text.length>4000)fail('invalid_request');
+  if(typeof requestId!=='string'||(!REQ.test(requestId)||requestId.startsWith('staff-'))||typeof text!=='string'||text.length>4000)fail('invalid_request');
   if(!Array.isArray(photos)||photos.length>3||(!text.trim()&&!photos.length))fail('invalid_message');
   for(const f of photos)if(!types.has(f?.type)||!(f.bytes instanceof Uint8Array)||!f.bytes.length||f.bytes.length>3145728)fail('invalid_image');
   // Driver must encode Uint8Array values as bytea[]. Only normalized bytes are accepted.
-  const fingerprint=assertHash(await crypto.digest(JSON.stringify([text.trim(),...photos.map(f=>[f.type,Array.from(f.bytes)])])));
+  const photoHashes=await Promise.all(photos.map(async f=>[f.type,f.bytes.byteLength,assertHash(await crypto.digest(f.bytes))]));
+  const fingerprint=assertHash(await crypto.digest(JSON.stringify(['guest-message-r18',text.trim(),photoHashes])));
   const id=(await q('select mmh_guest_support_r4.send_guest($1,$2,$3,$4,$5::text[],$6::bytea[]) as id',[hash,requestId,fingerprint,text.trim(),photos.map(f=>f.type),photos.map(f=>f.bytes)]))[0]?.id;
   if(!UUID.test(id||''))throw Error('invalid_db_result');return {messageId:id};
  }
  async function photo(token,id){const hash=await digest(token);await active(hash);if(!UUID.test(id||''))fail('not_found');const r=(await q('select * from mmh_guest_support_r4.read_photo($1,$2::uuid)',[hash,id]))[0];if(!r)fail('not_found');if(!types.has(r.mime)||!(r.data instanceof Uint8Array))throw Error('invalid_db_result');return {type:r.mime,bytes:r.data}}
  async function revoke(token){const hash=await digest(token);await q('select mmh_guest_support_r4.revoke_guest($1)',[hash]);return {ok:true}}
  async function claimChallenge(token){if(typeof token!=='string'||!token||token.length>2048)return false;const hash=assertHash(await crypto.digest('challenge:'+token));return (await q('select mmh_guest_support_r4.claim_challenge($1) as ok',[hash]))[0]?.ok===true}
- return Object.freeze({start,resume,history,send,photo,revoke,claimChallenge});
+ return Object.freeze({start,resume,history,send,photo,revoke,claimChallenge,assertSession});
 }
 export async function runDatabaseBridgeTests(){
  const id='12345678-1234-4234-8234-123456789abc',token='a'.repeat(64),hash='b'.repeat(64);let passed=0,queries=[],allow=true,verified=true,exists=true,photoExists=true;
