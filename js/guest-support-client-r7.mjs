@@ -4,17 +4,19 @@ const routes=new Set(['start','resume','history','send','photo','revoke']);
 const PHOTO_TYPES=new Set(['image/jpeg','image/png','image/webp']);
 const ID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 function err(code){const e=Error(code);e.code=code;return e}
-export function createBrowserPost({fetcher=globalThis.fetch,base='/api/guest-support/',makeForm=()=>new FormData()}={}){
+export function createBrowserPost({fetcher=globalThis.fetch,base='/api/guest-support/',apiOrigin='',pageOrigin='',makeForm=()=>new FormData()}={}){
  if(typeof fetcher!=='function'||typeof base!=='string'||!/^\/[a-zA-Z0-9_/-]+\/$/.test(base)||base.startsWith('//'))throw Error('invalid_same_origin_route');
+ const remote=apiOrigin!=='';
+ if(remote&&(apiOrigin!=='https://support.mmhvault.com'||pageOrigin!=='https://mmhvault.com'||base!=='/api/guest-support/'))throw Error('invalid_same_site_route');
  return async (route,payload={})=>{
   if(!routes.has(route))throw err('invalid_route');
-  const opts={method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:route==='photo'?'image/jpeg,image/png,image/webp':'application/json'}};
+  const opts={method:'POST',credentials:remote?'include':'same-origin',...(remote?{mode:'cors',referrerPolicy:'no-referrer'}:{}),cache:'no-store',redirect:'error',headers:{Accept:route==='photo'?'image/jpeg,image/png,image/webp':'application/json'}};
   if(route==='send'){
    const form=makeForm();form.append('requestId',payload.requestId);form.append('text',payload.text);
    for(const f of payload.photos)form.append('photos',f,'attachment');
    opts.body=form;
   }else{opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(payload)}
-  const response=await fetcher(base+route,opts);
+  const response=await fetcher(apiOrigin+base+route,opts);
   if(!response.ok){let code='request_failed';try{const x=await response.json();if(typeof x.error==='string'&&/^[a-z_]{1,50}$/.test(x.error))code=x.error}catch{}throw err(response.status===401?'verification_required':code)}
   if(route==='photo'){
    const type=(response.headers.get('Content-Type')||'').split(';')[0].toLowerCase();
@@ -60,7 +62,7 @@ export function createGuestClient({post,newId=()=>globalThis.crypto.randomUUID()
  function setDraft(text,photos=[]){
   requireVerified();if(sending)throw err('send_in_progress');
   if(typeof text!=='string'||text.length>4000||!Array.isArray(photos)||photos.length>3)throw err('invalid_message');
-  if(photos.some(f=>!PHOTO_TYPES.has(f?.type)||!Number.isInteger(f.size)||f.size<1||f.size>3145728))throw err('invalid_image');
+  if(photos.some(f=>!PHOTO_TYPES.has(f?.type)||!Number.isInteger(f.size)||f.size<1||f.size>3145728)||photos.reduce((n,f)=>n+f.size,0)>3900000)throw err('invalid_image');
   const clean=text.trim();if(draft&&draft.text===clean&&draft.photos.length===photos.length&&draft.photos.every((f,i)=>f===photos[i]))return;
   draft=clean||photos.length?{requestId:newId(),text:clean,photos:photos.slice()}:null;revision++;emit();
  }
