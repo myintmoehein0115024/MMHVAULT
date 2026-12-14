@@ -14,6 +14,31 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
+ layoutMonthly:['Monthly spending comparison','月度支出对比','လစဉ် အသုံးစရိတ် နှိုင်းယှဉ်မှု'],
+ layoutPrevious:['Previous month','上月支出','ယခင်လ အသုံးစရိတ်'],
+ layoutCurrent:['Selected month','本月支出','ရွေးထားသောလ အသုံးစရိတ်'],
+ layoutChange:['Change vs previous month','较上月变化','ယခင်လနှင့် ကွာခြားချက်'],
+ layoutLess:['Less spent','少支出','အသုံးစရိတ် လျော့နည်းမှု'],
+ layoutMore:['More spent','多支出','အသုံးစရိတ် ပိုများမှု'],
+ layoutRemaining:['Income − expenses','实际收支结余','ဝင်ငွေ − အသုံးစရိတ်'],
+ layoutBudgetRemaining:['Budget remaining','预算剩余','ဘတ်ဂျက် ကျန်ငွေ'],
+ layoutSix:['Six-month spending','近6个月支出','၆ လ အသုံးစရိတ်'],
+ layoutChanges:['Category spending comparison','分类及子分类月度对比','အမျိုးအစားနှင့် အမျိုးအစားခွဲ လစဉ်နှိုင်းယှဉ်မှု'],
+ layoutChildren:['Expand subcategories','展开子分类','အမျိုးအစားခွဲ ဖွင့်ရန်'],
+ layoutChildrenUnavailable:['Verified subcategory comparison unavailable','子分类对比暂未核实','အမျိုးအစားခွဲ နှိုင်းယှဉ်မှု မရရှိသေးပါ'],
+ layoutAllAccounts:['All accounts, including subaccounts','全部账户（含子账户）','အကောင့်အားလုံး (အကောင့်ခွဲများအပါအဝင်)'],
+ layoutFiltered:['Current account/category/currency filters apply','按当前账户、分类及原币筛选','လက်ရှိ အကောင့်၊ အမျိုးအစားနှင့် ငွေကြေး စစ်ထုတ်မှု'],
+ layoutMonthBasis:['Calendar months ending in the selected period; current month through today','按所选周期结束日所在自然月统计；当月截至今日','ရွေးထားသောကာလ အဆုံးရက်၏ လအလိုက်၊ ယခုလကို ယနေ့အထိ တွက်ချက်သည်'],
+ layoutRhythm:['Cash flow rhythm','现金流节奏','ငွေစီးဆင်းမှု ပျမ်းမျှ'],
+ layoutWeekIncome:['Weekly average income','周均收入','အပတ်စဉ် ပျမ်းမျှဝင်ငွေ'],
+ layoutWeekExpense:['Weekly average expenses','周均支出','အပတ်စဉ် ပျမ်းမျှအသုံးစရိတ်'],
+ layoutMaxExpense:['Largest expense','最大单笔支出','အများဆုံး တစ်ကြိမ် အသုံးစရိတ်'],
+ layoutBudget:['Monthly budget vs actual','月度预算与实际','လစဉ် ဘတ်ဂျက်နှင့် အမှန်တကယ် အသုံးစရိတ်'],
+ layoutBudgetUnavailable:['No verified budget for this selection','所选月份暂无已核实预算','ရွေးထားသောလအတွက် အတည်ပြုဘတ်ဂျက် မရှိသေးပါ'],
+ layoutBudgetBasis:['Current saved budget · all accounts · budget currency','当前已保存预算 · 全部账户 · 预算原币','လက်ရှိ သိမ်းထားသောဘတ်ဂျက် · အကောင့်အားလုံး · ဘတ်ဂျက်ငွေကြေး'],
+ layoutShare:['Expense share','支出占比','အသုံးစရိတ် အချိုး'],
+ layoutSpendingRank:['Expense category ranking','支出分类排行','အသုံးစရိတ် အမျိုးအစား အဆင့်'],
+ layoutNoChange:['No change','无变化','ပြောင်းလဲမှု မရှိပါ'],
  m004Daily:['Daily subcategory budget','每日子分类预算','နေ့စဉ် အမျိုးအစားခွဲ ဘတ်ဂျက်'],
  m004DailyGuide:['Current month, all accounts · daily guide, no rollover','本月全部账户 · 每日参考额度，不结转','ယခုလ အကောင့်အားလုံး · နေ့စဉ် သတ်မှတ်ချက်၊ လက်ကျန် မလွှဲပါ'],
  m004DailyLimit:['Daily limit','每日额度','နေ့စဉ် သတ်မှတ်ချက်'],
@@ -167,12 +192,28 @@ export function mountCashflowV2(root,adapter){
   }
   let reportModel=null;
   if(dialog==='report'){const sel={month:today.slice(0,7),year:today.slice(0,4),start:range.start,end:range.end,...reportSelection};try{const rc=codes.includes(reportCurrency)?reportCurrency:currency,rr=actualRange(reportRange(reportType,sel,range,today),today),rs={...scope,...rr,currency:rc},rd=summarize({...args,scope:rs}),ra=analyze(rd,{fixedOf:source.fixedOf}),rb=source.balances?.(rs)||{};const reportActual=(period,key,c)=>{const r=planKit.bounds(period,key);if(!r||r.start>today)return null;return summarize({...args,scope:{...actualRange(r,today),currency:c,accounts:[],categories:[],originalCurrencies:[]}})};const context=reportContext({scope:rs,today,plan:source.planning?.(rc)||null,actual:reportActual,prior:summarize({...args,scope:{...rs,...previousRange(rs)}}),currentAssets:source.currentAssets?.(rc)??null,healthInputs:source.healthInputs?.(rc)});reportModel=makeReport({context,investment:investmentReport({owner:uid,source:investmentSource,scope:rs,today}),movements:summarizeMovements({...args,scope:rs}),type:reportType,scope:rs,data:rd,analytics:ra,balances:reconcile({...rb,net:rd.totals.net}),history:history({rows:source.verifiedHistory?.(),owner:uid,currency:rc,rate:source.displayRate(rc)}),label:tr});try{const verified=win.MMHV11HierarchyLive?.readM004FinancialRollup?.(source,rs,rd);reportModel=appendM004ReportSection(reportModel,verified,uid,tr)}catch{/* keep original report */}}catch{reportModel=null}}
+  let layoutMonths=null;
+  if(adapter.releaseReadOnly&&tab==='analysis'){
+   const anchor=new Date(range.end+'T00:00:00Z');
+   const monthStart=n=>new Date(Date.UTC(anchor.getUTCFullYear(),anchor.getUTCMonth()+n,1)).toISOString().slice(0,10);
+   const history=Array.from({length:6},(_,i)=>{
+    const start=monthStart(i-5),end=new Date(Date.parse(monthStart(i-4)+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+    const bounds={...scope,start,end:end>today?today:end};
+    return {key:start.slice(0,7),bounds,data:summarize({...args,scope:bounds})};
+   });
+   const lastTwo=history.slice(-2);
+   const hierarchy=lastTwo.map(x=>{if(!x.data.complete)return null;try{
+    const rows=win.MMHV11HierarchyLive?.readM004Analysis?.(source,x.bounds,x.data);
+    return Array.isArray(rows)&&rows.every(r=>['Expense','Personal'].includes(r.group)&&typeof r.category==='string'&&Array.isArray(r.path)&&r.path.length>0&&r.path.every(p=>typeof p==='string')&&safeNum(r.total)&&r.total>=0)?rows:null;
+   }catch{return null}});
+   layoutMonths={history,previous:lastTwo[0],current:lastTwo[1],hierarchy};
+  }
   let m004Analysis=null,m004Daily=null,m004Flow=null;
   if(tab==='summary'&&data.complete===true)try{m004Flow=win.MMHV11HierarchyLive?.readM004FinancialRollup?.(source,scope,data)??null}catch{}
   if(tab==='analysis'&&data.complete===true)try{m004Daily=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Daily?.(source,today,currency)??null}catch{}
   if(tab==='analysis'&&data.complete===true)try{m004Analysis=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Analysis?.(source,scope,data)??null}catch{}
   if(adapter.owner()!==uid||source.isCurrent?.()===false)return null;
-  return {m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
+  return {layoutMonths,m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
  }
  function chart(series){
   if(!series.length)return empty('noData');
@@ -222,11 +263,38 @@ export function mountCashflowV2(root,adapter){
   return '<p class="cfv2-muted">'+e(tr('priorNote')+' · '+previousRange(s.range).start+' – '+previousRange(s.range).end+(!s.prev.included.length?' · '+tr('noPrior'):''))+'</p><div class="cfv2-report-table"><table><thead><tr>'+['metric','previous','delta'].map(k=>'<th>'+e(tr(k))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([label,key])=>{const f=key==='savingsRate'?pct:fmt,hasPrior=s.prev.included.length>0,delta=s.comparison[key].delta;return '<tr><td>'+e(tr(label))+'</td><td>'+e(hasPrior?f(s.prev.totals[key]):'—')+'</td><td class="cfv2-tone '+(hasPrior?tone(key==='expense'?-delta:delta):'')+'">'+e(!hasPrior||!safeNum(delta)?'—':key==='savingsRate'?(delta*100).toFixed(1)+' '+tr('percentagePoints'):fmt(delta))+'</td></tr>'}).join('')+'</tbody></table></div>';
  }
  function periodDetails(s){const {series,data}=s;return series.length?'<div class="cfv2-report-table"><table role="table"><thead role="rowgroup"><tr role="row">'+['period','incomeLegend','expenseLegend','net'].map(k=>'<th role="columnheader" scope="col">'+e(tr(k))+'</th>').join('')+'</tr></thead><tbody role="rowgroup">'+series.map(r=>'<tr role="row"><td role="cell" data-label="'+e(tr('period'))+'">'+e(r.key)+'</td><td role="cell" data-label="'+e(tr('incomeLegend'))+'" class="cfv2-tone positive">'+e(fmt(r.income))+'</td><td role="cell" data-label="'+e(tr('expenseLegend'))+'" class="cfv2-tone negative">'+e(fmt(r.expense))+'</td><td role="cell" data-label="'+e(tr('net'))+'" class="cfv2-tone '+tone(r.net)+'">'+e(fmt(r.net))+'</td></tr>').join('')+'</tbody></table></div>':empty(data.complete?'noData':'missing');}
+ function layoutRhythm(s){
+  if(!s.data.complete)return empty('missing');
+  const days=(Date.parse(s.range.end+'T00:00:00Z')-Date.parse(s.range.start+'T00:00:00Z'))/86400000+1,t=s.data.totals;
+  const expenses=s.data.included.filter(r=>r.kind==='expense'&&r.amount>0);
+  return '<div class="cfv2-metrics">'+metric('layoutWeekIncome',fmt(t.income*7/days),'positive')+metric('layoutWeekExpense',fmt(t.expense*7/days),'negative')+metric('layoutMaxExpense',fmt(expenses.reduce((m,r)=>Math.max(m,r.amount),0)),'negative')+metric('avgExpense',fmt(s.analytics?.averageExpense),'negative')+'</div>';
+ }
+ function layoutTrend(series,expenseOnly=false){
+  if(!series.length)return empty('noData');
+  const values=series.flatMap(x=>expenseOnly?[x.expense]:[x.income,x.expense,x.net]).filter(safeNum);
+  if(!values.length)return empty('missing');
+  const low=Math.min(0,...values),high=Math.max(1,...values),span=high-low;
+  const W=Math.max(520,series.length*78+54),H=220,top=12,bottom=185,left=34,step=(W-left-12)/series.length,bw=Math.min(23,step*.25),y=v=>bottom-(v-low)*(bottom-top)/span;
+  const bars=series.map((r,i)=>{
+   const x=left+step*(i+.5),label=e(r.key+' · '+tr('income')+' '+fmt(r.income)+' · '+tr('expense')+' '+fmt(r.expense)+(expenseOnly?'':' · '+tr('net')+' '+fmt(r.net)));
+   const bar=(v,dx,cls)=>safeNum(v)?'<rect class="'+cls+'" x="'+(x+dx)+'" y="'+Math.min(y(0),y(v))+'" width="'+bw+'" height="'+Math.abs(y(0)-y(v))+'" rx="3"><title>'+label+'</title></rect>':'';
+   const text=series.length>18&&i%Math.ceil(series.length/12)!==0?'':'<text x="'+x+'" y="207" text-anchor="middle">'+e(r.key)+'</text>';
+   return (expenseOnly?bar(r.expense,-bw/2,'cf-layout-expense-only'):bar(r.income,-bw-2,'cf-layout-income')+bar(r.expense,2,'cf-layout-expense'))+text;
+  }).join('');
+  const points=series.map((r,i)=>safeNum(r.net)?(left+step*(i+.5))+','+y(r.net):null);
+  const line=!expenseOnly&&points.every(Boolean)?'<polyline class="cf-layout-net" points="'+points.join(' ')+'"/>'+points.map(p=>'<circle class="cf-layout-dot" cx="'+p.split(',')[0]+'" cy="'+p.split(',')[1]+'" r="3"/>').join(''):'';
+  const ticks=Array.from({length:5},(_,i)=>low+i*span/4).map(v=>'<line class="cf-layout-grid" x1="'+left+'" x2="'+(W-12)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(left-4)+'" y="'+(y(v)+4)+'" text-anchor="end">'+e(new Intl.NumberFormat(locale(),{notation:'compact',maximumFractionDigits:1}).format(v))+'</text>').join('');
+  return '<div class="cf-layout-chart"><svg viewBox="0 0 '+W+' '+H+'" style="min-width:'+W+'px" role="img" aria-label="'+e(tr(expenseOnly?'layoutSix':'trend'))+'">'+ticks+bars+line+'</svg></div>';
+ }
  function summary(s){
   const {data,series}=s,point=series.find(x=>x.key===selected);
   const notice=data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+' ('+data.issues.length+')</p>'+card('original','<div class="cfv2-list">'+data.original.map(x=>'<div><span>'+e(x.currency)+'</span><strong>'+e(fmt(x.income,x.currency)+' / '+fmt(x.expense,x.currency))+'</strong></div>').join('')+'</div>');
   const legend='<div class="cfv2-legend"><span>'+e(tr('incomeLegend'))+'</span><span>'+e(tr('expenseLegend'))+'</span></div>';
   const trendBody='<div class="cfv2-chart-head">'+legend+'</div>'+chart(series)+(point?'<p class="cfv2-muted">'+e(point.key+' · '+tr('income')+' '+fmt(point.income)+' · '+tr('expense')+' '+fmt(point.expense)+' · '+tr('net')+' '+fmt(point.net))+'</p>':'');
+  if(adapter.releaseReadOnly){
+   const ranking=s.analytics?.categories?.slice(0,6);
+   return notice+'<div class="cf-layout-flow">'+card('trend',legend+layoutTrend(series),'periodDetail','details',grainControls())+'<div class="cf-layout-side">'+card('layoutSpendingRank',categoryBars(ranking))+card('layoutRhythm',layoutRhythm(s))+'</div></div>';
+  }
   return notice+'<div class="cfv2-overview-grid">'+card('trend',trendBody,'periodDetail','details',grainControls())+card('ranking',rank(s.analytics?.ranked?.slice(0,8)),'ranking')+'</div>'+m004FlowPanel(s);
  }
  function incomeAllocationPanel(s){
@@ -269,7 +337,55 @@ export function mountCashflowV2(root,adapter){
   if(!Array.isArray(s.m004Analysis)||!s.m004Analysis.length)return '';
   return card('m004Subcategory','<p class="cfv2-muted">'+e(tr('m004NonAdditive'))+'</p>'+detailTable(['category','amount','m004ExpenseShare','m004IncomeShare'],s.m004Analysis.map(r=>[e([r.group,r.category,...r.path].join(' / ')+(r.archived?' · '+tr('m004Archived'):'')),amountCell(r.total,'negative'),e(ratioPercent(r.share,locale())),e(ratioPercent(r.incomeShare,locale()))])));
  }
+ function layoutMonthComparison(s){
+  const m=s.layoutMonths;if(!m)return empty('missing');
+  const a=m.previous.data,b=m.current.data,ready=a.complete&&b.complete;
+  const delta=ready?b.totals.expense-a.totals.expense:null,relative=ready&&a.totals.expense>0?delta/a.totals.expense:null;
+  const change=delta===null?'—':delta===0?tr('layoutNoChange'):tr(delta<0?'layoutLess':'layoutMore')+' '+fmt(Math.abs(delta));
+  const filtered=['accounts','categories','originalCurrencies'].some(k=>s.scope[k]?.length);
+  const dates=x=>'<small class="cf-layout-dates">'+e(x.bounds.start+' – '+x.bounds.end)+'</small>';
+  return '<div class="cfv2-metrics cf-layout-month-pair">'+metric('layoutPrevious',fmt(a.totals.expense),'negative')+metric('layoutCurrent',fmt(b.totals.expense),'negative')+'</div><div class="cf-layout-date-pair">'+dates(m.previous)+dates(m.current)+'</div><div class="cf-layout-change cfv2-tone '+(delta===null?'':tone(-delta))+'"><strong>'+e(change)+'</strong><span>'+e(pct(relative))+'</span></div><p class="cfv2-muted">'+e(tr(filtered?'layoutFiltered':'layoutAllAccounts'))+' · '+e(tr('layoutMonthBasis'))+'</p>';
+ }
+ function layoutMonthlyCategories(s){
+  const m=s.layoutMonths;if(!m?.previous.data.complete||!m.current.data.complete)return empty('missing');
+  const groupMap=data=>{const map=new Map();for(const row of data.included){if(row.kind!=='expense')continue;const k=JSON.stringify([row.group,row.category]);map.set(k,(map.get(k)||0)+row.amount)}return map};
+  const a=groupMap(m.previous.data),b=groupMap(m.current.data),keys=[...new Set([...a.keys(),...b.keys()])].sort((x,y)=>x.localeCompare(y,locale()));
+  const hierReady=m.hierarchy.every(Array.isArray);
+  const childMap=rows=>new Map(rows.map(r=>[JSON.stringify([r.group,r.category,...r.path]),r]));
+  const ha=hierReady?childMap(m.hierarchy[0]):new Map(),hb=hierReady?childMap(m.hierarchy[1]):new Map();
+  const childKeys=[...new Set([...ha.keys(),...hb.keys()])];
+  const money=(x,cls='')=>'<span class="cfv2-tone '+cls+'">'+e(fmt(x))+'</span>';
+  const values=(p,c)=>money(p)+money(c)+money(c-p,tone(p-c));
+  const header='<div class="cf-layout-compare-row cf-layout-compare-head"><span>'+e(tr('category'))+'</span><span>'+e(tr('layoutPrevious'))+'</span><span>'+e(tr('layoutCurrent'))+'</span><span>'+e(tr('delta'))+'</span></div>';
+  return !keys.length?empty('noData'):'<div class="cf-layout-compare">'+header+keys.map(k=>{
+   const [group,name]=JSON.parse(k),p=a.get(k)||0,c=b.get(k)||0;
+   const children=childKeys.filter(ck=>{const [g,n]=JSON.parse(ck);return g===group&&n===name}).sort((x,y)=>x.localeCompare(y,locale()));
+   const label=e(name)+' <small>'+e(group)+'</small>';
+   const row='<span>'+label+'</span>'+values(p,c);
+   if(!children.length)return '<div class="cf-layout-compare-row">'+row+'</div>';
+   return '<details data-expense-group="'+e('monthly:'+k)+'"><summary class="cf-layout-compare-row" title="'+e(tr('layoutChildren'))+'">'+row+'</summary>'+children.map(ck=>{
+    const path=JSON.parse(ck).slice(2),pr=ha.get(ck)?.total||0,cu=hb.get(ck)?.total||0;
+    return '<div class="cf-layout-compare-row cf-layout-child"><span>'+e(path.join(' / '))+'</span>'+values(pr,cu)+'</div>';
+   }).join('')+'</details>';
+  }).join('')+'</div>'+(!hierReady?'<p class="cfv2-muted">'+e(tr('layoutChildrenUnavailable'))+'</p>':'')+(hierReady?'<p class="cfv2-muted">'+e(tr('m004NonAdditive'))+'</p>':'');
+ }
+ function layoutBudgetModel(s){
+  const m=s.layoutMonths,b=s.planModel?.budget;
+  if(!m||!b||b.period!=='month'||b.key!==m.current.key||['accounts','categories','originalCurrencies'].some(k=>s.scope[k]?.length)||!safeNum(b.used)||!safeNum(b.remaining)||!safeNum(b.total))return null;
+  return b;
+ }
+ function layoutAnalysis(s){
+  const m=s.layoutMonths;if(!m)return empty('missing');
+  const data=m.current.data,prior=m.previous.data,t=data.totals,b=layoutBudgetModel(s),a=analyze(data);
+  const delta=data.complete&&prior.complete?t.expense-prior.totals.expense:null,relative=delta!==null&&prior.totals.expense>0?delta/prior.totals.expense:null;
+  const remaining=data.complete?t.net:null;
+  const kpi='<div class="cfv2-metrics cfv2-kpis">'+metric('expenseRatio',pct(a?.expenseRatio),'negative')+metric('budgetUtilization',pct(b?.ratio),b?.over?'negative':'')+metric('layoutChange',pct(relative),delta===null?'':tone(-delta))+metric('layoutRemaining',fmt(remaining),tone(remaining))+'</div>';
+  const budget=b?card('layoutBudget','<div class="cfv2-metrics">'+metric('budgetLimit',fmt(b.total,b.currency))+metric('used',fmt(b.used,b.currency),'negative')+metric('layoutBudgetRemaining',fmt(b.remaining,b.currency),tone(b.remaining))+metric('budgetUtilization',pct(b.ratio),b.over?'negative':'')+'</div><p class="cfv2-muted">'+e(tr('layoutBudgetBasis'))+'</p>'):card('layoutBudget',empty('layoutBudgetUnavailable'));
+  const history=m.history.map(x=>({key:x.key,expense:x.data.totals.expense,income:x.data.totals.income,net:x.data.totals.net}));
+  return (data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+kpi+'<div class="cf-layout-analysis-grid">'+card('expenseSplit',categoryBars(a?.categories))+card('layoutMonthly',layoutMonthComparison(s))+card('layoutSix',layoutTrend(history,true))+budget+'</div>'+card('layoutChanges',layoutMonthlyCategories(s));
+ }
  function analysisPage(s){
+  if(adapter.releaseReadOnly)return layoutAnalysis(s);
   const bal=s.bal;
   return (s.data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+card('allocation',incomeAllocationPanel(s))+card('currentCash',metric('currentCash',fmt(s.currentCashBalance),safeNum(s.currentCashBalance)?tone(s.currentCashBalance):'')+'<p class="cfv2-muted">'+e(tr('currentCashNote'))+'</p>'+(!safeNum(s.currentCashBalance)?empty('currentBalanceNote'):''))+dailyBudgetPanel(s)+m004DailyPanel(s)+expenseDetailsPanel(s)+m004AnalysisPanel(s)+'<div class="cfv2-overview-grid">'+card('comparison',comparePanel(s))+card('sources',items(s.data.incomeSources,'positive'))+'</div>'+analysisPanel(s)+configuredPlanning(s)+
    '<div class="cfv2-pair">'+card('movements',movementPanel(s.movements),'movements')+card('investmentReport',s.investment?investmentPanel(s.investment):empty(['accounts','categories','originalCurrencies'].some(k=>s.scope[k]?.length)?'investmentFiltered':'investmentUnavailable'),s.investment?'investmentReport':'')+'</div>'+
