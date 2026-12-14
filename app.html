@@ -39481,7 +39481,7 @@ let pending=0;
 function update(){
   pending=0;
   const active=page.classList.contains('active'),isAccountDialog=active&&!!dialog.querySelector('.mmh-account-dialog-v148,.mmh-account-add-v2,.am-dialog-editor-v136');
-  dialog.classList.toggle('mmh-accounts-bounded-v2',isAccountDialog);
+  if(dialog.classList.contains('mmh-accounts-bounded-v2')!==isAccountDialog)dialog.classList.toggle('mmh-accounts-bounded-v2',isAccountDialog);
   if(!active)return;
   const openMenus=[...page.querySelectorAll(selector)].filter(p=>p.open&&p.isConnected);
   const openDialog=isAccountDialog&&dialog.classList.contains('show');
@@ -39494,7 +39494,7 @@ function update(){
   }
   for(const p of openMenus)placeMenu(p,b);
 }
-function schedule(){if(!pending)pending=requestAnimationFrame(update)}
+function schedule(){if(!page.classList.contains('active')&&!dialog.classList.contains('mmh-accounts-bounded-v2'))return;if(!pending)pending=requestAnimationFrame(update)}
 page.addEventListener('toggle',e=>{if(e.target.matches?.(selector))schedule()},true);
 window.addEventListener('resize',schedule,{passive:true});
 window.addEventListener('scroll',e=>{if(page.classList.contains('active')&&!e.target.closest?.('.ap-currency-choices-v2,.am-v3-filter-menu,.mmh-v449-dialog-body'))schedule()},{capture:true,passive:true});
@@ -42221,8 +42221,9 @@ html body.mmh-workspace-active:not(.auth-page-active) #stComboV272 button:focus-
  function refresh(){
   for(const [select,b] of controls){
    if(!select.isConnected){controls.delete(select);b.remove();continue}
-   text(b.firstElementChild,caption(select));b.disabled=select.disabled;
-   b.setAttribute('aria-label',(select.parentElement.children[1]?.textContent||'')+': '+caption(select));
+   const value=caption(select),ariaLabel=(select.parentElement.children[1]?.textContent||'')+': '+value;
+   text(b.firstElementChild,value);if(b.disabled!==select.disabled)b.disabled=select.disabled;
+   if(b.getAttribute('aria-label')!==ariaLabel)b.setAttribute('aria-label',ariaLabel);
   }
   if(active&&(!active.isConnected||active.disabled||active.closest('.st-page')?.hidden||!$('settings')?.classList.contains('active')))dialog?.close();
  }
