@@ -12,14 +12,14 @@ export function createIndependentBudgetTransportB29({enabled=false,readScope,rea
  const clone=x=>JSON.parse(JSON.stringify(x));
  const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x)&&x!=='00000000-0000-0000-0000-000000000000';
  const out=(status,extra={})=>({status,retry:false,...extra});
- let busy=false,disposed=false,prepared=null,verified=null;
+ let busy=false,disposed=false,prepared=null,verified=null,quote=null;
  const scope=()=>{try{const x=readScope();return !disposed&&enabled===true&&x?.ready===true&&uuid(x.owner)&&Number.isSafeInteger(x.generation)&&x.generation>=0&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.month)&&/^[A-Z]{3}$/.test(x.currency)?{ready:true,owner:x.owner,generation:x.generation,month:x.month,currency:x.currency}:null}catch{return null}};
  const same=s=>!!s&&stable(scope())===stable(s);
  const context=s=>{try{const c=readContext();return same(s)&&c?.current?.()===true&&c.projection?.owner===s.owner&&c.projection.month===s.month&&c.projection.currency===s.currency&&c.generation===s.generation&&typeof c.stamp==='string'?c:null}catch{return null}};
  const projectRow=r=>{if(!obj(r)||!fields.every(k=>Object.hasOwn(r,k)))throw Error('missing budget fields');return Object.fromEntries(fields.map(k=>[k,r[k]]))};
  const digest=async row=>{const h=await hash('MMHVAULT-B29-ROW-V2:'+stable(projectRow(row)));if(typeof h!=='string'||!/^[0-9a-f]{64}$/.test(h))throw Error('digest unavailable');return h};
  async function rpc(s,name,args){
-  if(!same(s)||!['b29_read_budget','b29_commit_once','b29_read_receipt'].includes(name))throw Error('closed');
+  if(!same(s)||!['b29_read_budget','b29_commit_once','b29_read_receipt','b29_read_saved_fx'].includes(name))throw Error('closed');
   const session=await db.auth.getSession();
   if(session?.error||session?.data?.session?.user?.id!==s.owner||!same(s))throw Error('session changed');
   const response=await db.rpc(name,args);
@@ -27,7 +27,7 @@ export function createIndependentBudgetTransportB29({enabled=false,readScope,rea
   return response?.data;
  }
  async function read(){
-  if(busy)return out('busy');const s=scope(),c=context(s);verified=null;prepared=null;if(!c)return out('closed');
+  if(busy)return out('busy');const s=scope(),c=context(s);verified=null;prepared=null;quote=null;if(!c)return out('closed');
   busy=true;
   try{
    const pending=await journal.read(s.owner);
@@ -46,9 +46,23 @@ export function createIndependentBudgetTransportB29({enabled=false,readScope,rea
    verified={scope:s,stamp:c.stamp,row:clone(row)};return out('ready',{row:clone(row)});
   }catch{return out('unavailable')}finally{busy=false}
  }
+ async function readSavedRates(edits,accountingCurrency){
+  quote=null;const s=scope(),c=context(s),v=verified;
+  if(busy||!c||!v||!same(v.scope)||v.stamp!==c.stamp||accountingCurrency!==s.currency||!Array.isArray(edits)||!edits.length||edits.length>2000)throw Error('quote context unavailable');
+  const need=new Set(['USD']);
+  for(const e of edits){if(!e||typeof e.id!=='string'||!Number.isSafeInteger(e.amountMinor)||e.amountMinor<0||!/^[A-Z]{3}$/.test(e.currency))throw Error('invalid edit');if(e.amountMinor>0&&e.currency!==s.currency){need.add(e.currency);need.add(s.currency)}}
+  const codes=[...need].sort(),draft=stable(edits);busy=true;
+  try{
+   const r=await rpc(s,'b29_read_saved_fx',{p_month:s.month+'-01',p_currency:s.currency,p_codes:codes});
+   if(context(s)?.stamp!==v.stamp||r?.status!=='ready'||r.owner!==s.owner||r.month!==s.month||r.currency!==s.currency||!obj(r.rates)||!obj(r.evidence)||Object.keys(r.rates).length!==codes.length||Object.keys(r.evidence).length!==codes.length||r.rates.USD!==1||r.evidence.USD?.source!=='identity')throw Error('unverified quote');
+   for(const code of codes){const n=r.rates[code],e=r.evidence[code];if(typeof n!=='number'||!Number.isFinite(n)||n<=0||n>1e12||!obj(e)||!['identity','saved-manual','saved-legacy'].includes(e.source)||code!=='USD'&&e.source==='identity')throw Error('invalid saved rate')}
+   quote={scope:s,stamp:v.stamp,draft,rates:clone(r.rates)};return clone(quote.rates);
+  }finally{busy=false}
+ }
  function prepare({edits,codes,savedRates}={}){
   if(busy)return out('busy');prepared=null;const s=scope(),c=context(s),v=verified;
-  if(!c||!v||!same(v.scope)||c.stamp!==v.stamp||!obj(savedRates))return out('closed');
+  if(!c||!v||!same(v.scope)||c.stamp!==v.stamp||!obj(savedRates)||!quote||!same(quote.scope)||quote.stamp!==v.stamp||quote.draft!==stable(edits)||stable(quote.rates)!==stable(savedRates))return out('closed');
+  quote=null;
   try{
    const row=v.row,absent={owner:s.owner,month:s.month,currency:s.currency,categoryRevision:c.projection.revision,rowAbsent:true};
    const expected=row?{owner:s.owner,month:s.month,currency:s.currency,categoryRevision:c.projection.revision,token:row.budget_write_token,revision:row.m004_child_budget?.revision??0}:absent;
@@ -86,7 +100,7 @@ export function createIndependentBudgetTransportB29({enabled=false,readScope,rea
   if(busy)return out('busy');const s=scope();if(!s)return out('closed');busy=true;prepared=null;
   try{const marker=await journal.read(s.owner);if(!marker)return out('nothing-pending');return await checkReceipt(s,marker,null)}catch{return out('outcome-unknown')}finally{busy=false}
  }
- return Object.freeze({read,prepare,submit,recover,cancel(){if(!busy)prepared=null},dispose(){disposed=true;prepared=null;verified=null;journal.close?.()},busy:()=>busy});
+ return Object.freeze({read,readSavedRates,prepare,submit,recover,cancel(){if(!busy)prepared=null},dispose(){disposed=true;prepared=null;verified=null;quote=null;journal.close?.()},busy:()=>busy});
 }
 export function createLiveIndependentBudgetTransportB29(options={}){
  const journal=createBudgetPendingJournalB28({indexedDB:options.indexedDB,scope:options.readScope});
