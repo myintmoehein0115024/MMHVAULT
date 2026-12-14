@@ -27,6 +27,7 @@
  const language=()=>{try{return localStorage.getItem('mmhvault_language_v3363')||'en'}catch(_){return 'en'}};
  const isZh=()=>language()==='zh';
  const myLabels=Object.freeze({
+  "Account verification is required before forecast sync. Complete sign-in or MFA and try again.":"ခန့်မှန်းချက် စင့်ခ်မလုပ်မီ အကောင့်ကို အတည်ပြုရန် လိုအပ်သည်။ အကောင့်ဝင်ခြင်း သို့မဟုတ် MFA ပြီးစီးပြီး ထပ်စမ်းပါ။",
   "Checking account sync…":"အကောင့် စင့်ခ် စစ်ဆေးနေသည်…",
   "Saving to account…":"အကောင့်သို့ သိမ်းနေသည်…",
   "Saved to your account. Other devices sync when opened or refreshed.":"သင့်အကောင့်တွင် သိမ်းပြီးပါပြီ။ အခြားစက်များတွင် ဖွင့်လျှင် သို့မဟုတ် ပြန်ဖွင့်လျှင် စင့်ခ်လုပ်ပါမည်။",
@@ -306,7 +307,7 @@
  const viewKey=id=>'mmhvault_forecast_display_currency_v265_'+id;
  let viewChoice='GLOBAL';
  let cloud={id:'',rev:undefined,busy:false,status:'idle',lastRead:0,conflict:false},editSeq=0;
- const CLOUD_TABLE='mmh_future_forecast_plans_r1';
+ const CLOUD_READ='mmh_future_forecast_read_r3',CLOUD_SAVE='mmh_future_forecast_save_r3';
  function readViewChoice(id){
   if(!id)return 'GLOBAL';
   try{const choice=localStorage.getItem(viewKey(id));if(choice==='GLOBAL'||validViewCcy(choice))return choice;
@@ -394,6 +395,7 @@
   if(!activeOwner)return '';
   if(cloud.busy)return cloud.status==='saving'?tr('Saving to account…','正在保存到账号…'):tr('Checking account sync…','正在检查账号同步…');
   if(cloud.conflict)return tr('Another device has a different plan. Save to review replacement, or discard to load the account plan.','其他设备已有不同方案。点击保存确认是否替换，或撤销以加载云端方案。');
+  if(cloud.status==='denied')return tr('Account verification is required before forecast sync. Complete sign-in or MFA and try again.','同步预测前需要完成账号安全验证，请登录或完成 MFA 后重试。');
   if(cloud.status==='error')return tr('Cloud sync unavailable. Changes are not confirmed saved online.','云端同步暂不可用，修改尚未确认保存到云端。');
   if(cloud.status==='legacy')return tr('Local plan found. Save settings to sync it to your account.','发现旧设备方案，请点击保存设置，同步至账号。');
   if(dirty)return tr('Unsaved changes · Save settings to sync all devices','有未保存修改 · 保存设置后同步所有设备');
@@ -401,11 +403,13 @@
  }
  function updateSaveStatus(){
   for(const status of [el('fc-save-status'),el('fc-dialog-sync-status')])if(status){status.textContent=statusText();status.hidden=!status.textContent;}
-  for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="save"]')||[])button.disabled=cloud.busy||!activeOwner||(!dirty&&!cloud.conflict&&cloud.status!=='error');
+  for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="save"]')||[])button.disabled=cloud.busy||!activeOwner||(!dirty&&!cloud.conflict&&!['error','denied'].includes(cloud.status));
   for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="discard"],[data-fc-action="reset"]')||[])button.disabled=cloud.busy||!activeOwner;
  }
  function save(){dirty=true;editSeq++;updateSaveStatus()}
- async function authCloud(c){const result=await db.auth.getUser();if(result.error||result.data?.user?.id!==c.id||!currentCloud(c))throw Error('forecast-owner-unavailable')}
+ async function authCloud(c){const result=await db.auth.getUser();if(result.error)throw result.error;if(result.data?.user?.id!==c.id||!currentCloud(c)||result.data?.user?.is_anonymous===true)throw Object.assign(Error('forecast-owner-unavailable'),{code:'42501'})}
+ function cloudFailure(c,error){if(currentCloud(c)){c.status=error?.code==='42501'||error?.code==='28000'||error?.status===401||error?.status===403?'denied':'error';c.lastRead=0}}
+ function validReply(reply,c){return reply&&reply.owner===c.id&&typeof reply.status==='string'}
  function validCloudRow(row){return row&&typeof row.revision==='string'&&row.plan&&typeof row.plan==='object'&&row.plan.version===3&&!Array.isArray(row.plan)}
  async function readCloud({discard=false,inspect=false,force=false}={}){
   const c=cloud;if(!currentCloud(c)||c.busy||(!discard&&!inspect&&(dirty||modal)))return false;
@@ -413,9 +417,10 @@
   c.busy=true;c.status='reading';updateSaveStatus();const before=editSeq;
   try{
    await authCloud(c);
-   const result=await db.from(CLOUD_TABLE).select('revision,plan').eq('user_id',c.id).maybeSingle();
+   const result=await db.rpc(CLOUD_READ,{p_owner:c.id});
    if(!currentCloud(c))return false;if(result.error)throw result.error;
-   const row=result.data;if(row&&!validCloudRow(row))throw Error('forecast-invalid-cloud-row');
+   const reply=result.data;if(!validReply(reply,c)||!['found','empty'].includes(reply.status))throw Error('forecast-invalid-read-receipt');
+   const row=reply.status==='found'?reply.row:null;if(reply.status==='found'&&!validCloudRow(row)||reply.status==='empty'&&reply.row!==null)throw Error('forecast-invalid-cloud-row');
    c.lastRead=Date.now();
    if(inspect){c.rev=row?.revision??null;c.status='ready';return true;}
    if(editSeq!==before||(!discard&&(dirty||modal))){
@@ -437,7 +442,7 @@
     if(changed){state=getState(c.id,row.plan);dirty=false;cacheConfirmed(c,row.plan,row.revision)}
    }
    if(active()&&!modal)layout();return true;
-  }catch(_){if(currentCloud(c))c.status='error';return false}
+  }catch(error){cloudFailure(c,error);return false}
   finally{if(currentCloud(c)){c.busy=false;updateSaveStatus()}}
  }
  async function persist(manual=true){
@@ -454,16 +459,15 @@
   c.busy=true;c.status='saving';updateSaveStatus();
   try{
    await authCloud(c);
-   const query=expected===null?db.from(CLOUD_TABLE).insert({user_id:c.id,revision,plan:raw}):db.from(CLOUD_TABLE).update({revision,plan:raw}).eq('user_id',c.id).eq('revision',expected);
-   const result=await query.select('revision,plan').maybeSingle();
-   if(!currentCloud(c))return false;
-   if(result.error?.code==='23505'||!result.error&&!result.data){c.rev=undefined;c.conflict=true;c.status='ready';dirty=true;return false}
-   if(result.error)throw result.error;
-   if(!validCloudRow(result.data)||result.data.revision!==revision)throw Error('forecast-unconfirmed-write');
-   c.rev=revision;c.conflict=false;c.status='ready';c.lastRead=Date.now();cacheConfirmed(c,result.data.plan,revision);
+   const result=await db.rpc(CLOUD_SAVE,{p_owner:c.id,p_expected_revision:expected,p_revision:revision,p_plan:raw});
+   if(!currentCloud(c))return false;if(result.error)throw result.error;
+   const reply=result.data;if(!validReply(reply,c))throw Error('forecast-invalid-save-receipt');
+   if(reply.status==='conflict'){c.rev=undefined;c.conflict=true;c.status='ready';dirty=true;return false}
+   if(reply.status!=='saved'||!validCloudRow(reply.row)||reply.row.revision!==revision)throw Error('forecast-unconfirmed-write');
+   c.rev=revision;c.conflict=false;c.status='ready';c.lastRead=Date.now();cacheConfirmed(c,reply.row.plan,revision);
    if(editSeq===at)dirty=false;
    return editSeq===at;
-  }catch(_){if(currentCloud(c)){c.rev=undefined;c.status='error';dirty=true}return false}
+  }catch(error){if(currentCloud(c)){c.rev=undefined;dirty=true;cloudFailure(c,error)}return false}
   finally{if(currentCloud(c)){c.busy=false;updateSaveStatus()}}
  }
  function syncOwner(){const id=owner();if(id!==activeOwner){activeOwner=id;cloud={id,rev:undefined,busy:false,status:'idle',lastRead:0,conflict:false};editSeq++;viewChoice=readViewChoice(id);state=getState(id);dirty=false;lastFirst='';selectedMonth='';extraRate='JPY';modal='';modalReturn=[];modalOrigin='';monthScroll=0;planGroup='income';summaryGroup='income';clearPlanDraft();if(!id)el('mmhDailyDashboardV13')?.remove()}if(!state)state=defaultState();state.viewCurrency=resolveViewCurrency(id,viewChoice)}
