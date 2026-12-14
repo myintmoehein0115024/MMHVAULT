@@ -30121,8 +30121,19 @@ html body.light dialog.mmh-loans-r2-dialog{background:var(--uv-card,#fff);color:
 .mmh-loans-r2-controls{justify-content:space-between;margin-bottom:12px}
 .mmh-loans-r2-filter,.mmh-loans-r2-sort{border:1px solid var(--uv-line,var(--wv-border,#344052));background:transparent;color:inherit;border-radius:7px;padding:7px 11px;font:inherit;font-size:12px;cursor:pointer}
 .mmh-loans-r2-filter[aria-pressed=true]{background:var(--uv-raised,#364663);border-color:var(--uv-accent,#9bb7fb)}
-.mmh-loans-r2-sort option{background:var(--uv-card,var(--wv-card,#1c2531));color:var(--uv-text,var(--wv-text,#edf0f6))}
-html body.light .mmh-loans-r2-sort option{background:var(--uv-card,#fff);color:var(--uv-text,#202a3a)}
+.mmh-loans-r2-sort-wrap{position:relative;flex:0 1 240px;max-width:100%;min-width:0;margin-left:auto}
+html body dialog.mmh-loans-r2-dialog .mmh-loans-r2-sort{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;min-height:36px;padding:8px 11px;border:1px solid var(--uv-line,var(--wv-border,#344052));border-radius:8px;background:var(--uv-raised,var(--wv-raised,#273242));color:inherit;font:inherit;font-size:12px;text-align:left;box-shadow:none;cursor:pointer}
+.mmh-loans-r2-sort>span:first-child{min-width:0;overflow-wrap:anywhere}
+.mmh-loans-r2-sort>span:last-child{flex:none;color:var(--uv-muted,var(--wv-muted,#a8b4c4))}
+.mmh-loans-r2-sort[aria-expanded=true]>span:last-child{transform:rotate(180deg)}
+.mmh-loans-r2-sort-menu{position:absolute;z-index:5;top:calc(100% + 5px);right:0;width:100%;box-sizing:border-box;padding:5px;display:grid;gap:3px;border:1px solid var(--uv-line,var(--wv-border,#344052));border-radius:9px;background:var(--uv-card,var(--wv-card,#1c2531));box-shadow:0 8px 24px #0003}
+.mmh-loans-r2-sort-menu[hidden]{display:none!important}
+html body dialog.mmh-loans-r2-dialog .mmh-loans-r2-sort-menu button{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:40px;padding:8px;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:12px;text-align:left;box-shadow:none;cursor:pointer}
+html body dialog.mmh-loans-r2-dialog .mmh-loans-r2-sort-menu button[aria-checked=true]{background:var(--uv-raised,var(--wv-raised,#273242));border-color:var(--uv-accent,#9bb7fb)}
+.mmh-loans-r2-sort-menu button>span:first-child{min-width:0;overflow-wrap:anywhere}
+.mmh-loans-r2-sort-menu button>span:last-child{flex:none;color:var(--uv-accent,#9bb7fb)}
+@media(max-width:600px){.mmh-loans-r2-sort-wrap{flex:1 1 100%;margin-left:0}html body dialog.mmh-loans-r2-dialog .mmh-loans-r2-sort,html body dialog.mmh-loans-r2-dialog .mmh-loans-r2-sort-menu button{min-height:44px}}
+
 .mmh-loans-r2-record-title{font-size:14px;margin:0 0 8px}
 .mmh-loans-r2-scroll{max-height:38dvh;overflow:auto;overscroll-behavior:contain}
 .mmh-loans-r2-table-head,.mmh-loans-r2-row{display:grid;grid-template-columns:minmax(80px,.85fr) minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,1.25fr) auto;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--uv-line,var(--wv-border,#344052));font-size:12px}
@@ -30210,7 +30221,7 @@ function drawModal(model,options){
  const hidden=concealed(model,options),fmt=v=>formatted(v,options,hidden);
  const sig=JSON.stringify([document.documentElement.lang,hidden,modalFilter,modalSort,model.incomplete,fmt(model.payable),fmt(model.receivable),model.rows.map(r=>[r.id,r.kind,r.date,r.account,r.path,native(r,hidden),fmt(r.usd)])]);
  if(modal.dataset.signature===sig)return;modal.dataset.signature=sig;
- const oldScroll=modal.querySelector('.mmh-loans-r2-scroll')?.scrollTop||0,focus=document.activeElement?.dataset?.loanFocus;
+ const oldScroll=modal.querySelector('.mmh-loans-r2-scroll')?.scrollTop||0,focus=document.activeElement?.closest('.mmh-loans-r2-sort-wrap')?'sort':document.activeElement?.dataset?.loanFocus;
  const head=el('div','mmh-loans-r2-head'),heading=el('div','');heading.append(el('h2','',tr('title')),el('small','',tr('subtitle')));heading.firstChild.id='mmhLoansR2Title';const x=button('mmh-loans-r2-close','×',()=>closeModal());x.setAttribute('aria-label',tr('close'));x.dataset.loanFocus='close';head.append(heading,x);
  const totals=el('div','mmh-loans-r1-totals');
  for(const [kind,value,kinds] of [['payable',model.payable,['borrow','paid']],['receivable',model.receivable,['out','repay']]]){
@@ -30222,8 +30233,28 @@ function drawModal(model,options){
  for(const [key,label] of [['all','all'],['payable','payShort'],['receivable','recvShort']]){
    const btn=button('mmh-loans-r2-filter',tr(label),()=>{modalFilter=key;drawModal(read(),modalOptions)});btn.dataset.loanFocus=key;btn.setAttribute('aria-pressed',String(modalFilter===key));tabs.append(btn)
  }
- const sort=el('select','mmh-loans-r2-sort');sort.setAttribute('aria-label',tr('date'));sort.dataset.loanFocus='sort';
- for(const key of ['newest','oldest']){const opt=el('option','',tr(key));opt.value=key;sort.append(opt)}sort.value=modalSort;sort.onchange=()=>{modalSort=sort.value;drawModal(read(),modalOptions)};controls.append(tabs,sort);
+ const sortWrap=el('div','mmh-loans-r2-sort-wrap'),sortMenu=el('div','mmh-loans-r2-sort-menu');
+ sortMenu.id='mmhLoansSortMenuR3';sortMenu.hidden=true;sortMenu.setAttribute('role','menu');sortMenu.setAttribute('aria-label',tr('date'));
+ const closeSort=(restore=false)=>{sortMenu.hidden=true;sort.setAttribute('aria-expanded','false');if(restore)sort.focus({preventScroll:true})};
+ const openSort=()=>{sortMenu.hidden=false;sort.setAttribute('aria-expanded','true');sortMenu.querySelector('[aria-checked=true]')?.focus({preventScroll:true})};
+ const sort=button('mmh-loans-r2-sort','',()=>{if(sortMenu.hidden)openSort();else closeSort(true)});
+ sort.dataset.loanFocus='sort';sort.setAttribute('aria-label',tr('date')+': '+tr(modalSort));sort.setAttribute('aria-haspopup','menu');sort.setAttribute('aria-controls',sortMenu.id);sort.setAttribute('aria-expanded','false');
+ const caret=el('span','','⌄');caret.setAttribute('aria-hidden','true');sort.append(el('span','',tr(modalSort)),caret);
+ for(const key of ['newest','oldest']){
+   const opt=button('','',()=>{closeSort(true);if(modalSort!==key){modalSort=key;drawModal(read(),modalOptions)}});
+   opt.setAttribute('role','menuitemradio');opt.setAttribute('aria-checked',String(modalSort===key));opt.tabIndex=-1;
+   const mark=el('span','',modalSort===key?'✓':'');mark.setAttribute('aria-hidden','true');opt.append(el('span','',tr(key)),mark);sortMenu.append(opt)
+ }
+ sortWrap.append(sort,sortMenu);controls.append(tabs,sortWrap);
+ sortWrap.addEventListener('focusout',e=>{if(e.relatedTarget&&!sortWrap.contains(e.relatedTarget))closeSort()});
+ sortWrap.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!sortMenu.hidden){e.preventDefault();e.stopPropagation();closeSort(true);return}
+   if(e.key==='Tab'&&!sortMenu.hidden){closeSort(true);return}
+   if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+   e.preventDefault();if(sortMenu.hidden){openSort();return}
+   const items=[...sortMenu.querySelectorAll('button')],i=items.indexOf(document.activeElement),next=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items[next]?.focus({preventScroll:true})
+ });
+ modal.onpointerdown=e=>{if(!sortMenu.hidden&&!sortWrap.contains(e.target))closeSort()};
  const rows=model.rows.filter(r=>modalFilter==='all'||(modalFilter==='payable'?['borrow','paid']:['out','repay']).includes(r.kind)).slice().sort((a,b)=>modalSort==='oldest'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
  const title=el('h3','mmh-loans-r2-record-title',tr('history')+' ('+rows.length+')');
  const scroll=el('div','mmh-loans-r2-scroll'),table=el('div','mmh-loans-r2-table');
