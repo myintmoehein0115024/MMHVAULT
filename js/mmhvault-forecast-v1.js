@@ -29,6 +29,8 @@
  const myLabels=Object.freeze({
   "Account verification is required before forecast sync. Complete sign-in or MFA and try again.":"ခန့်မှန်းချက် စင့်ခ်မလုပ်မီ အကောင့်ကို အတည်ပြုရန် လိုအပ်သည်။ အကောင့်ဝင်ခြင်း သို့မဟုတ် MFA ပြီးစီးပြီး ထပ်စမ်းပါ။",
   "Account no longer exists. This device’s forecast cache was cleared.":"အကောင့် မရှိတော့ပါ။ ဤစက်ရှိ ခန့်မှန်းချက် ယာယီဒေတာကို ရှင်းလင်းထားပါသည်။",
+  "Retry sync":"စင့်ခ် ပြန်စမ်းပါ",
+  "Sync timed out. Your device plan is kept. Retry sync.":"စင့်ခ် အချိန်ကုန်သွားပါသည်။ စက်တွင်းအစီအစဉ်ကို ထိန်းထားပါသည်။ ပြန်စမ်းပါ။",
   "Checking account sync…":"အကောင့် စင့်ခ် စစ်ဆေးနေသည်…",
   "Saving to account…":"အကောင့်သို့ သိမ်းနေသည်…",
   "Saved to your account. Other devices sync when opened or refreshed.":"သင့်အကောင့်တွင် သိမ်းပြီးပါပြီ။ အခြားစက်များတွင် ဖွင့်လျှင် သို့မဟုတ် ပြန်ဖွင့်လျှင် စင့်ခ်လုပ်ပါမည်။",
@@ -410,6 +412,7 @@
   if(cloud.busy)return cloud.status==='saving'?tr('Saving to account…','正在保存到账号…'):tr('Checking account sync…','正在检查账号同步…');
   if(cloud.conflict)return tr('Another device has a different plan. Save to review replacement, or discard to load the account plan.','其他设备已有不同方案。点击保存确认是否替换，或撤销以加载云端方案。');
   if(cloud.status==='denied')return tr('Account verification is required before forecast sync. Complete sign-in or MFA and try again.','同步预测前需要完成账号安全验证，请登录或完成 MFA 后重试。');
+  if(cloud.status==='timeout')return tr('Sync timed out. Your device plan is kept. Retry sync.','同步超时，已保留本设备方案，请重试同步。');
   if(cloud.status==='error')return tr('Cloud sync unavailable. Changes are not confirmed saved online.','云端同步暂不可用，修改尚未确认保存到云端。');
   if(cloud.status==='legacy')return tr('Local plan found. Save settings to sync it to your account.','发现旧设备方案，请点击保存设置，同步至账号。');
   if(dirty)return tr('Unsaved changes · Save settings to sync all devices','有未保存修改 · 保存设置后同步所有设备');
@@ -417,7 +420,8 @@
  }
  function updateSaveStatus(){
   for(const status of [el('fc-save-status'),el('fc-dialog-sync-status')])if(status){status.textContent=statusText();status.hidden=!status.textContent;}
-  for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="save"]')||[])button.disabled=cloud.busy||!activeOwner||(!dirty&&!cloud.conflict&&!['error','denied'].includes(cloud.status));
+  for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="save"]')||[])button.disabled=cloud.busy||!activeOwner||(!dirty&&!cloud.conflict&&!['error','denied','timeout'].includes(cloud.status));
+  for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="retry-sync"]')||[]){button.hidden=!['error','denied','timeout'].includes(cloud.status);button.disabled=cloud.busy||!activeOwner;}
   for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="discard"],[data-fc-action="reset"]')||[])button.disabled=cloud.busy||!activeOwner;
  }
  function save(){dirty=true;editSeq++;updateSaveStatus()}
@@ -430,30 +434,39 @@
   editSeq++;dirty=false;viewChoice='GLOBAL';state=defaultState();modal='';modalReturn=[];modalOrigin='';clearPlanDraft();
   if(active())layout();return true;
  }
- async function authCloud(c){const result=await db.auth.getUser();if(result.error){missingAccount(c,result.error);throw result.error}if(result.data?.user?.id!==c.id||!currentCloud(c)||result.data?.user?.is_anonymous===true)throw Object.assign(Error('forecast-owner-unavailable'),{code:'42501'})}
- function cloudFailure(c,error){if(currentCloud(c)){c.status=error?.code==='42501'||error?.code==='28000'||error?.status===401||error?.status===403?'denied':'error';c.lastRead=0}}
+ async function boundedCloud(c,stage,request){
+  // Defer Auth work outside synchronous owner/Auth event dispatch; late responses never mutate state.
+  await new Promise(resolve=>setTimeout(resolve,0));
+  if(!currentCloud(c))throw Error('forecast-owner-changed');
+  const controller=new AbortController();let timer;
+  try{return await Promise.race([Promise.resolve().then(()=>request(controller.signal)),new Promise((_,reject)=>{timer=setTimeout(()=>{reject(Object.assign(Error('forecast-'+stage+'-timeout'),{code:'MMH_TIMEOUT'}));controller.abort()},15000)})])}finally{clearTimeout(timer)}
+ }
+ async function cloudRPC(c,name,args){return boundedCloud(c,'rpc',signal=>{const request=db.rpc(name,args);return typeof request.abortSignal==='function'?request.abortSignal(signal):request})}
+ async function authCloud(c){const result=await boundedCloud(c,'auth',()=>db.auth.getUser());if(!currentCloud(c))throw Error('forecast-owner-changed');if(result.error){missingAccount(c,result.error);throw result.error}if(result.data?.user?.id!==c.id||result.data?.user?.is_anonymous===true)throw Object.assign(Error('forecast-owner-unavailable'),{code:'42501'})}
+ function legacyHasAmounts(plan){return Object.values(plan.base||{}).some(v=>Number.isFinite(+v)&&+v!==0)||(plan.customItems||[]).some(item=>Number.isFinite(+item.amount)&&+item.amount!==0)||Object.values(plan.months||{}).some(fields=>Object.values(fields||{}).some(v=>Number.isFinite(+v)&&+v!==0))}
+ function cloudFailure(c,error){if(currentCloud(c)){c.status=error?.code==='MMH_TIMEOUT'?'timeout':error?.code==='42501'||error?.code==='28000'||error?.status===401||error?.status===403?'denied':'error';c.lastRead=0}}
  function validReply(reply,c){return reply&&reply.owner===c.id&&typeof reply.status==='string'}
  function validCloudRow(row){return row&&typeof row.revision==='string'&&row.plan&&typeof row.plan==='object'&&row.plan.version===3&&!Array.isArray(row.plan)}
  async function readCloud({discard=false,inspect=false,force=false,verifyOnly=false}={}){
   const c=cloud;if(!currentCloud(c)||c.busy||(!discard&&!inspect&&!verifyOnly&&(dirty||modal)))return false;
   if(c.status==='account-missing')return false; // must change session/owner before editing again
   if(!force&&!discard&&!inspect&&!verifyOnly&&Date.now()-c.lastRead<5000)return true;
-  c.busy=true;c.status='reading';updateSaveStatus();const before=editSeq;
+  c.busy=true;c.status='reading';updateSaveStatus();const before=editSeq;let migrate=false;
   try{
    await authCloud(c);
-   const result=await db.rpc(CLOUD_READ,{p_owner:c.id});
+   const result=await cloudRPC(c,CLOUD_READ,{p_owner:c.id});
    if(!currentCloud(c))return false;if(result.error)throw result.error;
    const reply=result.data;if(!validReply(reply,c)||!['found','empty'].includes(reply.status))throw Error('forecast-invalid-read-receipt');
    const row=reply.status==='found'?reply.row:null;if(reply.status==='found'&&!validCloudRow(row)||reply.status==='empty'&&reply.row!==null)throw Error('forecast-invalid-cloud-row');
    c.lastRead=Date.now();
-   if(verifyOnly){c.lastRead=0;c.status='ready';return true} // never adopt a new revision behind an unsaved draft
+   if(verifyOnly){c.lastRead=0;if(row&&(c.rev===undefined||c.rev!==row.revision)){c.conflict=true;c.rev=undefined;}else if(!row&&c.rev===undefined)c.rev=null;c.status=!row&&dirty&&localRaw(c.id)&&!localRevision(c.id)?'legacy':'ready';return true} // Never replace an unsaved draft.
    if(inspect){c.rev=row?.revision??null;c.status='ready';return true;}
    if(editSeq!==before||(!discard&&(dirty||modal))){
     if(c.rev===undefined){c.rev=row?.revision??null;if(row)c.conflict=true}
     c.status='ready';return false;
    }
    if(!row){c.rev=null;c.conflict=false;const confirmed=clearConfirmedForecastCache(c.id),old=confirmed?null:localRaw(c.id);
-    if(old){viewChoice=readViewChoice(c.id);state=getState(c.id,old);dirty=true;c.status='legacy';}
+    if(old){viewChoice=readViewChoice(c.id);state=getState(c.id,old);dirty=true;c.status='legacy';migrate=!discard&&!c.migrationAttempted&&legacyHasAmounts(state);}
     else{if(confirmed)viewChoice='GLOBAL';state=defaultState();state.viewCurrency=resolveViewCurrency(c.id,viewChoice);dirty=viewChoice!=='GLOBAL';c.status='ready'}
    }else{
     const legacy=localRaw(c.id),marker=localRevision(c.id);
@@ -468,7 +481,7 @@
    }
    if(active()&&!modal)layout();return true;
   }catch(error){cloudFailure(c,error);return false}
-  finally{if(currentCloud(c)){c.busy=false;updateSaveStatus()}}
+  finally{if(currentCloud(c)){c.busy=false;updateSaveStatus();if(migrate&&active()&&!document.hidden&&!modal&&editSeq===before&&dirty&&c.rev===null&&!c.conflict){c.migrationAttempted=true;void persist(false);}}}
  }
  async function persist(manual=true){
   const c=cloud;if(!currentCloud(c)||c.busy||!state||c.status==='account-missing')return false;
@@ -484,7 +497,7 @@
   c.busy=true;c.status='saving';updateSaveStatus();
   try{
    await authCloud(c);
-   const result=await db.rpc(CLOUD_SAVE,{p_owner:c.id,p_expected_revision:expected,p_revision:revision,p_plan:raw});
+   const result=await cloudRPC(c,CLOUD_SAVE,{p_owner:c.id,p_expected_revision:expected,p_revision:revision,p_plan:raw});
    if(!currentCloud(c))return false;if(result.error)throw result.error;
    const reply=result.data;if(!validReply(reply,c))throw Error('forecast-invalid-save-receipt');
    if(reply.status==='conflict'){c.rev=undefined;c.conflict=true;c.status='ready';dirty=true;return false}
@@ -889,7 +902,7 @@
       <div class="fc-savings-goal"><div class="fc-rate-heading"><span>${tr('Projected savings rate','预计储蓄率')}</span><strong id="fc-savings-rate">—</strong><small id="fc-rate-difference">—</small></div><div class="fc-rate-target"><span>${tr('Savings rate target (%)','目标储蓄率 (%)')}</span><strong id="fc-target-summary">${state.targetSavingsRate}%</strong></div><div class="fc-rate-track" role="progressbar" aria-label="${esc(tr('Progress toward target','储蓄率目标进度'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="fc-savings-progress"><i id="fc-savings-progress-fill"></i></div></div>
       <div class="fc-end-row"><div class="fc-field fc-end-control"><span>${tr('Forecast through (year / month)','预测结束年月（自定义）')}</span>${monthChoice(range(first,max),'end',end,tr('Forecast through (year / month)','预测结束年月（自定义）'))}</div><div class="fc-bar"><span class="fc-range-note" id="fc-range-label">—</span><div class="fc-btns"><button class="fc-btn" type="button" data-fc-action="export">↓ ${tr('Export CSV','导出 CSV')}</button><button class="fc-btn alt" type="button" data-fc-action="reset">${tr('Reset scenario','恢复默认方案')}</button></div></div></div>
       <p class="fc-warning" id="fc-warning" hidden></p>
-      <div class="fc-save-bar"><span id="fc-save-status" role="status"></span><div class="fc-save-actions"><button type="button" class="fc-btn alt" data-fc-action="discard">${tr('Discard changes','撤销未保存修改')}</button><button id="fc-save-btn" type="button" class="fc-btn fc-save-primary" data-fc-action="save">✓ ${tr('Save settings','保存设置')}</button></div></div>
+      <div class="fc-save-bar"><span id="fc-save-status" role="status"></span><div class="fc-save-actions"><button type="button" class="fc-btn alt" data-fc-action="retry-sync" hidden>${tr('Retry sync','重试同步')}</button><button type="button" class="fc-btn alt" data-fc-action="discard">${tr('Discard changes','撤销未保存修改')}</button><button id="fc-save-btn" type="button" class="fc-btn fc-save-primary" data-fc-action="save">✓ ${tr('Save settings','保存设置')}</button></div></div>
     </section>
     <section class="fc-panel fc-month-panel"><div class="fc-monthhead"><div><h2>${tr('Month-by-month forecast','逐月资产预测')}</h2><p>${tr('Choose a month to adjust its individual plan.','选择月份，单独调整该月计划。')}</p></div><div class="fc-row-actions">${forecastDateControls(dates)}${dates.length?iconButton('summary',tr('Projected income and expense summary','预计收支汇总'),'data-fc-open-modal="summary"'):''}${iconButton('list',tr('All months','全部月份'),'data-fc-open-modal="months"')}</div></div>${selectedMonth?monthTable([selectedMonth]):''}</section>
     <p class="fc-footer">${tr('Plan only. Confirmed saves sync to your account; no transactions, budgets or asset balances are changed.','仅供规划。已确认保存的方案同步至账号，不修改交易、预算或资产余额。')}</p>
@@ -1195,7 +1208,8 @@
   if(action==='discard'){
    const c=cloud;if(dirty&&(typeof window.mmhVaultConfirmV740!=='function'||!(await forecastConfirm(tr('Discard unsaved changes and load the account forecast?','撤销未保存修改并加载云端方案？'),tr('Discard changes','撤销未保存修改')))))return;if(!currentCloud(c))return;if(await readCloud({discard:true,force:true})){if(modal)closeModal();else layout()}return;
   }
-  if(action==='refresh'){updateOutputs();void readCloud({force:true});return}
+  if(action==='retry-sync'){await readCloud({force:true,verifyOnly:!!(dirty||modal)});return}
+  if(action==='refresh'){updateOutputs();void readCloud({force:true,verifyOnly:!!(dirty||modal)});return}
   if(action==='export'){exportCSV();return}
   if(action==='reset'){
    const c=cloud;if(typeof window.mmhVaultConfirmV740!=='function'||!(await forecastConfirm(tr('Reset the forecast for this account on all devices? Real transactions remain unchanged.','确定重置此账号所有设备的预测设置？不会改变真实交易。'),tr('Reset forecast','重置资产预测')))||!currentCloud(c)||c.busy)return;
@@ -1238,7 +1252,7 @@
   document.addEventListener('pointerdown',e=>{const p=e.target.closest?.('#'+ROOT+' .fc-shared-picker,#'+ROOT+' .fc-choice-picker');closeForecastPickers(p||null)},{passive:true});
   document.addEventListener('keydown',e=>{if(!active()||el('mmhVaultDialogV449')?.classList.contains('show'))return;if(e.key==='Tab'&&modal){const dialog=root.querySelector('.fc-dialog');const controls=[...dialog?.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]')||[]].filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');if(controls.length){const first=controls[0],last=controls.at(-1);if(e.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){e.preventDefault();first.focus()}}}if(e.key==='Escape'){const picker=root.querySelector('.fc-shared-picker[open],.fc-choice-picker[open]');if(picker){e.preventDefault();closeForecastPickers();picker.querySelector('summary')?.focus({preventScroll:true})}else if(modal==='plan'&&planDraft){e.preventDefault();clearPlanDraft();wizardRender('[data-fc-category-toggle]')}else if(modal&&active()&&!el('mmhVaultDialogV449')?.classList.contains('show')){e.preventDefault();closeModal()}}});
   for(const name of ['mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:m004-config-state','mmhvault:category-config-changed','mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault-language-change','languagechange']){
-   window.addEventListener(name,()=>{if(active()){if(['mmhvault-language-change','languagechange','mmhvault:config-owner-changed'].includes(name))onVisible();else if(['mmhvault:m004-config-state','mmhvault:category-config-changed'].includes(name)){if(!modal||modal==='plan'&&!el(ROOT)?.querySelector('.fc-dialog input:focus, .fc-dialog select:focus, .fc-category-panel-r3 button:focus'))onVisible();else updateOutputs()}else dateChanged()}else{if(name==='mmhvault:config-owner-changed')syncOwner();if(name==='mmhvault:page-visible'){onVisible()}if(el('dashboard')?.classList.contains('active')){if(['mmhvault-language-change','languagechange'].includes(name)){el('mmhDailyDashboardV13')?.remove()}watchDashboard();scheduleMidnight()}}},{passive:true});
+   window.addEventListener(name,()=>{if(active()){if(['mmhvault-language-change','languagechange','mmhvault:config-owner-changed'].includes(name))onVisible();else if(['mmhvault:m004-config-state','mmhvault:category-config-changed'].includes(name)){if(!modal||modal==='plan'&&!el(ROOT)?.querySelector('.fc-dialog input:focus, .fc-dialog select:focus, .fc-category-panel-r3 button:focus'))onVisible();else updateOutputs()}else{dateChanged();if(['mmhvault:page-visible','mmhvault:data-loaded','mmhvault:cache-restored'].includes(name))void readCloud({verifyOnly:!!(dirty||modal)})}}else{if(name==='mmhvault:config-owner-changed')syncOwner();if(name==='mmhvault:page-visible'){onVisible()}if(el('dashboard')?.classList.contains('active')){if(['mmhvault-language-change','languagechange'].includes(name)){el('mmhDailyDashboardV13')?.remove()}watchDashboard();scheduleMidnight()}}},{passive:true});
   }
   window.addEventListener('mmhvault:personal-display-currency-changed',()=>{syncOwner();if(active())layout()},{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMidnight();else onVisible()},{passive:true});
