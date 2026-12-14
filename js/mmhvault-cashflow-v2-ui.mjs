@@ -110,7 +110,17 @@ export function mountCashflowV2(root,adapter){
  function effectiveFor(uid,view,codes,choice){try{return resolvePersonalCashflowCurrencyV265(win.localStorage,uid,view,codes,'USD',choice)}catch{return codes.includes(choice)?choice:'USD'}}
  function rememberChoice(uid,view,value,codes){let saved=false;try{saved=savePersonalCashflowCurrencyV265(win.localStorage,uid,view,value,codes)}catch{}if(saved)delete temporaryChoices[view];else temporaryChoices[view]=value}
  const locale=()=>['en','zh-CN','my-MM'][lang()];
- const fmt=(v,c=currency)=>safeNum(v)?new Intl.NumberFormat(locale(),{maximumFractionDigits:2,minimumFractionDigits:2}).format(v)+' '+c:'—';
+ const currencyMarks=Object.freeze({USD:'$',THB:'฿',MMK:'Ks',EUR:'€',GBP:'£',JPY:'¥',CNY:'CN¥',KRW:'₩',INR:'₹',SGD:'S$',HKD:'HK$',AUD:'A$',CAD:'C$',NZD:'NZ$',TWD:'NT$',MYR:'RM',IDR:'Rp',PHP:'₱',VND:'₫',KHR:'៛',LAK:'₭',BDT:'৳',LKR:'Rs',NPR:'रु',PKR:'Rs',AMD:'֏',GEL:'₾',TRY:'₺',KZT:'₸',MNT:'₮',ILS:'₪',RUB:'₽',AED:'د.إ',SAR:'ر.س',BND:'B$',MOP:'MOP$',XAU:'XAU',BTC:'₿',ETH:'Ξ'});
+ const fmt=(v,c=currency)=>{
+  if(!safeNum(v))return '—';
+  const number=new Intl.NumberFormat(locale(),{maximumFractionDigits:2,minimumFractionDigits:2});
+  if(!adapter.releaseReadOnly)return number.format(v)+' '+c;
+  const iso=String(c||'').toUpperCase();
+  let mark=Object.hasOwn(currencyMarks,iso)?currencyMarks[iso]:iso;
+  if(mark===iso&&/^[A-Z]{3}$/.test(iso))try{mark=new Intl.NumberFormat('en',{style:'currency',currency:iso,currencyDisplay:'symbol'}).formatToParts(0).find(p=>p.type==='currency')?.value||iso}catch{}
+  if(!mark||mark===iso)return number.format(v)+(iso?' '+iso:'');
+  return (v<0||Object.is(v,-0)?'−':'')+mark+number.format(Math.abs(v));
+ };
  const pct=v=>safeNum(v)?new Intl.NumberFormat(locale(),{style:'percent',maximumFractionDigits:1}).format(v):'—';
  const btn=(action,k)=>'<button type="button" class="cfv2-icon" data-action="'+e(action)+'" aria-label="'+e(tr(k))+'" title="'+e(tr(k))+'">'+icon(k)+'</button>';
  const sharedFilterIds={"preset":"mmhCfV238Preset","account":"mmhCfV238Account","category":"mmhCfV238Category","original":"mmhCfV238Original"};
@@ -274,7 +284,7 @@ export function mountCashflowV2(root,adapter){
   const values=series.flatMap(x=>expenseOnly?[x.expense]:[x.income,x.expense,x.net]).filter(safeNum);
   if(!values.length)return empty('missing');
   const low=Math.min(0,...values),high=Math.max(1,...values),span=high-low;
-  const W=Math.max(460,series.length*64+54),H=220,top=12,bottom=185,left=34,step=(W-left-12)/series.length,bw=Math.min(23,step*.25),y=v=>bottom-(v-low)*(bottom-top)/span;
+  const W=Math.max(460,series.length*64+78),H=220,top=12,bottom=185,left=58,step=(W-left-12)/series.length,bw=Math.min(23,step*.25),y=v=>bottom-(v-low)*(bottom-top)/span;
   const bars=series.map((r,i)=>{
    const x=left+step*(i+.5),label=e(r.key+' · '+tr('income')+' '+fmt(r.income)+' · '+tr('expense')+' '+fmt(r.expense)+(expenseOnly?'':' · '+tr('net')+' '+fmt(r.net)));
    const bar=(v,dx,cls)=>safeNum(v)?'<rect class="'+cls+'" x="'+(x+dx)+'" y="'+Math.min(y(0),y(v))+'" width="'+bw+'" height="'+Math.abs(y(0)-y(v))+'" rx="3"><title>'+label+'</title></rect>':'';
@@ -389,7 +399,7 @@ export function mountCashflowV2(root,adapter){
   const delta=data.complete&&prior.complete?t.expense-prior.totals.expense:null,relative=delta!==null&&prior.totals.expense>0?delta/prior.totals.expense:null;
   const remaining=data.complete?t.net:null;
   const kpi='<div class="cfv2-metrics cfv2-kpis">'+metric('expenseRatio',pct(a?.expenseRatio),'negative')+metric('budgetUtilization',pct(b?.ratio),b?.over?'negative':'')+metric('layoutChange',pct(relative),delta===null?'':tone(-delta))+metric('layoutRemaining',fmt(remaining),tone(remaining))+'</div>';
-  const budget=b?card('layoutBudget','<div class="cfv2-metrics">'+metric('budgetLimit',fmt(b.total,b.currency))+metric('used',fmt(b.used,b.currency),'negative')+metric('layoutBudgetRemaining',fmt(b.remaining,b.currency),tone(b.remaining))+metric('budgetUtilization',pct(b.ratio),b.over?'negative':'')+'</div><p class="cfv2-muted">'+e(tr('layoutBudgetBasis'))+'</p>'+((b.categories||[]).length?detailTable(['category','budgetLimit','used','remaining'],b.categories.map(c=>[e(c.category+(c.group?' · '+c.group:'')),amountCell(c.amount,'',b.currency),amountCell(c.used,'negative',b.currency),amountCell(c.remaining,tone(c.remaining),b.currency)])):'') ):card('layoutBudget',empty('layoutBudgetUnavailable'));
+  const budget=b?card('layoutBudget','<div class="cfv2-metrics">'+metric('budgetLimit',fmt(b.total,b.currency))+metric('used',fmt(b.used,b.currency),'negative')+metric('layoutBudgetRemaining',fmt(b.remaining,b.currency),tone(b.remaining))+metric('budgetUtilization',pct(b.ratio),b.over?'negative':'')+'</div><p class="cfv2-muted">'+e(tr('layoutBudgetBasis')+' · '+b.currency)+'</p>'+((b.categories||[]).length?detailTable(['category','budgetLimit','used','remaining'],b.categories.map(c=>[e(c.category+(c.group?' · '+c.group:'')),amountCell(c.amount,'',b.currency),amountCell(c.used,'negative',b.currency),amountCell(c.remaining,tone(c.remaining),b.currency)])):'') ):card('layoutBudget',empty('layoutBudgetUnavailable'));
   const history=m.history.map(x=>({key:x.key,expense:x.data.totals.expense,income:x.data.totals.income,net:x.data.totals.net}));
   return (data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+kpi+'<div class="cf-layout-analysis-grid">'+card('expenseSplit',layoutDonut(data,a))+card('layoutMonthly',layoutMonthComparison(s))+card('layoutSix',layoutTrend(history,true))+budget+'</div>'+card('layoutChanges',layoutMonthlyCategories(s));
  }
