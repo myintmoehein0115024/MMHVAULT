@@ -10,11 +10,12 @@ export function createServerReplyGateB28({verifyReceipt}={}) {
  function review({envelope,sourceRow,response,current}={}){
   try{
    const q=envelope?.request;
-   if(!live(current)||envelope?.status!=='envelope-ready'||envelope.writeEnabled!==false||q?.kind!=='convert'||!uuid(q.operationId)||!object(sourceRow)||!object(response)||response.status!=='review-ready'||!uuid(response.reviewId)||!object(response.before)||!object(response.after)||!object(q.patch))return closed('review unavailable');
-   if(sourceRow.user_id!==q.owner||sourceRow.budget_month!==q.month+'-01'||sourceRow.currency!==q.currency||sourceRow.budget_write_token!==q.expected?.token||sourceRow.budget_expected_token!==null)return closed('source changed','conflict');
+   if(!live(current)||envelope?.status!=='envelope-ready'||envelope.writeEnabled!==false||!['convert','currency'].includes(q?.kind)||!uuid(q.operationId)||!object(sourceRow)||!object(response)||response.status!=='review-ready'||!uuid(response.reviewId)||!object(response.before)||!object(response.after)||!object(q.patch))return closed('review unavailable');
+   if(sourceRow.user_id!==q.owner||sourceRow.budget_month!==q.month+'-01'||sourceRow.currency!==(q.kind==='currency'?q.expected?.currency:q.currency)||sourceRow.budget_write_token!==q.expected?.token||sourceRow.budget_expected_token!==null)return closed('source changed','conflict');
    const {created_at,updated_at,...before}=sourceRow;
    const after={user_id:q.owner,budget_month:q.month+'-01',currency:q.currency,...q.patch};
    if(stable(response.before)!==stable(before)||stable(response.after)!==stable(after))return closed('review values changed','conflict');
+   if(q.kind==='currency'&&(response.operationId!==q.operationId||stable(response.fx)!==stable(q.fx)))return closed('currency review changed','conflict');
    if(typeof response.expiresAt!=='string'||!Number.isFinite(Date.parse(response.expiresAt)))return closed('review expiry unavailable');
    if(!live(current))return closed('context changed','conflict');
    return {status:'review-verified',reviewId:response.reviewId,operationId:q.operationId,expiresAt:response.expiresAt,requiresExplicitConfirmation:true,requiresServerExpiryCheck:true,writeEnabled:false,retry:false};
