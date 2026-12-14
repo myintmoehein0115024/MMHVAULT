@@ -1,5 +1,5 @@
 /* B29 R3 isolated persistence candidate. New version-2 contract, never dispatched through B28. Server must independently validate FX, identity and full atomic patch. */
-import {projectIndependentBudgetB29} from './mmhvault-budget-b29-r2-independent-currency.mjs';
+import {projectIndependentBudgetB29} from './mmhvault-budget-b29-r2-independent-currency.mjs?v=b29-r22';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs';
 export function prepareIndependentSaveB29({enabled=false,projection,budget,absence=null,current,expected,operationId,nextToken,seedToken,edits=[],codes,rates}={}){
  const out=(status,extra={})=>({status,writeEnabled:false,retry:false,...extra});
@@ -35,7 +35,7 @@ export function prepareIndependentSaveB29({enabled=false,projection,budget,absen
    for(const [id,v] of baseLeaves)if(!Object.hasOwn(old.accountingMinorByLeaf,id)||old.accountingMinorByLeaf[id]!==v||!Object.hasOwn(old.leaves,id)||!obj(old.leaves[id])||old.leaves[id].currency===p.currency&&old.leaves[id].amountMinor!==v||old.leaves[id].amountMinor===0&&v!==0||old.leaves[id].amountMinor>0&&v===0)return out('conflict');
   }
   const metadata=old===null?null:{version:1,binding:old.binding,leaves:old.leaves};
-  const model=projectIndependentBudgetB29({scope,rollup,metadata,edits,displayCurrency:p.currency,codes,rates});
+  const model=projectIndependentBudgetB29({scope,rollup,metadata,edits,displayCurrency:p.currency,codes,rates,accountingOnly:true});
   if(model.status!=='candidate-ready')return out('unavailable',{reason:model.reason});
   const before=old?.leaves??Object.fromEntries([...baseLeaves].map(([id,amountMinor])=>[id,{amountMinor,currency:p.currency}]));
   const changed=new Set(edits.filter(e=>!same(before[e.id],model.metadata.leaves[e.id])).map(e=>e.id));
