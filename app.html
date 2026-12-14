@@ -29824,18 +29824,20 @@ function ensureFontBundleV265(lang,choice,key){
  document.head.append(link);
 }
 function applyFontV265(){const lang=activeFontLanguageV265(),key=fontKeyV265(prefOwner(),lang),choice=fontChoiceV265(key?lsGet(key):null),stack=fontStackV265(lang,choice);
- const body=document.body;if(choice==='system'){body.removeAttribute('data-mmh-personal-font-v265');body.style.removeProperty('--mmh-personal-font-v265')}else{body.setAttribute('data-mmh-personal-font-v265',choice);body.style.setProperty('--mmh-personal-font-v265',stack)}
+ const body=document.body,attr='data-mmh-personal-font-v265',prop='--mmh-personal-font-v265';
+ if(choice==='system'){if(body.hasAttribute(attr))body.removeAttribute(attr);if(body.style.getPropertyValue(prop)!=='')body.style.removeProperty(prop)}else{if(body.getAttribute(attr)!==choice)body.setAttribute(attr,choice);if(body.style.getPropertyValue(prop)!==stack||body.style.getPropertyPriority(prop)!=='')body.style.setProperty(prop,stack)}
  ensureFontBundleV265(lang,choice,key);
  const select=$('stPref_fontV265'),copy=fontCopyV265[lang];if(!select)return;
- $('stFontLabelV265').textContent=copy[0];for(let i=0;i<fontStylesV265.length;i++)select.options[i].textContent=copy[i+1];select.value=choice;select.disabled=!key;
- $('stFontPreviewV265').textContent=copy[8];
- $('stFontNoteV265').textContent=fontBundleEnabledV265()&&fontBundleCopyV265[lang]?fontBundleCopyV265[lang]:copy[9];$('stFontStatusV265').textContent='';window.mmhRefreshSettingsCombosV272?.();
+ const write=(el,value)=>{if(el.textContent!==value)el.textContent=value};
+ write($('stFontLabelV265'),copy[0]);for(let i=0;i<fontStylesV265.length;i++)write(select.options[i],copy[i+1]);if(select.value!==choice)select.value=choice;if(select.disabled!==!key)select.disabled=!key;
+ write($('stFontPreviewV265'),copy[8]);
+ write($('stFontNoteV265'),fontBundleEnabledV265()&&fontBundleCopyV265[lang]?fontBundleCopyV265[lang]:copy[9]);write($('stFontStatusV265'),'');window.mmhRefreshSettingsCombosV272?.();
 }
 function addFontV265(r){const holder=row('Aa','Font style','stPref_fontV265',fontStylesV265.map((v,i)=>[v,fontCopyV265.en[i+1]]),'system');holder.id='stFontRowV265';holder.setAttribute('data-mmh-font-copy-v265','');holder.children[1].id='stFontLabelV265';r.append(holder);
  const preview=document.createElement('div');preview.id='stFontPreviewV265';preview.setAttribute('data-mmh-font-copy-v265','');preview.className='st-font-preview-v265';const note=document.createElement('p');note.id='stFontNoteV265';note.setAttribute('data-mmh-font-copy-v265','');note.className='st-note';const status=document.createElement('p');status.id='stFontStatusV265';status.setAttribute('data-mmh-font-copy-v265','');status.className='st-note';status.setAttribute('role','status');r.append(preview,note,status);
  $('stPref_fontV265').addEventListener('change',e=>{const lang=activeFontLanguageV265(),key=fontKeyV265(prefOwner(),lang),choice=e.target.value,ok=key&&fontStylesV265.includes(choice)&&lsSet(key,choice);applyFontV265();if(!ok)$('stFontStatusV265').textContent=fontCopyV265[lang][10]});
  window.addEventListener('mmhvault-language-change',applyFontV265);window.addEventListener('mmhvault:config-owner-changed',applyFontV265);window.addEventListener('mmhvault:personal-display-preferences-restored',applyFontV265);
- if(fontBundleEnabledV265()&&typeof MutationObserver==='function')new MutationObserver(()=>{const lang=activeFontLanguageV265(),key=fontKeyV265(prefOwner(),lang);ensureFontBundleV265(lang,fontChoiceV265(key?lsGet(key):null),key)}).observe(document.body,{attributes:true,attributeFilter:['class']});
+ if(fontBundleEnabledV265()&&typeof MutationObserver==='function')new MutationObserver(()=>{const body=document.body;if(!body?.classList?.contains('mmh-workspace-active')||body.classList.contains('auth-page-active')||$('mmhPersonalFontBundleV265'))return;const lang=activeFontLanguageV265(),key=fontKeyV265(prefOwner(),lang);ensureFontBundleV265(lang,fontChoiceV265(key?lsGet(key):null),key)}).observe(document.body,{attributes:true,attributeFilter:['class']});
  applyFontV265();
 }
 
