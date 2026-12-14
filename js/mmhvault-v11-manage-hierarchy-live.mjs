@@ -10,6 +10,9 @@ import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
 import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b28-r80';
 import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b29-r1';
+import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r21';
+import {createLiveIndependentBudgetTransportB29} from './mmhvault-budget-b29-r20-transport-candidate.mjs?v=b29-r20';
+import {nestedBudgetProjection} from './mmhvault-nested-budget-projection-m004.mjs';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=b28-r11';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -147,7 +150,10 @@ function activeBudgetContextM004(){
 
 // R54 candidate only: the existing verified data port is the source of truth.
 // The page flag is fixed in the branch HTML, never from browser storage or URL.
-let b28Mount=null,b28MountKey='',b28Frame=0,b28ViewScope='';
+// Explicit source-build gate. Never enable from URL, DOM or localStorage.
+// Remains closed until server FX/read/receipt protocol and actual APP QA pass.
+const B29_BUILD_ENABLED=false;
+let b28Mount=null,b28MountKey='',b28Frame=0,b28ViewScope='',b29Display=null;
 const b28Candidate=()=>$('budget')?.dataset.b28Build==='candidate';
 function refreshBudgetB28(){
  if(!b28Candidate())return;
@@ -178,13 +184,27 @@ function refreshBudgetB28(){
  if(!ctx){const retained=st?.loading===true?retainView():null;dispose();if(st?.loading===true){const loading=elt('p','b28-status mmh-local-loading-v2115 b28-loading-r83',tr('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));loading.setAttribute('role','status');host.replaceChildren(loading);if(retained){host.append(retained.node);b28ViewScope=viewScope;restoreScroll(retained)}host.setAttribute('aria-busy','true')}else host.textContent=tr('Waiting for verified Budget data or previous save recovery.','等待已验证的预算数据或上一次保存恢复。','ဘတ်ဂျက် အချက်အလက် စောင့်ဆိုင်းနေသည်။');return}
  const key=JSON.stringify([uid,gen,month,currency,st.request,ctx.stamp,ctx.input.nested?.revision,ctx.input.budget?.budget_write_token,language()]);
  if(b28Mount&&b28MountKey===key)return;
- const retained=retainView();dispose();b28MountKey=key;b28ViewScope=viewScope;
+ const retained=retainView();if(B29_BUILD_ENABLED&&b28Mount?.displayCurrency)b29Display={scope:viewScope,currency:b28Mount.displayCurrency()};dispose();b28MountKey=key;b28ViewScope=viewScope;
  const controller=createBudgetAppControllerB28({enabled:true,readContext,readScope,db,indexedDB:window.indexedDB,newId:()=>crypto.randomUUID(),onSaved:async result=>{
   if(!identity()||result.owner!==uid||result.month!==month)return;
   await window.MMHBudgetV110.load(month);
   if(owner()===uid&&configOwner()===uid&&(Number(window.__mmhSessionEpochV1239)||0)===gen)window.dispatchEvent(new Event('mmhvault:budget-changed'));
  }});
- b28Mount=mountBudgetPageB28({host,controller,current:identity,scope:readScope,reload:async()=>{if(!identity())return;await window.MMHBudgetV110.load(month);if(identity())scheduleBudgetB28()},translate:tr,locale:language(),retainedView:retained?.node||null});
+ const reload=async()=>{if(!identity())return;await window.MMHBudgetV110.load(month);if(identity())scheduleBudgetB28()};
+ if(B29_BUILD_ENABLED){
+  const codes=typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140);
+  const displayRates=Object.fromEntries(codes.flatMap(c=>{const v=c==='USD'?1:window.MMHExchangeEffectiveFXV2?.getUsdRate?.(c);return typeof v==='number'&&Number.isFinite(v)&&v>0?[[c,v]]:[]}));
+  const transport=createLiveIndependentBudgetTransportB29({enabled:true,readScope,db,indexedDB:window.indexedDB,readContext:()=>{
+   const x=readContext();if(!x||x.current?.()!==true||x.input?.isCurrent?.()!==true)return null;
+   const projection=nestedBudgetProjection(x.input);
+   return {projection,budget:x.input.budget,absenceVerified:x.absenceVerified,generation:x.generation,stamp:x.stamp,current:()=>identity()&&x.current()===true&&x.input.isCurrent()===true};
+  },onSaved:reload});
+  // Future server-owned saved-FX endpoint is not yet installed. No browser
+  // market rate substitution for persistence; the adapter fails closed.
+  const readSavedRates=async()=>{throw Error('B29 saved FX endpoint not enabled')};
+  b28Mount=mountBudgetPageB29({host,controller,transport,current:identity,scope:readScope,displayPicker:$('budgetCurrencyV110'),codes,displayRates,readSavedRates,reload,translate:tr,locale:language(),retainedView:retained?.node||null});
+  if(!b28Mount)transport.dispose();
+ }else b28Mount=mountBudgetPageB28({host,controller,current:identity,scope:readScope,reload,translate:tr,locale:language(),retainedView:retained?.node||null});
  restoreScroll(retained);
  if(!b28Mount){controller.dispose();b28MountKey='';b28ViewScope='';host.textContent=tr('Budget unavailable.','预算暂不可用。','ဘတ်ဂျက် မရရှိနိုင်ပါ။')}
 }
@@ -192,7 +212,9 @@ function scheduleBudgetB28(){if(b28Frame)return;b28Frame=requestAnimationFrame((
 // R77: saved-budget picker requires reviewed conversion; never fall through to the legacy change handler.
 document.addEventListener('change',event=>{
  const select=event.target,st=window.MMHBudgetV110?.state;
- if(select?.id!=='budgetCurrencyV110'||!b28Candidate()||!st?.row)return;
+ if(select?.id!=='budgetCurrencyV110'||!b28Candidate())return;
+ if(B29_BUILD_ENABLED){const next=select.value;event.stopImmediatePropagation();if(!b28Mount?.previewCurrency(next))select.value=b28Mount?.displayCurrency?.()||st?.currency||'';return}
+ if(!st?.row)return;
  const next=select.value,source=st.currency;
  select.value=source;event.stopImmediatePropagation();
  if(next===source)return;
