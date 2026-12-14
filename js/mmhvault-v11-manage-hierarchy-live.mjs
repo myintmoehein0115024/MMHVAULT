@@ -9,7 +9,7 @@ import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
 import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b28-r80';
-import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b28-r81';
+import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b28-r83';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=b28-r11';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -152,7 +152,7 @@ const b28Candidate=()=>$('budget')?.dataset.b28Build==='candidate';
 function refreshBudgetB28(){
  if(!b28Candidate())return;
  const page=$('budget'),host=$('mmhBudgetB28Host'),st=window.MMHBudgetV110?.state;
- const dispose=()=>{b28Mount?.dispose();b28Mount=null;b28MountKey=''};
+ const dispose=()=>{b28Mount?.dispose();b28Mount=null;b28MountKey='';host?.removeAttribute('aria-busy')};
  if(!page?.classList.contains('active')||!host){dispose();return}
  const uid=owner(),gen=Number(window.__mmhSessionEpochV1239)||0,month=st?.month,currency=st?.currency;
  const identity=()=>!!uid&&owner()===uid&&configOwner()===uid&&ready()&&!cloudConflict&&(Number(window.__mmhSessionEpochV1239)||0)===gen&&page.classList.contains('active')&&window.MMHBudgetV110?.state?.month===month&&window.MMHBudgetV110?.state?.currency===currency;
@@ -163,7 +163,7 @@ function refreshBudgetB28(){
   return {...c,absenceVerified:c.input.budget===null&&now.row===null&&now.loadedOwner===uid&&now.loadedMonth===month&&now.guardEnabled===true};
  };
  const ctx=readContext();
- if(!ctx){dispose();host.textContent=tr('Waiting for verified Budget data or previous save recovery.','等待已验证的预算数据或上一次保存恢复。','ဘတ်ဂျက် အချက်အလက် စောင့်ဆိုင်းနေသည်။');return}
+ if(!ctx){dispose();if(st?.loading===true){const loading=elt('p','b28-status mmh-local-loading-v2115 b28-loading-r83',tr('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));loading.setAttribute('role','status');host.replaceChildren(loading);host.setAttribute('aria-busy','true')}else host.textContent=tr('Waiting for verified Budget data or previous save recovery.','等待已验证的预算数据或上一次保存恢复。','ဘတ်ဂျက် အချက်အလက် စောင့်ဆိုင်းနေသည်။');return}
  const key=JSON.stringify([uid,gen,month,currency,st.request,ctx.stamp,ctx.input.nested?.revision,ctx.input.budget?.budget_write_token,language()]);
  if(b28Mount&&b28MountKey===key)return;
  dispose();b28MountKey=key;
