@@ -3,13 +3,14 @@
  * Host must supply verified complete budget row/absence and native context.
  */
 import {createBudgetDraftBridgeB28} from './mmhvault-budget-b28-r15-draft-bridge.mjs';
-import {createBudgetRpcCoordinatorB28} from './mmhvault-budget-b28-r38-rpc-coordinator.mjs';
-import {createBudgetPendingJournalB28} from './mmhvault-budget-b28-r39-pending-journal.mjs';
+import {createBudgetRpcCoordinatorB28} from './mmhvault-budget-b28-r38-rpc-coordinator.mjs?v=b28-r77';
+import {createBudgetPendingJournalB28} from './mmhvault-budget-b28-r39-pending-journal.mjs?v=b28-r77';
 import {nestedBudgetProjection} from './mmhvault-nested-budget-projection-m004.mjs';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
-import {budgetB27Candidate} from './mmhvault-budget-b27-atomic-save-candidate.mjs';
-import {budgetR5Candidate} from './mmhvault-budget-b27-r5-receipt-candidate.mjs';
-import {createServerReplyGateB28} from './mmhvault-budget-b28-r14-server-reply-gate.mjs';
+import {budgetB27Candidate} from './mmhvault-budget-b27-atomic-save-candidate.mjs?v=b28-r77';
+import {budgetR5Candidate} from './mmhvault-budget-b27-r5-receipt-candidate.mjs?v=b28-r77';
+import {prepareBudgetCurrencyR73} from './mmhvault-budget-b28-r73-currency-conversion.mjs?v=b28-r77';
+import {createServerReplyGateB28} from './mmhvault-budget-b28-r14-server-reply-gate.mjs?v=b28-r77';
 
 function createAppController(deps,{enabled=false,readContext,readScope,db,indexedDB,newId,onSaved=()=>{}}={}){
  const reply=(status,extra={})=>({status,retry:false,...extra});
@@ -18,7 +19,7 @@ function createAppController(deps,{enabled=false,readContext,readScope,db,indexe
  const clone=x=>JSON.parse(JSON.stringify(x));
  const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x)&&x!=='00000000-0000-0000-0000-000000000000';
  const fields=['user_id','budget_month','currency','monthly_amount','category_budgets','personal_category_budgets','budget_write_token','budget_expected_token','m004_child_budget','budget_rollup_mode'];
- let disposed=false,busy=false,seed=null,prepared=null;
+ let disposed=false,busy=false,seed=null,prepared=null,dirty=false;
  const scope=()=>{try{const s=readScope();if(disposed||enabled!==true||s?.ready!==true||!uuid(s.owner)||!Number.isSafeInteger(s.generation)||s.generation<0||!/^\d{4}-(0[1-9]|1[0-2])$/.test(s.month)||!/^[A-Z]{3}$/.test(s.currency))return null;return {ready:true,owner:s.owner,generation:s.generation,month:s.month,currency:s.currency}}catch{return null}};
  const same=s=>!!s&&stable(scope())===stable(s);
  const newUuid=()=>{const id=newId();if(!uuid(id))throw Error('invalid operation id');return id};
@@ -52,12 +53,12 @@ function createAppController(deps,{enabled=false,readContext,readScope,db,indexe
  async function pending(){
   const s=scope();if(!s)return reply('closed');
   try{const marker=await journal.read(s.owner);if(!same(s))return reply('context-changed');
-   return marker?reply('pending',{month:marker.month,currency:marker.currency}):reply('ready');
+   return marker?reply('pending',{month:marker.month,currency:marker.currency,kind:marker.kind}):reply('ready');
   }catch{return reply('storage-unavailable')}
  }
  function calculate(input){
   if(busy||disposed)return reply('unavailable',{writeEnabled:false});
-  prepared=null;return bridge.calculate(input);
+  prepared=null;dirty=Array.isArray(input?.edits)&&input.edits.length>0;return bridge.calculate(input);
  }
  function prepare(){
   if(busy||disposed)return reply('busy');
@@ -74,6 +75,34 @@ function createAppController(deps,{enabled=false,readContext,readScope,db,indexe
    prepared={phase:'ready',stamp:c.stamp,scope:s,envelope:clone(p.envelope)};
    return reply('ready',{kind:p.kind});
   }catch{return reply('unavailable')}
+ }
+ function prepareCurrency({target,codes,sourceRate,targetRate}={}){
+  if(busy||disposed||dirty)return reply('unsaved-changes');
+  prepared=null;
+  try{
+   const c=read(),s=scope();if(!c||!s||!c.budget)return reply('closed');
+   const args={projection:c.projection,budget:c.budget,target,codes,sourceRate,targetRate,current:()=>c.current()===true&&read()?.stamp===c.stamp,operationId:newUuid(),nextToken:newUuid()};
+   const p=prepareBudgetCurrencyR73(args);
+   if(p.status!=='confirmation-required')return reply(p.status,{reason:p.reason});
+   prepared={phase:'currency-local',stamp:c.stamp,scope:s,args,binding:clone(p.binding)};
+   return reply('currency-local',{binding:clone(p.binding)});
+  }catch{return reply('unavailable')}
+ }
+ async function reviewCurrency({binding,confirm=false}={}){
+  if(busy||disposed)return reply('busy');
+  const p=prepared;if(p?.phase!=='currency-local'||confirm!==true||stable(binding)!==stable(p.binding)||!still(p)||dirty)return reply('confirmation-required');
+  busy=true;
+  try{
+   const n=prepareBudgetCurrencyR73({...p.args,confirmation:{confirm:true,binding:clone(p.binding)}});
+   if(n.status!=='candidate-prepared'||!still(p)){prepared=null;return reply('unavailable')}
+   const {currency,...patch}=n.patch,b=p.binding;
+   const request={version:1,kind:'currency',owner:p.scope.owner,month:p.scope.month,currency,operationId:b.operationId,expected:clone(b.expected),fx:{sourceRate:b.sourceRate,targetRate:b.targetRate},reviewConfirmation:{confirm:true},patch};
+   const env={status:'envelope-ready',writeEnabled:false,retry:false,requiresAtomicServer:true,request,expectedRow:{user_id:request.owner,budget_month:request.month+'-01',currency,...clone(patch),budget_expected_token:null}};
+   const r=await coordinator.prepareReview(env,p.args.budget);
+   if(r.status!=='review-verified'||!still(p)){prepared=null;return reply(r.status)}
+   prepared={...p,phase:'server-review',envelope:env,reviewId:r.reviewId,expiresAt:r.expiresAt};
+   return reply('server-review',{binding:clone(b),expiresAt:r.expiresAt});
+  }catch{prepared=null;return reply('unavailable')}finally{busy=false}
  }
  async function reviewConversion({binding,decisions,confirm=false}={}){
   if(busy||disposed)return reply('busy');
@@ -106,7 +135,7 @@ function createAppController(deps,{enabled=false,readContext,readScope,db,indexe
   try{const r=await coordinator.recover();if(r.status==='saved'&&same(s)){try{await onSaved({owner:s.owner,month:s.month,receiptId:r.receiptId})}catch{return reply('saved-refresh-required',{receiptId:r.receiptId})}}return r}
   catch{return reply('outcome-unknown')}finally{busy=false}
  }
- return Object.freeze({readPreview:bridge.readPreview,calculate,prepare,reviewConversion,submit,recover,pending,cancel(){if(!busy)prepared=null},dispose(){disposed=true;prepared=null;seed=null;bridge.dispose();journal.close?.()},busy:()=>busy});
+ return Object.freeze({readPreview:bridge.readPreview,calculate,prepare,prepareCurrency,reviewCurrency,reviewConversion,submit,recover,pending,cancel(){if(!busy)prepared=null},dispose(){disposed=true;prepared=null;seed=null;bridge.dispose();journal.close?.()},busy:()=>busy});
 }
 export function createBudgetAppControllerB28(options={}){
  return createAppController({projection:nestedBudgetProjection,project:projectLeafBudgetB24,atomic:budgetB27Candidate,receipt:budgetR5Candidate,bridge:createBudgetDraftBridgeB28,journal:createBudgetPendingJournalB28,coordinator:createBudgetRpcCoordinatorB28,gate:createServerReplyGateB28},options);
