@@ -1,9 +1,9 @@
 /* B28 R15: isolated preview-to-save preparation bridge. No RPC, storage, or production mount. */
-import {mountBudgetPreviewB25} from './mmhvault-budget-b25-preview.mjs';
+import {mountBudgetPreviewB25} from './mmhvault-budget-b25-preview.mjs?v=b28-r80';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
-import {budgetB27Candidate} from './mmhvault-budget-b27-atomic-save-candidate.mjs';
-import {budgetR5Candidate} from './mmhvault-budget-b27-r5-receipt-candidate.mjs';
-import {createServerReplyGateB28} from './mmhvault-budget-b28-r14-server-reply-gate.mjs';
+import {budgetB27Candidate} from './mmhvault-budget-b27-atomic-save-candidate.mjs?v=b28-r80';
+import {budgetR5Candidate} from './mmhvault-budget-b27-r5-receipt-candidate.mjs?v=b28-r80';
+import {createServerReplyGateB28} from './mmhvault-budget-b28-r14-server-reply-gate.mjs?v=b28-r80';
 export function createBudgetDraftBridgeB28({read,project,atomic,receipt}={}){
  const closed=(reason,status='unavailable')=>({status,reason,writeEnabled:false,retry:false});
  const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
