@@ -7,9 +7,10 @@ import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.
 export function mountBudgetPageB29({host,controller,transport,current,scope,displayPicker,codes,displayRates,readSavedRates,reload,translate=en=>en,locale='en',retainedView=null,initialDisplay=null,onDisplayChange=()=>{}}={}){
  if(!host?.ownerDocument||!controller||!transport||!displayPicker||typeof current!=='function')return null;
  const doc=host.ownerDocument,t=translate;
- let disposed=false,working=false,draft=null,preview=null,phase='loading',epoch=0,retained=retainedView,approvedDisplay=scope()?.currency,lastRatesKey=null,lateRateRetry=false;
+ let disposed=false,working=false,draft=null,preview=null,phase='loading',epoch=0,retained=retainedView,approvedDisplay=scope()?.currency,lastRatesKey=null;
  if(Array.isArray(codes)&&codes.includes(initialDisplay))approvedDisplay=initialDisplay;
- const notifyDisplay=()=>{try{onDisplayChange(approvedDisplay)}catch{}};
+ const notifyDisplay=(explicit=false)=>{try{onDisplayChange(approvedDisplay,explicit)}catch{}};
+ if(Array.isArray(codes)&&codes.includes(approvedDisplay))displayPicker.value=approvedDisplay;
  const live=()=>!disposed&&current()===true;
  // R57: read the current display FX snapshot, never the persistence FX port.
  const ratesNow=()=>typeof displayRates==='function'?displayRates():displayRates;
@@ -48,11 +49,11 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
  function selectDisplay(next){
   if(!live()||working||phase!=='ready'||!draft){displayPicker.value=approvedDisplay;return false}
   if(!preview.flush()||!draft.selectDisplay(next)){displayPicker.value=approvedDisplay;return false}
-  approvedDisplay=next;displayPicker.value=next;preview.refresh();notifyDisplay();return true;
+  approvedDisplay=next;displayPicker.value=next;preview.refresh();notifyDisplay(true);return true;
  }
  async function refresh(){
   if(!live()||working||phase==='pending'||phase==='confirm'||draft?.read()?.dirty)return;const e=++epoch;working=true;
-  show('loading',t('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));
+  show('loading',t('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));displayPicker.value=approvedDisplay;
   const active=()=>live()&&e===epoch;
   try{
    // At most three read attempts per refresh; never retry a write, receipt, or conflict.
@@ -74,7 +75,7 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
     const freshRates=ratesNow();lastRatesKey=rateKey(freshRates);
     clearPreview();draft=createIndependentCurrencyDraftB29({scope:stamp,rollup,projection,metadata:r.row?.budget_originals_b29??null,codes,rates:freshRates,current:()=>live()&&c.current()===true,locale});
     if(!draft)continue;
-    if(approvedDisplay!==projection.currency&&!draft.selectDisplay(approvedDisplay))approvedDisplay=projection.currency;
+    if(approvedDisplay!==projection.currency&&!draft.selectDisplay(approvedDisplay)){clearPreview();continue}
     preview=mountIndependentCurrencyB29({host:slot,draft,translate:t,externalDisplay:true,showCandidateNotice:false});if(!preview){clearPreview();blocked();return}
     displayPicker.value=approvedDisplay;notifyDisplay();show('ready');return;
    }
@@ -82,10 +83,10 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
   }catch{if(active())blocked()}finally{working=false;if(active()){recover.disabled=false;retry.disabled=phase==='pending';if(phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}}
  }
  function refreshIfRatesChanged(){
-  if(!live()||working||phase!=='blocked'||lateRateRetry||draft?.read()?.dirty)return;
+  if(!live()||working||phase!=='blocked'||draft?.read()?.dirty)return;
   let next;try{next=rateKey(ratesNow())}catch{return}
   if(next===lastRatesKey)return;
-  lateRateRetry=true;void refresh();
+  lastRatesKey=next;void refresh();
  }
  async function begin(){
   if(!live()||working||phase!=='ready'||!preview?.flush())return;
