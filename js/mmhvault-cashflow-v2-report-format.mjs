@@ -11,6 +11,7 @@ export function reportTone(section,row,i){
  if(section.key==='sources'&&section.keys[i]==='amount')return 'income';
  const key=section.keys[i],v=row[i];
  if(v===0)return '';
+ if(section.key==='expenseDetails'&&key==='amount'&&section.includesDirect&&row[2]!==undefined)return ''; // mixed direct income and expense; do not mislabel
  if(['categories','expenseSplit','expenseDetails'].includes(section.key)&&key==='amount'||['expense','outflow'].includes(key))return 'expense';
  if(['income','inflow'].includes(key))return 'income';
  if(['net','realized','unrealized','periodRealized','lifetimePL'].includes(key))return v<0?'expense':'net';
@@ -41,18 +42,34 @@ export function appendM004ReportSection(model,roll,owner,label){
 }
 export function reportChoices(model,locale='en'){
  if(!model)return [];
- const rank=['reportSummary','sources','expenseDetails','m004ReportDirect','accounts','balance','movements','investmentReport','priorNote','history','records','liveContext','budget','goalsCurrent','recurringCurrent'];
- const titles=locale.startsWith('zh')?'支出分类明细':locale.startsWith('my')?'အသုံးစရိတ် အမျိုးအစား အသေးစိတ်':'Expense category details';
+ const rank=['reportSummary','sources','expenseDetails','accounts','balance','investmentReport','priorNote','history','records','budget','goalsCurrent','recurringCurrent'];
+ const l=locale.startsWith('zh')?1:locale.startsWith('my')?2:0;
+ const words=(en,zh,my)=>[en,zh,my][l];
+ const titles=words('Expense & subcategory details','支出与子分类明细','အသုံးစရိတ်နှင့် အမျိုးအစားခွဲ အသေးစိတ်');
+ const base=model.sections.find(s=>s.key==='expenseSplit'&&s.keys.includes('category'));
+ const direct=model.sections.find(s=>s.key==='m004ReportDirect');
+ const combined=(base?.rows.length||direct?.rows.length)?{
+  key:'expenseDetails',name:titles,includesDirect:!!direct?.rows.length,
+  keys:['type','category','detailLevel','amount','share','unit'],
+  headers:[base?.headers[0]??direct.headers[0],base?.headers[1]??direct.headers[1],words('Amount basis','金额口径','ပမာဏအမျိုးအစား'),base?.headers[2]??direct.headers[2],base?.headers[3]??words('Share','占比','အချိုး'),base?.headers[4]??direct.headers[3]],
+  rows:[...(base?.rows||[]).map(r=>[r[0],r[1],words('Category total','分类合计','အမျိုးအစား စုစုပေါင်း'),r[2],r[3],r[4]]),...(direct?.rows||[]).map(r=>[r[0],r[1],words('Direct only (excludes descendants)','直接金额（不含下级）','တိုက်ရိုက်ပမာဏ (အောက်ဆင့်မပါ)'),r[2],null,r[3]])]
+ }:null;
+ const summary=model.sections.find(s=>s.key==='reportSummary');
+ const prior=model.sections.find(s=>s.key==='priorNote');
+ const comparison=prior?.rows.length===6&&summary?.rows.length===4?{...prior,name:words('Period comparison (same number of days)','同期对比（相同天数）','ရက်အရေအတွက်တူ ကာလနှိုင်းယှဉ်မှု'),keys:['metric','current','previous','change','unit'],headers:[prior.headers[0],words('Current','本期','ယခုကာလ')+' '+model.scope.start+' – '+model.scope.end,words('Previous','前期','ယခင်ကာလ')+' '+prior.rows[0][1]+' – '+prior.rows[1][1],words('Change (pp for rates)','变化（比率为百分点）','ပြောင်းလဲမှု (နှုန်းအတွက် ရာခိုင်နှုန်းအမှတ်)'),prior.headers[2]],rows:summary.rows.map((r,i)=>{const p=prior.rows[i+2],ratio=r[2]==='ratio',scale=ratio?100:1;const n=Number.isFinite(r[1])?r[1]*scale:null,v=Number.isFinite(p[1])?p[1]*scale:null;return [r[0],n,v,n!==null&&v!==null?n-v:null,ratio?'%':r[2]]})}:prior;
  return model.sections.flatMap(section=>{
   let key=section.key;
   if(key==='expenseSplit'&&section.keys.includes('category'))key='expenseDetails';
+  if(key==='m004ReportDirect'&&!base?.rows.length)key='expenseDetails';
   if(!rank.includes(key)||!section.rows.length||(key==='balance'&&model.type!=='accountBalance'))return [];
-  if(key==='expenseDetails')section={...section,key,name:titles};
-  return [{...section,defaultSelected:['reportSummary','sources','expenseDetails','m004ReportDirect','accounts','balance'].includes(key)}];
+  if(key==='expenseDetails'){if(!combined)return [];section=combined}
+  if(key==='priorNote'&&comparison)section=comparison;
+  return [{...section,defaultSelected:['reportSummary','sources','expenseDetails','accounts','balance'].includes(key)}];
  }).sort((a,b)=>rank.indexOf(a.key)-rank.indexOf(b.key));
 }
+export function isReportSelected(choice,overrides={}){return Object.hasOwn(overrides,choice.key)?overrides[choice.key]===true:typeof overrides.__all==='boolean'?overrides.__all:choice.defaultSelected}
 export function selectedReport(model,overrides={},locale='en'){
  if(!model)return null;
- const selected=reportChoices(model,locale).filter(s=>Object.hasOwn(overrides,s.key)?overrides[s.key]===true:s.defaultSelected);
+ const selected=reportChoices(model,locale).filter(s=>isReportSelected(s,overrides));
  return {...model,locale,exportable:model.exportable&&selected.length>0,sections:[...model.sections.filter(s=>s.key==='reportScope'),...selected]};
 }
