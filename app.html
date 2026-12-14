@@ -25480,8 +25480,9 @@ button[data-mmh-busy="1"],.btn[data-mmh-busy="1"]{position:relative;cursor:wait!
   }
   function dismissPopovers(except=''){
     const notify=byId('mmhNotifyPopoverV560'),bell=byId('mmhTopBellV500');const more=byId('moreNavMenu'),moreBtn=byId('moreNavButton');
-    if(except!=='notify'){notify?.classList.remove('open');notify?.setAttribute('aria-hidden','true');bell?.setAttribute('aria-expanded','false');}
-    if(except!=='more'){more?.classList.remove('open');more?.setAttribute('aria-hidden','true');moreBtn?.setAttribute('aria-expanded','false');}
+    const close=(box,trigger)=>{if(box?.classList.contains('open'))box.classList.remove('open');if(box&&box.getAttribute('aria-hidden')!=='true')box.setAttribute('aria-hidden','true');if(trigger&&trigger.getAttribute('aria-expanded')!=='false')trigger.setAttribute('aria-expanded','false');};
+    if(except!=='notify')close(notify,bell);
+    if(except!=='more')close(more,moreBtn);
   }
   function outside(target,box,trigger){return !!box&&!box.contains(target)&&(!trigger||!trigger.contains(target));}
   function setBusy(button,busy=true,label='Working…'){
