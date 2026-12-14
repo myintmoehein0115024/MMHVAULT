@@ -46,18 +46,54 @@ export function createIndependentCurrencyDraftB29({scope,rollup,projection,metad
 }
 export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,externalDisplay=false,showCandidateNotice=true}={}){
  if(!host?.ownerDocument||!draft?.read())return null;
- const doc=host.ownerDocument,t=translate,expanded=new Set();let disposed=false,initialized=false,controls=[],invalid=false;
+ const doc=host.ownerDocument,t=translate,expanded=new Set();let disposed=false,initialized=false,controls=[],invalid=false,closePicker=()=>{},focusPicker=null;
  const add=(parent,tag,cls,txt)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;parent.append(el);return el};
  const render=()=>{
   if(disposed)return false;const state=draft.read();if(!state){host.replaceChildren();return false}
-  const {view,originals,codes,display}=state;controls=[];invalid=false;const metricUpdates=[];
+  closePicker();const {view,originals,codes,display}=state;controls=[];invalid=false;const metricUpdates=[];
   const scroll=host.querySelector('.b25-table-wrap')?.scrollLeft||0;
   if(!initialized){const visit=n=>{if(n.children.length){expanded.add(n.id);n.children.forEach(visit)}};view.rows.forEach(visit);initialized=true}
   const panel=doc.createElement('section');panel.className='b25-preview b29-independent-candidate';
   const moneyText=value=>{const v=String(value??'—');return v.endsWith(' '+display)?v.slice(0,-display.length-1):v};
   const titleWithCurrency=(parent,tag,label)=>{const heading=add(parent,tag,'b25-title',label);const icon=add(heading,'span','b25-currency-icon',budgetCurrencyIconB25(display));icon.setAttribute('role','img');icon.setAttribute('aria-label',display);add(heading,'span','b25-currency-code',display);return heading};
   const summary=add(panel,'section','b25-summary'),head=add(summary,'div','b25-head');titleWithCurrency(head,'h2',t('Monthly Budget','月度预算','လစဉ် ဘတ်ဂျက်'));add(head,'span','b25-auto',t('Auto calculated','自动汇总','အလိုအလျောက် တွက်ချက်သည်'));
-  const currencySelect=(parent,value,label)=>{const s=add(parent,'select','b29-currency-select');s.setAttribute('aria-label',label);for(const code of codes){const o=add(s,'option',null,code);o.value=code}s.value=value;return s};
+  // One shared, viewport-bounded popover per render; native flagged select is the fallback.
+  const popup=doc.createElement('div'),win=doc.defaultView,pickerTriggers=new Map();
+  const custom=typeof popup.showPopover==='function'&&typeof popup.hidePopover==='function';
+  let active=null,cleanup=null,search=null,list=null;
+  const flagText=code=>budgetCurrencyIconB25(code)+' '+code;
+  function close(returnFocus=false){const a=active;active=null;cleanup?.abort();cleanup=null;
+   if(a){a.button.setAttribute('aria-expanded','false');if(popup.matches(':popover-open'))popup.hidePopover();if(returnFocus&&a.button.isConnected)a.button.focus({preventScroll:true})}}
+  closePicker=()=>close();
+  if(custom){popup.className='b29-currency-popover';popup.setAttribute('popover','auto');popup.setAttribute('role','dialog');
+   search=add(popup,'input','b29-picker-search');search.type='search';search.autocomplete='off';search.spellcheck=false;search.placeholder=t('Search currency','搜索币种','ငွေကြေး ရှာရန်');search.setAttribute('aria-label',search.placeholder);
+   list=add(popup,'div','b29-picker-list');panel.append(popup);
+   popup.addEventListener('toggle',()=>{if(active&&!popup.matches(':popover-open'))close()});
+   popup.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true)}});
+   search.addEventListener('input',()=>draw());
+  }
+  function draw(){if(!active)return;const a=active,q=search.value.trim().toUpperCase();list.replaceChildren();
+   for(const code of codes){if(q&&!code.includes(q))continue;const b=add(list,'button','b29-picker-option');b.type='button';b.setAttribute('aria-pressed',String(code===a.source.value));add(b,'span','b29-picker-flag',budgetCurrencyIconB25(code)).setAttribute('aria-hidden','true');add(b,'span','b29-picker-code',code);add(b,'span','b29-picker-check',code===a.source.value?'✓':'').setAttribute('aria-hidden','true');
+    b.addEventListener('click',()=>{if(active!==a||!a.button.isConnected||a.button.matches(':disabled')||!codes.includes(code))return;const changed=code!==a.source.value;close();if(changed){focusPicker=a.key;a.source.value=code;a.source.dispatchEvent(new win.Event('change',{bubbles:true}));if(a.button.isConnected){a.label.textContent=flagText(a.source.value);focusPicker=null;a.button.focus({preventScroll:true})}}else a.button.focus({preventScroll:true})})}
+   if(!list.children.length)add(list,'div','b29-picker-empty',t('No currencies found','未找到币种','ငွေကြေး မတွေ့ပါ'));
+  }
+  function place(){if(!active)return;const r=active.button.getBoundingClientRect(),v=win.visualViewport,left=v?.offsetLeft||0,top=v?.offsetTop||0,right=left+(v?.width||win.innerWidth),bottom=top+(v?.height||win.innerHeight);
+   if(!active.button.isConnected||active.button.matches(':disabled')||r.bottom<=top||r.top>=bottom||r.right<=left||r.left>=right){close();return}
+   const width=Math.min(236,right-left-16),below=bottom-r.bottom-14,above=r.top-top-14,up=below<180&&above>below,height=Math.min(288,up?above:below);
+   if(width<100||height<84){close(true);return}
+   Object.assign(popup.style,{width:width+'px',maxHeight:height+'px',left:Math.max(left+8,Math.min(r.left,right-width-8))+'px',top:up?'auto':r.bottom+6+'px',bottom:up?(win.innerHeight-r.top+6)+'px':'auto'});
+  }
+  const currencySelect=(parent,value,label,key='display')=>{const s=add(parent,'select','b29-currency-select');s.setAttribute('aria-label',label);for(const code of codes){const o=add(s,'option',null,flagText(code));o.value=code}s.value=value;
+   if(!custom)return s;s.hidden=true;s.tabIndex=-1;
+   const b=add(parent,'button','b29-picker-trigger');b.type='button';b.setAttribute('aria-label',label);b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-expanded','false');
+   const name=add(b,'span','b29-picker-label',flagText(value));add(b,'span','b29-picker-arrow','⌄').setAttribute('aria-hidden','true');pickerTriggers.set(key,b);
+   b.addEventListener('click',e=>{if(active?.button===b){close(true);return}close();if(b.matches(':disabled')||!s.isConnected)return;
+    active={source:s,button:b,label:name,key};popup.setAttribute('aria-label',label);search.value='';draw();b.setAttribute('aria-expanded','true');popup.showPopover();place();if(!active)return;
+    cleanup=new win.AbortController();const signal=cleanup.signal;const onScroll=e=>{if(!popup.contains(e.target))close()};
+    doc.addEventListener('scroll',onScroll,{capture:true,signal});win.addEventListener('resize',place,{signal});win.visualViewport?.addEventListener('resize',place,{signal});win.visualViewport?.addEventListener('scroll',place,{signal});
+    if(e.detail===0)search.focus({preventScroll:true});else{const selected=list.querySelector('[aria-pressed=true]');if(selected)list.scrollTop=Math.max(0,selected.offsetTop-list.offsetTop-60)}
+   });return s};
+
   const select=externalDisplay?null:currencySelect(head,display,t('Display currency','展示币种','ပြသမည့် ငွေကြေး'));
   const status=add(panel,'p','b25-note','');status.setAttribute('role','status');status.hidden=true;
   const warn=()=>{status.hidden=false;status.textContent=t('Amount or exchange rate unavailable. Original values unchanged.','金额或汇率不可用，原始预算未改变。','မူလ ဘတ်ဂျက် မပြောင်းပါ။')};
@@ -89,7 +125,7 @@ export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,exter
    const o=originals[n.id];
    if(n.editable&&o){
     const controlBox=add(cell,'div','b29-original-controls'),input=add(controlBox,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.value=String(o.amountMinor/100);input.setAttribute('aria-label',n.name+' '+t('Original budget','原始预算'));
-    const picker=currencySelect(controlBox,o.currency,n.name+' '+t('Original currency','原始币种'));
+    const picker=currencySelect(controlBox,o.currency,n.name+' '+t('Original currency','原始币种'),n.id);
     const apply=()=>{const v=input.value===''?0:input.valueAsNumber;if(!input.validity.valid||!Number.isFinite(v)||v<0||Math.abs(Math.round(v*100)/100-v)>1e-8||!draft.editOriginal(n.id,Math.round(v*100),picker.value)){warn();return false}return true};
     controls.push(apply);input.addEventListener('change',()=>{invalid=!apply();if(!invalid)syncMetrics()});picker.addEventListener('change',()=>{if(flush())render()});
     if(o.currency!==display)converted=add(cell,'span','b25-muted b29-converted',n.metrics.amountText);
@@ -100,8 +136,8 @@ export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,exter
   }
   view.rows.forEach(row);
   if(showCandidateNotice)add(panel,'p','b25-note',t('Candidate preview only. Changes are not saved.','独立币种候选预览，暂不保存数据。','အစမ်းပြသမှုသာ ဖြစ်ပါသည်။'));
-  host.replaceChildren(panel);wrap.scrollLeft=scroll;return true;
+  host.replaceChildren(panel);wrap.scrollLeft=scroll;if(focusPicker!==null){pickerTriggers.get(focusPicker)?.focus({preventScroll:true});focusPicker=null}return true;
  };
  function flush(){if(disposed||!draft.read())return false;invalid=false;for(const apply of controls)if(!apply())invalid=true;return !invalid}
- render();return Object.freeze({refresh:render,flush,dispose(){disposed=true;controls=[];draft.dispose();host.replaceChildren()}});
+ render();return Object.freeze({refresh:render,flush,dispose(){disposed=true;closePicker();controls=[];draft.dispose();host.replaceChildren()}});
 }
