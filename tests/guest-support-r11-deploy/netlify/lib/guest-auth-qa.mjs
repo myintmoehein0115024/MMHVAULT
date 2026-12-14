@@ -5,7 +5,8 @@ const CA="-----BEGIN CERTIFICATE-----\nMIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJw
 const FP='80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA';
 const HOST='aws-0-ap-northeast-2.pooler.supabase.com';
 const PROJECT='ldivswlhtgmznzwhzsoi',ROLE='mmh_guest_connect_r14';
-const PROBE_SQL="select current_user::text as role, session_user::text as session_role, current_database()::text as database, (select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='mmh_guest_support_r4' and has_function_privilege(current_user,p.oid,'EXECUTE')) as allowed_functions, (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mmh_guest_support_r4' and c.relkind='r' and (has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') or has_any_column_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))) as direct_tables, (select count(*)::int from pg_roles where rolname=current_user and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolinherit)) as elevated, coalesce((select ssl from pg_stat_ssl where pid=pg_backend_pid()),false) as backend_tls";
+const EXPECTED_FUNCTIONS=['active_guest(text)','claim_challenge(text)','history(text)','read_photo(text, uuid)','resume_guest(text)','revoke_guest(text)','send_guest(text, text, text, text, text[], bytea[])','start_guest(text, text, text)','take_rate(text, text)'].sort();
+const PROBE_SQL="select current_user::text as role, session_user::text as session_role, current_database()::text as database, (select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='mmh_guest_support_r4' and has_function_privilege(current_user,p.oid,'EXECUTE')) as allowed_functions, (select array_agg(p.proname||'('||oidvectortypes(p.proargtypes)||')' order by p.proname,oidvectortypes(p.proargtypes)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='mmh_guest_support_r4' and has_function_privilege(current_user,p.oid,'EXECUTE')) as function_signatures, (select count(*)::int from pg_auth_members where member=(select oid from pg_roles where rolname=current_user)) as memberships, (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mmh_guest_support_r4' and c.relkind='r' and (has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') or has_any_column_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))) as direct_tables, (select count(*)::int from pg_roles where rolname=current_user and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication or rolinherit)) as elevated, coalesce((select ssl from pg_stat_ssl where pid=pg_backend_pid()),false) as backend_tls";
 function bad(){return Error('staging_connection_configuration_invalid')}
 export function connectionOptions(env){
  const host=HOST,password=env('GUEST_STAGING_DB_PASSWORD'),ca=CA;
@@ -14,18 +15,20 @@ export function connectionOptions(env){
  return {host,port:5432,database:'postgres',user:ROLE+'.'+PROJECT,password,ssl:{ca,rejectUnauthorized:true,servername:host},connectionTimeoutMillis:5000,query_timeout:5000,statement_timeout:5000,application_name:'mmh_guest_staging_r17'};
 }
 export async function probeStaging({Client,env}){
- let client;
+ let client,result={ok:false,reason:'connection_unavailable'};
  try{
  if(typeof Client!=='function'||typeof env!=='function')return {ok:false,reason:'configuration'};
  const options=connectionOptions(env);
  client=new Client(options);await client.connect();
  const r=await client.query(PROBE_SQL,[]);
  const row=r?.rows?.[0];
- if(r?.rows?.length!==1||row.role!==ROLE||row.session_role!==ROLE||row.database!=='postgres'||row.allowed_functions!==9||row.direct_tables!==0||row.elevated!==0)return {ok:false,reason:'role_boundary'};
- if(row.backend_tls!==true)return {ok:false,reason:'backend_tls'};
- return {ok:true,reason:'staging_connection_verified'};
- }catch{return {ok:false,reason:'connection_unavailable'}}
- finally{if(client)try{await client.end()}catch{}}
+ const exact=Array.isArray(row?.function_signatures)&&row.function_signatures.every(x=>typeof x==='string')&&JSON.stringify([...row.function_signatures].sort())===JSON.stringify(EXPECTED_FUNCTIONS);
+ if(r?.rows?.length!==1||row.role!==ROLE||row.session_role!==ROLE||row.database!=='postgres'||row.allowed_functions!==9||!exact||row.direct_tables!==0||row.memberships!==0||row.elevated!==0)result={ok:false,reason:'role_boundary'};
+ else if(row.backend_tls!==true)result={ok:false,reason:'backend_tls'};
+ else result={ok:true,reason:'staging_connection_verified'};
+ }catch{result={ok:false,reason:'connection_unavailable'}}
+ finally{if(client)try{await client.end()}catch{result={ok:false,reason:'connection_unavailable'}}}
+ return result;
 }
 
 export function validWindow(env,now=Date.now()){
