@@ -6,7 +6,7 @@ import {types as reportTypes,range as reportRange,report as makeReport} from './
 import * as planKit from './mmhvault-cashflow-v2-planning.mjs?v=b28-r11';
 import * as planView from './mmhvault-cashflow-v2-planning-view.mjs';
 import {reportContext} from './mmhvault-cashflow-v2-report-context.mjs?v=b28-r11';
-import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=2.0.99-m019.1';
+import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=cfa-layout-r5';
 import {reportLogo,reportCell,reportTone,reportChoices,isReportSelected,selectedReport,appendM004ReportSection} from './mmhvault-cashflow-v2-report-format.mjs?v=cfa-layout-r5';
 import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflow-v2-presentation.mjs?v=2.0.65.2-m005';
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
@@ -133,6 +133,11 @@ export function mountCashflowV2(root,adapter){
   if(!adapter.releaseReadOnly||!owner||adapter.owner()!==owner)return;
   const saved={sections:cleanReportPrefs(reportSections),expanded:cleanReportPrefs(reportExpanded)};reportPrefMemory[reportType]=saved;
   try{win.localStorage.setItem('mmhvault_report_prefs_r5_'+owner+'_'+reportType,JSON.stringify(saved))}catch{}
+ }
+ function captureReportExpanded(d){
+  if(!adapter.releaseReadOnly||!d||d.querySelector('[data-report-type]')?.dataset.reportType!==reportType||adapter.owner()!==owner)return;
+  let changed=false;for(const item of d.querySelectorAll('details[data-report-expand]')){const key=item.dataset.reportExpand;if(!reportPrefKeys.includes(key))continue;const open=item.open===true;if((reportExpanded[key]===true)!==open){reportExpanded={...reportExpanded,[key]:open};changed=true}}
+  if(changed)saveReportPrefs();
  }
  function rememberReportToggle(ev){
   const item=ev.target;if(disposed||dialog!=='report'||!item?.matches?.('details[data-report-expand]')||!root.contains(item)||adapter.owner()!==owner||!reportPrefKeys.includes(item.dataset.reportExpand))return;
@@ -500,6 +505,7 @@ export function mountCashflowV2(root,adapter){
  function syncReportAll(d){const all=d?.querySelector('[data-field=report-select-all]');if(!all)return;const items=Array.from(d.querySelectorAll('[data-field=report-section]'));const n=items.filter(x=>x.checked).length;all.checked=items.length>0&&n===items.length;all.indeterminate=n>0&&n<items.length}
  function refreshReportSelection(d){
   if(!d||dialog!=='report'||!last?.reportModel)return;
+  captureReportExpanded(d);
   const next=doc.createElement('template');next.innerHTML=modal(last);
   const preview=d.querySelector('[data-report-preview]'),replacement=next.content.querySelector('[data-report-preview]');
   if(preview&&replacement)preview.replaceChildren(...replacement.childNodes);
@@ -530,6 +536,7 @@ export function mountCashflowV2(root,adapter){
   if(priorDialog==='report'&&dialog==='report'&&prior){reportMenu=Array.from(prior.querySelectorAll('.cfv2-rp-controls details[open]')).map(reportPickerKey).find(Boolean)||'';reportScroll=priorScroll;}
   const priorMenuScroll=priorDialog==='report'?(prior?.querySelector('.cfv2-rp-content .cfv2-rp-menu')?.scrollTop||0):0;
   const priorField=priorDialog==='report'&&prior?.contains(doc.activeElement)?doc.activeElement.dataset.field:'';const priorCheckbox=priorDialog==='report'&&priorField==='report-section'?doc.activeElement.value:'';
+  if(priorDialog==='report'&&priorOwner===owner)captureReportExpanded(prior);
   if(prior?.open)prior.close();
   const expenseScopeKey=s=>s?JSON.stringify([s.source.owner,s.scope.start,s.scope.end,s.scope.currency,s.scope.accounts,s.scope.categories,s.scope.originalCurrencies]):'';
   const previousExpenseScope=expenseScopeKey(last),expandedExpenses=new Set(Array.from(root.querySelectorAll('details[data-expense-group][open]')).map(x=>x.dataset.expenseGroup));
@@ -631,7 +638,7 @@ export function mountCashflowV2(root,adapter){
   }
   const source=ev.target,previousOwner=owner,restoreSharedFocus=adapter.releaseReadOnly&&source.id===(f==='currency'?'mmhCfV238Currency':sharedFilterIds[f])&&doc.activeElement===source.nextElementSibling&&source.nextElementSibling?.classList.contains('mmh-shared-trigger-v217');
   if(f==='currency'){if(!last?.codes.includes(v)&&!(adapter.releaseReadOnly&&v==='GLOBAL'))return;if(adapter.releaseReadOnly)rememberChoice(owner,tab,v,last.codes);else currency=v}else if(f==='calendarKey'){if(calendarBounds(preset,v,adapter.today()))calendarKey=v}else if(f==='preset'){calendarKey='';preset=v;grain=['today','week'].includes(v)?'day':['month','lastMonth'].includes(v)?'week':'month';if(v==='custom')custom=last?.range||dateRange('month',adapter.today())}
-  else if(f==='planHorizon'||f==='planPreset'){const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=240)horizon=n}else if(f==='planGrain')planGrain=v;else if(f==='budgetPeriod'){budgetPeriod=v;budgetKey=''}else if(f==='budgetKey'){if(planKit.bounds(budgetPeriod,v))budgetKey=v}else if(f==='analysisDimension'){if(['accounts','currencies'].includes(v))analysisDimension=v}else if(f==='grain'){if(grains.includes(v))grain=v}else if(f==='account')account=v;else if(f==='category')category=v;else if(f==='original')original=v;else if(f==='horizon')horizon=Number(v);else if(f==='largeThreshold')largeThreshold=v;else if(f==='reportCurrency'){if(last?.codes.includes(v)||(adapter.releaseReadOnly&&v==='GLOBAL')){if(adapter.releaseReadOnly)rememberChoice(owner,'report',v,last.codes);else reportCurrency=v}exportError=''}else if(f==='reportType'){if(reportTypes.includes(v)){reportType=v;loadReportPrefs()}exportError=''}else if(f==='report-month-year'||f==='report-month-part'){const [y,m]=(reportSelection.month||adapter.today().slice(0,7)).split('-');const next=f==='report-month-year'?v+'-'+m:y+'-'+v;if(/^\d{4}-(0[1-9]|1[0-2])$/.test(next)&&Number(next.slice(0,4))>=1900&&Number(next.slice(0,4))<=2099)reportSelection={...reportSelection,month:next};exportError=''}else if(f.startsWith('report-')){reportSelection={...reportSelection,[f.slice(7)]:v};exportError=''}selected='';paint();
+  else if(f==='planHorizon'||f==='planPreset'){const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=240)horizon=n}else if(f==='planGrain')planGrain=v;else if(f==='budgetPeriod'){budgetPeriod=v;budgetKey=''}else if(f==='budgetKey'){if(planKit.bounds(budgetPeriod,v))budgetKey=v}else if(f==='analysisDimension'){if(['accounts','currencies'].includes(v))analysisDimension=v}else if(f==='grain'){if(grains.includes(v))grain=v}else if(f==='account')account=v;else if(f==='category')category=v;else if(f==='original')original=v;else if(f==='horizon')horizon=Number(v);else if(f==='largeThreshold')largeThreshold=v;else if(f==='reportCurrency'){if(last?.codes.includes(v)||(adapter.releaseReadOnly&&v==='GLOBAL')){if(adapter.releaseReadOnly)rememberChoice(owner,'report',v,last.codes);else reportCurrency=v}exportError=''}else if(f==='reportType'){if(reportTypes.includes(v)){captureReportExpanded(root.querySelector('[data-cfv2-kind=report]'));reportType=v;loadReportPrefs()}exportError=''}else if(f==='report-month-year'||f==='report-month-part'){const [y,m]=(reportSelection.month||adapter.today().slice(0,7)).split('-');const next=f==='report-month-year'?v+'-'+m:y+'-'+v;if(/^\d{4}-(0[1-9]|1[0-2])$/.test(next)&&Number(next.slice(0,4))>=1900&&Number(next.slice(0,4))<=2099)reportSelection={...reportSelection,month:next};exportError=''}else if(f.startsWith('report-')){reportSelection={...reportSelection,[f.slice(7)]:v};exportError=''}selected='';paint();
   if(f==='reportCurrency'&&previousOwner===owner){const d=root.querySelector('[data-cfv2-kind=report]');(d?.querySelector('.cfv2-currency summary')||d?.querySelector('[data-field=reportCurrency]'))?.focus({preventScroll:true})}
   if(adapter.releaseReadOnly&&f==='currency'&&previousOwner===owner){(root.querySelector('.cfv2-currency-anchor summary')||root.querySelector('.cfv2-currency-anchor select'))?.focus({preventScroll:true})}
   if(restoreSharedFocus&&win.requestAnimationFrame){
