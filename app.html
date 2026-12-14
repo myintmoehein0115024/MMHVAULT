@@ -41185,13 +41185,13 @@ panel.textContent=[
 function schedule(){if(!enabled&&panel.style.display==='none')return;if(!raf)raf=requestAnimationFrame(measure)}
 document.addEventListener('click',e=>{
  if(!standalone())return;
+ if(!document.body.classList.contains('mmh-workspace-active')||document.body.classList.contains('auth-page-active'))return;
+ if(e.target?.closest?.('button,input,select,textarea,a,[role=button]'))return;
  const header=document.getElementById('header'),r=header?.getBoundingClientRect();
  const brand=[...document.querySelectorAll('#header .mmhvault-header-brand, #header .wv-crumb, #header .wv-mobile-brand-v2')];
  const inside=box=>box.width>0&&box.height>0&&e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom;
- const control=e.target?.closest?.('button,input,select,textarea,a,[role=button]');
- const hit=brand.some(el=>inside(el.getBoundingClientRect()))||(!control&&r&&inside(r)&&e.clientX<=r.left+r.width*.44);
- if(!hit||control)return;
- if(!document.body.classList.contains('mmh-workspace-active')||document.body.classList.contains('auth-page-active'))return;
+ const hit=brand.some(el=>inside(el.getBoundingClientRect()))||(r&&inside(r)&&e.clientX<=r.left+r.width*.44);
+ if(!hit)return;
  const now=performance.now();taps=now-lastTap<1800?taps+1:1;lastTap=now;
  if(taps===5){taps=0;enabled=!enabled;schedule();}
 },true);
