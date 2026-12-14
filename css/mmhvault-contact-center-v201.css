@@ -193,3 +193,43 @@
 #mmhContactLayerV2 #stPage_supportV1518 #csPhotosV1518{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 @media(max-width:767px){#mmhContactLayerV2 #stPage_supportV1518 .cs-compose-v1518{grid-template-columns:44px minmax(0,1fr) 44px 44px;column-gap:2px;padding:8px 8px max(8px,env(safe-area-inset-bottom))!important}}
 @media(max-height:430px){#mmhContactLayerV2 #stPage_supportV1518 .cs-compose-v1518{max-height:64%}}
+
+/* Contact Support R3 — one-line dock, floating native emoji picker and local image viewer. */
+#mmhContactLayerV2 #stPage_supportV1518 .cs-compose-v1518{grid-template-columns:40px minmax(0,1fr) 36px 40px;grid-template-rows:auto auto minmax(44px,auto) auto;align-items:center;column-gap:6px;padding:8px 12px max(8px,env(safe-area-inset-bottom))!important}
+#mmhContactLayerV2 #stPage_supportV1518 .cs-compose-v1518::before{grid-column:2/4;grid-row:3;border-radius:14px;align-self:stretch}
+#mmhContactLayerV2 #stPage_supportV1518 #csMessageV1518{grid-row:3;min-height:44px!important;max-height:110px!important;padding:10px 4px 10px 12px!important;line-height:22px!important;border-radius:12px!important;align-self:end;field-sizing:fixed}
+#mmhContactLayerV2 #stPage_supportV1518 :is(#csPhotoBtnV1518,#csEmojiToggleV1518,#csSendV1518){grid-row:3;align-self:end;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;max-height:40px!important;margin:2px 0!important;border-radius:12px!important}
+#mmhContactLayerV2 #stPage_supportV1518 #csEmojiToggleV1518{width:36px!important;min-width:36px!important;height:40px!important;min-height:40px!important;max-height:40px!important;border-radius:10px!important}
+#mmhContactLayerV2 #stPage_supportV1518 #csSendV1518{background:color-mix(in srgb,var(--uv-text) 32%,var(--uv-raised))!important;color:var(--uv-card)!important;border:1px solid var(--uv-line)!important;box-shadow:none!important}
+#mmhContactLayerV2 #stPage_supportV1518 #csSendV1518::before{width:22px;height:22px;--mc-icon-url:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4l18 8-18 8 3-8-3-8Zm3 8h15'/%3E%3C/svg%3E")}
+#mmhContactLayerV2 #stPage_supportV1518 #csSendV1518:not([aria-disabled="true"]):not(:disabled){background:color-mix(in srgb,var(--uv-text) 68%,var(--uv-raised))!important}
+#mmhContactLayerV2 #stPage_supportV1518 #csSendV1518[aria-disabled="true"],#mmhContactLayerV2 #stPage_supportV1518 #csSendV1518:disabled{opacity:.65}
+#mmhContactLayerV2 #stPage_supportV1518 #csPhotoBtnV1518{background:transparent!important}
+#mmhContactLayerV2 #stPage_supportV1518 #csResultV1518{grid-row:4}
+#mmhContactLayerV2 #stPage_supportV1518 :is(#csClearPhotosV1518,#csEmojiPanelV1518)[hidden]{display:none!important}
+#mmhContactLayerV2 #stPage_supportV1518 #csEmojiPanelV1518.mc-emoji-picker-r3:not([hidden]){position:absolute;right:12px;bottom:calc(var(--mc-composer-height,64px) + 6px);z-index:12;display:flex!important;flex-direction:column;flex-wrap:nowrap;gap:0;box-sizing:border-box;width:min(360px,calc(100% - 24px));height:340px;max-height:max(0px,min(340px,calc(100% - var(--mc-composer-height,64px) - 12px)));min-height:0;margin:0;padding:0;overflow:hidden;overscroll-behavior:contain;border:1px solid var(--uv-line);border-radius:16px;background:var(--uv-card)!important;color:var(--uv-text);box-shadow:0 12px 32px #0003}
+#mmhContactLayerV2 .mc-emoji-header-r3{display:flex;flex:none;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--uv-line);font-size:14px;color:var(--uv-accent)}
+#mmhContactLayerV2 #csEmojiPanelV1518 .mc-emoji-dismiss-r3{height:28px;min-height:28px;width:28px;min-width:28px;padding:0;border:0;background:transparent!important;color:var(--uv-muted)!important;font-size:20px}
+#mmhContactLayerV2 #csEmojiPanelV1518 .mc-emoji-search-r3{flex:none;box-sizing:border-box;width:calc(100% - 20px)!important;min-width:0!important;height:36px!important;min-height:36px!important;padding:0 12px!important;margin:9px 10px!important;border:1px solid var(--uv-line)!important;border-radius:18px!important;background:var(--uv-raised)!important;color:var(--uv-text)!important;font-size:16px!important}
+#mmhContactLayerV2 .mc-emoji-scroll-r3{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 10px 8px;scrollbar-width:thin}
+#mmhContactLayerV2 .mc-emoji-title-r3{padding:2px 3px 8px;color:var(--uv-muted);font-size:12px;font-weight:600}
+#mmhContactLayerV2 .mc-emoji-grid-r3{display:grid;grid-template-columns:repeat(auto-fit,minmax(32px,1fr));gap:3px}
+#mmhContactLayerV2 #csEmojiPanelV1518 .mc-emoji-grid-r3 button{display:grid;place-items:center;min-width:0!important;width:100%!important;height:38px!important;min-height:38px!important;max-height:38px;padding:0!important;margin:0!important;border:1px solid transparent!important;border-radius:8px!important;background:transparent!important;box-shadow:none!important;font:24px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif!important;color:var(--uv-text)!important}
+#mmhContactLayerV2 #csEmojiPanelV1518 .mc-emoji-grid-r3 button:is(:hover,:focus-visible){background:var(--uv-raised)!important;border-color:var(--uv-line)!important}
+#mmhContactLayerV2 .mc-emoji-empty-r3{color:var(--uv-muted);font-size:12px;padding:8px}
+#mmhContactLayerV2 .mc-emoji-empty-r3[hidden]{display:none!important}
+#mmhContactLayerV2 .mc-emoji-nav-r3{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;flex:none;padding:5px;border-top:1px solid var(--uv-line);background:var(--uv-card)}
+#mmhContactLayerV2 #csEmojiPanelV1518 .mc-emoji-cat-r3{display:grid;place-items:center;min-width:0!important;width:100%!important;height:34px!important;min-height:34px!important;padding:0!important;margin:0!important;border:0!important;border-radius:8px!important;background:transparent!important;color:var(--uv-muted)!important;font-size:19px!important;box-shadow:none!important}
+#mmhContactLayerV2 #csEmojiPanelV1518 .mc-emoji-cat-r3[aria-pressed="true"]{color:var(--uv-accent)!important;background:var(--uv-raised)!important}
+#mmhContactLayerV2 #stPage_supportV1518 .mc-image-thumb-r3{display:block;min-width:0;min-height:0;padding:0!important;margin:0!important;border:0!important;border-radius:8px;background:transparent!important;box-shadow:none!important;cursor:zoom-in}
+#mmhContactLayerV2 .mc-image-preview-r3{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:12px;box-sizing:border-box;background:#000a;overscroll-behavior:contain}
+#mmhContactLayerV2 .mc-image-preview-r3[hidden]{display:none!important}
+#mmhContactLayerV2 .mc-image-inner-r3{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:min(80%,540px);min-height:0;max-width:560px;padding:48px 10px 10px;box-sizing:border-box;border:1px solid var(--uv-line);border-radius:14px;background:var(--uv-card);overflow:hidden}
+#mmhContactLayerV2 .mc-image-title-r3{position:absolute;top:16px;left:14px;font-size:13px;color:var(--uv-text)}
+#mmhContactLayerV2 .mc-image-close-r3{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:36px;min-width:36px;height:36px;min-height:36px;border:0;border-radius:8px;padding:0;background:var(--uv-raised)!important;color:var(--uv-text)!important}
+#mmhContactLayerV2 .mc-image-close-r3 svg{width:20px;height:20px}
+#mmhContactLayerV2 .mc-image-inner-r3>img{display:block;max-width:100%;max-height:100%;min-height:0;width:auto;height:auto;object-fit:contain;border-radius:5px}
+#mmhContactLayerV2 .mc-image-inner-r3>img[hidden],#mmhContactLayerV2 .mc-image-error-r3[hidden]{display:none!important}
+#mmhContactLayerV2 .mc-image-error-r3{padding:12px;color:var(--uv-muted);font-size:13px;text-align:center}
+@media(max-width:767px){#mmhContactLayerV2 #stPage_supportV1518 .cs-compose-v1518{grid-template-columns:38px minmax(0,1fr) 36px 40px;column-gap:4px;padding-inline:8px!important}#mmhContactLayerV2 #stPage_supportV1518 #csPhotoBtnV1518{width:38px!important;min-width:38px!important}#mmhContactLayerV2 #stPage_supportV1518 #csEmojiPanelV1518.mc-emoji-picker-r3:not([hidden]){right:8px;width:calc(100% - 16px)}}
+@media(max-height:430px){#mmhContactLayerV2 #stPage_supportV1518 #csEmojiPanelV1518.mc-emoji-picker-r3:not([hidden]){height:250px}#mmhContactLayerV2 .mc-image-inner-r3{height:100%}}
