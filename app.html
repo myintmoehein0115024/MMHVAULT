@@ -32243,10 +32243,10 @@ function addTopbar(){
  const searchHost=search.closest('.mmh-global-search-v500'),searchToggle=document.createElement('button');
  searchToggle.type='button';searchToggle.id='wvSearchToggleV2';searchToggle.className='wv-tool';searchToggle.setAttribute('aria-label','Search');searchToggle.setAttribute('title','Search');searchToggle.setAttribute('aria-expanded','false');searchToggle.setAttribute('aria-controls',search.id);
  searchToggle.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.5 4.5" stroke-linecap="round"/></svg>';searchHost.before(searchToggle);
- const closeSearchV2=()=>{searchHost.classList.remove('wv-search-open');searchToggle.setAttribute('aria-expanded','false')};
+ const closeSearchV2=()=>{if(searchHost.classList.contains('wv-search-open'))searchHost.classList.remove('wv-search-open');if(searchToggle.getAttribute('aria-expanded')!=='false')searchToggle.setAttribute('aria-expanded','false')};
  const openSearchV2=()=>{searchHost.classList.add('wv-search-open');searchToggle.setAttribute('aria-expanded','true');search.focus();search.select()};
  searchToggle.addEventListener('click',()=>searchHost.classList.contains('wv-search-open')?closeSearchV2():openSearchV2());
- document.addEventListener('pointerdown',e=>{if(!searchHost.contains(e.target)&&!searchToggle.contains(e.target))closeSearchV2()});
+ document.addEventListener('pointerdown',e=>{if((searchHost.classList.contains('wv-search-open')||searchToggle.getAttribute('aria-expanded')!=='false')&&!searchHost.contains(e.target)&&!searchToggle.contains(e.target))closeSearchV2()});
  searchHost.addEventListener('focusout',()=>queueMicrotask(()=>{if(!searchHost.contains(document.activeElement)&&document.activeElement!==searchToggle)closeSearchV2()}));
  window.addEventListener('mmhvault:page-visible',closeSearchV2);
  search.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSearchV2();searchToggle.focus()}},true);
