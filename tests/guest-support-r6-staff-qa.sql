@@ -23,7 +23,8 @@ begin
  if not exists(select 1 from mmh_guest_support_r4.read_photo(repeat('1',64),p)) or exists(select 1 from mmh_guest_support_r4.read_photo(repeat('2',64),p)) then raise exception 'staff reply image isolation';end if;
  begin perform mmh_guest_support_r4.send_guest(repeat('1',64),'staff-fixture-request-0002',repeat('6',64),'spoof','{}','{}');raise exception 'guest namespace accepted';exception when check_violation then null;end;
  begin perform mmh_guest_support_r4.staff_guest_reply(a,'staff-fixture-request-0001',repeat('6',64),'different','{}','{}');raise exception 'conflict accepted';exception when raise_exception then if sqlerrm<>'request_conflict' then raise;end if;end;
- if not mmh_guest_support_r4.staff_guest_close(a) or not exists(select 1 from mmh_guest_support_r4.staff_guest_list() where guest_id=a and closed) then raise exception 'close';end if;
+ if not mmh_guest_support_r4.staff_guest_close(a) then raise exception 'close update';end if;
+ if not exists(select 1 from mmh_guest_support_r4.staff_guest_list() where guest_id=a and closed) then raise exception 'close readback';end if;
  perform mmh_guest_support_r4.send_guest(repeat('1',64),'fixture-request-0002',repeat('7',64),'again','{}','{}');
  if exists(select 1 from mmh_guest_support_r4.staff_guest_list() where guest_id=a and closed) then raise exception 'reopen';end if;
  update mmh_guest_support_r4.messages set created_at=statement_timestamp()-interval '25 hours' where guest_id=a;
