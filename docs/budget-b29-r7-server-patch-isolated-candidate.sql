@@ -232,7 +232,7 @@ BEGIN
     k:=node->>'id';lookup:=lookup||jsonb_build_object(k,node);
     IF (node->>'archived')::boolean OR EXISTS(SELECT 1 FROM jsonb_array_elements(trusted_tree) x WHERE x->>'parent'=k) THEN CONTINUE; END IF;
     IF node->>'parent' IS NULL THEN
-      value_minor:=coalesce((CASE node->>'group' WHEN 'Expense' THEN old_exp ELSE old_personal END ->> (node->>'name'))::numeric*100,0);
+      value_minor:=trunc(coalesce(((CASE node->>'group' WHEN 'Expense' THEN old_exp ELSE old_personal END) ->> (node->>'name'))::numeric*100,0));
     ELSE value_minor:=coalesce((old_alloc->>k)::numeric,0); END IF;
     old_accounting:=old_accounting||jsonb_build_object(k,value_minor);
   END LOOP;
@@ -266,12 +266,13 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN RETURN NULL;
 END $build$;
 
--- A pure closed-path predicate for integration into the existing write guard.
+-- Ordinary legacy insert/update predicate for integration into the existing write guard.
+-- Account deletion/cascade remains governed by its existing separately verified path.
 -- A real trigger must determine trusted_b29_path itself, never from request JSON.
 CREATE FUNCTION pg_temp.b29_legacy_allowed(old_row jsonb,new_row jsonb)
 RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $guard$
- SELECT (old_row IS NULL OR old_row->'budget_originals_b29'='null'::jsonb)
-    AND (new_row IS NULL OR new_row->'budget_originals_b29'='null'::jsonb)
+ SELECT ((old_row IS NULL OR old_row->'budget_originals_b29'='null'::jsonb)
+    AND (new_row IS NULL OR new_row->'budget_originals_b29'='null'::jsonb)) IS TRUE
 $guard$;
 
 DO $tests$
@@ -304,7 +305,7 @@ BEGIN
  IF pg_temp.b29_legacy_allowed(changed,prior) IS DISTINCT FROM false THEN RAISE EXCEPTION 'R7 legacy overwrite'; END IF;
  IF pg_temp.b29_legacy_allowed(prior,changed) IS DISTINCT FROM false THEN RAISE EXCEPTION 'R7 legacy metadata injection'; END IF;
  IF pg_temp.b29_legacy_allowed(changed,changed) IS DISTINCT FROM false THEN RAISE EXCEPTION 'R7 stale legacy write'; END IF;
- IF pg_temp.b29_legacy_allowed(prior,prior-'budget_originals_b29') IS NOT NULL THEN RAISE EXCEPTION 'R7 missing field must fail closed at caller'; END IF;
+ IF pg_temp.b29_legacy_allowed(prior,prior-'budget_originals_b29') IS DISTINCT FROM false THEN RAISE EXCEPTION 'R7 missing field fails closed'; END IF;
  RAISE NOTICE 'R7: 16 synthetic assertion positions completed';
 END $tests$;
 ROLLBACK;
