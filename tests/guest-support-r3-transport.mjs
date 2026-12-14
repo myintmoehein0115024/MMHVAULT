@@ -43,7 +43,7 @@ export function createGuestTransport({core,origin,normalizePhoto,enabled=false})
    if(req.route==='history')return reply(200,{ok:true,...await core.history(token)});
    if(req.route==='revoke'){await core.revoke(token);return reply(200,{ok:true},{'Set-Cookie':cookieValue('',0)})}
    if(req.route==='photo'){
-    if(!validToken(body.id))return fail(404,'not_found');
+    if(!validToken(body.id)&&!(typeof body.id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(body.id)))return fail(404,'not_found');
     const f=await core.photo(token,body.id);
     if(!['image/jpeg','image/png','image/webp'].includes(f.type)||!(f.bytes instanceof Uint8Array))return fail(500,'internal_error');
     return {status:200,headers:{...baseHeaders,'Content-Type':f.type,'Content-Disposition':'inline'},body:f.bytes};
@@ -82,6 +82,7 @@ export async function runTransportTests(){
  ck((await call('send',{body:{photos:[1,2,3,4]}})).status,400);ck((await call('send',{body:{photos:[{type:'image/svg+xml',bytes:new Uint8Array([1])}]}})).status,400);ck(decoded,0);
  ck((await call('send',{body:{photos:[{type:'image/png',bytes:new Uint8Array([1])}]}})).status,200);ck(decoded,1);
  ck((await call('photo',{body:{id:'bad'}})).status,404);
+ ck((await call('photo',{body:{id:'12345678-1234-4234-8234-123456789abc'}})).status,200);
  ck((await call('photo',{body:{id:token}})).headers['X-Content-Type-Options'],'nosniff');
  ck((await call('revoke')).headers['Set-Cookie'].includes('Max-Age=0'),true);
  let data={success:true,hostname:'example.invalid',action:'guest_support'};
