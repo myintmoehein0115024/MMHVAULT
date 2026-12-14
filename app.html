@@ -39474,7 +39474,7 @@ function placeMenu(p,b){
   const isCurrency=panel.classList.contains('ap-currency-choices-v2'),isFilter=panel.classList.contains('am-v3-filter-menu');
   const g=geometry(summary,b,isCurrency?310:isFilter?224:280,isCurrency?380:isFilter?420:260);
   // Relative coordinates retain the existing details, click-outside and keyboard behavior.
-  const px=n=>Math.round(n)+'px',set=(k,v)=>panel.style.setProperty(k,v,'important');
+  const px=n=>Math.round(n)+'px',set=(k,v)=>{if(panel.style.getPropertyValue(k)!==v||panel.style.getPropertyPriority(k)!=='important')panel.style.setProperty(k,v,'important')};
   set('position','absolute');set('box-sizing','border-box');set('width',px(g.width));set('max-width',px(g.width));set('left',px(g.left-a.left-p.clientLeft));set('right','auto');
   set('top',g.up?'auto':px(summary.bottom-a.top-p.clientTop+6));set('bottom',g.up?px(a.bottom-summary.top-p.clientTop+6):'auto');set('max-height',px(g.height));set('overflow-y','auto');set('overflow-x','hidden');
 }
@@ -39484,18 +39484,21 @@ function update(){
   const active=page.classList.contains('active'),isAccountDialog=active&&!!dialog.querySelector('.mmh-account-dialog-v148,.mmh-account-add-v2,.am-dialog-editor-v136');
   dialog.classList.toggle('mmh-accounts-bounded-v2',isAccountDialog);
   if(!active)return;
+  const openMenus=[...page.querySelectorAll(selector)].filter(p=>p.open&&p.isConnected);
+  const openDialog=isAccountDialog&&dialog.classList.contains('show');
+  if(!openDialog&&!openMenus.length)return;
   const b=bounds();
-  if(isAccountDialog&&dialog.classList.contains('show')){
+  if(openDialog){
     const pad=n=>Math.max(0,Math.round(n))+'px';
-    dialog.style.setProperty('--av2-pad-left',pad(b.left));dialog.style.setProperty('--av2-pad-right',pad(b.vw-b.right));
-    dialog.style.setProperty('--av2-pad-top',pad(b.top));dialog.style.setProperty('--av2-pad-bottom',pad(b.vh-b.bottom));dialog.style.setProperty('--av2-dialog-height',pad(b.bottom-b.top));
+    for(const [key,value] of Object.entries({left:pad(b.left),right:pad(b.vw-b.right),top:pad(b.top),bottom:pad(b.vh-b.bottom)})){const prop='--av2-pad-'+key;if(dialog.style.getPropertyValue(prop)!==value)dialog.style.setProperty(prop,value)}
+    const height=pad(b.bottom-b.top);if(dialog.style.getPropertyValue('--av2-dialog-height')!==height)dialog.style.setProperty('--av2-dialog-height',height);
   }
-  for(const p of page.querySelectorAll(selector))placeMenu(p,b);
+  for(const p of openMenus)placeMenu(p,b);
 }
 function schedule(){if(!pending)pending=requestAnimationFrame(update)}
 page.addEventListener('toggle',e=>{if(e.target.matches?.(selector))schedule()},true);
 window.addEventListener('resize',schedule,{passive:true});
-window.addEventListener('scroll',e=>{if(!e.target.closest?.('.ap-currency-choices-v2,.am-v3-filter-menu,.mmh-v449-dialog-body'))schedule()},{capture:true,passive:true});
+window.addEventListener('scroll',e=>{if(page.classList.contains('active')&&!e.target.closest?.('.ap-currency-choices-v2,.am-v3-filter-menu,.mmh-v449-dialog-body'))schedule()},{capture:true,passive:true});
 window.visualViewport?.addEventListener('resize',schedule,{passive:true});
 new MutationObserver(schedule).observe(page,{attributes:true,attributeFilter:['class']});
 new MutationObserver(records=>{if(records.some(r=>r.type==='childList'||r.target===dialog||r.target.matches?.('.mmh-v449-dialog')))schedule()}).observe(dialog,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
@@ -40026,17 +40029,17 @@ const detail=document.getElementById('mmhVaultDialogV449'),edit=document.getElem
 if(!detail||!edit)return;
 const px=n=>Math.max(0,Math.round(n))+'px';
 function update(){
- const b=window.MMHWorkspaceDialogBoundsV2?.(null);
  const custom=document.querySelector('dialog.mmh-history-edit.iw226-custom-edit[open]');
  const hosts=[[detail,detail.classList.contains('show')&&!!detail.querySelector('.mmh-tx-detail-v800[data-mmh-tx-direction],.iw224-trade-dialog .mmh-wallet-detail-v177')],[edit,edit.classList.contains('open')&&!!edit.querySelector('#editTxForm,#editInvForm')]];
  if(custom)hosts.push([custom,true]);
+ const b=hosts.some(([,active])=>active)?window.MMHWorkspaceDialogBoundsV2?.(null):null;
  for(const [host,active] of hosts){
    host.classList.toggle('mmh-tx-bounded-v2',active&&!!b);
    if(!active||!b)continue;
    const vv=window.visualViewport;
    const left=Math.max(b.left,vv?vv.offsetLeft+6:0),top=Math.max(b.top,vv?vv.offsetTop+6:0);
    const right=Math.min(b.right,vv?vv.offsetLeft+vv.width-6:b.right),bottom=Math.min(b.bottom,vv?vv.offsetTop+vv.height-6:b.bottom);
-   for(const [k,v] of Object.entries({left,top,right:b.vw-Math.max(left+1,right),bottom:b.vh-Math.max(top+1,bottom)}))host.style.setProperty('--tx-bound-'+k,px(v));
+   for(const [k,v] of Object.entries({left,top,right:b.vw-Math.max(left+1,right),bottom:b.vh-Math.max(top+1,bottom)})){const prop='--tx-bound-'+k,value=px(v);if(host.style.getPropertyValue(prop)!==value)host.style.setProperty(prop,value)}
  }
 }
 window.MMHTransactionDialogLayoutV2=update;
