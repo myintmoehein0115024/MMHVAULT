@@ -1,9 +1,9 @@
 import {probePoolerTls} from '../lib/pooler-tls-qa.mjs';
-// R13 temporary QA. No sessions, database, cookies or logs.
+// R16 credential-free TLS QA. No database login, sessions, cookies or application rows.
 const ORIGIN='https://support.mmhvault.com',PATH='/api/guest-tls-qa',ACTION='guest_tls_qa';
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; sandbox"};
 const reply=(status,error)=>new Response(JSON.stringify(status===200?{ok:true,result:'tls_verified'}:{ok:false,error}),{status,headers});
-export const config={path:'/api/guest-verification-qa',rateLimit:{windowLimit:2,windowSize:60,aggregateBy:['ip','domain']}};
+export const config={path:'/api/guest-tls-qa',rateLimit:{windowLimit:2,windowSize:60,aggregateBy:['ip','domain']}};
 export function makeHandler({getSecret,request=globalThis.fetch,probe=probePoolerTls}){
  return async req=>{
  const u=new URL(req.url);
