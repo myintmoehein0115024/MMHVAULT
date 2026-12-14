@@ -7,7 +7,7 @@ import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.
 export function mountBudgetPageB29({host,controller,transport,current,scope,displayPicker,codes,displayRates,readSavedRates,reload,translate=en=>en,locale='en',retainedView=null,initialDisplay=null,onDisplayChange=()=>{}}={}){
  if(!host?.ownerDocument||!controller||!transport||!displayPicker||typeof current!=='function')return null;
  const doc=host.ownerDocument,t=translate;
- let disposed=false,working=false,draft=null,preview=null,phase='loading',epoch=0,retained=retainedView,approvedDisplay=scope()?.currency,lastRatesKey=null;
+ let disposed=false,working=false,draft=null,preview=null,phase='loading',epoch=0,retained=retainedView,approvedDisplay=scope()?.currency,lastRatesKey=null,lateRateRetries=0;
  if(Array.isArray(codes)&&codes.includes(initialDisplay))approvedDisplay=initialDisplay;
  const notifyDisplay=(explicit=false)=>{try{onDisplayChange(approvedDisplay,explicit)}catch{}};
  if(Array.isArray(codes)&&codes.includes(approvedDisplay))displayPicker.value=approvedDisplay;
@@ -83,10 +83,10 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
   }catch{if(active())blocked()}finally{working=false;if(active()){recover.disabled=false;retry.disabled=phase==='pending';if(phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}}
  }
  function refreshIfRatesChanged(){
-  if(!live()||working||phase!=='blocked'||draft?.read()?.dirty)return;
-  let next;try{next=rateKey(ratesNow())}catch{return}
+  if(!live()||working||phase!=='blocked'||lateRateRetries>=3||draft?.read()?.dirty)return;
+  let next;try{const rates=ratesNow(),valid=c=>c==='USD'||(typeof rates?.[c]==='number'&&Number.isFinite(rates[c])&&rates[c]>0);if(approvedDisplay!==scope()?.currency&&(!valid(approvedDisplay)||!valid(scope()?.currency)))return;next=rateKey(rates)}catch{return}
   if(next===lastRatesKey)return;
-  lastRatesKey=next;void refresh();
+  lastRatesKey=next;lateRateRetries++;void refresh();
  }
  async function begin(){
   if(!live()||working||phase!=='ready'||!preview?.flush())return;
