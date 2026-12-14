@@ -17,6 +17,59 @@ function restoreWorkspaceScroll(y){if(Number.isFinite(y))try{mmhWorkspaceScrollT
 function release(){if(supportCleanup){supportCleanup();supportCleanup=null;}if(mounted){const {page,parent,next,backId}=mounted;mounted=null;$(backId)?.click();page.hidden=true;if(parent.isConnected){if(next?.parentNode===parent)parent.insertBefore(page,next);else parent.append(page)}if(settingsSnapshot){for(const [el,hidden] of settingsSnapshot.pages)if(el.isConnected)el.hidden=hidden;settingsSnapshot.settings.classList.toggle('st-in-subpage',settingsSnapshot.sub);restoreWorkspaceScroll(settingsSnapshot.scroll);settingsSnapshot=null;}}body.replaceChildren()}
 // Keep all support mutations with the existing authenticated service. The drawer only controls presentation.
 function supportDraftState(text,photos,busy){return{hasDraft:!!String(text||'').trim()||photos>0,busy:!!busy}}
+// R3 only rearranges the service's existing emoji controls and authenticated image thumbnails.
+function mountEmojiPicker(emoji,toggle,compose){
+ if(!emoji||!toggle||!compose)return{update(){},close(){},destroy(){}};
+ const originalParent=emoji.parentNode,originalNext=emoji.nextSibling,buttons=[...emoji.querySelectorAll('button')],byEmoji=new Map(buttons.map(b=>[b.textContent,b]));
+ const groups=[
+  {label:['Popular','常用','အသုံးများ'],icon:'◷',items:'😀 😊 😂 😅 ❤️ 👍 🙏 ✨ 🎉 😢 🤔 👌 ✅ 👋 🙌 💬'},
+  {label:['Smileys','表情','မျက်နှာများ'],icon:'☺',items:'😀 😃 😄 😁 😆 😅 😂 😊 😉 😍 🥰 😎 🙂 🙃 😇 😋 😮 😯 😳 😢 😭 😕 😔 😴 😤 😠 😬 🤔 🤗 🤩 🥳 🫡 👀'},
+  {label:['People','手势','လက်ဟန်များ'],icon:'✋',items:'🙏 👍 👎 👌 👋 🙌 🤝 👏 ✌️ 💪 🤞 👈 👉 ☝️ ✋'},
+  {label:['Hearts','爱心','နှလုံးသားများ'],icon:'♡',items:'❤️ 💙 💚 💛 💜 🤍 💔 ✨ ⭐ 🌟 🔥 💯'},
+  {label:['Symbols','符号','သင်္ကေတများ'],icon:'☆',items:'✅ ❌ ⚠️ ❓ ❗ ℹ️ 🔄 🔔 🔒 🔑 💬'},
+  {label:['Objects','物品','ပစ္စည်းများ'],icon:'▣',items:'📷 💳 💰 📱 💻 📎 📄 📅 ⏰ 💵 🧾 📊 📈 🏦 🛒 🎁 🎉'},
+  {label:['Life','生活','ဘဝ'],icon:'🌿',items:'🐱 🐶 🌻 🌈 ☀️ 🌙 🍀 🍎 🍔 ☕ 🍰 ⚽ 🎮 🚗 ✈️ 🏠 🌍'}
+ ];
+ const keywords='😀 grin smile|😊 smile happy|😂 laugh tears|😅 sweat smile|❤️ love heart|👍 like thumbs up|🙏 thanks pray|✨ sparkle|🎉 party celebration|😢 sad tear|🤔 thinking|👌 okay|✅ check success|👋 wave hello|🙌 celebrate|💬 chat message|😃 smile|😄 smile|😁 grin|😆 laugh|😉 wink|😍 love|🥰 love|😎 cool|🙂 smile|🙃 upside down|😇 angel|😋 tasty|😮 surprised|😯 surprised|😳 blush|😭 cry|😕 confused|😔 sad|😴 sleep|😤 frustrated|😠 angry|😬 grimace|🤗 hug|🤩 star|🥳 party|🫡 salute|👀 eyes|👎 dislike|🤝 handshake|👏 clap|✌️ peace|💪 strength|🤞 fingers crossed|👈 left|👉 right|☝️ up|✋ hand stop|💙 blue heart|💚 green heart|💛 yellow heart|💜 purple heart|🤍 white heart|💔 broken heart|⭐ star|🌟 star|🔥 fire|💯 hundred|❌ cross error|⚠️ warning|❓ question|❗ exclamation|ℹ️ information|🔄 refresh|🔔 bell|🔒 lock|🔑 key|📷 camera photo|💳 card payment|💰 money|📱 phone|💻 laptop|📎 attachment|📄 document|📅 calendar|⏰ clock time|💵 dollar cash|🧾 receipt|📊 chart|📈 growth|🏦 bank|🛒 shopping|🎁 gift|🐱 cat|🐶 dog|🌻 flower|🌈 rainbow|☀️ sun|🌙 moon|🍀 clover|🍎 apple|🍔 burger|☕ coffee|🍰 cake|⚽ football|🎮 game|🚗 car|✈️ plane|🏠 home|🌍 earth';
+ const searchWords=new Map(keywords.split('|').map(item=>{const i=item.indexOf(' ');return[item.slice(0,i),item.slice(i+1)]}));
+ let selected=0;
+ const header=make('div','mc-emoji-header-r3'),heading=make('strong'),dismiss=make('button','mc-emoji-dismiss-r3','×');dismiss.type='button';header.append(heading,dismiss);
+ const search=make('input','mc-emoji-search-r3');search.type='search';search.autocomplete='off';
+ const scroll=make('div','mc-emoji-scroll-r3'),groupTitle=make('div','mc-emoji-title-r3'),grid=make('div','mc-emoji-grid-r3'),empty=make('div','mc-emoji-empty-r3');scroll.append(groupTitle,grid,empty);
+ const nav=make('div','mc-emoji-nav-r3');nav.setAttribute('role','group');
+ const navButtons=groups.map((g,i)=>{const b=make('button','mc-emoji-cat-r3',g.icon);b.type='button';b.onclick=()=>{selected=i;search.value='';render();scroll.scrollTop=0};nav.append(b);return b});
+ const render=()=>{
+   const q=search.value.trim().toLowerCase(),g=groups[selected];
+   const entries=q?buttons.filter(b=>{const e=b.textContent;return e.includes(q)||(searchWords.get(e)||'').includes(q)||groups.some(g=>g.items.split(' ').includes(e)&&g.label.some(l=>l.toLowerCase().includes(q)))}):g.items.split(' ').map(e=>byEmoji.get(e)).filter(Boolean);
+   heading.textContent=t('Emoji','表情','အီမိုဂျီ');search.placeholder=t('Search emoji','搜索表情','အီမိုဂျီရှာရန်');search.setAttribute('aria-label',search.placeholder);dismiss.setAttribute('aria-label',t('Close emoji','关闭表情','အီမိုဂျီပိတ်ရန်'));
+   nav.setAttribute('aria-label',t('Emoji categories','表情分类','အီမိုဂျီ အမျိုးအစားများ'));groupTitle.textContent=q?t('Search results','搜索结果','ရှာဖွေမှုရလဒ်များ'):g.label[lang()];
+   navButtons.forEach((b,i)=>{b.title=groups[i].label[lang()];b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(!q&&i===selected))});
+   grid.replaceChildren(...entries);empty.hidden=entries.length>0;empty.textContent=t('No emoji found','没有找到表情','အီမိုဂျီ မတွေ့ပါ');
+ };
+ const close=(focus=false)=>{emoji.hidden=true;if(focus)toggle.focus({preventScroll:true})};
+ const outside=e=>{if(!emoji.hidden&&!emoji.contains(e.target)&&!toggle.contains(e.target))close()};
+ const select=e=>{if(e.target.closest('.mc-emoji-grid-r3 button')&&window.matchMedia('(max-width:767px)').matches)close()};
+ const searchInput=()=>{render();scroll.scrollTop=0};
+ const update=()=>{compose.parentElement.style.setProperty('--mc-composer-height',compose.offsetHeight+'px')};
+ const observer=typeof ResizeObserver==='function'?new ResizeObserver(update):null;
+ emoji.hidden=true;emoji.classList.add('mc-emoji-picker-r3');emoji.replaceChildren(header,search,scroll,nav);compose.parentElement.append(emoji);
+ toggle.setAttribute('aria-controls',emoji.id);dismiss.onclick=()=>close(true);search.addEventListener('input',searchInput);emoji.addEventListener('click',select);drawer.addEventListener('pointerdown',outside,true);observer?.observe(compose);render();update();
+ const relabel=()=>render();for(const event of ['mmhvault-language-change','languagechange'])window.addEventListener(event,relabel);
+ return{update,close,destroy(){observer?.disconnect();drawer.removeEventListener('pointerdown',outside,true);for(const event of ['mmhvault-language-change','languagechange'])window.removeEventListener(event,relabel);emoji.removeEventListener('click',select);emoji.hidden=true;emoji.classList.remove('mc-emoji-picker-r3');emoji.replaceChildren(...buttons);if(originalNext?.parentNode===originalParent)originalParent.insertBefore(emoji,originalNext);else originalParent.append(emoji);compose.parentElement.style.removeProperty('--mc-composer-height');toggle.removeAttribute('aria-controls')}};
+}
+function mountImagePreview(thread,picker){
+ const panel=make('div','mc-image-preview-r3'),inner=make('div','mc-image-inner-r3'),closeBtn=make('button','mc-image-close-r3'),title=make('div','mc-image-title-r3'),img=make('img'),error=make('div','mc-image-error-r3');
+ panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',t('Image preview','图片预览','ပုံကြိုတင်ကြည့်ရန်'));closeBtn.type='button';setIcon(closeBtn,'m6 6 12 12M18 6 6 18');closeBtn.setAttribute('aria-label',t('Close preview','关闭预览','ပိတ်ရန်'));error.hidden=true;error.textContent=t('Image unavailable. Close the preview and try again.','图片暂时无法显示，请关闭后重试。','ပုံကို မပြနိုင်ပါ။ ပိတ်ပြီး ထပ်စမ်းပါ။');inner.append(title,closeBtn,img,error);panel.append(inner);drawer.append(panel);
+ let trigger=null;
+ const close=(restore=true)=>{if(panel.hidden)return;panel.hidden=true;img.removeAttribute('src');img.alt='';error.hidden=true;head.inert=false;body.inert=false;if(restore){if(trigger?.isConnected)trigger.focus({preventScroll:true});else x.focus({preventScroll:true})}trigger=null};
+ const open=(button,source)=>{picker.close();trigger=button;title.textContent=t('Image preview','图片预览','ပုံကြိုတင်ကြည့်ရန်');img.alt=source.alt||title.textContent;error.hidden=true;img.hidden=false;panel.hidden=false;head.inert=true;body.inert=true;img.src=source.currentSrc||source.src;closeBtn.focus({preventScroll:true})};
+ img.onerror=()=>{if(!panel.hidden){img.hidden=true;error.hidden=false}};img.onload=()=>{if(!panel.hidden){img.hidden=false;error.hidden=true}};
+ closeBtn.onclick=()=>close();panel.onclick=e=>{if(e.target===panel)close()};
+ const prepare=()=>{for(const a of thread.querySelectorAll('.cs-attachments-v1518 a')){const source=a.querySelector('img');if(!source)continue;const button=make('button','mc-image-thumb-r3');button.type='button';button.setAttribute('aria-label',t('Preview image','预览图片','ပုံကြည့်ရန်')+' '+source.alt);button.append(source);a.replaceWith(button)}};
+ const click=e=>{const button=e.target.closest('.mc-image-thumb-r3');if(!button||!thread.contains(button))return;const source=button.querySelector('img');if(source)open(button,source)};
+ thread.addEventListener('click',click);prepare();
+ return{prepare,destroy(){close(false);thread.removeEventListener('click',click);panel.remove()}};
+}
 function attachSupportUI(page){
  const thread=$('csThreadV1518'),input=$('csMessageV1518'),send=$('csSendV1518'),preview=$('csPhotoPreviewV1518'),emoji=$('csEmojiPanelV1518'),toggle=$('csEmojiToggleV1518');
  if(!thread||!input||!send||!preview)return()=>{};
@@ -36,7 +89,9 @@ function attachSupportUI(page){
  const jump=make('button','mc-support-jump',t('↓ Latest messages','↓ 最新消息','↓ နောက်ဆုံးစာများ'));jump.type='button';jump.hidden=true;thread.after(jump);
  const near=()=>thread.scrollHeight-thread.scrollTop-thread.clientHeight<=80;
  const updateJump=()=>{jump.hidden=near()};const goLatest=()=>{thread.scrollTop=thread.scrollHeight;updateJump()};
- const resize=()=>{input.style.height='auto';input.style.height=Math.min(110,Math.max(44,input.scrollHeight))+'px'};
+ const oldRows=input.getAttribute('rows');input.rows=1;
+ const picker=mountEmojiPicker(emoji,toggle,input.closest('.cs-compose-v1518')),imagePreview=mountImagePreview(thread,picker);
+ const resize=()=>{input.style.height='0px';input.style.height=Math.min(110,Math.max(44,input.scrollHeight))+'px';picker.update()};
  // The backend owns the send button's disabled state. Prevent edits to a submitted draft until it finishes.
  const sync=()=>{
    const {hasDraft,busy}=supportDraftState(input.value,preview.childElementCount,send.disabled);
@@ -44,7 +99,7 @@ function attachSupportUI(page){
    if(busy||!hasDraft)send.setAttribute('aria-disabled','true');else send.removeAttribute('aria-disabled');
    toggle?.setAttribute('aria-expanded',String(!!emoji&&!emoji.hidden));compactLabels();
    if(result){const value=result.textContent.trim(),quiet=['Live sync is on · messages refresh automatically.','已开启自动同步 · 消息会自动刷新。'].includes(value),sent=['Message sent.','消息已发送。','စာပို့ပြီးပါပြီ။'].includes(value);if(!sent)result.classList.remove('mc-sent-confirmed-r2');else if(thread.querySelector('.mc-support-waiting-r2'))result.classList.add('mc-sent-confirmed-r2');result.classList.toggle('mc-quiet-result-r2',quiet||sent&&result.classList.contains('mc-sent-confirmed-r2'))}
-   resize();updateJump();
+   imagePreview.prepare();resize();updateJump();
  };
  const guard=e=>{
    const busy=send.disabled,target=e.target;
@@ -56,7 +111,7 @@ function attachSupportUI(page){
  thread.addEventListener('scroll',updateJump,{passive:true});jump.addEventListener('click',goLatest);input.addEventListener('input',sync);input.addEventListener('keydown',key,true);page.addEventListener('click',guard,true);
  // Emoji insertion in the legacy service is programmatic and does not emit an input event.
  const afterClick=()=>queueMicrotask(sync);page.addEventListener('click',afterClick);for(const name of ['mmhvault-language-change','languagechange'])window.addEventListener(name,sync);sync();
- return()=>{observer.disconnect();info.remove();privacy.remove();result?.classList.remove('mc-quiet-result-r2','mc-sent-confirmed-r2');for(const name of ['mmhvault-language-change','languagechange'])window.removeEventListener(name,sync);thread.removeEventListener('scroll',updateJump);jump.remove();input.removeEventListener('input',sync);input.removeEventListener('keydown',key,true);page.removeEventListener('click',guard,true);page.removeEventListener('click',afterClick);input.readOnly=false;input.style.removeProperty('height');page.classList.remove('mc-support-busy');send.removeAttribute('aria-busy');send.removeAttribute('aria-disabled')};
+ return()=>{observer.disconnect();imagePreview.destroy();picker.destroy();if(oldRows===null)input.removeAttribute('rows');else input.setAttribute('rows',oldRows);info.remove();privacy.remove();result?.classList.remove('mc-quiet-result-r2','mc-sent-confirmed-r2');for(const name of ['mmhvault-language-change','languagechange'])window.removeEventListener(name,sync);thread.removeEventListener('scroll',updateJump);jump.remove();input.removeEventListener('input',sync);input.removeEventListener('keydown',key,true);page.removeEventListener('click',guard,true);page.removeEventListener('click',afterClick);input.readOnly=false;input.style.removeProperty('height');page.classList.remove('mc-support-busy');send.removeAttribute('aria-busy');send.removeAttribute('aria-disabled')};
 }
 function show(){release();labels();x.focus({preventScroll:true});
  if(!signedIn()){body.append(make('p','mc-text',t('Sign in to use this service.','请登录后使用此服务。','အသုံးပြုရန် အကောင့်ဝင်ပါ။')));return}
@@ -73,8 +128,8 @@ function show(){release();labels();x.focus({preventScroll:true});
 function open(){if(!document.body.classList.contains('mmh-workspace-active'))return;previousFocus=layer.classList.contains('is-open')?previousFocus:document.activeElement;layer.inert=false;layer.setAttribute('aria-hidden','false');layer.classList.add('is-open');launcher.setAttribute('aria-expanded','true');show()}
 function close(){if(!layer.classList.contains('is-open'))return;release();layer.classList.remove('is-open');launcher.setAttribute('aria-expanded','false');layer.inert=true;layer.setAttribute('aria-hidden','true');if(previousFocus?.isConnected&&previousFocus.getClientRects().length)previousFocus.focus({preventScroll:true});previousFocus=null}
 launcher.onclick=()=>open();x.onclick=close;scrim.onclick=close;
-document.addEventListener('keydown',e=>{if(!layer.classList.contains('is-open'))return;if(e.key==='Escape'&&!e.isComposing){const emoji=$('csEmojiPanelV1518');if(emoji&&!emoji.hidden){e.preventDefault();e.stopPropagation();emoji.hidden=true;$('csEmojiToggleV1518')?.focus();return}e.preventDefault();e.stopPropagation();close()}else if(e.key==='Tab'){const nodes=[...drawer.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled),iframe')].filter(n=>n.getClientRects().length&&n.tabIndex>=0);if(nodes.length&&!drawer.contains(document.activeElement)){e.preventDefault();(e.shiftKey?nodes.at(-1):nodes[0]).focus()}else if(nodes.length&&e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1).focus()}else if(nodes.length&&!e.shiftKey&&document.activeElement===nodes.at(-1)){e.preventDefault();nodes[0].focus()}}},true);
-document.addEventListener('focusin',e=>{if(layer.classList.contains('is-open')&&!drawer.contains(e.target))x.focus({preventScroll:true})},true);
+document.addEventListener('keydown',e=>{if(!layer.classList.contains('is-open'))return;if(e.key==='Escape'&&!e.isComposing){const image=drawer.querySelector('.mc-image-preview-r3:not([hidden]) .mc-image-close-r3');if(image){e.preventDefault();e.stopPropagation();image.click();return}const emoji=$('csEmojiPanelV1518');if(emoji&&!emoji.hidden){e.preventDefault();e.stopPropagation();emoji.hidden=true;$('csEmojiToggleV1518')?.focus();return}e.preventDefault();e.stopPropagation();close()}else if(e.key==='Tab'){const nodes=[...drawer.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled),iframe')].filter(n=>n.getClientRects().length&&n.tabIndex>=0&&!n.closest('[inert]'));if(nodes.length&&!drawer.contains(document.activeElement)){e.preventDefault();(e.shiftKey?nodes.at(-1):nodes[0]).focus()}else if(nodes.length&&e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1).focus()}else if(nodes.length&&!e.shiftKey&&document.activeElement===nodes.at(-1)){e.preventDefault();nodes[0].focus()}}},true);
+document.addEventListener('focusin',e=>{if(layer.classList.contains('is-open')&&!drawer.contains(e.target))(drawer.querySelector('.mc-image-preview-r3:not([hidden]) .mc-image-close-r3')||x).focus({preventScroll:true})},true);
 function bind(){if(!originalSupport&&typeof window.mmhOpenSupportV1518==='function'){originalSupport=window.mmhOpenSupportV1518;window.mmhOpenSupportV1518=()=>open()}if(layer.classList.contains('is-open')&&!document.body.classList.contains('mmh-workspace-active'))close()}
 new MutationObserver(bind).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 window.addEventListener('mmhvault:config-owner-changed',close);window.addEventListener('pagehide',close);
