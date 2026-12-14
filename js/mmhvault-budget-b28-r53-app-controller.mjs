@@ -3,7 +3,7 @@
  * Host must supply verified complete budget row/absence and native context.
  */
 import {createBudgetDraftBridgeB28} from './mmhvault-budget-b28-r15-draft-bridge.mjs?v=b28-r80';
-import {createBudgetRpcCoordinatorB28} from './mmhvault-budget-b28-r38-rpc-coordinator.mjs?v=b28-r80';
+import {createBudgetRpcCoordinatorB28} from './mmhvault-budget-b28-r38-rpc-coordinator.mjs?v=b29-r53';
 import {createBudgetPendingJournalB28} from './mmhvault-budget-b28-r39-pending-journal.mjs?v=b29-r53';
 import {nestedBudgetProjection} from './mmhvault-nested-budget-projection-m004.mjs';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
