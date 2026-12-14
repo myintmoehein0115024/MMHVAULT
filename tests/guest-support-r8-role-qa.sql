@@ -1,4 +1,6 @@
 -- Run with R4, R6 and R8 role scripts inside a single staging transaction.
+-- PostgreSQL 17 requires explicit SET permission for NOINHERIT role switching.
+grant mmh_guest_gateway_r8,mmh_guest_staff_r8,mmh_guest_maintenance_r8 to postgres with set true;
 do $qa$
 declare r text; o record;
 begin
