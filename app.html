@@ -41144,7 +41144,7 @@ panel.textContent=[
 'first button '+rect(buttons[0])+' hit '+hits
 ].join('\n');
 }
-function schedule(){if(!raf)raf=requestAnimationFrame(measure)}
+function schedule(){if(!enabled&&panel.style.display==='none')return;if(!raf)raf=requestAnimationFrame(measure)}
 document.addEventListener('click',e=>{
  if(!standalone())return;
  const header=document.getElementById('header'),r=header?.getBoundingClientRect();
@@ -42249,7 +42249,7 @@ html body.mmh-workspace-active:not(.auth-page-active) #stComboV272 button:focus-
  }
  function ready(){
   init();const root=$('settings');if(!root)return;
-  new MutationObserver(()=>{init();refresh()}).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']});
+  new MutationObserver(init).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
  document.addEventListener('mmhvault-language-change',()=>{refresh();if(dialog?.open)draw()});
