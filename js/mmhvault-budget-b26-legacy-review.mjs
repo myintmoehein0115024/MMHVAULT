@@ -21,15 +21,18 @@ export function reviewLegacyBudgetB26({projection,budget,rollup,decisions=[]}={}
   for(const r of rollup.review){
    if(!reviewKinds.has(r?.kind)||typeof r.id!=='string'||!integer(r.savedMinor)||!integer(r.childMinor))return fail('invalid-review');
    const issueId=JSON.stringify([r.kind,r.id]);if(issues.has(issueId))return fail('duplicate-review');
-   const hard=['unmapped-category','unmapped-or-ambiguous-category','archived-allocation','archived-category'].includes(r.kind);
-   issues.set(issueId,{...r,issueId,deltaMinor:r.savedMinor-r.childMinor,hard});
+   const archived=['archived-allocation','archived-category'].includes(r.kind);
+   const hard=['unmapped-category','unmapped-or-ambiguous-category'].includes(r.kind)||archived&&(budget.budget_rollup_mode!=='legacy'||r.childMinor!==0||r.savedMinor<=0);
+   if(archived&&!hard){const matches=roots.flatMap(function walk(n){return [n,...n.children.flatMap(walk)]}).filter(n=>n.id===r.id);if(matches.length!==1||!matches[0].archived||matches[0].savedMinor!==r.savedMinor||(r.kind==='archived-category')!==(matches[0].parent===null))return fail('unverified-archive');}
+   issues.set(issueId,{...r,issueId,deltaMinor:r.savedMinor-r.childMinor,hard,...(archived&&!hard?{action:'discard-archived-budget'}:{})});
   }
   const resolved=new Map();
   for(const d of decisions){
    if(!d||typeof d.issueId!=='string'||resolved.has(d.issueId)||!issues.has(d.issueId))return fail('invalid-decision');
    const issue=issues.get(d.issueId);
-   // An archived or unmapped allocation is not silently reassigned or discarded.
-   if(issue.hard||d.action!=='accept-leaf-total'||d.savedMinor!==issue.savedMinor||d.childMinor!==issue.childMinor)return fail('invalid-decision');
+   // Explicit confirmation permits only verified archived planned values to be removed.
+   // Unmapped or ambiguous amounts are still blocked.
+   if(issue.hard||d.action!==(issue.action||'accept-leaf-total')||d.savedMinor!==issue.savedMinor||d.childMinor!==issue.childMinor)return fail('invalid-decision');
    resolved.set(d.issueId,d);
   }
   const outputRoots=[],expense=[],personal=[],allocations=[];
