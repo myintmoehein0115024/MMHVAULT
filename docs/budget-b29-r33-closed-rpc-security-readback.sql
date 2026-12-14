@@ -1,5 +1,5 @@
 -- B29 R33 metadata-only independent closed RPC rollback/installation readback.
--- Pin R32 candidate blob 4976ae4488b3101b06c643f0f0e525da9920fe82.
+-- Pin R32 candidate blob b0578bddddf167efbcf7d729dfb19a0db4bf7fb4.
 -- R31 installed private structure, B28, MFA and existing role grants preserved.
 -- No business rows, calls to application functions, or credential records.
 BEGIN READ ONLY;
@@ -76,6 +76,6 @@ SELECT jsonb_build_object(
  'existing_fingerprint',(SELECT value-'b29_public_rpc' FROM fingerprint),
  'private_fingerprint',(SELECT md5(value::text) FROM private_metadata),
  'rpc_count',(SELECT count(*) FROM closed_rpc),
- 'rpc_inventory',(SELECT coalesce(jsonb_agg(jsonb_build_object('name',f.proname,'args',f.args,'result',f.result_type,'owner',f.proowner::regrole::text,'invoker',NOT f.prosecdef,'empty_search_path',coalesce(f.proconfig @> ARRAY['search_path=""'],false),'literal_closed',btrim(f.prosrc)='SELECT jsonb_build_object(''status'',''closed'')','owner_only',NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(f.proacl,acldefault('f',f.proowner))) a WHERE a.grantee<>f.proowner OR a.grantor<>f.proowner OR a.privilege_type<>'EXECUTE'),'denied_roles',(SELECT count(*) FROM pg_roles r WHERE r.rolname IN ('anon','authenticated','authenticator','service_role','mmh_budget_b27_writer') AND NOT has_function_privilege(r.oid,f.oid,'EXECUTE'))) ORDER BY f.proname,f.args),'[]') FROM closed_rpc f)
+ 'rpc_inventory',(SELECT coalesce(jsonb_agg(jsonb_build_object('name',f.proname,'args',f.args,'result',f.result_type,'owner',f.proowner::regrole::text,'invoker',NOT f.prosecdef,'empty_search_path',coalesce(f.proconfig @> ARRAY['search_path=""'],false),'literal_closed',btrim(f.prosrc,E' \t\r\n')='SELECT jsonb_build_object(''status'',''closed'')','owner_only',NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(f.proacl,acldefault('f',f.proowner))) a WHERE a.grantee<>f.proowner OR a.grantor<>f.proowner OR a.privilege_type<>'EXECUTE'),'denied_roles',(SELECT count(*) FROM pg_roles r WHERE r.rolname IN ('anon','authenticated','authenticator','service_role','mmh_budget_b27_writer') AND NOT has_function_privilege(r.oid,f.oid,'EXECUTE'))) ORDER BY f.proname,f.args),'[]') FROM closed_rpc f)
 ) AS r33_readback;
 ROLLBACK;
