@@ -8,8 +8,8 @@ import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
-import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b28-r54';
-import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b28-r66';
+import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b28-r77';
+import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b28-r77';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=b28-r11';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -176,7 +176,7 @@ function refreshBudgetB28(){
  if(!b28Mount){controller.dispose();b28MountKey='';host.textContent=tr('Budget unavailable.','预算暂不可用。','ဘတ်ဂျက် မရရှိနိုင်ပါ။')}
 }
 function scheduleBudgetB28(){if(b28Frame)return;b28Frame=requestAnimationFrame(()=>{b28Frame=0;refreshBudgetB28()})}
-// R65: saved-budget picker is preview-only; never fall through to the legacy change handler.
+// R77: saved-budget picker requires reviewed conversion; never fall through to the legacy change handler.
 document.addEventListener('change',event=>{
  const select=event.target,st=window.MMHBudgetV110?.state;
  if(select?.id!=='budgetCurrencyV110'||!b28Candidate()||!st?.row)return;
