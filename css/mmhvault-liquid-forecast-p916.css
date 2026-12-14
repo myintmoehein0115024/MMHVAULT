@@ -824,3 +824,46 @@ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1
 html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-wrap > .fc-month-panel .fc-period-groups-r2 > section{padding:10px}
 html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-wrap > .fc-month-panel .fc-period-title-r2{padding:9px 10px}
 }
+
+/* Future Assets Layout R3: scoped to forecast. */
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats.fc-stats-r3{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px!important}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 .fc-stat{min-width:0;min-height:100px;overflow-wrap:anywhere}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 .fc-stat>strong{font-size:clamp(16px,1.7vw,25px)!important;font-variant-numeric:tabular-nums}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 .fc-stat>small{line-height:1.35}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-panel .fc-row-actions,html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-date-controls-r3{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;min-width:0}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-date-controls-r3 select{min-width:0;width:auto;min-height:36px;padding:6px 8px;background:var(--uv-raised);border:1px solid var(--uv-line);border-radius:8px;color:var(--uv-text);font:inherit;font-size:12px;cursor:pointer}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-date-controls-r3 .fc-icon-btn:disabled,html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-order-r3 .fc-icon-btn:disabled{opacity:.3;cursor:default;pointer-events:none}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-summary-controls-r3{display:grid;gap:10px;margin-bottom:12px}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-summary-controls-r3 .fc-date-controls-r3{justify-content:center}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-summary-period-r3 .fc-period-groups-r2{grid-template-columns:minmax(0,1fr)!important;gap:8px}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-summary-period-r3 .fc-period-groups-r2>section{min-width:0;background:var(--uv-card);border-color:var(--uv-line)}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-summary-period-r3 .fc-period-list-r2 li{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:6px;overflow-wrap:anywhere}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-summary-period-r3 .fc-period-name-r2{min-width:0;overflow-wrap:anywhere}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-plan-column-r4{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 72px 34px}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-regular-item{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 72px 34px!important;gap:6px!important}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-regular-item>.fc-order-r3{grid-column:3!important;grid-row:1!important}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-regular-item>.fc-remove-item{grid-column:4!important;grid-row:1!important}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-order-r3{display:flex;align-items:center;justify-content:flex-end;gap:3px}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-order-r3 .fc-icon-btn{width:33px!important;min-width:33px!important;height:36px!important;min-height:36px!important;padding:0!important}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-order-r3 .fc-icon-btn svg{width:15px;height:15px}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 :is(.fc-order-r3 button,.fc-date-controls-r3 select,.fc-date-controls-r3 button,.fc-summary-controls-r3 button):focus-visible{outline:2px solid var(--uv-accent,#91adf2);outline-offset:-2px}
+@media(max-width:1050px){
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats.fc-stats-r3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:680px){
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats.fc-stats-r3{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 .fc-stat:last-child{grid-column:1/-1}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-panel .fc-row-actions{justify-content:flex-end;gap:5px}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-date-controls-r3 select{min-height:40px;font-size:16px}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-plan-column-r4{grid-template-columns:1fr}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-plan-column-r4>span:nth-child(2){display:none}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-regular-item{grid-template-columns:minmax(0,1fr) 88px 44px!important;gap:5px!important}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-regular-item>.fc-regular-label{grid-column:1!important;grid-row:1!important}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-regular-item>.fc-order-r3{grid-column:2!important;grid-row:1!important}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-regular-item>.fc-remove-item{grid-column:3!important;grid-row:1!important}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-dialog-body .fc-plan-list-r4 .fc-regular-item>.fc-regular-entry{grid-column:1/-1!important;grid-row:2!important}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-order-r3 .fc-icon-btn{width:42px!important;min-width:42px!important;height:44px!important;min-height:44px!important}
+}
+@media(max-width:360px){
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-summary-period-r3 .fc-period-list-r2 li{gap:4px;font-size:11px}
+}
