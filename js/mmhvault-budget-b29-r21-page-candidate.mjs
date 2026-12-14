@@ -2,7 +2,7 @@
  * The top display picker never calls the persistence transport.
  * No fallback to B28 writes when B29 capability or data is unavailable.
  */
-import {createIndependentCurrencyDraftB29,mountIndependentCurrencyB29} from './mmhvault-budget-b29-r6-currency-ui-candidate.mjs?v=b29-r21';
+import {createIndependentCurrencyDraftB29,mountIndependentCurrencyB29} from './mmhvault-budget-b29-r6-currency-ui-candidate.mjs?v=b29-r45';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
 export function mountBudgetPageB29({host,controller,transport,current,scope,displayPicker,codes,displayRates,readSavedRates,reload,translate=en=>en,locale='en',retainedView=null}={}){
  if(!host?.ownerDocument||!controller||!transport||!displayPicker||typeof current!=='function')return null;
