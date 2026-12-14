@@ -22593,6 +22593,20 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
     const edit=card.querySelector('[data-role="edit"]'); if(edit)edit.onclick=e=>{e.stopPropagation();editTransaction(t.id);};
     const del=card.querySelector('[data-role="delete"]'); if(del)del.onclick=e=>{e.stopPropagation();deleteTx(t.id);};
   }
+  // R3: build a fresh, detached detail card without changing history filters.
+  window.mmhBuildLoanLedgerCardR3=function(id,owner,epoch){
+    if(!id||!owner||currentSessionUser?.id!==owner||MMHVAULT_CONFIG_OWNER!==owner||window.mmhWalletDataOwnerV191!==owner||Number(window.__mmhSessionEpochV1239||0)!==epoch||!['ready','dirty'].includes(window.mmhvaultDataStateV334?.status))return null;
+    const matches=(window.transactions||[]).filter(t=>String(t.id)===String(id)&&t.user_id===owner);
+    if(matches.length!==1)return null;
+    const t=matches[0],card=document.createElement('div');card.className='tx-mobile-card-v371';
+    card.dataset.visualGroup=inferTxGroup(t);card.dataset.mmhHistoryDirection=String(t.type||'');
+    updateMobileCard(card,t);
+    const actions=card.querySelector('.tx-mobile-actions-v371');if(!actions)return null;
+    const detail=document.createElement('button');detail.className='btn';detail.type='button';detail.dataset.role='details-v800';detail.textContent='Details';
+    detail.onclick=()=>{if(currentSessionUser?.id===owner&&Number(window.__mmhSessionEpochV1239||0)===epoch&&window.mmhWalletDataOwnerV191===owner&&window.transactions?.some(r=>r.user_id===owner&&String(r.id)===String(id)))window.openTransactionDetailV800?.(id)};
+    actions.insertBefore(detail,actions.firstChild);
+    return card;
+  };
   function patchMobile(rs){
     const list=$('txList'); if(!list)return;
     let host=$('txMobileListV371');
@@ -30176,17 +30190,15 @@ function closeModal(restore=true){if(!modal)return;const d=modal,t=modalTrigger;
 function sameOwner(){return !!modalOwner&&typeof currentSessionUser!=='undefined'&&currentSessionUser?.id===modalOwner&&Number(window.__mmhSessionEpochV1239||0)===modalEpoch}
 function viewRecord(id){
  if(!sameOwner()||!modalOptions)return;
- const model=read(),owner=modalOwner,epoch=modalEpoch;
- if(!model||concealed(model,modalOptions)||!model.rows.some(r=>r.id===id))return;
+ const model=read(),owner=modalOwner,epoch=modalEpoch,options=modalOptions;
+ if(!model||concealed(model,options)||!model.rows.some(r=>r.id===id)||typeof window.mmhOpenLoanLedgerDetailR3!=='function')return;
  closeModal(false);
  window.setPage?.('transactions');
  if(typeof showTxTab==='function')showTxTab('history');
  requestAnimationFrame(()=>{
    if(typeof currentSessionUser==='undefined'||currentSessionUser?.id!==owner||Number(window.__mmhSessionEpochV1239||0)!==epoch||!document.getElementById('transactions')?.classList.contains('active'))return;
-   const fresh=read();if(!fresh?.rows.some(r=>r.id===id)||typeof window.openTransactionDetailV800!=='function')return;
-   const row=[...document.querySelectorAll('#transactions [data-mmh-tx-id],#transactions .tx-mobile-card-v371[data-tx-id]')].find(n=>(n.dataset.mmhTxId||n.dataset.txId)===id&&n.getClientRects().length);
-   row?.scrollIntoView({block:'nearest'});
-   window.openTransactionDetailV800(id);
+   const fresh=read();if(!fresh?.rows.some(r=>r.id===id)||concealed(fresh,options))return;
+   window.mmhOpenLoanLedgerDetailR3?.(id,owner,epoch);
  });
 }
 function drawModal(model,options){
@@ -30219,7 +30231,7 @@ function drawModal(model,options){
    account.append(el('span','',r.account||'—'));
    const tone=['borrow','paid'].includes(r.kind)?'payable':['out','repay'].includes(r.kind)?'receivable':'neutral';
    cat.dataset.tone=tone;const amt=el('span','mmh-loans-r2-amount',native(r,hidden));amt.dataset.tone=tone;
-   const view=button('mmh-loans-r2-link',tr('open')+' ›',()=>viewRecord(r.id));view.disabled=!r.id||hidden||typeof window.openTransactionDetailV800!=='function';view.dataset.loanFocus='record-'+r.id;
+   const view=button('mmh-loans-r2-link',tr('open')+' ›',()=>viewRecord(r.id));view.disabled=!r.id||hidden||typeof window.mmhOpenLoanLedgerDetailR3!=='function';view.dataset.loanFocus='record-'+r.id;
    row.append(el('span','mmh-loans-r2-date',r.date||'—'),cat,account,amt,view);table.append(row)
  }
  if(!rows.length)table.append(el('p','mmh-loans-r1-note',tr('empty')));
@@ -30624,6 +30636,11 @@ function init(){
  fresh?.querySelector('[data-history-action="'+result+'"]')?.click();
 }
  function open(card,page){if(page==='invest'&&card.matches('#mmhHistoryRowsV1 .iw226-trade-record')){void openTrade224(card);return;}origin=page;savedScroll=mmhWorkspaceScrollYV2();detailOwner=currentSessionUser?.id||'';const clone=card.cloneNode(true);clone.removeAttribute('tabindex');clone.removeAttribute('role');clone.classList.add('open');const buttons=[...card.querySelectorAll('button')];clone.querySelectorAll('button').forEach((b,i)=>{b.onclick=e=>{e.stopPropagation();if(currentSessionUser?.id!==detailOwner)return;buttons[i]?.click()}});const detailTitle=page==='transactions'?'Transaction details':card.classList.contains('mmh-history-card')?'Investment details':'Holding details';document.getElementById('ldTitle').dataset.i18nBase=detailTitle;document.getElementById('ldTitle').textContent=detailTitle;if(page==='invest'&&card.matches('#mmhUnifiedListV1 [data-invest-holding-v144]'))window.mmhInvestWorkspaceV2?.appendHoldingAllocation?.(card,clone);if(page==='transactions'){const t=(window.transactions||[]).find(x=>String(x.id)===card.dataset.txId&&x.user_id===detailOwner);const meta=clone.querySelector('.tx-mobile-sub-v371');if(t&&meta)meta.textContent=[t.type,transactionGroupFor(t)].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' · ');const path=t&&window.MMHNativeHistoryPathR8?.label(t);const grid=clone.querySelector('.tx-mobile-details-v371');if(path&&path!==t.category&&grid){const field=document.createElement('div'),label=document.createElement('div'),value=document.createElement('div');field.className='tx-mobile-detail-v371';field.style.gridColumn='1/-1';label.className='tx-mobile-detail-label-v371';label.textContent='Saved classification';value.className='tx-mobile-detail-value-v371';value.innerHTML=window.MMHNativeHistoryPathR8?.markup(t)||'';if(!value.firstChild)value.textContent=path;field.append(label,value);grid.prepend(field)}}document.getElementById('ldBody').replaceChildren(clone);setPage('ledger-detail');mmhWorkspaceScrollToV2({top:0,behavior:'instant'});document.getElementById('ldBack').focus({preventScroll:true});if(page==='transactions'||card.classList.contains('mmh-overview-card')||card.classList.contains('mmh-history-card')){const host=document.getElementById('ledger-detail');requestAnimationFrame(()=>{if(!host.classList.contains('active'))return;for(const el of [document.scrollingElement,host.closest('main'),host])if(el)el.scrollTop=0;mmhWorkspaceScrollToV2({top:0,behavior:'instant'});});}}
+ window.mmhOpenLoanLedgerDetailR3=(id,owner,epoch)=>{
+   if(!document.getElementById('transactions')?.classList.contains('active')||currentSessionUser?.id!==owner||Number(window.__mmhSessionEpochV1239||0)!==epoch)return false;
+   const card=window.mmhBuildLoanLedgerCardR3?.(id,owner,epoch);if(!card)return false;
+   open(card,'transactions');return true;
+ };
  document.addEventListener('click',e=>{const card=e.target.closest('#txMobileListV371 .tx-mobile-card-v371,#mmhUnifiedListV1 .mmh-overview-card,#mmhHistoryRowsV1 .iw226-trade-record');if(!card||e.target.closest('button,a,input,select'))return;e.preventDefault();e.stopImmediatePropagation();open(card,card.closest('#transactions')?'transactions':'invest')},true);
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('#txMobileListV371 .tx-mobile-card-v371,#mmhUnifiedListV1 .mmh-overview-card,#mmhHistoryRowsV1 .iw226-trade-record')){e.preventDefault();e.target.click()}});
  const decorate=()=>{const selector=document.getElementById('transactions')?.classList.contains('active')?'#txMobileListV371 .tx-mobile-card-v371':document.getElementById('invest')?.classList.contains('active')?'#mmhUnifiedListV1 .mmh-overview-card,#mmhHistoryRowsV1 .iw226-trade-record':'';if(!selector)return;document.querySelectorAll(selector).forEach(x=>{x.tabIndex=0;x.setAttribute('role','button');if(!x.matches('.iw226-trade-record'))x.setAttribute('aria-label','Open '+(x.querySelector('b')?.textContent||'record')+' details')});};
