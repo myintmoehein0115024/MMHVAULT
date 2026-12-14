@@ -58,7 +58,7 @@ REVOKE ALL ON FUNCTION public.b29_commit_once(jsonb),public.b29_read_receipt(uui
 DO $verify$
 DECLARE r text; f record;
 BEGIN
- IF (SELECT count(*) FROM pg_proc p WHERE p.pronamespace=to_regnamespace('public') AND p.proname IN ('b29_commit_once','b29_read_receipt','b29_read_budget','b29_read_saved_fx') AND p.proowner='postgres'::regrole AND NOT p.prosecdef AND p.proconfig @> ARRAY['search_path=""'] AND btrim(p.prosrc)= 'SELECT jsonb_build_object(''status'',''closed'')')<>4 THEN RAISE EXCEPTION 'R32 closed wrapper inventory'; END IF;
+ IF (SELECT count(*) FROM pg_proc p WHERE p.pronamespace=to_regnamespace('public') AND p.proname IN ('b29_commit_once','b29_read_receipt','b29_read_budget','b29_read_saved_fx') AND p.proowner='postgres'::regrole AND NOT p.prosecdef AND p.proconfig @> ARRAY['search_path=""'] AND btrim(p.prosrc,E' \t\r\n')= 'SELECT jsonb_build_object(''status'',''closed'')')<>4 THEN RAISE EXCEPTION 'R32 closed wrapper inventory'; END IF;
  FOR f IN SELECT p.oid,p.proowner,p.proacl FROM pg_proc p WHERE p.pronamespace=to_regnamespace('public') AND p.proname IN ('b29_commit_once','b29_read_receipt','b29_read_budget','b29_read_saved_fx') LOOP
  IF EXISTS(SELECT 1 FROM aclexplode(coalesce(f.proacl,acldefault('f',f.proowner))) a WHERE a.grantee<>f.proowner OR a.grantor<>f.proowner OR a.privilege_type<>'EXECUTE') THEN RAISE EXCEPTION 'R32 closed ACL'; END IF;
  FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role','authenticator','mmh_budget_b27_writer'] LOOP
