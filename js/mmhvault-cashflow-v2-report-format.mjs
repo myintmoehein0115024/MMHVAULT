@@ -12,7 +12,7 @@ export function reportTone(section,row,i){
  const key=section.keys[i],v=row[i];
  if(v===0)return '';
  // Expense detail now contains expense groups only.
- if(['categories','expenseSplit','expenseDetails'].includes(section.key)&&key==='amount'||['expense','outflow'].includes(key))return 'expense';
+ if(['categories','expenseSplit','expenseDetails'].includes(section.key)&&['amount','categoryTotal','directAmount'].includes(key)||['expense','outflow'].includes(key))return 'expense';
  if(['income','inflow'].includes(key))return 'income';
  if(['net','realized','unrealized','periodRealized','lifetimePL'].includes(key))return v<0?'expense':'net';
  return '';
@@ -58,25 +58,25 @@ export function attachReportHierarchy(model,roll,owner,label){
    const k=JSON.stringify([n.group,n.category,n.parent]);if(!children.has(k))children.set(k,[]);children.get(k).push(n);
   }
   const kids=(g,c,p)=>(children.get(JSON.stringify([g,c,p]))||[]).slice().sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
-  const row=(type,path,name,basis,amount,depth,share)=>rows.push({type,path,name,basis,amount,depth,share});
+  const row=(type,path,name,basis,amount,depth,share,parts=[],directAmount=null)=>rows.push({type,path,name,basis,amount,depth,share,parts,directAmount});
   const visited=new Set();
-  function walk(n,path,depth,type){
+  function walk(n,path,depth,type,parentParts){
    if(depth>64||visited.has(n.key))throw Error('Invalid report hierarchy');visited.add(n.key);
    const name=n.name+(n.archived?' · '+label('m004Archived'):'');
    const full=path+' / '+name,sub=kids(n.group,n.category,n.key);
    if(!close(n.total,n.direct+sub.reduce((s,x)=>s+x.total,0)))throw Error('Invalid subtotal');
-   row(type,full,name,'subtotal',n.total,depth,n.total/total);
+   const parts=[...parentParts,name];row(type,full,name,'subtotal',n.total,depth,n.total/total,parts,n.direct);
    if(sub.length&&n.direct>0)row(type,full,name,'direct',n.direct,depth+1,null);
-   for(const x of sub)walk(x,full,depth+1,type);
+   for(const x of sub)walk(x,full,depth+1,type,parts);
   }
   for(const r of base.rows){
    const match=cats.filter(c=>groupLabel(c.group)===r[0]&&c.category===r[1]);
    if(match.length!==1||!close(match[0].total,r[2]))return model;
    const c=match[0],sub=kids(c.group,c.category,null);
    if(!close(c.total,c.direct+sub.reduce((s,x)=>s+x.total,0)))return model;
-   row(r[0],r[1],r[1],'root',r[2],0,r[3]);
+   row(r[0],r[1],r[1],'root',r[2],0,r[3],[],c.direct);
    if(sub.length&&c.direct>0)row(r[0],r[1],r[1],'unassigned',c.direct,1,null);
-   for(const n of sub)walk(n,r[1],1,r[0]);
+   for(const n of sub)walk(n,r[1],1,r[0],[]);
   }
   if(cats.length!==base.rows.length||visited.size!==roll.nodes.filter(n=>n.total>0&&['Expense','Personal'].includes(n.group)).length)return model;
   return {...model,reportExpenseHierarchy:rows};
@@ -132,6 +132,35 @@ export function reportRecordLines(section,row,index,locale='en'){
  return lines;
 }
 
+
+/* Projection shared by on-screen report and all local export formats. Never changes canonical ledger rows. */
+function reportWords(locale='en'){
+ const l=locale.startsWith('zh')?1:locale.startsWith('my')?2:0;return (en,zh,my)=>[en,zh,my][l];
+}
+function levelHeader(i,words){
+ return i===0?words('Subcategory','子分类','အမျိုးအစားခွဲ'):i===1?words('Sub-subcategory','子子分类','အမျိုးအစားခွဲခွဲ'):words('Level ','第 ','အဆင့် ')+(i+2)+(words('',' 级',''));
+}
+function levelKeys(depth){return Array.from({length:depth},(_,i)=>'subcategory'+(i+1))}
+export function projectReportRecords(section,locale='en'){
+ if(section.key!=='records'||!section.keys.includes('category'))return section;
+ const words=reportWords(locale),index=section.keys.indexOf('category'),meta=section.recordPathLines||[];
+ const depth=Math.max(0,...meta.map(x=>x?.descendants?.length||0)),historical=meta.some(x=>!!x?.historical);
+ const keys=[...levelKeys(depth),...(historical?['historicalCategory']:[])],headers=[...Array.from({length:depth},(_,i)=>levelHeader(i,words)),...(historical?[words('Original classification','原分类','မူလအမျိုးအစား')]:[])];
+ const rows=section.rows.map((r,i)=>{const m=meta[i],parts=m?.descendants||[];return [...r.slice(0,index),m?.category??r[index],...Array.from({length:depth},(_,j)=>parts[j]??null),...(historical?[m?.historical??null]:[]),...r.slice(index+1)]});
+ return {...section,keys:[...section.keys.slice(0,index+1),...keys,...section.keys.slice(index+1)],headers:[...section.headers.slice(0,index+1),...headers,...section.headers.slice(index+1)],rows};
+}
+export function projectReportExpenses(base,detail,scope,locale='en'){
+ if(!base||!detail.length)return null;
+ const w=reportWords(locale),depth=Math.max(0,...detail.map(r=>r.parts?.length||0)),keys=levelKeys(depth);
+ const rows=[],rowKinds=[];let category=null;
+ for(const r of detail){
+  if(r.basis==='root'){category=r.name;rows.push([r.type,category,...Array(depth).fill(null),r.amount,r.directAmount??null,r.share,scope.currency]);rowKinds.push('total');continue}
+  if(r.basis!=='subtotal'||!(r.directAmount>0))continue;
+  rows.push([r.type,category,...Array.from({length:depth},(_,i)=>r.parts?.[i]??null),null,r.directAmount,null,scope.currency]);rowKinds.push('detail');
+ }
+ return {key:'expenseDetails',name:w('Expense & subcategory details','支出与子分类明细','အသုံးစရိတ်နှင့် အမျိုးအစားခွဲ အသေးစိတ်'),includesDirect:detail.some(r=>r.depth>0),rowKinds,keys:['type','category',...keys,'categoryTotal','directAmount','share','unit'],headers:[base.headers[0],base.headers[1],...Array.from({length:depth},(_,i)=>levelHeader(i,w)),w('Category total','分类总额','အမျိုးအစား စုစုပေါင်း'),w('Direct expense','本级支出','တိုက်ရိုက်အသုံးစရိတ်'),base.headers[3],base.headers[4]],rows};
+}
+
 export function reportChoices(model,locale='en'){
  if(!model)return [];
  const rank=['reportSummary','sources','expenseDetails','accounts','balance','investmentReport','priorNote','history','records','budget','goalsCurrent','recurringCurrent'];
@@ -144,12 +173,7 @@ export function reportChoices(model,locale='en'){
  const hierarchy=model.reportExpenseHierarchy;
  const fallback=(base?.rows||[]).map(r=>({type:r[0],path:r[1],name:r[1],basis:'root',amount:r[2],share:r[3],depth:0}));
  const detail=Array.isArray(hierarchy)?hierarchy:fallback;
- const combined=detail.length?{
-  key:'expenseDetails',name:titles,includesDirect:detail.some(r=>r.depth>0),hierarchy:detail,
-  keys:['type','category','detailLevel','amount','share','unit'],
-  headers:[base.headers[0],base.headers[1],words('Level (not additive)','层级（不可重复相加）','အဆင့် (ထပ်မပေါင်းရ)'),base.headers[2],base.headers[3],base.headers[4]],
-  rows:detail.map(r=>[r.type,r.path,basis[r.basis],r.amount,r.share,model.scope.currency])
- }:null;
+ const combined=projectReportExpenses(base,detail,model.scope,locale);
  const summary=model.sections.find(s=>s.key==='reportSummary');
  const prior=model.sections.find(s=>s.key==='priorNote');
  const comparison=prior?.rows.length===6&&summary?.rows.length===4?{...prior,name:words('Period comparison (same number of days)','同期对比（相同天数）','ရက်အရေအတွက်တူ ကာလနှိုင်းယှဉ်မှု'),keys:['metric','current','previous','change','unit'],headers:[prior.headers[0],words('Current','本期','ယခုကာလ')+' '+model.scope.start+' – '+model.scope.end,words('Previous','前期','ယခင်ကာလ')+' '+prior.rows[0][1]+' – '+prior.rows[1][1],words('Change (pp for rates)','变化（比率为百分点）','ပြောင်းလဲမှု (နှုန်းအတွက် ရာခိုင်နှုန်းအမှတ်)'),prior.headers[2]],rows:summary.rows.map((r,i)=>{const p=prior.rows[i+2],ratio=r[2]==='ratio',scale=ratio?100:1;const n=Number.isFinite(r[1])?r[1]*scale:null,v=Number.isFinite(p[1])?p[1]*scale:null;return [r[0],n,v,n!==null&&v!==null?n-v:null,ratio?'%':r[2]]})}:prior;
@@ -160,6 +184,7 @@ export function reportChoices(model,locale='en'){
   if(!rank.includes(key)||!section.rows.length||(key==='balance'&&model.type!=='accountBalance'))return [];
   if(key==='expenseDetails'){if(!combined)return [];section=combined}
   if(key==='priorNote'&&comparison)section=comparison;
+  if(key==='records')section=projectReportRecords(section,locale);
   return [{...section,defaultSelected:['reportSummary','sources','expenseDetails','accounts','balance'].includes(key)}];
  }).sort((a,b)=>rank.indexOf(a.key)-rank.indexOf(b.key));
 }
