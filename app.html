@@ -30067,6 +30067,76 @@ body.light :is(#mmhManageOverlayV1,#accounts-page) .am-shell{color:#294663}body.
   };
 })();
 </script>
+<style id="mmh-overview-accounts-r1-css">
+html body #dashboard#dashboard #mmhPremiumDashboardV500[data-r1-boot="pending"]{position:relative;min-height:calc(100dvh - 130px)}
+html body #dashboard#dashboard #mmhPremiumDashboardV500[data-r1-boot="pending"]>*{visibility:hidden!important;pointer-events:none!important}
+html body #dashboard#dashboard #mmhPremiumDashboardV500[data-r1-boot="pending"]::before,html body #dashboard#dashboard #mmhPremiumDashboardV500[data-r1-boot="pending"]::after{content:""!important;position:absolute!important;display:block!important;top: min(38vh,280px);left:50%;z-index:10;pointer-events:none;box-sizing:border-box}
+html body #dashboard#dashboard #mmhPremiumDashboardV500[data-r1-boot="pending"]::before{width:40px;height:40px;margin:-20px 0 0 -20px;background:url('images/mmhvault-v2-auth-mark.webp') center/contain no-repeat}
+html body #dashboard#dashboard #mmhPremiumDashboardV500[data-r1-boot="pending"]::after{width:56px;height:56px;margin:-28px 0 0 -28px;border:2px solid var(--uv-line,#344052);border-top-color:var(--uv-accent,#9bb7fb);border-right-color:var(--uv-accent,#9bb7fb);border-radius:50%;animation:mmhEntrySpinV2113 .95s linear infinite}
+@media(prefers-reduced-motion:reduce){html body #dashboard#dashboard #mmhPremiumDashboardV500[data-r1-boot="pending"]::after{animation:none}}
+html body :is(#dashboard#dashboard,#accounts-page#accounts-page) .mmh-loans-r1{box-sizing:border-box;min-width:0;width:100%;padding:14px 16px;margin:0 0 14px;background:var(--uv-card,var(--wv-card,#1c2531));color:var(--uv-text,var(--wv-text,#edf0f6));border:1px solid var(--uv-line,var(--wv-border,#344052));border-radius:10px;grid-column:1/-1}
+html body #dashboard#dashboard .mmh-loans-r1{margin:0}
+html body.light :is(#dashboard#dashboard,#accounts-page#accounts-page) .mmh-loans-r1{background:var(--uv-card,#fff);color:var(--uv-text,#202a3a);border-color:var(--uv-line,#d8dfe9)}
+.mmh-loans-r1[hidden]{display:none!important}.mmh-loans-r1-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mmh-loans-r1-head h2{margin:0!important;font:650 16px/1.4 inherit}.mmh-loans-r1-head button,.mmh-loans-r1 summary{cursor:pointer;color:var(--uv-accent,var(--wv-accent,#9bb7fb));background:transparent;border:0;padding:8px;font-size:12px}
+.mmh-loans-r1-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.mmh-loans-r1-totals>div{min-width:0;text-align:center;padding:10px;border:1px solid var(--uv-line,var(--wv-border,#344052));border-radius:8px}.mmh-loans-r1-totals small,.mmh-loans-r1-totals strong{display:block;overflow-wrap:anywhere}.mmh-loans-r1-totals small,.mmh-loans-r1-note,.mmh-loans-r1-record small{font-size:11px;color:var(--uv-muted,var(--wv-muted,#a8b4c4));line-height:1.5}.mmh-loans-r1-totals strong{margin-top:5px;font-size:clamp(15px,2vw,22px);font-variant-numeric:tabular-nums}.mmh-loans-r1-payable strong{color:var(--uv-negative,var(--wv-neg,#f18d98))}.mmh-loans-r1-receivable strong{color:var(--uv-positive,var(--wv-pos,#4ad0ad))}.mmh-loans-r1-note{margin:8px 0 0}.mmh-loans-r1 details{margin-top:8px;border-top:1px solid var(--uv-line,var(--wv-border,#344052))}.mmh-loans-r1-record{display:grid;grid-template-columns:minmax(80px,.7fr) minmax(0,1.4fr) minmax(0,1fr);align-items:center;gap:8px;padding:9px 2px;border-top:1px solid var(--uv-line,var(--wv-border,#344052));font-size:12px;overflow-wrap:anywhere}.mmh-loans-r1-record span:last-child{text-align:right;font-variant-numeric:tabular-nums}.mmh-loans-r1-record small{display:block}.mmh-loans-r1-records{max-height:360px;overflow:auto}.mmh-loans-r1 button:focus-visible,.mmh-loans-r1 summary:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:2px}
+@media(max-width:450px){.mmh-loans-r1-record{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mmh-loans-r1-record>small{grid-column:1/-1}.mmh-loans-r1-totals>div{padding:8px 4px}.mmh-loans-r1-head button,.mmh-loans-r1 summary{min-height:44px}}
+</style>
+<script id="mmh-loans-readonly-r1">
+(function(){
+'use strict';
+const labels={
+ title:['Loans','借贷','ချေးငွေများ'],payable:['Loan payable','待偿还借款','ပြန်ဆပ်ရန် ချေးငွေ'],receivable:['Loan receivable','待收回借款','ပြန်ရရန် ချေးငွေ'],borrow:['Borrowed','借入','ချေးယူငွေ'],paid:['Repaid','已偿还','ပြန်ဆပ်ပြီး'],out:['Lent','借出','ချေးပေးငွေ'],repay:['Received repayment','已收回','ပြန်ရငွေ'],unknown:['Unclassified loan movement','待核对借贷流水','စစ်ဆေးရန် ချေးငွေစာရင်း'],view:['View loans','查看借贷','ချေးငွေကြည့်ရန်'],history:['Loan records','借贷记录','ချေးငွေမှတ်တမ်း'],empty:['No loan records','暂无借贷记录','ချေးငွေမှတ်တမ်း မရှိပါ'],pending:['Loan data unavailable','借贷数据暂不可用','ချေးငွေအချက်အလက် မရရှိနိုင်ပါ'],note:['Estimated outstanding from recorded movements, at current exchange rates. No per-lender matching. Account balances are unchanged.','按已记录借贷流水及当前汇率估算余额，未按债权人逐笔匹配，不改变账户余额。','မှတ်တမ်းတင်ထားသော ငွေစာရင်းနှင့် လက်ရှိငွေလဲနှုန်းအရ ခန့်မှန်းထားသည်။ ချေးငွေရှင်အလိုက် မချိတ်ဆက်ထားပါ။ အကောင့်လက်ကျန် မပြောင်းလဲပါ။'],review:['Some movements or exchange rates need review; totals are unavailable.','部分借贷记录或汇率待核对，暂不显示合计。','ငွေစာရင်း သို့မဟုတ် ငွေလဲနှုန်း စစ်ဆေးရန်လို၍ စုစုပေါင်း မပြနိုင်ပါ။']};
+const tr=k=>{const lang=document.documentElement.lang?.slice(0,2);return labels[k]?.[lang==='zh'?1:lang==='my'?2:0]||k};
+const norm=v=>String(v??'').trim().toLowerCase();
+function classify(type,category){return type==='Income'&&category==='Debt'?'borrow':type==='Expense'&&['Paid Debt','PaidDeb'].includes(category)?'paid':type==='Expense'&&category==='Loan Out'?'out':type==='Income'&&category==='Loan Repayment'?'repay':'unknown'}
+function summarize(rows){
+ const sums={borrow:0,paid:0,out:0,repay:0};let incomplete=false;
+ for(const r of rows){if(!Object.hasOwn(sums,r.kind)||!Number.isFinite(r.usd)||r.usd<0){incomplete=true;continue}const next=sums[r.kind]+r.usd;if(!Number.isFinite(next))incomplete=true;else sums[r.kind]=next}
+ const payable=sums.borrow-sums.paid,receivable=sums.out-sums.repay;
+ return {...sums,payable:incomplete||payable<-.000001?null:Math.max(0,payable),receivable:incomplete||receivable<-.000001?null:Math.max(0,receivable),incomplete:incomplete||payable<-.000001||receivable<-.000001};
+}
+function read(){
+ try{
+ const owner=typeof currentSessionUser!=='undefined'?currentSessionUser?.id:'',epoch=Number(window.__mmhSessionEpochV1239)||0,guard=document.getElementById('mmhP947AccountGuard'),source=window.transactions,config=MMHVAULT_CONFIG;
+ const current=()=>!!owner&&currentSessionUser?.id===owner&&MMHVAULT_CONFIG_OWNER===owner&&window.mmhWalletDataOwnerV191===owner&&Number(window.__mmhSessionEpochV1239||0)===epoch&&['ready','dirty'].includes(window.mmhvaultDataStateV334?.status)&&Number(window.__mmhLastCloudLoadAtV1235)>0&&window.transactions===source&&MMHVAULT_CONFIG===config&&(!guard||guard.hidden||guard.style.display==='none');
+ if(!current()||!Array.isArray(source)||!source.every(r=>r?.user_id===owner)||!Array.isArray(config.accounts))return null;
+ const accounts=new Map();for(const a of config.accounts){if(!a?.name)continue;for(const k of new Set([norm(a.name),...(a.id==='acc_bath'?['baht','bath']:[])])){const p=accounts.get(k);accounts.set(k,p===undefined||p===a?a:null)}}
+ const d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const rows=[];
+ for(const t of source){
+   const kind=classify(t.type,t.category);if(kind==='unknown'&&inferTxGroup(t)!=='Loans')continue;
+   const date=String(t.tx_date||'').slice(0,10);if(date>today&&/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
+   const incoming=t.type==='Income',account=String((incoming?t.to_account:t.from_account)||''),raw=incoming?t.to_amount:t.from_amount,amount=raw===null||raw===undefined||String(raw).trim()===''?NaN:Number(raw),a=accounts.get(norm(account)),currency=String(a?.currency||'').toUpperCase().replace(/^RMB$/,'CNY');
+   let rate=null;if(a&&currency){rate=currency==='USD'?1:mmhVaultUsdRateForAccountV140(a.name)}
+   const validDate=/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date+'T00:00:00Z'))&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date;
+   const usd=validDate&&kind!=='unknown'&&Number.isFinite(amount)&&amount>0&&Number.isFinite(rate)&&rate>0&&Number.isFinite(amount/rate)?amount/rate:null;
+   rows.push({kind,date,account,currency,amount:Number.isFinite(amount)&&amount>=0?amount:null,usd,accountConfig:a});
+ }
+ if(!current())return null;rows.sort((a,b)=>b.date.localeCompare(a.date));return {rows,...summarize(rows)};
+ }catch(_){return null}
+}
+function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
+function render(host,options={}){
+ if(!host)return;const model=read();let panel=host.querySelector('.mmh-loans-r1');
+ if(!model){panel?.remove();return}
+ if(options.overview&&!model.rows.length){panel?.remove();return}
+ const opened=panel?.querySelector('details')?.open||false;
+ if(!panel){panel=el('section','mmh-loans-r1');if(options.overview)host.append(panel);else{const anchor=host.querySelector('.am-summary');if(!anchor)return;anchor.after(panel)}}
+ const hidden=options.conceal||model.rows.some(r=>r.accountConfig&&options.hiddenAccount?.(r.accountConfig));
+ const format=v=>hidden?'••••':Number.isFinite(v)?options.money(v):'—';
+ const native=r=>hidden?'••••':r.amount!==null&&r.currency?r.currency+' '+r.amount.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+ const signature=JSON.stringify([document.documentElement.lang,hidden,model.payable,model.receivable,model.incomplete,format(model.payable),format(model.receivable),format(model.borrow),format(model.paid),format(model.out),format(model.repay),model.rows.map(r=>[r.kind,r.date,r.account,native(r)])]);
+ if(panel.dataset.signature===signature)return;panel.dataset.signature=signature;
+ const heading=el('div','mmh-loans-r1-head');heading.append(el('h2','',tr('title')));
+ if(options.overview){const button=el('button','',tr('view')+' →');button.type='button';button.onclick=()=>{window.setPage?.('accounts-page');window.mmhAccountsHomeV1?.();requestAnimationFrame(()=>{const p=document.querySelector('#accounts-page .mmh-loans-r1');p?.scrollIntoView({block:'nearest'});const details=p?.querySelector('details');if(details)details.open=true})};heading.append(button)}
+ const totals=el('div','mmh-loans-r1-totals');
+ for(const [kind,value,a,b] of [['payable',model.payable,'borrow','paid'],['receivable',model.receivable,'out','repay']]){const card=el('div','mmh-loans-r1-'+kind);card.append(el('small','',tr(kind)),el('strong','',format(value)));if(!options.overview&&!model.incomplete)card.append(el('small','',tr(a)+' '+format(model[a])+' · '+tr(b)+' '+format(model[b])));totals.append(card)}
+ const note=el('p','mmh-loans-r1-note',tr(model.incomplete?'review':'note'));panel.replaceChildren(heading,totals,note);
+ if(!options.overview){const details=el('details');details.open=opened;details.append(el('summary','',tr('history')+' ('+model.rows.length+')'));const list=el('div','mmh-loans-r1-records');if(!model.rows.length)list.append(el('p','mmh-loans-r1-note',tr('empty')));for(const r of model.rows){const row=el('div','mmh-loans-r1-record');const desc=el('span','',tr(r.kind));desc.append(el('small','',r.account));row.append(el('small','',r.date),desc,el('span','',native(r)));list.append(row)}details.append(list);panel.append(details)}
+}
+window.MMHLoansReadOnlyR1={render};
+})();
+</script>
 <script id="mmhvault-account-manager-v2-js">
 (function(){
 const $=id=>document.getElementById(id),icons=['💵','🏦','👛','💳','₿','📈','💰','🪙','⭐','◈'];
@@ -30245,7 +30315,7 @@ const held=portfolios();assets+=Number(held.gold)||0;const display=v=>conceal?'�
 const group=accounts.filter(a=>selected==='archived'?a.active===false:a.active!==false&&(selected==='all'||a.type===selected));const term=query.trim().toLocaleLowerCase();const rows=group.filter(a=>!term||[a.name,a.currency,mmhVaultAccountTypeLabel(a.type),meta(a).note].some(v=>String(v||'').toLocaleLowerCase().includes(term)));const compare=(a,b)=>String(a||'').localeCompare(String(b||''),undefined,{numeric:true,sensitivity:'base'});if(sortMode==='balance-desc'||sortMode==='balance-asc')rows.sort((a,b)=>{const x=accountTotalUSD(a),y=accountTotalUSD(b);if(!Number.isFinite(x))return Number.isFinite(y)?1:0;if(!Number.isFinite(y))return -1;return sortMode==='balance-desc'?y-x:x-y});else if(sortMode!=='original')rows.sort((a,b)=>sortMode==='name-desc'?compare(b.name,a.name):sortMode==='type'?compare(mmhVaultAccountTypeLabel(a.type),mmhVaultAccountTypeLabel(b.type))||compare(a.name,b.name):sortMode==='currency'?compare(a.currency,b.currency)||compare(a.name,b.name):compare(a.name,b.name));$('amCount').textContent=T(rows.length+' / '+group.length+' accounts');$('amClearSearch').hidden=!query;list.replaceChildren();for(const a of rows){const v=meta(a),b=document.createElement('button');b.type='button';b.className='am-row';b.innerHTML=logoHTML(a)+`<span class="am-row-copy"><b>${esc(a.name)}</b><small>${esc(a.currency)} · ${esc(T(mmhVaultAccountTypeLabel(a.type)))}${a.active===false?' · '+T('Archived'):''}</small></span><span class="am-row-value">${conceal||v.hidden?'••••':esc(displayAccountBalanceV11(a))} ›</span>`;b.dataset.accountId=a.id;b.onclick=()=>{if(typeof window.openAccountDetailV830==='function')window.openAccountDetailV830(a.id);else edit(a)};list.append(b)}const showPortfolios=false; /* Synthetic portfolio belongs in Invest; summary calculation remains unchanged. */ const portfolioRows=[{id:'portfolio_gold',name:'Gold Portfolio',type:'investment',amount:held.gold,has:(investments||[]).some(x=>x.asset==='Gold')}].filter(x=>x.has&&showPortfolios&&(!term||x.name.toLocaleLowerCase().includes(term)||'investment'.includes(term)));
 for(const a of portfolioRows){const button=document.createElement('button');button.type='button';button.className='am-row am-portfolio';button.innerHTML=logoHTML(a)+`<span class="am-row-copy"><b>${esc(a.name)}</b><small>${esc(T('Investment · current held value'))}</small></span><span class="am-row-value">${conceal?'••••':esc(displayCurrency==='NATIVE'&&a.id==='portfolio_gold'?money(a.amount*Number(rates?.usd_mmk),'MMK'):displayMoney(a.amount))} ›</span>`;button.onclick=()=>setPage('invest');list.append(button)}
 $('amCount').textContent=T(rows.length+' / '+group.length+' accounts'+(portfolioRows.length?' · '+portfolioRows.length+' portfolios':''));
-if(!rows.length&&!portfolioRows.length){const e=document.createElement('p');e.className='am-help';e.textContent=T(term?'No matching accounts. Try another name or clear search.':accounts.length?'No accounts in this group.':'No accounts yet. Add your first account to start.');list.append(e)}try{window.mmhWriteAISnapshotV1115?.()}catch(_e){}}
+if(!rows.length&&!portfolioRows.length){const e=document.createElement('p');e.className='am-help';e.textContent=T(term?'No matching accounts. Try another name or clear search.':accounts.length?'No accounts in this group.':'No accounts yet. Add your first account to start.');list.append(e)}window.MMHLoansReadOnlyR1?.render($('amHome'),{money:displayMoney,conceal,hiddenAccount:a=>!!meta(a).hidden});try{window.mmhWriteAISnapshotV1115?.()}catch(_e){}}
 function page(id){for(const e of document.querySelectorAll('#amShell .am-page'))e.hidden=e.id!==id;$('mmhManageOverlayV1')?.querySelector('.mmh-manager-window-v1')?.scrollTo({top:0});}
 function home(){if(busy)return;token++;editing=null;draft=null;const filter=$('amFilter');if(filter?.value)selected=filter.value;$('amEditorBody')?.replaceChildren();page('amHome');renderHome();$('amAdd')?.focus({preventScroll:true})}
 function picker(){const input=$('amLogoFile');if(input){input.value='';input.click()}}
@@ -30378,7 +30448,7 @@ window.addEventListener('mmhvault:personal-display-currency-changed',()=>{mmhAcc
 setupDisplayPickerV3(totalPicker,false);setupDisplayPickerV3(rowPicker,true);
 const original=window.mmhVaultRenderManager;window.mmhVaultRenderManager=function(){const r=original.apply(this,arguments);scheduleAccountsRenderV159();return r};const open=window.mmhOpenManagerV1;window.mmhOpenManagerV1=function(mode){if(mode!=='categories'){home();$('amFilter').value=selected;setPage('accounts-page');return}return open.apply(this,arguments)};renderHome();
 window.addEventListener('mmhvault:config-owner-changed',()=>{token++;busy=false;if(addModalActiveV2&&$('mmhVaultDialogV449')?.classList.contains('show'))mmhVaultResolveDialogV449(false);query='';sortMode='original';selected='all';conceal=false;mmhAccountDisplayRestoreV926();$('amSearch').value='';$('amSort').value='original';$('amFilter').value='all';home()});
-['mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:sync-complete','mmhvault:account-reference-fx-updated'].forEach(event=>window.addEventListener(event,scheduleAccountsRenderV159));
+['mmhvault:data-loaded','mmhvault:data-state','mmhvault:data-change','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:sync-complete','mmhvault:account-reference-fx-updated'].forEach(event=>window.addEventListener(event,scheduleAccountsRenderV159));
 window.addEventListener('mmhvault-language-change',()=>{const add=$('amAdd');if(add)add.textContent='＋ '+accountTrV2('Add account');scheduleAccountsRenderV159()},{passive:true});
 window.addEventListener('mmhvault:page-visible',()=>{if(accountsActiveV159()&&accountsRenderDirtyV159)scheduleAccountsRenderV159()});
 }
@@ -32224,13 +32294,16 @@ function render(force=false){
    <article class="pf-card-v500 pf-market-card-v630"><div class="pf-card-head-v500"><div><h2>Market Watch</h2><p>${marketTab==='Popular'?'Live crypto & gold reference':marketTab==='Crypto'?'Crypto market snapshot':marketTab==='Gold'?'Gold market reference':'Live movers with available prices'}</p></div><button class="pf-link-v500" type="button" onclick="setPage('invest')">Open Invest →</button></div><div class="pf-market-tabs-v500" role="tablist" aria-label="Market watch filter"><button type="button" data-market-tab="Popular" class="${marketTab==='Popular'?'active':''}">Popular</button><button type="button" data-market-tab="Crypto" class="${marketTab==='Crypto'?'active':''}">Crypto</button><button type="button" data-market-tab="Gold" class="${marketTab==='Gold'?'active':''}">Gold</button><button type="button" data-market-tab="Live" class="${marketTab==='Live'?'active':''}"><span class="pf-live-dot-v630"></span>Live</button></div><div class="pf-market-v500 pf-market-swap-v630"><div class="pf-market-head-v500"><span>Asset</span><span>Price</span><span>24h</span><span>Trend</span></div>${marketRows(marketTab)}</div></article>
  </section>
  <section class="pf-bottom-grid-v500">
-   <article class="pf-card-v500 pf-allocation-card-v630"><div class="pf-card-head-v500"><div><h2 class="mmh-hint-anchor-v195 mmh-context-title-v199" data-mmh-hint-source="next" tabindex="0">Asset Allocation</h2><p class="mmh-context-desc-v199">Current wealth composition</p></div><button class="pf-link-v500" type="button" onclick="setPage('accounts-page')">View details →</button></div><div class="pf-allocation-v500 pf-allocation-premium-v630"><div class="pf-donut-wrap-v500"><div class="pf-donut-v500 pf-donut-v630" style="--cash:${cashPct.toFixed(2)}%;--invest:${investPct.toFixed(2)}%"><div class="pf-donut-center-v500"><small>NET ASSETS</small><strong>${money(d.total)}</strong><span>Total Value</span></div></div><div class="pf-allocation-health-v630"><i></i><span>${investPct>65?'Investment-led':'Balanced liquidity'}</span></div></div><div class="pf-legend-v500 pf-legend-v630"><button type="button" class="pf-legend-row-v500 pf-allocation-row-v630" data-allocation-target="accounts-page"><i style="background:#f2c45e"></i><span><em>Cash Assets</em><small>${money(d.cash)}</small></span><b>${cashPct.toFixed(2)}%</b><u style="--pct:${Math.max(0,Math.min(100,cashPct)).toFixed(2)}%"></u></button><button type="button" class="pf-legend-row-v500 pf-allocation-row-v630" data-allocation-target="invest"><i style="background:#3198ff"></i><span><em>Investments</em><small>${money(d.invest)}</small></span><b>${investPct.toFixed(2)}%</b><u style="--pct:${Math.max(0,Math.min(100,investPct)).toFixed(2)}%"></u></button><button type="button" class="pf-legend-row-v500 pf-allocation-row-v630" data-allocation-target="transactions"><i style="background:#31cfa0"></i><span><em>Loan Receivable</em><small>${money(d.receivable)}</small></span><b>${recvPct.toFixed(2)}%</b><u style="--pct:${Math.max(0,Math.min(100,recvPct)).toFixed(2)}%"></u></button></div></div></article>
+   <article class="pf-card-v500 pf-allocation-card-v630"><div class="pf-card-head-v500"><div><h2 class="mmh-hint-anchor-v195 mmh-context-title-v199" data-mmh-hint-source="next" tabindex="0">Asset Allocation</h2><p class="mmh-context-desc-v199">Current wealth composition</p></div><button class="pf-link-v500" type="button" onclick="setPage('accounts-page')">View details →</button></div><div class="pf-allocation-v500 pf-allocation-premium-v630"><div class="pf-donut-wrap-v500"><div class="pf-donut-v500 pf-donut-v630" style="--cash:${cashPct.toFixed(2)}%;--invest:${investPct.toFixed(2)}%"><div class="pf-donut-center-v500"><small>NET ASSETS</small><strong>${money(d.total)}</strong><span>Total Value</span></div></div><div class="pf-allocation-health-v630"><i></i><span>${investPct>65?'Investment-led':'Balanced liquidity'}</span></div></div><div class="pf-legend-v500 pf-legend-v630"><button type="button" class="pf-legend-row-v500 pf-allocation-row-v630" data-allocation-target="accounts-page"><i style="background:#f2c45e"></i><span><em>Cash Assets</em><small>${money(d.cash)}</small></span><b>${cashPct.toFixed(2)}%</b><u style="--pct:${Math.max(0,Math.min(100,cashPct)).toFixed(2)}%"></u></button><button type="button" class="pf-legend-row-v500 pf-allocation-row-v630" data-allocation-target="invest"><i style="background:#3198ff"></i><span><em>Investments</em><small>${money(d.invest)}</small></span><b>${investPct.toFixed(2)}%</b><u style="--pct:${Math.max(0,Math.min(100,investPct)).toFixed(2)}%"></u></button><button type="button" class="pf-legend-row-v500 pf-allocation-row-v630" data-allocation-target="accounts-page"><i style="background:#31cfa0"></i><span><em>Loan Receivable</em><small>${money(d.receivable)}</small></span><b>${recvPct.toFixed(2)}%</b><u style="--pct:${Math.max(0,Math.min(100,recvPct)).toFixed(2)}%"></u></button></div></div></article>
    ${(()=>{const recentRows=recentTransactionRows(24);let loopRows=recentRows.slice();if(loopRows.length){const seed=recentRows.slice();while(loopRows.length<12)loopRows=loopRows.concat(seed);loopRows=loopRows.slice(0,Math.max(12,recentRows.length));}const rowHtml=txRows(loopRows.length||24,loopRows.length?loopRows:recentRows);const signature=recentRows.map(r=>String(r.id??'')+'@'+String(r.tx_date??'')).join('|');return `<article class="pf-card-v500 pf-recent-flow-v620"><div class="pf-card-head-v500"><div><h2 class="mmh-hint-anchor-v195 mmh-context-title-v199" data-mmh-hint-source="next" tabindex="0">Recent Transactions</h2><p class="mmh-context-desc-v199">Live flow · latest activity across recent months</p></div><button class="pf-link-v500" type="button" onclick="setPage('transactions')">View all →</button></div><div class="pf-transactions-v500"><div class="pf-tx-head-v500"><span>Date</span><span>Description</span><span>Type</span><span>Amount</span><span>Status</span></div><div class="pf-tx-viewport-v620"><div class="pf-tx-track-v620" data-flow-signature="${esc(signature)}"><div class="pf-tx-set-v620">${rowHtml}</div><div class="pf-tx-set-v620" aria-hidden="true">${rowHtml}</div></div></div></div></article>`})()}
  </section>`;
  bindOverviewPickerV265(host);
  host.querySelectorAll('[data-pf-range]').forEach(btn=>btn.addEventListener('click',()=>{const next=btn.dataset.pfRange;if(!next||next===trendRange)return;trendRange=next;updateTrendPanelOnlyV157();}));
  host.querySelectorAll('[data-market-tab]').forEach(btn=>btn.addEventListener('click',()=>{const next=btn.dataset.marketTab;if(!next||next===marketTab)return;marketTab=next;updateMarketPanelOnlyV157();}));
  host.querySelectorAll('[data-allocation-target]').forEach(btn=>btn.addEventListener('click',()=>{const target=btn.dataset.allocationTarget;if(target&&typeof window.setPage==='function')window.setPage(target);}));
+ window.mmhRenderOverviewBudgetR1?.();
+ window.mmhRenderDashboardSignalsR1?.();
+ window.MMHLoansReadOnlyR1?.render(host,{overview:true,money});
 }
 
 function ensureSeamlessTransactionFlowV710(){
@@ -33700,7 +33773,7 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
   if(window.__MMHVAULT_BUDGET_DASH_V112)return;window.__MMHVAULT_BUDGET_DASH_V112=true;
   const n=v=>{const x=Number(v);return Number.isFinite(x)?x:0},symbols={USD:'$',THB:'฿',MMK:'K',CNY:'￥'};
   const month=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`};
-  const state={month:'',row:null,owner:'',epoch:0,loaded:false,loading:false,request:0,renderRaf:0,libs:null};
+  const state={month:'',row:null,owner:'',epoch:0,loaded:false,loading:false,request:0,renderRaf:0,libs:null,failed:false,libsFailed:false,modelStatus:'pending',gateKey:'',gateDone:false,gateTimer:0};
   const currentOwner=()=>String((typeof currentSessionUser!=='undefined'?currentSessionUser?.id:null)||'');
   const epoch=()=>Number(window.__mmhSessionEpochV1239)||0;
   const current=()=>!!state.owner&&currentOwner()===state.owner&&state.epoch===epoch()&&state.month===month()&&typeof MMHVAULT_CONFIG_OWNER!=='undefined'&&MMHVAULT_CONFIG_OWNER===state.owner;
@@ -33720,6 +33793,7 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     const live=()=>current()&&(!leaf||source?.isCurrent?.()===true);
     const projection=leaf&&live()?window.MMHV11HierarchyLive?.readM004Budget?.({owner:state.owner,month:state.month,currency:state.row.currency,budget:state.row,snapshot:source,configuration:MMHVAULT_CONFIG,isCurrent:live,projectionOnly:true}):null;
     const totals=state.libs.model.readBudgetTotalsB28({owner:state.owner,month:state.month,budget:state.row,loaded:state.loaded,codes:codes(),current:live,projection});
+    state.modelStatus=totals.status;
     if(totals.status!=='set')return null;
     const currency=totals.sourceCurrency,budget=totals.totalMinor/100;
     let used=null,rate=null;
@@ -33743,30 +33817,44 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
   }
   function level(usage){return usage>100?'over':usage>=80?'watch':'good'}
   function active(){return !!document.getElementById('dashboard')?.classList.contains('active')}
+  function finishGate(host){state.gateDone=true;clearTimeout(state.gateTimer);state.gateTimer=0;delete host.dataset.r1Boot;host.removeAttribute('aria-busy')}
+  function syncGate(host,ready){
+    const id=currentOwner();if(!id){finishGate(host);return}
+    const key=id+'|'+epoch();if(state.gateKey!==key){state.gateKey=key;state.gateDone=false;clearTimeout(state.gateTimer);state.gateTimer=setTimeout(()=>{state.gateDone=true;render()},8000)}
+    if(ready||state.gateDone||state.failed||state.libsFailed){finishGate(host);return}
+    host.dataset.r1Boot='pending';host.setAttribute('aria-busy','true')
+  }
   function render(){
     if(!active())return;
     const host=document.getElementById('mmhPremiumDashboardV500'),kpis=host?.querySelector('.pf-kpis-v500');if(!host||!kpis)return;
     let card=host.querySelector('.pf-budget-v112');
-    const model=amounts();
-    if(!model){card?.remove();return}
+    state.modelStatus='pending';const model=amounts();
+    const owned=current()&&['ready','dirty'].includes(window.mmhvaultDataStateV334?.status)&&window.mmhWalletDataOwnerV191===currentOwner();
+    const ready=owned&&(state.modelStatus==='not-set'||!!model&&Number.isFinite(model.used));
+    if(!model){card?.remove();window.mmhOverviewBudgetStatusR1=owned&&state.modelStatus==='not-set'?'not-set':state.failed||state.libsFailed?'unavailable':'pending';window.mmhRenderDashboardSignalsR1?.();window.MMHLoansReadOnlyR1?.render(host,{overview:true,money:v=>window.mmhOverviewDisplayMoneyV265?.(v)||'—'});syncGate(host,ready);return}
     const {currency,budget,used,rate}=model;
     if(!card){card=document.createElement('section');card.className='pf-budget-v112';kpis.insertAdjacentElement('afterend',card)}
     const hasSourceFX=Number.isFinite(used),remaining=hasSourceFX?budget-used:null,usage=hasSourceFX?used/budget*100:null,lvl=hasSourceFX?level(usage):'';
     const shown=[fmtOverviewBudgetV265(budget,currency,rate),hasSourceFX?fmtOverviewBudgetV265(used,currency,rate):'—',hasSourceFX?fmtOverviewBudgetV265(remaining,currency,rate):'—'];
-    const sig=[state.loading,currency,budget.toFixed(4),hasSourceFX?used.toFixed(4):'unavailable',month(),hasSourceFX,...shown].join('|');if(card.dataset.sig===sig)return;card.dataset.sig=sig;card.className='pf-budget-v112 '+(budget>0?lvl:'');
+    const sig=[state.loading,currency,budget.toFixed(4),hasSourceFX?used.toFixed(4):'unavailable',month(),hasSourceFX,...shown].join('|');if(card.dataset.sig===sig){window.mmhOverviewBudgetStatusR1='set';if(!host.querySelector('.pf-insights-v150'))window.mmhRenderDashboardSignalsR1?.();window.MMHLoansReadOnlyR1?.render(host,{overview:true,money:v=>window.mmhOverviewDisplayMoneyV265?.(v)||'—'});syncGate(host,ready);return}card.dataset.sig=sig;card.className='pf-budget-v112 '+(budget>0?lvl:'');
     card.innerHTML=`<div class="pf-budget-head-v112"><span>MONTHLY BUDGET</span><strong>${state.loading?'Syncing…':!hasSourceFX?'—':budget>0?(lvl==='over'?'Over budget':lvl==='watch'?'Budget watch':'On track'):'Not set'}</strong><small>Expense + Personal · ${month()}</small><button type="button" data-open-budget-v112>Open Budget →</button></div><div class="pf-budget-stat-v112"><span>Budget</span><strong>${state.loading?'—':budget>0?shown[0]:'Not set'}</strong><small>Cloud limit</small></div><div class="pf-budget-stat-v112"><span>Spent</span><strong>${shown[1]}</strong><small>Expense + Personal</small></div><div class="pf-budget-stat-v112 ${budget>0&&hasSourceFX?(remaining<0?'over':'good'):''}"><span>Remaining</span><strong>${budget>0?shown[2]:'—'}</strong><small>${budget>0?(hasSourceFX?(remaining<0?'Over limit':'Available'):'—'):'Set a limit'}</small></div><div class="pf-budget-stat-v112 ${budget>0?lvl:''}"><span>Usage</span><strong>${budget>0&&hasSourceFX?usage.toFixed(2)+'%':'—'}</strong><small>${budget>0?(hasSourceFX?(lvl==='over'?'Over budget':lvl==='watch'?'Approaching limit':'Within budget'):'—'):'Budget Center'}</small></div><div class="pf-budget-progress-v112"><i style="width:${budget>0&&hasSourceFX?Math.max(0,Math.min(100,usage)):0}%"></i></div>`;
     card.querySelector('[data-open-budget-v112]')?.addEventListener('click',()=>window.setPage?.('budget'));
+    window.mmhOverviewBudgetStatusR1='set';window.mmhRenderDashboardSignalsR1?.();window.MMHLoansReadOnlyR1?.render(host,{overview:true,money:v=>window.mmhOverviewDisplayMoneyV265?.(v)||'—'});syncGate(host,ready);
   }
-  async function load(){
-    const u=typeof currentSessionUser!=='undefined'?currentSessionUser:null,id=String(u?.id||''),key=month(),request=++state.request;
-    state.row=null;state.owner=id;state.month=key;state.epoch=epoch();state.loaded=false;state.loading=true;render();
-    if(!id||typeof db==='undefined'){state.loading=false;state.row=null;render();return}
+  window.mmhRenderOverviewBudgetR1=render;
+  async function load(force=false){
+    const u=typeof currentSessionUser!=='undefined'?currentSessionUser:null,id=String(u?.id||''),key=month(),same=state.owner===id&&state.month===key&&state.epoch===epoch();
+    if(!force&&same&&(state.loading||state.loaded))return;
+    const request=++state.request;state.row=null;state.owner=id;state.month=key;state.epoch=epoch();state.loaded=false;state.failed=false;state.loading=false;
+    if(!id||typeof db==='undefined'||typeof MMHVAULT_CONFIG_OWNER==='undefined'||MMHVAULT_CONFIG_OWNER!==id){render();return}
+    state.loading=true;render();
     try{
       const {data,error}=await db.from('budgets').select('*').eq('user_id',id).eq('budget_month',key+'-01').maybeSingle();
       if(error)throw error;
       if(request!==state.request||!current())return;
       state.row=data??null;state.loaded=true;
     }catch(err){
+      if(request===state.request&&current())state.failed=true;
       console.warn('[MMHVAULT] dashboard budget load failed',err);
       // Failed refresh cannot display a stale budget as current.
     }finally{if(request===state.request){state.loading=false;render()}}
@@ -33776,10 +33864,11 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     state.renderRaf=requestAnimationFrame(()=>{state.renderRaf=0;if(active()&&!document.hidden)render()});
   }
   function setup(){
-    Promise.all([import('./js/mmhvault-budget-b28-linked-read-model.mjs?v=b28-r11'),import('./js/mmhvault-cashflow-v2-adapter.mjs?v=b28-r11'),import('./js/mmhvault-cashflow-v2-core.mjs')]).then(([model,adapter,core])=>{state.libs={model,adapter,core};schedule()}).catch(err=>console.warn('[MMHVAULT] combined budget module unavailable',err));
+    Promise.all([import('./js/mmhvault-budget-b28-linked-read-model.mjs?v=b28-r11'),import('./js/mmhvault-cashflow-v2-adapter.mjs?v=b28-r11'),import('./js/mmhvault-cashflow-v2-core.mjs')]).then(([model,adapter,core])=>{state.libs={model,adapter,core};schedule()}).catch(err=>{state.libsFailed=true;schedule();console.warn('[MMHVAULT] combined budget module unavailable',err)});
     schedule();load();
-    ['mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:budget-changed','mmhvault:config-owner-changed'].forEach(ev=>window.addEventListener(ev,()=>{
-      if(ev==='mmhvault:budget-changed'||ev==='mmhvault:config-owner-changed'||state.month!==month()||state.owner!==currentOwner()||state.epoch!==epoch())load();
+    ['mmhvault:data-loaded','mmhvault:data-state','mmhvault:data-change','mmhvault:cache-restored','mmhvault:budget-changed','mmhvault:config-owner-changed'].forEach(ev=>window.addEventListener(ev,()=>{
+      if(ev==='mmhvault:budget-changed'||ev==='mmhvault:config-owner-changed'||state.month!==month()||state.owner!==currentOwner()||state.epoch!==epoch())load(ev==='mmhvault:budget-changed'||ev==='mmhvault:config-owner-changed');
+      else if(!state.loaded&&!state.loading&&!state.failed)load();
       else schedule();
     }));
     ['mmhvault:personal-display-currency-changed','mmhvault:market-updated','mmhvault:account-reference-fx-updated'].forEach(ev=>window.addEventListener(ev,schedule));
@@ -34870,7 +34959,7 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
   }
   function budgetSignal(){
     const card=document.querySelector('#mmhPremiumDashboardV500 .pf-budget-v112');
-    if(!card)return {status:'Not loaded',usage:'Open Budget',tone:''};
+    if(!card)return {status:window.mmhOverviewBudgetStatusR1==='not-set'?'Not set':window.mmhOverviewBudgetStatusR1==='unavailable'?'Unavailable':'Syncing…',usage:'Open Budget',tone:''};
     const status=card.querySelector('.pf-budget-head-v112 strong')?.textContent?.trim()||'Budget';
     const stats=[...card.querySelectorAll('.pf-budget-stat-v112 strong')];
     const usage=stats[3]?.textContent?.trim()||'—';
@@ -34959,6 +35048,7 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     setTimeout(scheduleDashboard,40);setTimeout(scheduleReport,80);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
+  window.mmhRenderDashboardSignalsR1=renderDashboard;
   window.mmhRenderReportSignalsV191=renderReport;
   window.MMHVAULT_FINANCIAL_SIGNALS_V150={version:'1.5.0',dashboardSignals:true,reportInsightFocus:true,ledgerReadOnly:true};
 })();
