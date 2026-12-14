@@ -4,7 +4,7 @@
  * never used to persist a budget. Server independently validates saved FX.
  */
 import {prepareIndependentSaveB29,verifyIndependentReceiptB29} from './mmhvault-budget-b29-r3-save-candidate.mjs?v=b29-r22';
-import {createBudgetPendingJournalB28} from './mmhvault-budget-b28-r39-pending-journal.mjs?v=b28-r80';
+import {createBudgetPendingJournalB28} from './mmhvault-budget-b28-r39-pending-journal.mjs?v=b29-r53';
 const fields=['user_id','budget_month','currency','monthly_amount','category_budgets','personal_category_budgets','budget_write_token','budget_expected_token','m004_child_budget','budget_rollup_mode','budget_originals_b29'];
 export function createIndependentBudgetTransportB29({enabled=false,readScope,readContext,db,journal,hash,newId,prepareCandidate=prepareIndependentSaveB29,verifyCandidate=verifyIndependentReceiptB29,onSaved=()=>{}}={}){
  const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -32,7 +32,7 @@ export function createIndependentBudgetTransportB29({enabled=false,readScope,rea
   try{
    const pending=await journal.read(s.owner);
    if(!same(s))return out('context-changed');
-   if(pending)return out('pending',{month:pending.month,currency:pending.currency});
+   if(pending)return out('pending',{month:pending.month,currency:pending.currency,version:pending.version});
    const r=await rpc(s,'b29_read_budget',{p_month:s.month+'-01'});
    if(context(s)?.stamp!==c.stamp)return out('context-changed');
    let row=null;
@@ -72,7 +72,7 @@ export function createIndependentBudgetTransportB29({enabled=false,readScope,rea
   }catch{return out('unavailable')}
  }
  async function checkReceipt(s,marker,candidate){
-  if(marker.owner!==s.owner||marker.month!==s.month||marker.currency!==s.currency)return out('pending-other-scope');
+  if(marker.version!==2||marker.owner!==s.owner||marker.month!==s.month||marker.currency!==s.currency)return out('pending-other-scope');
   const r=await rpc(s,'b29_read_receipt',{operation:marker.operationId});
   const rec=r?.receipt,row=r?.row;
   if(r?.currentMatches!==true||rec?.status!=='committed'||rec.owner!==s.owner||rec.month!==s.month||rec.currency!==s.currency||rec.operationId!==marker.operationId||rec.nextToken!==marker.nextToken||rec.categoryRevision!==marker.categoryRevision||rec.kind!=='independent-'+marker.kind||!uuid(rec.receiptId)||!obj(row)||await digest(row)!==marker.rowHash||!same(s))return out('outcome-unknown');
@@ -87,18 +87,23 @@ export function createIndependentBudgetTransportB29({enabled=false,readScope,rea
   prepared=null;busy=true;
   try{
    const req=p.candidate.request,kind=req.kind==='independent-create'?'create':'edit';
-   const marker={version:1,owner:s.owner,month:s.month,currency:s.currency,operationId:req.operationId,kind,nextToken:req.patch.budget_write_token,categoryRevision:req.expected.categoryRevision,rowHash:await digest(p.candidate.expectedRow)};
+   const marker={version:2,owner:s.owner,month:s.month,currency:s.currency,operationId:req.operationId,kind,nextToken:req.patch.budget_write_token,categoryRevision:req.expected.categoryRevision,rowHash:await digest(p.candidate.expectedRow)};
    if(!same(s)||context(s)?.stamp!==p.stamp)return out('context-changed');
    if(!await journal.putIfAbsent(s.owner,marker))return out('pending-or-conflict');
    if(!same(s)||context(s)?.stamp!==p.stamp)return out('outcome-unknown');
    const response=await rpc(s,'b29_commit_once',{req});
+   // These exact server refusal states occur before any write. Do not leave a false pending operation or auto-resend.
+   if(['review-required','rate-unavailable'].includes(response?.status)&&same(s)){
+    if(await journal.removeIfMatch(s.owner,marker.operationId)&&same(s)){quote=null;return out(response.status)}
+    return out('outcome-unknown');
+   }
    if(response?.status!=='committed'||response.operationId!==req.operationId)return out('outcome-unknown');
    return await checkReceipt(s,marker,p.candidate);
   }catch{return out('outcome-unknown')}finally{busy=false}
  }
  async function recover(){
   if(busy)return out('busy');const s=scope();if(!s)return out('closed');busy=true;prepared=null;
-  try{const marker=await journal.read(s.owner);if(!marker)return out('nothing-pending');return await checkReceipt(s,marker,null)}catch{return out('outcome-unknown')}finally{busy=false}
+  try{const marker=await journal.read(s.owner);if(!marker)return out('nothing-pending');if(marker.version===1)return out('pending-legacy',{month:marker.month,currency:marker.currency});return await checkReceipt(s,marker,null)}catch{return out('outcome-unknown')}finally{busy=false}
  }
  return Object.freeze({read,readSavedRates,prepare,submit,recover,cancel(){if(!busy)prepared=null},dispose(){disposed=true;prepared=null;verified=null;quote=null;journal.close?.()},busy:()=>busy});
 }
