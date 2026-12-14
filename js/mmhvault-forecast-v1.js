@@ -400,7 +400,7 @@
   return cloud.rev?tr('Synced with account','已与账号同步'):'';
  }
  function updateSaveStatus(){
-  const status=el('fc-save-status');if(status){status.textContent=statusText();status.hidden=!status.textContent;}
+  for(const status of [el('fc-save-status'),el('fc-dialog-sync-status')])if(status){status.textContent=statusText();status.hidden=!status.textContent;}
   for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="save"]')||[])button.disabled=cloud.busy||!activeOwner||(!dirty&&!cloud.conflict&&cloud.status!=='error');
   for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="discard"],[data-fc-action="reset"]')||[])button.disabled=cloud.busy||!activeOwner;
  }
@@ -450,7 +450,7 @@
    if(!manual||typeof window.mmhVaultConfirmV740!=='function')return false;
    if(!(await forecastConfirm(tr('Replace the current account forecast with this device’s plan?','确定用当前设备方案替换云端预测？所有设备都会同步此方案。'),tr('Save settings','保存设置')))||!currentCloud(c)||c.busy)return false;
   }
-  const raw=snapshot(),at=editSeq,revision=crypto.randomUUID(),expected=c.rev;
+  const raw=JSON.parse(JSON.stringify(snapshot())),at=editSeq,revision=crypto.randomUUID(),expected=c.rev;
   c.busy=true;c.status='saving';updateSaveStatus();
   try{
    await authCloud(c);
@@ -784,7 +784,7 @@
   if(!modal)return '';
   const title=modal==='daily'?tr('Salary for the selected month','所选月份工资')+' · '+monthLabel(dailyInfo(state.dailyMonth).selected):modal==='plan'?tr('Edit monthly plan','编辑月度计划'):modal==='fx'?tr('Forecast exchange rates','预测换算汇率'):modal==='target'?tr('Savings rate target (%)','目标储蓄率 (%)'):modal==='months'?tr('Month-by-month forecast','逐月资产预测'):modal==='summary'?tr('Projected income and expense summary','预计收支汇总'):monthLabel(selectedMonth);
   const content=modal==='daily'?dailyEditHTML():modal==='plan'?regular:modal==='fx'?fx:modal==='target'?target:modal==='months'?monthTable(dates):modal==='summary'?summaryHTML(dates):`<div id="fc-month-list" class="fc-months">${selectedMonth?monthHtml(selectedMonth,dates.indexOf(selectedMonth),modal==='edit'):''}</div>`;
-  return `<div class="fc-dialog-overlay"><section class="fc-dialog" data-fc-dialog-kind="${modal}" role="dialog" aria-modal="true" aria-labelledby="fc-dialog-title"><header class="fc-dialog-header"><div class="fc-row-actions">${modalReturn.length?iconButton('back',tr('Back','返回'),'data-fc-back-modal="1"'):''}<h2 id="fc-dialog-title">${esc(title)}</h2></div>${iconButton('close',tr('Close','关闭'),'data-fc-close-modal="1"')}</header><div class="fc-dialog-body"><p class="fc-warning" id="fc-dialog-warning" role="status" hidden></p>${content}</div><footer class="fc-dialog-footer">${modal==='plan'&&planDraft?wizardFooter():''}${['plan','fx','target','edit','daily'].includes(modal)&&!(modal==='plan'&&planDraft)?`<small>${tr('Forecast changes are saved using Save settings.','预测调整通过保存设置生效。')}</small><button type="button" class="fc-btn fc-save-primary" data-fc-action="save">${tr('Save settings','保存设置')}</button>`:''}${modal==='plan'&&planDraft?'':`<button type="button" class="fc-btn" data-fc-close-modal="1">${tr('Done','完成')}</button>`}</footer></section></div>`
+  return `<div class="fc-dialog-overlay"><section class="fc-dialog" data-fc-dialog-kind="${modal}" role="dialog" aria-modal="true" aria-labelledby="fc-dialog-title"><header class="fc-dialog-header"><div class="fc-row-actions">${modalReturn.length?iconButton('back',tr('Back','返回'),'data-fc-back-modal="1"'):''}<h2 id="fc-dialog-title">${esc(title)}</h2></div>${iconButton('close',tr('Close','关闭'),'data-fc-close-modal="1"')}</header><div class="fc-dialog-body"><p class="fc-warning" id="fc-dialog-warning" role="status" hidden></p>${content}</div><footer class="fc-dialog-footer"><small id="fc-dialog-sync-status" role="status" hidden></small>${modal==='plan'&&planDraft?wizardFooter():''}${['plan','fx','target','edit','daily'].includes(modal)&&!(modal==='plan'&&planDraft)?`<small>${tr('Forecast changes are saved using Save settings.','预测调整通过保存设置生效。')}</small><button type="button" class="fc-btn fc-save-primary" data-fc-action="save">${tr('Save settings','保存设置')}</button>`:''}${modal==='plan'&&planDraft?'':`<button type="button" class="fc-btn" data-fc-close-modal="1">${tr('Done','完成')}</button>`}</footer></section></div>`
  }
 
  function layout(){
@@ -1025,7 +1025,7 @@
   const root=el(ROOT),btn=e.target.closest('button');
   if(!btn||!root?.contains(btn)||cloud.busy&&['save','discard','reset'].includes(btn.dataset.fcAction))return;
   if(btn.dataset.apCurrency){const picker=btn.closest('.fc-shared-picker');if(!picker)return;const code=btn.dataset.apCurrency,kind=picker.dataset.fcPickerKind;if(!(kind==='view'?(code==='GLOBAL'||validViewCcy(code)):validCcy(code))||!Array.from(picker.querySelector('select').options).some(o=>o.value===code))return;
-  if(kind==='view'){if(!activeOwner||activeOwner!==owner())return;const saved=setViewChoice(code);if(!validDisplayRate(exchangeRates())&&SCENARIO_CURRENCIES.includes(state.viewCurrency))openScenarioRate(state.viewCurrency);else{layout();el('fc-view-picker')?.querySelector('summary')?.focus({preventScroll:true})}if(!saved)forecastMessage(tr('Could not save settings on this device. Check browser storage.','保存失败，请检查浏览器存储是否可用。'));return}
+  if(kind==='view'){if(!activeOwner||activeOwner!==owner())return;const saved=setViewChoice(code);if(!validDisplayRate(exchangeRates())&&SCENARIO_CURRENCIES.includes(state.viewCurrency))openScenarioRate(state.viewCurrency);else{layout();el('fc-view-picker')?.querySelector('summary')?.focus({preventScroll:true})}if(!saved)forecastMessage(tr('Cloud sync unavailable. Changes are not confirmed saved online.','云端同步暂不可用，修改尚未确认保存到云端。'));return}
    if(kind==='rate'){extraRate=code;layout();el(ROOT)?.querySelector('[data-fc-picker-kind="rate"] summary')?.focus({preventScroll:true});return}
    if(kind==='draft'){if(modal==='plan'&&planDraft?.step===2&&activeOwner&&activeOwner===owner()){planDraft.currency=code;wizardRender('[data-fc-picker-kind="draft"] summary')}return}
  if(kind==='field'){const group=picker.closest('.fc-money-pair');if(group)chooseCurrency(group,code);return}
@@ -1107,6 +1107,7 @@
    const bad=el(ROOT)?.querySelector('input:invalid');if(bad){bad.reportValidity?.();bad.focus?.({preventScroll:true});return}
    for(const item of state.customItems)if(!item.label.trim()){const input=el(ROOT)?.querySelector('[data-fc-label="'+item.key+'"]');input?.focus();forecastMessage(tr('Enter a name for every custom item.','请为每个自定义项目填写名称。'),tr('Name required','请填写名称'));return}
    if(modal==='plan'&&planDraft)return;
+   if(!dirty&&!cloud.conflict){if(modal)closeModal();await readCloud({force:true});return;}
    if(await persist()){if(modal)closeModal(modal==='fx'&&modalReturn.length>0);forecastMessage(tr('Saved to your account. Other devices sync when opened or refreshed.','已保存至账号，其他设备打开或刷新后同步。'),tr('Saved','保存成功'));}
    return;
   }
