@@ -20,16 +20,31 @@ function supportDraftState(text,photos,busy){return{hasDraft:!!String(text||'').
 function attachSupportUI(page){
  const thread=$('csThreadV1518'),input=$('csMessageV1518'),send=$('csSendV1518'),preview=$('csPhotoPreviewV1518'),emoji=$('csEmojiPanelV1518'),toggle=$('csEmojiToggleV1518');
  if(!thread||!input||!send||!preview)return()=>{};
+ const photo=$('csPhotoBtnV1518'),clear=$('csClearPhotosV1518'),result=$('csResultV1518');
+ const info=make('button','mc-icon mc-support-info-r2');info.type='button';setIcon(info,'M12 11v5m0-8h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0');info.setAttribute('aria-expanded','false');info.setAttribute('aria-controls','mmhSupportPrivacyR2');
+ const privacy=make('div','mc-support-privacy-r2');privacy.id='mmhSupportPrivacyR2';privacy.hidden=true;thread.before(privacy);head.insertBefore(info,x);
+ const labelControl=(el,label)=>{if(el){el.title=label;el.setAttribute('aria-label',label)}};
+ const compactLabels=()=>{
+   labelControl(photo,t('Attach photos (up to 3, 3 MB each)','添加照片（最多3张，每张3 MB）','ဓာတ်ပုံတွဲရန် (၃ ပုံအထိ၊ တစ်ပုံ 3 MB)'));
+   labelControl(toggle,t('Emoji','表情','အီမိုဂျီ'));labelControl(send,t('Send message','发送消息','စာပို့ရန်'));labelControl(clear,t('Clear photos','清除照片','ဓာတ်ပုံများဖယ်ရန်'));
+   labelControl(info,t('Privacy and message retention','隐私与消息保留期限','ကိုယ်ရေးအချက်အလက်နှင့် စာသိမ်းဆည်းချိန်'));
+   input.placeholder=t('Type a message…','输入消息…','စာရေးပါ…');input.setAttribute('aria-label',input.placeholder);
+   const copy=t('Support can see your signed-in email, message time and attachments, but not your financial records. Messages are visible here for 24 hours and retained by support for up to 72 hours.','客服可以看到您登录的邮箱、消息时间和附件，但不会共享您的财务记录。用户端显示最近24小时的消息；客服端最多保留72小时。','ဝန်ဆောင်မှုအဖွဲ့သည် သင့်အီးမေးလ်၊ စာပို့ချိန်နှင့် ပူးတွဲဖိုင်များကို မြင်နိုင်သော်လည်း ငွေကြေးမှတ်တမ်းများကို မမြင်နိုင်ပါ။ စာများကို ဤနေရာတွင် ၂၄ နာရီနှင့် ဝန်ဆောင်မှုဘက်တွင် ၇၂ နာရီအထိ သိမ်းထားပါသည်။');
+   if(privacy.textContent!==copy)privacy.textContent=copy;
+ };
+ info.onclick=()=>{privacy.hidden=!privacy.hidden;info.setAttribute('aria-expanded',String(!privacy.hidden))};
  const jump=make('button','mc-support-jump',t('↓ Latest messages','↓ 最新消息','↓ နောက်ဆုံးစာများ'));jump.type='button';jump.hidden=true;thread.after(jump);
  const near=()=>thread.scrollHeight-thread.scrollTop-thread.clientHeight<=80;
  const updateJump=()=>{jump.hidden=near()};const goLatest=()=>{thread.scrollTop=thread.scrollHeight;updateJump()};
- const resize=()=>{input.style.height='auto';input.style.height=Math.min(110,Math.max(52,input.scrollHeight))+'px'};
+ const resize=()=>{input.style.height='auto';input.style.height=Math.min(110,Math.max(44,input.scrollHeight))+'px'};
  // The backend owns the send button's disabled state. Prevent edits to a submitted draft until it finishes.
  const sync=()=>{
    const {hasDraft,busy}=supportDraftState(input.value,preview.childElementCount,send.disabled);
    input.readOnly=busy;page.classList.toggle('mc-support-busy',busy);send.setAttribute('aria-busy',String(busy));
    if(busy||!hasDraft)send.setAttribute('aria-disabled','true');else send.removeAttribute('aria-disabled');
-   toggle?.setAttribute('aria-expanded',String(!!emoji&&!emoji.hidden));resize();updateJump();
+   toggle?.setAttribute('aria-expanded',String(!!emoji&&!emoji.hidden));compactLabels();
+   if(result){const value=result.textContent.trim(),quiet=['Live sync is on · messages refresh automatically.','已开启自动同步 · 消息会自动刷新。'].includes(value),sent=['Message sent.','消息已发送。','စာပို့ပြီးပါပြီ။'].includes(value);if(!sent)result.classList.remove('mc-sent-confirmed-r2');else if(thread.querySelector('.mc-support-waiting-r2'))result.classList.add('mc-sent-confirmed-r2');result.classList.toggle('mc-quiet-result-r2',quiet||sent&&result.classList.contains('mc-sent-confirmed-r2'))}
+   resize();updateJump();
  };
  const guard=e=>{
    const busy=send.disabled,target=e.target;
@@ -37,11 +52,11 @@ function attachSupportUI(page){
    if(busy&&target?.closest?.('#csEmojiPanelV1518,#csEmojiToggleV1518,#csPhotoBtnV1518,#csClearPhotosV1518,.cs-preview-remove-v201')){e.preventDefault();e.stopImmediatePropagation()}
  };
  const key=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(send.disabled||!supportDraftState(input.value,preview.childElementCount,false).hasDraft)){e.preventDefault();e.stopImmediatePropagation()}};
- const observer=new MutationObserver(sync);observer.observe(send,{attributes:true,attributeFilter:['disabled']});observer.observe(preview,{childList:true});observer.observe(thread,{childList:true});if(emoji)observer.observe(emoji,{attributes:true,attributeFilter:['hidden']});
+ const observer=new MutationObserver(sync);observer.observe(send,{attributes:true,attributeFilter:['disabled']});observer.observe(preview,{childList:true});observer.observe(thread,{childList:true});if(emoji)observer.observe(emoji,{attributes:true,attributeFilter:['hidden']});if(result)observer.observe(result,{childList:true,characterData:true,subtree:true});
  thread.addEventListener('scroll',updateJump,{passive:true});jump.addEventListener('click',goLatest);input.addEventListener('input',sync);input.addEventListener('keydown',key,true);page.addEventListener('click',guard,true);
  // Emoji insertion in the legacy service is programmatic and does not emit an input event.
- const afterClick=()=>queueMicrotask(sync);page.addEventListener('click',afterClick);sync();
- return()=>{observer.disconnect();thread.removeEventListener('scroll',updateJump);jump.remove();input.removeEventListener('input',sync);input.removeEventListener('keydown',key,true);page.removeEventListener('click',guard,true);page.removeEventListener('click',afterClick);input.readOnly=false;input.style.removeProperty('height');page.classList.remove('mc-support-busy');send.removeAttribute('aria-busy');send.removeAttribute('aria-disabled')};
+ const afterClick=()=>queueMicrotask(sync);page.addEventListener('click',afterClick);for(const name of ['mmhvault-language-change','languagechange'])window.addEventListener(name,sync);sync();
+ return()=>{observer.disconnect();info.remove();privacy.remove();result?.classList.remove('mc-quiet-result-r2','mc-sent-confirmed-r2');for(const name of ['mmhvault-language-change','languagechange'])window.removeEventListener(name,sync);thread.removeEventListener('scroll',updateJump);jump.remove();input.removeEventListener('input',sync);input.removeEventListener('keydown',key,true);page.removeEventListener('click',guard,true);page.removeEventListener('click',afterClick);input.readOnly=false;input.style.removeProperty('height');page.classList.remove('mc-support-busy');send.removeAttribute('aria-busy');send.removeAttribute('aria-disabled')};
 }
 function show(){release();labels();x.focus({preventScroll:true});
  if(!signedIn()){body.append(make('p','mc-text',t('Sign in to use this service.','请登录后使用此服务。','အသုံးပြုရန် အကောင့်ဝင်ပါ။')));return}
