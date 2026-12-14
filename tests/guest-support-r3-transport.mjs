@@ -6,7 +6,7 @@ export function createTurnstileVerifier({secret,hostname,action='guest_support',
  return async token=>{
   if(typeof token!=='string'||!token||token.length>2048)return false;
   try{
-   const r=await request('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret,response:token})});
+   const r=await request('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret,response:token}),signal:AbortSignal.timeout(8000)});
    if(!r.ok)return false;
    const d=await r.json();
    if(d.success!==true||d.hostname!==hostname||d.action!==action)return false;
@@ -20,6 +20,7 @@ const readCookie=h=>{const values=String(h||'').split(';').map(x=>x.trim()).filt
 const baseHeaders={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; sandbox",'Cross-Origin-Resource-Policy':'same-origin'};
 const reply=(status,body,headers={})=>({status,headers:{...baseHeaders,'Content-Type':'application/json; charset=utf-8',...headers},body});
 const fail=(status,error,headers)=>reply(status,{ok:false,error},headers);
+const resumePayload=r=>({guest:{id:r.guest.id,emailVerified:false},expiresAt:r.expiresAt});
 const paths=new Set(['start','resume','send','history','photo','revoke']);
 const errorStatus={verification_required:401,invalid_contact:400,invalid_photos:400,invalid_image:400,invalid_message:400,empty_message:400,invalid_request:400,request_conflict:409,not_found:404,rate_limited:429};
 export function createGuestTransport({core,origin,normalizePhoto,enabled=false}){
@@ -34,12 +35,12 @@ export function createGuestTransport({core,origin,normalizePhoto,enabled=false})
   if(!body||typeof body!=='object'||Array.isArray(body))return fail(400,'invalid_request');
   try{
    if(req.route==='start'){
-    if(token){try{const r=await core.resume(token);return reply(200,{ok:true,...r},{'Set-Cookie':cookieValue(token,15552000)})}catch(e){if(e.code!=='verification_required')throw e}}
+    if(token){try{const r=await core.resume(token);return reply(200,{ok:true,...resumePayload(r)},{'Set-Cookie':cookieValue(token,15552000)})}catch(e){if(e.code!=='verification_required')throw e}}
     const r=await core.start({email:body.email,name:body.name??'',captcha:body.captcha,rateKey:req.trustedRateKey});
     return reply(201,{ok:true,guest:r.guest,expiresAt:r.expiresAt},{'Set-Cookie':cookieValue(r.token,15552000)});
    }
-   if(!token)return fail(401,'verification_required');
-   if(req.route==='resume'){const r=await core.resume(token);return reply(200,{ok:true,...r},{'Set-Cookie':cookieValue(token,15552000)})}
+   if(!token){if(req.route==='revoke')return reply(200,{ok:true},{'Set-Cookie':cookieValue('',0)});return fail(401,'verification_required',{'Set-Cookie':cookieValue('',0)})}
+   if(req.route==='resume'){const r=await core.resume(token);return reply(200,{ok:true,...resumePayload(r)},{'Set-Cookie':cookieValue(token,15552000)})}
    if(req.route==='history')return reply(200,{ok:true,...await core.history(token)});
    if(req.route==='revoke'){await core.revoke(token);return reply(200,{ok:true},{'Set-Cookie':cookieValue('',0)})}
    if(req.route==='photo'){
@@ -49,7 +50,8 @@ export function createGuestTransport({core,origin,normalizePhoto,enabled=false})
     return {status:200,headers:{...baseHeaders,'Content-Type':f.type,'Content-Disposition':'inline'},body:f.bytes};
    }
    // Authenticate before expensive decoding. Renewing a cookie remains explicit via resume.
-   await core.history(token);
+   if(typeof core.assertSession!=='function')return fail(503,'guest_support_unavailable');
+   await core.assertSession(token);
    const files=body.photos??[];
    if(!Array.isArray(files)||files.length>3)return fail(400,'invalid_photos');
    const photos=[];
@@ -60,14 +62,14 @@ export function createGuestTransport({core,origin,normalizePhoto,enabled=false})
     photos.push(clean);
    }
    return reply(200,{ok:true,...await core.send(token,{requestId:body.requestId,text:body.text??'',photos})});
-  }catch(e){const code=e?.code;if(Object.hasOwn(errorStatus,code))return fail(errorStatus[code],code);return fail(500,'internal_error')}
+  }catch(e){const code=e?.code;if(Object.hasOwn(errorStatus,code))return fail(errorStatus[code],code,code==='verification_required'?{'Set-Cookie':cookieValue('',0)}:undefined);return fail(500,'internal_error')}
  };
 }
 // Deterministic transport fixtures; no provider network, no credentials, no database.
 export async function runTransportTests(){
  let count=0,calls=0,decoded=0,seen=new Set();const ck=(a,b)=>{if(a!==b)throw Error('expected '+b+' got '+a);count++};
  const token='a'.repeat(64),origin='https://example.invalid',headers={method:'POST',origin,fetchSite:'same-origin',cookie:COOKIE+'='+token,body:{}};
- const core={start:async o=>{calls++;ck(o.rateKey,'trusted');return {token,guest:{id:'guest'},expiresAt:1}},resume:async()=>({guest:{id:'guest'}}),history:async()=>({messages:[]}),revoke:async()=>{},send:async o=>({messageId:'id'}),photo:async()=>({type:'image/png',bytes:new Uint8Array([1])})};
+ const core={start:async o=>{calls++;ck(o.rateKey,'trusted');return {token,guest:{id:'guest'},expiresAt:1}},resume:async()=>({guest:{id:'guest'}}),history:async()=>({messages:[]}),assertSession:async()=>true,revoke:async()=>{},send:async o=>({messageId:'id'}),photo:async()=>({type:'image/png',bytes:new Uint8Array([1])})};
  const config={core,origin,normalizePhoto:async f=>{decoded++;return f}};
  ck((await createGuestTransport(config)({...headers,route:'history'})).status,503);
  const h=createGuestTransport({...config,enabled:true});
