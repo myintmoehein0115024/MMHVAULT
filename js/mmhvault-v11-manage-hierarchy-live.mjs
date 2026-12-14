@@ -8,10 +8,10 @@ import {verifyStoredCloudLink} from './mmhvault-v11-manage-hierarchy-sync.mjs';
 import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
-import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b28-r80';
+import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b29-r53';
 import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b29-r1';
-import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r51';
-import {createLiveIndependentBudgetTransportB29} from './mmhvault-budget-b29-r20-transport-candidate.mjs?v=b29-r45';
+import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r53';
+import {createLiveIndependentBudgetTransportB29} from './mmhvault-budget-b29-r20-transport-candidate.mjs?v=b29-r53';
 import {nestedBudgetProjection} from './mmhvault-nested-budget-projection-m004.mjs';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=b28-r11';
@@ -152,7 +152,7 @@ function activeBudgetContextM004(){
 // The page flag is fixed in the branch HTML, never from browser storage or URL.
 // Explicit source-build gate. Never enable from URL, DOM or localStorage.
 // Remains closed until server FX/read/receipt protocol and actual APP QA pass.
-const B29_BUILD_ENABLED=false;
+const B29_BUILD_ENABLED=true; // R53 candidate branch only; requires separately approved APP release.
 let b28Mount=null,b28MountKey='',b28Frame=0,b28ViewScope='',b29Display=null;
 const b28Candidate=()=>$('budget')?.dataset.b28Build==='candidate';
 function refreshBudgetB28(){
@@ -192,13 +192,14 @@ function refreshBudgetB28(){
   if(owner()===uid&&configOwner()===uid&&(Number(window.__mmhSessionEpochV1239)||0)===gen)window.dispatchEvent(new Event('mmhvault:budget-changed'));
  }});
  const reload=async()=>{if(!identity())return;await window.MMHBudgetV110.load(month);if(identity())scheduleBudgetB28()};
- if(B29_BUILD_ENABLED){
+ if(B29_BUILD_ENABLED&&ctx.input.budget?.budget_rollup_mode!=='legacy'){
   const codes=typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140);
   const displayRates=Object.fromEntries(codes.flatMap(c=>{const v=c==='USD'?1:window.MMHExchangeEffectiveFXV2?.getUsdRate?.(c);return typeof v==='number'&&Number.isFinite(v)&&v>0?[[c,v]]:[]}));
   const transport=createLiveIndependentBudgetTransportB29({enabled:true,readScope,db,indexedDB:window.indexedDB,readContext:()=>{
    const x=readContext();if(!x||x.current?.()!==true||x.input?.isCurrent?.()!==true)return null;
    const projection=nestedBudgetProjection(x.input);
-   return {projection,budget:x.input.budget,absenceVerified:x.absenceVerified,generation:x.generation,stamp:x.stamp,current:()=>identity()&&x.current()===true&&x.input.isCurrent()===true};
+   const checked=controller.readPreview();if(!checked||checked.current()!==true)return null;
+   return {projection,budget:x.input.budget,absenceVerified:x.absenceVerified,generation:x.generation,stamp:JSON.stringify([x.stamp,x.generation,st.request,x.input.budget,projection]),current:()=>identity()&&x.current()===true&&x.input.isCurrent()===true&&checked.current()===true};
   },onSaved:async result=>{
    if(!identity()||result.owner!==uid||result.month!==month)return;
    await reload();
@@ -217,7 +218,7 @@ function scheduleBudgetB28(){if(b28Frame)return;b28Frame=requestAnimationFrame((
 document.addEventListener('change',event=>{
  const select=event.target,st=window.MMHBudgetV110?.state;
  if(select?.id!=='budgetCurrencyV110'||!b28Candidate())return;
- if(B29_BUILD_ENABLED){const next=select.value;event.stopImmediatePropagation();if(!b28Mount?.previewCurrency(next))select.value=b28Mount?.displayCurrency?.()||st?.currency||'';return}
+ if(B29_BUILD_ENABLED){const next=select.value;event.stopImmediatePropagation();if(st?.row?.budget_rollup_mode==='legacy'){select.value=st.currency;window.MMHUI?.message?.(tr('Review the existing budget to enable independent currencies.','请先核对现有预算，再使用独立币种。','မူလ ဘတ်ဂျက်ကို စစ်ဆေးပါ။'),'Budget',{type:'warn'});return}if(!b28Mount?.previewCurrency(next))select.value=b28Mount?.displayCurrency?.()||st?.currency||'';return}
  if(!st?.row)return;
  const next=select.value,source=st.currency;
  select.value=source;event.stopImmediatePropagation();
