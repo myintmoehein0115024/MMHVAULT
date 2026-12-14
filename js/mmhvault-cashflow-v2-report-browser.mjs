@@ -1,6 +1,6 @@
 /* All exports are local. Never request libraries or transmit report data. */
 import {csv,xlsx,pdf,zip} from './mmhvault-cashflow-v2-report.mjs?v=2.0.42';
-import {reportLogo,reportCell,reportTone} from './mmhvault-cashflow-v2-report-format.mjs?v=2.0.44';
+import {reportLogo,reportCell,reportTone} from './mmhvault-cashflow-v2-report-format.mjs?v=cfa-layout-r5';
 function download(win,bytes,mime,filename,stillCurrent){
  if(!stillCurrent())throw Error('Session changed');
  const url=win.URL.createObjectURL(new win.Blob([bytes],{type:mime}));let a,started=false;
