@@ -1,5 +1,5 @@
 /* B29 R6 isolated UI candidate. No automatic mount or save dispatch. Reuses B25 view metrics and R2 original-currency projection. */
-import {projectIndependentBudgetB29} from './mmhvault-budget-b29-r2-independent-currency.mjs';
+import {projectIndependentBudgetB29} from './mmhvault-budget-b29-r2-independent-currency.mjs?v=b29-r22';
 import {buildBudgetPreviewB25} from './mmhvault-budget-b25-preview.mjs';
 export function createIndependentCurrencyDraftB29({scope,rollup,projection,metadata=null,codes,rates,current,locale='en'}={}){
  const clone=x=>JSON.parse(JSON.stringify(x));
@@ -50,7 +50,7 @@ export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,exter
  const add=(parent,tag,cls,txt)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;parent.append(el);return el};
  const render=()=>{
   if(disposed)return false;const state=draft.read();if(!state){host.replaceChildren();return false}
-  const {view,originals,codes,display}=state;controls=[];invalid=false;
+  const {view,originals,codes,display}=state;controls=[];invalid=false;const metricUpdates=[];
   const scroll=host.querySelector('.b25-table-wrap')?.scrollLeft||0;
   if(!initialized){const visit=n=>{if(n.children.length){expanded.add(n.id);n.children.forEach(visit)}};view.rows.forEach(visit);initialized=true}
   const panel=doc.createElement('section');panel.className='b25-preview b29-independent-candidate';
@@ -60,10 +60,10 @@ export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,exter
   const status=add(panel,'p','b25-note','');status.setAttribute('role','status');status.hidden=true;
   const warn=()=>{status.hidden=false;status.textContent=t('Amount or exchange rate unavailable. Original values unchanged.','金额或汇率不可用，原始预算未改变。','မူလ ဘတ်ဂျက် မပြောင်းပါ။')};
   select?.addEventListener('change',()=>{if(flush()&&draft.selectDisplay(select.value))render();else{select.value=display;warn()}});
-  add(summary,'strong','b25-total',view.monthly.amountText);
+  const total=add(summary,'strong','b25-total',view.monthly.amountText);metricUpdates.push(v=>{total.textContent=v.monthly.amountText});
   const stats=add(summary,'div','b25-stats');
-  for(const [label,value] of [[t('Spent','已支出'),view.monthly.spentText],[t('Remaining','剩余'),view.monthly.remainingText],[t('Used','已使用'),view.monthly.usageText]]){const s=add(stats,'div');add(s,'span','b25-muted',label);add(s,'strong',null,value)}
-  const bar=add(summary,'div','b25-track');add(bar,'div','b25-fill '+view.monthly.tone).style.width=view.monthly.progress+'%';
+  for(const [label,key] of [[t('Spent','已支出'),'spentText'],[t('Remaining','剩余'),'remainingText'],[t('Used','已使用'),'usageText']]){const s=add(stats,'div');add(s,'span','b25-muted',label);const value=add(s,'strong',null,view.monthly[key]);metricUpdates.push(v=>{value.textContent=v.monthly[key]})}
+  const bar=add(summary,'div','b25-track'),fill=add(bar,'div','b25-fill '+view.monthly.tone);fill.style.width=view.monthly.progress+'%';metricUpdates.push(v=>{fill.className='b25-fill '+v.monthly.tone;fill.style.width=v.monthly.progress+'%'});
   const actual=add(summary,'section','b28-actual-summary');add(actual,'h2','b25-title',t('Actual monthly cash flow','本月实际收支'));
   const astats=add(actual,'div','b25-stats');
   for(const [label,value] of [[t('Actual income','实际收入'),view.actual.incomeText],[t('Actual spending','实际支出'),view.actual.spentText],[t('Net income','实际结余'),view.actual.netText]]){const s=add(astats,'div');add(s,'span','b25-muted',label);add(s,'strong',null,value)}
@@ -72,23 +72,26 @@ export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,exter
   const wrap=add(group,'div','b25-table-wrap'),table=add(wrap,'table','b25-table'),thead=add(table,'thead'),hr=add(thead,'tr');
   for(const label of [t('Category','分类'),t('Spent','已支出'),t('Budget','预算'),t('Remaining','剩余'),t('Used %','使用比例'),t('Budget / income','预算 / 收入'),t('Daily guide','每日额度')]){const th=add(hr,'th',null,label);th.scope='col'}
   const body=add(table,'tbody');
-  const money=(parent,value)=>{const v=String(value??'—');return add(parent,'span','b25-money',v.endsWith(' '+display)?v.slice(0,-display.length-1):v)};
+  const moneyText=value=>{const v=String(value??'—');return v.endsWith(' '+display)?v.slice(0,-display.length-1):v};
+  const money=(parent,value)=>add(parent,'span','b25-money',moneyText(value));
+  function syncMetrics(){const next=draft.read();if(!next||next.display!==display)return false;const nodes=new Map();const index=n=>{nodes.set(n.id,n);n.children.forEach(index)};next.view.rows.forEach(index);for(const update of metricUpdates)update(next.view,nodes);return true}
   function row(n){
    const branch=n.children.length>0,tr=add(body,'tr','b25-row b25-'+(branch?'branch':'leaf')+' b25-tier-'+(n.depth%3));tr.dataset.b25Node=n.id;
    const label=add(add(tr,'td'),'div','b25-label');label.style.paddingInlineStart=Math.min(n.depth,12)*16+'px';
    const slot=add(label,'span','b25-toggle-slot');
    if(branch){const toggle=add(slot,'button','b25-toggle',expanded.has(n.id)?'▾':'▸');toggle.type='button';toggle.setAttribute('aria-expanded',String(expanded.has(n.id)));toggle.setAttribute('aria-label',n.name);toggle.addEventListener('click',()=>{if(!flush())return;if(expanded.has(n.id))expanded.delete(n.id);else expanded.add(n.id);render()})}else add(slot,'span','b25-leaf-dot');
    add(add(label,'div','b25-identity'),'span','b25-level',n.name);
-   money(add(tr,'td'),n.metrics.spentText);const cell=add(tr,'td');
+   const spent=money(add(tr,'td'),n.metrics.spentText);const cell=add(tr,'td');let amount=null,converted=null;
    const o=originals[n.id];
    if(n.editable&&o){
-    const controls=add(cell,'div','b29-original-controls'),input=add(controls,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.value=String(o.amountMinor/100);input.setAttribute('aria-label',n.name+' '+t('Original budget','原始预算'));
-    const picker=currencySelect(controls,o.currency,n.name+' '+t('Original currency','原始币种'));
+    const controlBox=add(cell,'div','b29-original-controls'),input=add(controlBox,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.value=String(o.amountMinor/100);input.setAttribute('aria-label',n.name+' '+t('Original budget','原始预算'));
+    const picker=currencySelect(controlBox,o.currency,n.name+' '+t('Original currency','原始币种'));
     const apply=()=>{const v=input.value===''?0:input.valueAsNumber;if(!input.validity.valid||!Number.isFinite(v)||v<0||Math.abs(Math.round(v*100)/100-v)>1e-8||!draft.editOriginal(n.id,Math.round(v*100),picker.value)){warn();return false}return true};
-    controls.push(apply);input.addEventListener('change',()=>{invalid=!apply()});picker.addEventListener('change',()=>{if(flush())render()});
-    if(o.currency!==display)add(cell,'span','b25-muted b29-converted',n.metrics.amountText);
-   }else{money(cell,n.metrics.amountText);if(branch)add(cell,'span','b25-auto',t('Auto total','自动汇总'))}
-   money(add(tr,'td'),n.metrics.remainingText);add(tr,'td','b25-'+n.metrics.tone,n.metrics.usageText);add(tr,'td',null,n.metrics.incomeText);money(add(tr,'td'),n.metrics.dailyText);
+    controls.push(apply);input.addEventListener('change',()=>{invalid=!apply();if(!invalid)syncMetrics()});picker.addEventListener('change',()=>{if(flush())render()});
+    if(o.currency!==display)converted=add(cell,'span','b25-muted b29-converted',n.metrics.amountText);
+   }else{amount=money(cell,n.metrics.amountText);if(branch)add(cell,'span','b25-auto',t('Auto total','自动汇总'))}
+   const remaining=money(add(tr,'td'),n.metrics.remainingText),usage=add(tr,'td','b25-'+n.metrics.tone,n.metrics.usageText),income=add(tr,'td',null,n.metrics.incomeText),daily=money(add(tr,'td'),n.metrics.dailyText);
+   metricUpdates.push((_v,nodes)=>{const m=nodes.get(n.id)?.metrics;if(!m)return;spent.textContent=moneyText(m.spentText);if(amount)amount.textContent=moneyText(m.amountText);if(converted)converted.textContent=m.amountText;remaining.textContent=moneyText(m.remainingText);usage.className='b25-'+m.tone;usage.textContent=m.usageText;income.textContent=m.incomeText;daily.textContent=moneyText(m.dailyText)});
    if(expanded.has(n.id))n.children.forEach(row);
   }
   view.rows.forEach(row);
