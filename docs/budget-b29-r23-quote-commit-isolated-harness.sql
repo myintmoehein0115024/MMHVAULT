@@ -676,7 +676,20 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $quote$
 DECLARE o uuid; fx jsonb; cur text;
 BEGIN
  IF current_user<>'mmh_b29_r23_writer' OR p_month IS NULL OR extract(day from p_month)<>1
- OR p_currency IS NULL OR p_currency!~'^[A-Z]{3}
+ OR p_currency IS NULL OR p_currency!~'^[A-Z]{3}$' OR p_codes IS NULL
+ OR cardinality(p_codes) NOT BETWEEN 1 AND 53 OR array_position(p_codes,NULL) IS NOT NULL
+ OR NOT('USD'=ANY(p_codes)) THEN RETURN NULL; END IF;
+ o:=mmh_b29_r23_qa.session_owner();IF o IS NULL THEN RETURN NULL; END IF;
+ SELECT b.currency INTO cur FROM mmh_b29_r23_qa.budgets b WHERE b.user_id=o AND b.budget_month=p_month;
+ IF FOUND AND cur IS DISTINCT FROM p_currency THEN RETURN NULL; END IF;
+ fx:=mmh_b29_r23_qa.read_saved_fx(p_codes);
+ IF fx IS NULL OR mmh_b29_r23_qa.session_owner() IS DISTINCT FROM o THEN RETURN NULL; END IF;
+ RETURN jsonb_build_object('status','ready','owner',o,'month',to_char(p_month,'YYYY-MM'),'currency',p_currency,
+ 'rates',fx->'rates','evidence',fx->'evidence');
+END $quote$;
+REVOKE ALL ON FUNCTION mmh_b29_r23_qa.quote_saved_fx(date,text,text[]) FROM PUBLIC,anon,authenticated,service_role,authenticator;
+GRANT EXECUTE ON FUNCTION mmh_b29_r23_qa.quote_saved_fx(date,text,text[]) TO mmh_b29_r23_writer;
+-- Synthetic data only; no real auth.users or member records.
 INSERT INTO mmh_b29_r23_qa.users VALUES('11111111-1111-4111-8111-111111111111'),('99999999-9999-4999-8999-999999999999');
 INSERT INTO mmh_b29_r23_qa.personal_configuration SELECT id,'{"txHierarchyV11":{"tree":[{"id":"dining","parent":null,"group":"Expense","name":"Dining","archived":false},{"id":"dinner","parent":"dining","group":"Expense","name":"Dinner","archived":false},{"id":"snack","parent":null,"group":"Personal","name":"Snack","archived":false}]}}','{"revision":4}' FROM mmh_b29_r23_qa.users;
 INSERT INTO mmh_b29_r23_qa.exchange_rates SELECT id,35,3500,7,transaction_timestamp() FROM mmh_b29_r23_qa.users;
@@ -795,82 +808,5 @@ BEGIN
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='mmh_b29_r23_writer' AND (rolcanlogin OR rolbypassrls OR rolsuper)) THEN RAISE EXCEPTION 'R18 role flags'; END IF;
  IF has_schema_privilege('authenticated','mmh_b29_r23_qa','USAGE') OR has_function_privilege('anon','mmh_b29_r23_qa.commit_independent(jsonb)','EXECUTE') THEN RAISE EXCEPTION 'R18 closed fixture boundary'; END IF;
 END $acl$;
-SELECT jsonb_build_object('status','passed','suite','B29 R23','assertions',56) AS r23_result;
-ROLLBACK;
- OR p_codes IS NULL
- OR cardinality(p_codes) NOT BETWEEN 1 AND 53 OR array_position(p_codes,NULL) IS NOT NULL
- OR NOT('USD'=ANY(p_codes)) THEN RETURN NULL; END IF;
- o:=mmh_b29_r23_qa.session_owner();IF o IS NULL THEN RETURN NULL; END IF;
- SELECT b.currency INTO cur FROM mmh_b29_r23_qa.budgets b WHERE b.user_id=o AND b.budget_month=p_month;
- IF FOUND AND cur IS DISTINCT FROM p_currency THEN RETURN NULL; END IF;
- fx:=mmh_b29_r23_qa.read_saved_fx(p_codes);
- IF fx IS NULL OR mmh_b29_r23_qa.session_owner() IS DISTINCT FROM o THEN RETURN NULL; END IF;
- RETURN jsonb_build_object('status','ready','owner',o,'month',to_char(p_month,'YYYY-MM'),'currency',p_currency,
- 'rates',fx->'rates','evidence',fx->'evidence');
-END $quote$;
-REVOKE ALL ON FUNCTION mmh_b29_r23_qa.quote_saved_fx(date,text,text[]) FROM PUBLIC,anon,authenticated,service_role,authenticator;
-GRANT EXECUTE ON FUNCTION mmh_b29_r23_qa.quote_saved_fx(date,text,text[]) TO mmh_b29_r23_writer;
--- Synthetic data only; no real auth.users or member records.
-INSERT INTO mmh_b29_r23_qa.users VALUES('11111111-1111-4111-8111-111111111111'),('99999999-9999-4999-8999-999999999999');
-INSERT INTO mmh_b29_r23_qa.personal_configuration SELECT id,'{"txHierarchyV11":{"tree":[{"id":"dining","parent":null,"group":"Expense","name":"Dining","archived":false},{"id":"dinner","parent":"dining","group":"Expense","name":"Dinner","archived":false},{"id":"snack","parent":null,"group":"Personal","name":"Snack","archived":false}]}}','{"revision":4}' FROM mmh_b29_r23_qa.users;
-INSERT INTO mmh_b29_r23_qa.exchange_rates SELECT id,35,3500,7,transaction_timestamp() FROM mmh_b29_r23_qa.users;
-INSERT INTO mmh_b29_r23_qa.manual_fx_pairs VALUES('11111111-1111-4111-8111-111111111111','MMK','USD',0.00025,'manual',1,transaction_timestamp());
--- Private functions invoked as a real constrained NOLOGIN role in this transaction.
-SET LOCAL ROLE mmh_b29_r23_writer;
-SELECT set_config('mmh_b29_r23.owner','11111111-1111-4111-8111-111111111111',true),set_config('mmh_b29_r23.session_ok','yes',true);
-DO $test$
-DECLARE o uuid:='11111111-1111-4111-8111-111111111111'; other_o uuid:='99999999-9999-4999-8999-999999999999';
- tok uuid:='33333333-3333-4333-8333-333333333333'; op uuid:='44444444-4444-4444-8444-444444444444';
- tok2 uuid:='55555555-5555-4555-8555-555555555555'; op2 uuid:='66666666-6666-4666-8666-666666666666';
- b jsonb; fx jsonb; meta jsonb; orig jsonb; patch jsonb; req jsonb; req2 jsonb; r jsonb; r2 jsonb; saved jsonb; saved2 jsonb;
- e jsonb; seed uuid:=gen_random_uuid();
-BEGIN
- fx:=mmh_b29_r23_qa.read_saved_fx(ARRAY['USD','MMK','THB']);
- IF fx#>'{rates,MMK}' IS DISTINCT FROM '4000'::jsonb OR fx#>>'{evidence,MMK,source}' IS DISTINCT FROM 'saved-manual' THEN RAISE EXCEPTION 'R18 manual precedence'; END IF;
- IF fx#>'{rates,THB}' IS DISTINCT FROM '35'::jsonb THEN RAISE EXCEPTION 'R18 legacy FX'; END IF;
- IF mmh_b29_r23_qa.read_saved_fx(ARRAY['JPY']) IS NOT NULL THEN RAISE EXCEPTION 'R18 missing rate closed'; END IF;
- IF has_table_privilege(current_user,'mmh_b29_r23_qa.write_permits','UPDATE') THEN RAISE EXCEPTION 'R18 no permit update privilege'; END IF;
- IF (SELECT count(*) FROM mmh_b29_r23_qa.exchange_rates)<>1 THEN RAISE EXCEPTION 'R18 owner FX RLS'; END IF;
- b:=jsonb_build_object('owner',o,'month','2099-12','token',seed,'categoryRevision',4,'accountingCurrency','THB');
- e:='[{"id":"dinner","amountMinor":8000000,"currency":"MMK"}]';
- orig:=mmh_b29_r23_qa.project_originals(b,'{"dinner":0,"snack":0}',NULL,e,ARRAY['USD','THB','MMK'],fx->'rates',tok);
- meta:=jsonb_build_object('version',1,'owner',o,'month','2099-12','currency','THB','parentToken',tok,'categoryRevision',4,'revision',1,'allocations','{"dinner":70000}'::jsonb);
- patch:=jsonb_build_object('budget_rollup_mode','leaf-rollup-v1','monthly_amount',700,'category_budgets','{"Dining":700}'::jsonb,'personal_category_budgets','{}'::jsonb,'budget_expected_token',NULL,'budget_write_token',tok,'m004_child_budget',meta,'budget_originals_b29',orig);
- req:=jsonb_build_object('version',2,'kind','independent-create','owner',o,'month','2099-12','currency','THB','operationId',op,'expected',jsonb_build_object('owner',o,'month','2099-12','currency','THB','categoryRevision',4,'rowAbsent',true),'edits',e,'patch',patch);
- r:=mmh_b29_r23_qa.commit_independent(req);
- IF r->>'status' IS DISTINCT FROM 'committed' THEN RAISE EXCEPTION 'R18 first save'; END IF;
- saved:=mmh_b29_r23_qa.read_budget('2099-12-01')->'row';
- IF saved#>>'{budget_originals_b29,leaves,dinner,currency}' IS DISTINCT FROM 'MMK' THEN RAISE EXCEPTION 'R18 source readback'; END IF;
- IF mmh_b29_r23_qa.read_independent_receipt(op)->'currentMatches' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'R18 receipt readback'; END IF;
- IF mmh_b29_r23_qa.commit_independent(req) IS DISTINCT FROM r THEN RAISE EXCEPTION 'R18 duplicate receipt'; END IF;
- IF EXISTS(SELECT 1 FROM mmh_b29_r23_qa.write_permits) THEN RAISE EXCEPTION 'R18 permit consumed'; END IF;
- b:=b||jsonb_build_object('token',tok);
- e:='[{"id":"snack","amountMinor":10000,"currency":"USD"}]';
- orig:=mmh_b29_r23_qa.project_originals(b,'{"dinner":70000,"snack":0}',saved->'budget_originals_b29',e,ARRAY['USD','THB','MMK'],fx->'rates',tok2);
- meta:=meta||jsonb_build_object('parentToken',tok2,'revision',2);
- patch:=patch||jsonb_build_object('personal_category_budgets','{"Snack":3500}'::jsonb,'budget_expected_token',tok,'budget_write_token',tok2,'m004_child_budget',meta,'budget_originals_b29',orig);
- req2:=req||jsonb_build_object('kind','independent-edit','operationId',op2,'expected',jsonb_build_object('owner',o,'month','2099-12','currency','THB','categoryRevision',4,'token',tok,'revision',1),'edits',e,'patch',patch);
- r2:=mmh_b29_r23_qa.commit_independent(req2);
- IF r2->>'status' IS DISTINCT FROM 'committed' OR r2->'snapshotCaptured' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'R18 edit snapshot'; END IF;
- saved2:=mmh_b29_r23_qa.read_budget('2099-12-01')->'row';
- IF saved2#>>'{budget_originals_b29,leaves,snack,currency}' IS DISTINCT FROM 'USD' OR saved2#>>'{budget_originals_b29,leaves,dinner,currency}' IS DISTINCT FROM 'MMK' THEN RAISE EXCEPTION 'R18 mixed originals'; END IF;
- IF mmh_b29_r23_qa.read_independent_receipt(op)->'currentMatches' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'R18 old receipt'; END IF;
- BEGIN
-  UPDATE mmh_b29_r23_qa.budgets SET monthly_amount=999 WHERE user_id=o;
-  RAISE EXCEPTION 'R18 unauthorized old writer update';
- EXCEPTION WHEN insufficient_privilege THEN NULL;
- END;
- IF mmh_b29_r23_qa.read_budget('2099-12-01')->'row' IS DISTINCT FROM saved2 THEN RAISE EXCEPTION 'R18 rejected write unchanged'; END IF;
- PERFORM set_config('mmh_b29_r23.owner',other_o::text,true);
- IF mmh_b29_r23_qa.read_independent_receipt(op2) IS NOT NULL OR mmh_b29_r23_qa.commit_independent(req2)->>'status' IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'R18 cross owner'; END IF;
- IF EXISTS(SELECT 1 FROM mmh_b29_r23_qa.originals) THEN RAISE EXCEPTION 'R18 originals RLS'; END IF;
- PERFORM set_config('mmh_b29_r23.owner',o::text,true);PERFORM set_config('mmh_b29_r23.session_ok','no',true);
- IF mmh_b29_r23_qa.read_budget('2099-12-01') IS NOT NULL OR mmh_b29_r23_qa.commit_independent(req2)->>'status' IS DISTINCT FROM 'denied' THEN RAISE EXCEPTION 'R18 simulated revoked session'; END IF;
-END $test$;
-RESET ROLE;
-DO $acl$
-BEGIN
- IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='mmh_b29_r23_writer' AND (rolcanlogin OR rolbypassrls OR rolsuper)) THEN RAISE EXCEPTION 'R18 role flags'; END IF;
- IF has_schema_privilege('authenticated','mmh_b29_r23_qa','USAGE') OR has_function_privilege('anon','mmh_b29_r23_qa.commit_independent(jsonb)','EXECUTE') THEN RAISE EXCEPTION 'R18 closed fixture boundary'; END IF;
-END $acl$;
+SELECT jsonb_build_object('status','passed','suite','B29 R23','assertions',36) AS r23_result;
 ROLLBACK;
