@@ -1,6 +1,6 @@
 /* B27 future atomic save contract; default closed, no database access. New storage mode is a proposal, not an installed column. monthly_amount remains Expense only for legacy readers; combined total is derived separately. */
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs';
-import {reviewLegacyBudgetB26} from './mmhvault-budget-b26-legacy-review.mjs';
+import {reviewLegacyBudgetB26} from './mmhvault-budget-b26-legacy-review.mjs?v=b28-r80';
 function createB27Candidate({project,review}={}){
  const closed=(reason,status='unavailable')=>({status,reason,writeEnabled:false,retry:false});
  const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -42,7 +42,7 @@ function createB27Candidate({project,review}={}){
     if(!n||depth>64||seen.size>=2200||typeof n.id!=='string'||seen.has(n.id)||!count(n.amountMinor)||typeof n.archived!=='boolean'||!Array.isArray(n.children))throw Error('invalid node');
     const ids=JSON.parse(n.id);if(!Array.isArray(ids)||ids.length!==(depth===0?3:4)||ids.some(x=>typeof x!=='string'||!x||x.length>180)||JSON.stringify(ids)!==n.id||depth>0&&JSON.stringify(ids.slice(0,3))!==root)throw Error('invalid identity');
     seen.add(n.id);
-    if(n.archived){if(n.amountMinor!==0||n.savedMinor!==0)throw Error('archive value unresolved');return 0}
+    if(n.archived){if(n.amountMinor!==0||n.savedMinor!==0&&kind!=='convert')throw Error('archive value unresolved');return 0}
     const value=n.children.length?sum(n.children.map(c=>walk(c,root,depth+1))):n.amountMinor;
     if(value!==n.amountMinor)throw Error('rollup mismatch');
     if(depth>0&&value>0)allocations.push([n.id,value]);
