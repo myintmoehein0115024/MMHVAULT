@@ -34,7 +34,7 @@ export function buildBudgetPreviewB25({projection,rollup,locale='en'}={}){
    return {group:g.group,metrics:metrics(g.amountMinor,p.spent),rows};
   });
   const rows=groups.flatMap(g=>g.rows);
-  return {status:rollup.status,writeEnabled:false,currency:projection.currency,month:projection.month,monthly:metrics(combinedMinor,combinedSpent),groups,rows,reviewCount:rollup.review.length,formatAmount:amount};
+  return {status:rollup.status,writeEnabled:false,currency:projection.currency,month:projection.month,monthly:metrics(combinedMinor,combinedSpent),actual:{incomeText:amount(projection.income),spentText:amount(combinedSpent),net:projection.income-combinedSpent,netText:amount(projection.income-combinedSpent),shareText:percent(share(combinedSpent,projection.income)),share:share(combinedSpent,projection.income)},groups,rows,reviewCount:rollup.review.length,formatAmount:amount};
  }catch{return unavailable()}
 }
 export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate=(en)=>en}={}){
@@ -68,6 +68,15 @@ export function mountBudgetPreviewB25({host,read,calculate,locale='en',translate
   const stats=add(top,'div','b25-stats');for(const [label,value] of [[t('Spent','已支出'),view.monthly.spentText],[t('Remaining','剩余'),view.monthly.remainingText],[t('Used','已使用'),view.monthly.usageText]]){const s=add(stats,'div');add(s,'span','b25-muted',label);label===t('Used','已使用')?add(s,'strong',null,value):money(s,value,'b25-stat-value')}
   const bar=add(top,'div','b25-track');const fill=add(bar,'div','b25-fill '+view.monthly.tone);fill.style.width=view.monthly.progress+'%';
   add(top,'p','b25-note',t('Edit the lowest-level category amounts. Parent amounts update automatically. Changes are not saved until you confirm.','直接编辑末级分类的预算金额，父级金额自动汇总，确认保存前不会写入。','အောက်ဆုံးအမျိုးအစား ပမာဏကို ပြင်ပါ။ အပေါ်အဆင့် ပမာဏ အလိုအလျောက်တွက်ပါသည်။ အတည်ပြုမှ သိမ်းပါမည်။'));
+  const actual=add(top,'section','b28-actual-summary'),actualHead=add(actual,'div','b25-head');
+  add(actualHead,'h2','b25-title',t('Actual monthly cash flow','本月实际收支','လစဉ် အမှန်တကယ် ဝင်ငွေ နှင့် အသုံးစရိတ်'));
+  add(actualHead,'span','b25-muted',t('Expense / income','支出 / 收入','အသုံးစရိတ် / ဝင်ငွေ'));
+  const actualStats=add(actual,'div','b25-stats b28-actual-stats');
+  for(const [label,value,cls] of [[t('Actual income','实际收入','အမှန်တကယ် ဝင်ငွေ'),view.actual.incomeText,'b28-actual-income'],[t('Actual spending','实际支出','အမှန်တကယ် အသုံးစရိတ်'),view.actual.spentText,'b28-actual-expense'],[t('Net income','实际结余','အသားတင် ဝင်ငွေ'),view.actual.netText,view.actual.net<0?'b28-actual-expense':'b28-actual-income']]){
+   const stat=add(actualStats,'div');add(stat,'span','b25-muted',label);money(stat,value,'b25-stat-value '+cls);
+  }
+  const shareRow=add(actual,'div','b28-actual-share');add(shareRow,'span','b25-muted',t('Actual spending / income','实际消费占收入比例','အသုံးစရိတ် / ဝင်ငွေ အချိုး'));add(shareRow,'strong',view.actual.share!==null&&view.actual.share>1?'b28-actual-expense':'b28-actual-income',view.actual.shareText);
+  const actualTrack=add(actual,'div','b25-track'),actualFill=add(actualTrack,'div','b25-fill '+(view.actual.share!==null&&view.actual.share>1?'over':'good'));actualFill.style.width=(view.actual.share===null?0:Math.min(100,Math.max(0,view.actual.share*100)))+'%';
   if(view.reviewCount){const warning=add(panel,'p','b25-warning',t('Existing budgets require review before conversion. Saved amounts remain unchanged.','旧预算需要核对后转换，已保存金额保持不变。'));warning.setAttribute('role','status')}
   const live=()=>!disposed&&scope===stamp&&ctx.current?.()===true;
   {
