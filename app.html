@@ -42230,5 +42230,57 @@ html body.mmh-workspace-active:not(.auth-page-active) #settings#settings#setting
 #settings#settings#settings.page.active #stPage_guide .st-guide-r1 p{margin:0;font-size:13px;line-height:1.85;color:var(--uv-muted);white-space:normal;text-align:start;overflow-wrap:anywhere}
 #settings #stPage_guide .st-guide-r1[lang="my"] :is(h3,p){line-height:2}
 </style>
+<style id="mmh-support-install-guide-ui-r1">
+/* Contact Support: retain the existing composer grid, draft state and send handler. */
+html body #mmhContactLayerV2 #stPage_supportV1518 #csSendV1518{
+  display:grid!important;place-items:center!important;border-radius:12px!important;
+  background:transparent!important;background-image:none!important;border:1px solid transparent!important;
+  color:var(--uv-muted)!important;box-shadow:none!important;opacity:1!important;
+  transition:background-color .15s ease,color .15s ease,border-color .15s ease;
+}
+html body #mmhContactLayerV2 #stPage_supportV1518 #csSendV1518::before{
+  width:20px;height:20px;
+  --mc-icon-url:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13'/%3E%3C/svg%3E");
+  mask-image:var(--mc-icon-url);-webkit-mask-image:var(--mc-icon-url);
+}
+html body #mmhContactLayerV2 #stPage_supportV1518 #csSendV1518:is(:disabled,[aria-disabled="true"]){opacity:.55!important;cursor:default!important}
+html body #mmhContactLayerV2 #stPage_supportV1518 #csSendV1518:not(:disabled):not([aria-disabled="true"]){
+  background:color-mix(in srgb,var(--uv-accent) 13%,var(--uv-card))!important;
+  color:var(--uv-accent)!important;border-color:color-mix(in srgb,var(--uv-accent) 30%,var(--uv-line))!important;
+}
+@media(hover:hover){html body #mmhContactLayerV2 #stPage_supportV1518 #csSendV1518:not(:disabled):not([aria-disabled="true"]):hover{background:color-mix(in srgb,var(--uv-accent) 23%,var(--uv-card))!important}}
+html body #mmhContactLayerV2 #stPage_supportV1518 #csSendV1518:not(:disabled):not([aria-disabled="true"]):active{background:color-mix(in srgb,var(--uv-accent) 32%,var(--uv-card))!important}
+html body #mmhContactLayerV2 #stPage_supportV1518 #csSendV1518:focus-visible{outline:2px solid var(--uv-accent)!important;outline-offset:2px!important}
+@media(prefers-reduced-motion:reduce){html body #mmhContactLayerV2 #stPage_supportV1518 #csSendV1518{transition:none!important}}
+/* App icon guide: full-bleed opaque sticky header; no scroll-through strip above it. */
+html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5{
+  --mmh-guide-inset-r1:20px;
+  padding:0 var(--mmh-guide-inset-r1) var(--mmh-guide-inset-r1)!important;
+  scroll-padding-block-start:80px;
+}
+html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 .st-install-modal-head-v265{
+  position:sticky!important;top:0!important;z-index:5!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;
+  box-sizing:border-box!important;margin:0 calc(-1 * var(--mmh-guide-inset-r1)) 14px!important;
+  padding:8px var(--mmh-guide-inset-r1)!important;
+  background:var(--uv-card,#1c2531)!important;background-image:none!important;
+  border-bottom:1px solid var(--uv-line,#344052)!important;
+}
+html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 #stInstallTitleV265{
+  flex:1 1 auto;min-width:0!important;margin:0!important;text-align:start!important;
+  font-size:15px!important;line-height:1.45!important;font-weight:650!important;overflow-wrap:anywhere;
+}
+html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 .st-install-brand-v271{width:30px!important;height:30px!important;flex:0 0 30px!important;object-fit:contain}
+html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 #stInstallCloseV265{
+  display:grid!important;place-items:center!important;flex:0 0 40px!important;width:40px!important;height:40px!important;
+  min-width:40px!important;min-height:40px!important;margin:0!important;padding:0!important;
+  border:1px solid var(--uv-line)!important;border-radius:10px!important;
+  background:var(--uv-raised)!important;color:var(--uv-text)!important;box-shadow:none!important;font:22px/1 system-ui!important;
+}
+html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 #stInstallCloseV265:focus-visible{outline:2px solid var(--uv-accent)!important;outline-offset:2px!important}
+@media(max-width:800px){html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5{--mmh-guide-inset-r1:14px}}
+@media(max-height:480px){html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5{--mmh-guide-inset-r1:10px}}
+@media(pointer:coarse){html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 #stInstallCloseV265{flex-basis:44px!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}}
+</style>
 </body>
 </html>
