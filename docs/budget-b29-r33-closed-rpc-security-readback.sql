@@ -66,7 +66,7 @@ closed_rpc AS (
  'constraints',(SELECT coalesce(jsonb_agg(jsonb_build_array(c.conrelid,c.conname,c.convalidated,pg_get_constraintdef(c.oid)) ORDER BY c.conrelid,c.conname),'[]') FROM pg_constraint c JOIN private_tables t ON t.oid=c.conrelid),
  'policies',(SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY schemaname,tablename,policyname),'[]') FROM pg_policies p WHERE schemaname='mmh_budget_b29_private' OR (schemaname='public' AND policyname IN ('b29_saved_manual_read','b29_saved_legacy_read'))),
  'schema',(SELECT jsonb_build_array(oid,nspowner,nspacl) FROM pg_namespace WHERE nspname='mmh_budget_b29_private'),
- 'fx_grants',(SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY relation,col,grantor),'[]') FROM fx_grants),
+ 'fx_grants',(SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY g.relation,g.col,g.grantor),'[]') FROM fx_grants g),
  'boundary',(SELECT jsonb_agg(to_jsonb(b) ORDER BY rolname) FROM boundary b),
  'writer_public_create',has_schema_privilege('mmh_budget_b27_writer','public','CREATE'),
  'postgres_writer_set',pg_has_role('postgres','mmh_budget_b27_writer','SET')
