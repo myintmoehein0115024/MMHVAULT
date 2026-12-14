@@ -67,7 +67,7 @@ export function createGuestClient({post,newId=()=>globalThis.crypto.randomUUID()
  async function send(){
   requireVerified();if(sending||!draft)throw err('invalid_state');
   const at=epoch,rev=revision,snapshot=draft;sending=true;emit();
-  try{const result=await post('send',snapshot);if(at!==epoch)return false;if(!ID.test(result?.messageId||''))throw err('invalid_response');if(rev===revision){draft=null;revision++}await refresh();return true}
+  try{const result=await post('send',snapshot);if(at!==epoch)return false;if(!ID.test(result?.messageId||''))throw err('invalid_response');if(rev===revision){draft=null;revision++}try{await refresh()}catch{/* send is already acknowledged; never retry with a new ID just because history failed */}return true}
   catch(e){authFailure(e,at);throw e}finally{if(at===epoch){sending=false;emit()}}
  }
  async function photo(id){requireVerified();if(!ID.test(id)||!messages.some(m=>m.photos.some(p=>p.id===id)))throw err('not_found');const at=epoch;try{const b=await post('photo',{id});if(at!==epoch)throw err('stale_response');return b}catch(e){authFailure(e,at);throw e}}
