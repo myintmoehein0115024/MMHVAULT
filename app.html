@@ -30080,6 +30080,52 @@ html body.light :is(#dashboard#dashboard,#accounts-page#accounts-page) .mmh-loan
 .mmh-loans-r1[hidden]{display:none!important}.mmh-loans-r1-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mmh-loans-r1-head h2{margin:0!important;font-size:16px;font-weight:650;line-height:1.4}.mmh-loans-r1-head button,.mmh-loans-r1 summary{cursor:pointer;color:var(--uv-accent,var(--wv-accent,#9bb7fb));background:transparent;border:0;padding:8px;font-size:12px}
 .mmh-loans-r1-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.mmh-loans-r1-totals>div{min-width:0;text-align:center;padding:10px;border:1px solid var(--uv-line,var(--wv-border,#344052));border-radius:8px}.mmh-loans-r1-totals small,.mmh-loans-r1-totals strong{display:block;overflow-wrap:anywhere}.mmh-loans-r1-totals small,.mmh-loans-r1-note,.mmh-loans-r1-record small{font-size:11px;color:var(--uv-muted,var(--wv-muted,#a8b4c4));line-height:1.5}.mmh-loans-r1-totals strong{margin-top:5px;font-size:clamp(15px,2vw,22px);font-variant-numeric:tabular-nums}.mmh-loans-r1-payable strong{color:var(--uv-negative,var(--wv-neg,#f18d98))}.mmh-loans-r1-receivable strong{color:var(--uv-positive,var(--wv-pos,#4ad0ad))}.mmh-loans-r1-note{margin:8px 0 0}.mmh-loans-r1 details{margin-top:8px;border-top:1px solid var(--uv-line,var(--wv-border,#344052))}.mmh-loans-r1-record{display:grid;grid-template-columns:minmax(80px,.7fr) minmax(0,1.4fr) minmax(0,1fr);align-items:center;gap:8px;padding:9px 2px;border-top:1px solid var(--uv-line,var(--wv-border,#344052));font-size:12px;overflow-wrap:anywhere}.mmh-loans-r1-record span:last-child{text-align:right;font-variant-numeric:tabular-nums}.mmh-loans-r1-record:is(button){width:100%;border-left:0;border-right:0;border-bottom:0;border-radius:0;background:transparent;color:inherit;text-align:left;cursor:pointer}.mmh-loans-r1-record:is(button):hover{background:var(--uv-raised,var(--wv-raised,#242d3c))}.mmh-loans-r1-record small{display:block}.mmh-loans-r1-records{max-height:360px;overflow:auto}.mmh-loans-r1 button:focus-visible,.mmh-loans-r1 summary:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:2px}
 @media(max-width:450px){.mmh-loans-r1-record{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mmh-loans-r1-record>small{grid-column:1/-1}.mmh-loans-r1-totals>div{padding:8px 4px}.mmh-loans-r1-head button,.mmh-loans-r1 summary{min-height:44px}}
+
+/* Overview & Accounts R2: compact account hint and read-only loan modal. */
+html body #accounts-page#accounts-page .mmh-loans-r2-strip{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:9px 14px;min-height:44px;margin:0 0 14px}
+.mmh-loans-r2-strip-title{font-size:13px;padding-right:15px;border-right:1px solid var(--uv-line,var(--wv-border,#344052))}
+.mmh-loans-r2-metrics{display:flex;align-items:center;gap:18px;flex-wrap:wrap;min-width:0;flex:1}
+.mmh-loans-r2-metrics>span{display:flex;align-items:baseline;gap:6px;min-width:0;flex-wrap:wrap;font-size:13px}
+.mmh-loans-r2-metrics small{color:var(--uv-muted,var(--wv-muted,#a8b4c4))}
+.mmh-loans-r2-metrics strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mmh-loans-r2-link{border:0;background:transparent;color:var(--uv-accent,var(--wv-accent,#9bb7fb));font-size:12px;cursor:pointer;padding:7px;white-space:nowrap}
+.mmh-loans-r2-link:disabled{opacity:.45;cursor:default}
+html body dialog.mmh-loans-r2-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(860px,calc(100vw - 32px));max-width:none;max-height:min(86dvh,850px);padding:20px;border:1px solid var(--uv-line,var(--wv-border,#344052));border-radius:12px;background:var(--uv-card,var(--wv-card,#1c2531));color:var(--uv-text,var(--wv-text,#edf0f6));overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 65px #0005;font:inherit}
+html body dialog.mmh-loans-r2-dialog:not([open]){display:none}
+html body.light dialog.mmh-loans-r2-dialog{background:var(--uv-card,#fff);color:var(--uv-text,#202a3a);border-color:var(--uv-line,#d8dfe9)}
+.mmh-loans-r2-dialog::backdrop{background:rgba(6,12,21,.65)}
+.mmh-loans-r2-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.mmh-loans-r2-head h2{margin:0;font-size:20px;line-height:1.35}
+.mmh-loans-r2-head small{font-size:12px;color:var(--uv-muted,var(--wv-muted,#a8b4c4))}
+.mmh-loans-r2-close{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:inherit;font-size:23px;cursor:pointer;line-height:1;padding:0}
+.mmh-loans-r2-dialog .mmh-loans-r1-totals{margin:16px 0}
+.mmh-loans-r2-dialog .mmh-loans-r1-totals small{color:var(--uv-muted,var(--wv-muted,#a8b4c4));font-size:12px;overflow-wrap:anywhere}
+.mmh-loans-r2-controls,.mmh-loans-r2-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mmh-loans-r2-controls{justify-content:space-between;margin-bottom:12px}
+.mmh-loans-r2-filter,.mmh-loans-r2-sort{border:1px solid var(--uv-line,var(--wv-border,#344052));background:transparent;color:inherit;border-radius:7px;padding:7px 11px;font:inherit;font-size:12px;cursor:pointer}
+.mmh-loans-r2-filter[aria-pressed=true]{background:var(--uv-raised,#364663);border-color:var(--uv-accent,#9bb7fb)}
+.mmh-loans-r2-sort option{background:var(--uv-card,var(--wv-card,#1c2531));color:var(--uv-text,var(--wv-text,#edf0f6))}
+html body.light .mmh-loans-r2-sort option{background:var(--uv-card,#fff);color:var(--uv-text,#202a3a)}
+.mmh-loans-r2-record-title{font-size:14px;margin:0 0 8px}
+.mmh-loans-r2-scroll{max-height:38dvh;overflow:auto;overscroll-behavior:contain}
+.mmh-loans-r2-table-head,.mmh-loans-r2-row{display:grid;grid-template-columns:minmax(80px,.85fr) minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,1.25fr) auto;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--uv-line,var(--wv-border,#344052));font-size:12px}
+.mmh-loans-r2-table-head{color:var(--uv-muted,var(--wv-muted,#a8b4c4));font-weight:600}
+.mmh-loans-r2-row>*{min-width:0;overflow-wrap:anywhere}
+.mmh-loans-r2-account{display:flex;align-items:center;gap:6px}
+.mmh-loans-r2-logo .am-logo{width:24px;height:24px;min-width:24px;font-size:12px}
+.mmh-loans-r2-logo img{width:100%;height:100%;object-fit:contain}
+.mmh-loans-r2-amount{text-align:right;font-variant-numeric:tabular-nums}
+.mmh-loans-r2-table-head>span:nth-child(4){text-align:right}
+.mmh-loans-r2-row [data-tone=payable]{color:var(--uv-negative,var(--wv-neg,#f18d98))}
+.mmh-loans-r2-row [data-tone=receivable]{color:var(--uv-positive,var(--wv-pos,#4ad0ad))}
+.mmh-loans-r2-dialog>.mmh-loans-r1-note{border-top:1px solid var(--uv-line,var(--wv-border,#344052));padding-top:10px}
+.mmh-loans-r2-dialog button:focus-visible,.mmh-loans-r2-dialog select:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:2px}
+@media(max-width:600px){
+html body #accounts-page#accounts-page .mmh-loans-r2-strip{gap:6px 12px;padding:8px 12px}
+.mmh-loans-r2-strip-title{border:0;padding:0;flex:1}.mmh-loans-r2-metrics{order:3;flex:0 0 100%;gap:6px 14px}.mmh-loans-r2-metrics>span{flex:1 1 135px}.mmh-loans-r2-strip .mmh-loans-r2-link{min-height:44px}
+html body dialog.mmh-loans-r2-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 28px);padding:14px}.mmh-loans-r2-close,.mmh-loans-r2-filter,.mmh-loans-r2-sort,.mmh-loans-r2-row .mmh-loans-r2-link{min-height:44px}
+.mmh-loans-r2-table-head{display:none}.mmh-loans-r2-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 8px;padding:8px 0}.mmh-loans-r2-date{grid-column:1/3;color:var(--uv-muted,var(--wv-muted,#a8b4c4));font-size:11px}.mmh-loans-r2-category{grid-column:1/3;grid-row:2}.mmh-loans-r2-account{grid-column:1;grid-row:3}.mmh-loans-r2-amount{grid-column:2;grid-row:3}.mmh-loans-r2-row .mmh-loans-r2-link{grid-column:3;grid-row:1/4}.mmh-loans-r2-scroll{max-height:42dvh}
+}
 </style>
 <script id="mmh-loans-readonly-r1">
 (function(){
@@ -30110,30 +30156,107 @@ function read(){
    let rate=null;if(a&&currency){rate=currency==='USD'?1:mmhVaultUsdRateForAccountV140(a.name)}
    const validDate=/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date+'T00:00:00Z'))&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date;
    const usd=validDate&&kind!=='unknown'&&Number.isFinite(amount)&&amount>0&&Number.isFinite(rate)&&rate>0&&Number.isFinite(amount/rate)?amount/rate:null;
-   rows.push({id:String(t.id??''),kind,date,account,currency,amount:Number.isFinite(amount)&&amount>=0?amount:null,usd,accountConfig:a});
+   let path='';try{path=window.MMHNativeHistoryPathR8?.label(t)||''}catch(_){} const category=String(t.category??'');
+   rows.push({id:String(t.id??''),kind,date,account,currency,category,path:String(path||category),amount:Number.isFinite(amount)&&amount>=0?amount:null,usd,accountConfig:a});
  }
  if(!current())return null;rows.sort((a,b)=>b.date.localeCompare(a.date));return {rows,...summarize(rows)};
  }catch(_){return null}
 }
 function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
+
+Object.assign(labels,{
+ view:['View details','查看详情','အသေးစိတ်ကြည့်ရန်'],all:['All','全部','အားလုံး'],date:['Date','日期','ရက်စွဲ'],category:['Category','分类','အမျိုးအစား'],account:['Account','账户','အကောင့်'],amount:['Amount','金额','ပမာဏ'],detail:['Detail','详情','အသေးစိတ်'],open:['View','查看','ကြည့်ရန်'],newest:['Date (newest first)','日期（最新优先）','ရက်စွဲ (အသစ်ဆုံးအရင်)'],oldest:['Date (oldest first)','日期（最早优先）','ရက်စွဲ (အဟောင်းဆုံးအရင်)'],close:['Close','关闭','ပိတ်ရန်'],subtitle:['Payable and receivable details','应还与应收借贷详情','ပြန်ဆပ်ရန်နှင့် ပြန်ရရန် အသေးစိတ်'],payShort:['Payable','应还','ပြန်ဆပ်ရန်'],recvShort:['Receivable','应收','ပြန်ရရန်']
+});
+let modal=null,modalOptions=null,modalOwner='',modalEpoch=0,modalFilter='all',modalSort='newest',modalTrigger=null;
+function concealed(model,options){return !!options.conceal||model.rows.some(r=>r.accountConfig&&(options.hiddenAccount?.(r.accountConfig)||window.mmhAccountAmountHiddenV1?.(r.accountConfig)))}
+function formatted(v,options,hidden){return hidden?'••••':Number.isFinite(v)?options.money(v):'—'}
+function native(r,hidden){if(hidden)return '••••';if(r.amount===null||!r.currency)return '—';return ({USD:'$',THB:'฿',MMK:'K',CNY:'￥'}[r.currency]||r.currency)+' '+r.amount.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}
+function button(cls,txt,click){const n=el('button',cls,txt);n.type='button';n.onclick=click;return n}
+function closeModal(restore=true){if(!modal)return;const d=modal,t=modalTrigger;modal=null;modalOptions=null;modalOwner='';modalEpoch=0;modalTrigger=null;try{d.close()}catch(_){}d.remove();if(restore&&t?.isConnected)t.focus({preventScroll:true})}
+function sameOwner(){return !!modalOwner&&typeof currentSessionUser!=='undefined'&&currentSessionUser?.id===modalOwner&&Number(window.__mmhSessionEpochV1239||0)===modalEpoch}
+function viewRecord(id){
+ if(!sameOwner()||!modalOptions)return;
+ const model=read(),owner=modalOwner,epoch=modalEpoch;
+ if(!model||concealed(model,modalOptions)||!model.rows.some(r=>r.id===id))return;
+ closeModal(false);
+ window.setPage?.('transactions');
+ if(typeof showTxTab==='function')showTxTab('history');
+ requestAnimationFrame(()=>{
+   if(typeof currentSessionUser==='undefined'||currentSessionUser?.id!==owner||Number(window.__mmhSessionEpochV1239||0)!==epoch||!document.getElementById('transactions')?.classList.contains('active'))return;
+   const fresh=read();if(!fresh?.rows.some(r=>r.id===id)||typeof window.openTransactionDetailV800!=='function')return;
+   const row=[...document.querySelectorAll('#transactions [data-mmh-tx-id],#transactions .tx-mobile-card-v371[data-tx-id]')].find(n=>(n.dataset.mmhTxId||n.dataset.txId)===id&&n.getClientRects().length);
+   row?.scrollIntoView({block:'nearest'});
+   window.openTransactionDetailV800(id);
+ });
+}
+function drawModal(model,options){
+ if(!modal||!sameOwner()){closeModal(false);return}
+ if(!model){closeModal(false);return}
+ const hidden=concealed(model,options),fmt=v=>formatted(v,options,hidden);
+ const sig=JSON.stringify([document.documentElement.lang,hidden,modalFilter,modalSort,model.incomplete,fmt(model.payable),fmt(model.receivable),model.rows.map(r=>[r.id,r.kind,r.date,r.account,r.path,native(r,hidden),fmt(r.usd)])]);
+ if(modal.dataset.signature===sig)return;modal.dataset.signature=sig;
+ const oldScroll=modal.querySelector('.mmh-loans-r2-scroll')?.scrollTop||0,focus=document.activeElement?.dataset?.loanFocus;
+ const head=el('div','mmh-loans-r2-head'),heading=el('div','');heading.append(el('h2','',tr('title')),el('small','',tr('subtitle')));heading.firstChild.id='mmhLoansR2Title';const x=button('mmh-loans-r2-close','×',()=>closeModal());x.setAttribute('aria-label',tr('close'));x.dataset.loanFocus='close';head.append(heading,x);
+ const totals=el('div','mmh-loans-r1-totals');
+ for(const [kind,value,kinds] of [['payable',model.payable,['borrow','paid']],['receivable',model.receivable,['out','repay']]]){
+   const c=el('div','mmh-loans-r1-'+kind);c.append(el('small','',tr(kind)),el('strong','',fmt(value)));
+   if(!model.incomplete){const sums=new Map();for(const r of model.rows){if(!kinds.includes(r.kind)||!r.category||!Number.isFinite(r.usd))continue;const key=r.kind+'|'+r.category;const prev=sums.get(key);sums.set(key,{name:r.category,value:(prev?.value||0)+r.usd})}if(sums.size)c.append(el('small','',[...sums.values()].map(v=>v.name+' '+fmt(v.value)).join(' · ')))}
+   totals.append(c)
+ }
+ const controls=el('div','mmh-loans-r2-controls'),tabs=el('div','mmh-loans-r2-tabs');
+ for(const [key,label] of [['all','all'],['payable','payShort'],['receivable','recvShort']]){
+   const btn=button('mmh-loans-r2-filter',tr(label),()=>{modalFilter=key;drawModal(read(),modalOptions)});btn.dataset.loanFocus=key;btn.setAttribute('aria-pressed',String(modalFilter===key));tabs.append(btn)
+ }
+ const sort=el('select','mmh-loans-r2-sort');sort.setAttribute('aria-label',tr('date'));sort.dataset.loanFocus='sort';
+ for(const key of ['newest','oldest']){const opt=el('option','',tr(key));opt.value=key;sort.append(opt)}sort.value=modalSort;sort.onchange=()=>{modalSort=sort.value;drawModal(read(),modalOptions)};controls.append(tabs,sort);
+ const rows=model.rows.filter(r=>modalFilter==='all'||(modalFilter==='payable'?['borrow','paid']:['out','repay']).includes(r.kind)).slice().sort((a,b)=>modalSort==='oldest'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
+ const title=el('h3','mmh-loans-r2-record-title',tr('history')+' ('+rows.length+')');
+ const scroll=el('div','mmh-loans-r2-scroll'),table=el('div','mmh-loans-r2-table');
+ const tableHead=el('div','mmh-loans-r2-table-head');for(const k of ['date','category','account','amount','detail'])tableHead.append(el('span','',tr(k)));table.append(tableHead);
+ for(const r of rows){
+   const row=el('div','mmh-loans-r2-row'),cat=el('span','mmh-loans-r2-category',r.path||r.category||'—'),account=el('span','mmh-loans-r2-account');
+   if(r.accountConfig&&typeof window.mmhAccountLogoV1==='function'){try{const logo=el('span','mmh-loans-r2-logo');logo.innerHTML=window.mmhAccountLogoV1(r.accountConfig);account.append(logo)}catch(_){}}
+   account.append(el('span','',r.account||'—'));
+   const tone=['borrow','paid'].includes(r.kind)?'payable':['out','repay'].includes(r.kind)?'receivable':'neutral';
+   cat.dataset.tone=tone;const amt=el('span','mmh-loans-r2-amount',native(r,hidden));amt.dataset.tone=tone;
+   const view=button('mmh-loans-r2-link',tr('open')+' ›',()=>viewRecord(r.id));view.disabled=!r.id||hidden||typeof window.openTransactionDetailV800!=='function';view.dataset.loanFocus='record-'+r.id;
+   row.append(el('span','mmh-loans-r2-date',r.date||'—'),cat,account,amt,view);table.append(row)
+ }
+ if(!rows.length)table.append(el('p','mmh-loans-r1-note',tr('empty')));
+ scroll.append(table);
+ modal.replaceChildren(head,totals,controls,title,scroll,el('p','mmh-loans-r1-note',tr(model.incomplete?'review':'note')));scroll.scrollTop=oldScroll;
+ if(focus)[...modal.querySelectorAll('[data-loan-focus]')].find(n=>n.dataset.loanFocus===focus)?.focus({preventScroll:true});
+}
+function openModal(options,trigger){
+ const model=read();if(!model||typeof currentSessionUser==='undefined'||!currentSessionUser?.id)return;
+ closeModal(false);modalOwner=currentSessionUser.id;modalEpoch=Number(window.__mmhSessionEpochV1239||0);modalOptions=options;modalFilter='all';modalSort='newest';modalTrigger=trigger;
+ const d=el('dialog','mmh-loans-r2-dialog');d.setAttribute('aria-labelledby','mmhLoansR2Title');document.body.append(d);modal=d;
+ d.addEventListener('cancel',e=>{e.preventDefault();closeModal()});d.addEventListener('close',()=>{if(modal===d)closeModal()});d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal()}});
+ drawModal(model,options);try{d.showModal();d.querySelector('.mmh-loans-r2-close')?.focus({preventScroll:true})}catch(_){closeModal()}
+}
 function render(host,options={}){
  if(!host)return;const model=read();let panel=host.querySelector('.mmh-loans-r1');
  if(options.overview&&(!model||!model.rows.length)){panel?.remove();return}
- const opened=panel?.querySelector('details')?.open||false;
  if(!panel){panel=el('section','mmh-loans-r1');if(options.overview)host.append(panel);else{const anchor=host.querySelector('.am-summary');if(!anchor)return;anchor.after(panel)}}
- if(!model){const key='unavailable|'+document.documentElement.lang;if(panel.dataset.signature!==key){panel.dataset.signature=key;const head=el('div','mmh-loans-r1-head');head.append(el('h2','',tr('title')));panel.replaceChildren(head,el('p','mmh-loans-r1-note',tr('pending')))}return}
- const hidden=options.conceal||model.rows.some(r=>r.accountConfig&&options.hiddenAccount?.(r.accountConfig));
- const format=v=>hidden?'••••':Number.isFinite(v)?options.money(v):'—';
- const native=r=>hidden?'••••':r.amount!==null&&r.currency?r.currency+' '+r.amount.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
- const signature=JSON.stringify([document.documentElement.lang,hidden,model.payable,model.receivable,model.incomplete,format(model.payable),format(model.receivable),format(model.borrow),format(model.paid),format(model.out),format(model.repay),model.rows.map(r=>[r.id,r.kind,r.date,r.account,native(r)])]);
+ if(!options.overview)panel.classList.add('mmh-loans-r2-strip');
+ if(!options.overview&&modal){modalOptions=options;drawModal(model,options)}
+ if(!model){const key='unavailable|'+document.documentElement.lang;if(panel.dataset.signature!==key){panel.dataset.signature=key;panel.replaceChildren(el('strong','',tr('title')),el('span','mmh-loans-r1-note',tr('pending')))}return}
+ const hidden=concealed(model,options),format=v=>formatted(v,options,hidden);
+ const signature=JSON.stringify([document.documentElement.lang,hidden,model.incomplete,format(model.payable),format(model.receivable)]);
  if(panel.dataset.signature===signature)return;panel.dataset.signature=signature;
+ if(!options.overview){
+   const label=el('strong','mmh-loans-r2-strip-title',tr('title')),metrics=el('div','mmh-loans-r2-metrics');
+   for(const [kind,value,key] of [['payable',model.payable,'payShort'],['receivable',model.receivable,'recvShort']]){const item=el('span','mmh-loans-r1-'+kind);item.append(el('small','',tr(key)),el('strong','',format(value)));metrics.append(item)}
+   const link=button('mmh-loans-r2-link',tr('view')+' →',()=>openModal(options,link));panel.replaceChildren(label,metrics,link);return
+ }
  const heading=el('div','mmh-loans-r1-head');heading.append(el('h2','',tr('title')));
- if(options.overview){const button=el('button','',tr('view')+' →');button.type='button';button.onclick=()=>{window.setPage?.('accounts-page');window.mmhAccountsHomeV1?.();requestAnimationFrame(()=>{const p=document.querySelector('#accounts-page .mmh-loans-r1');p?.scrollIntoView({block:'nearest'});const details=p?.querySelector('details');if(details)details.open=true})};heading.append(button)}
- const totals=el('div','mmh-loans-r1-totals');
- for(const [kind,value,a,b] of [['payable',model.payable,'borrow','paid'],['receivable',model.receivable,'out','repay']]){const card=el('div','mmh-loans-r1-'+kind);card.append(el('small','',tr(kind)),el('strong','',format(value)));if(!options.overview&&!model.incomplete)card.append(el('small','',tr(a)+' '+format(model[a])+' · '+tr(b)+' '+format(model[b])));totals.append(card)}
- const note=el('p','mmh-loans-r1-note',tr(model.incomplete?'review':'note'));panel.replaceChildren(heading,totals,note);
- if(!options.overview){const details=el('details');details.open=opened;details.append(el('summary','',tr('history')+' ('+model.rows.length+')'));const list=el('div','mmh-loans-r1-records');if(!model.rows.length)list.append(el('p','mmh-loans-r1-note',tr('empty')));for(const r of model.rows){const clickable=!!r.id&&!hidden&&typeof window.openTransactionDetailV800==='function';const row=el(clickable?'button':'div','mmh-loans-r1-record');if(clickable){row.type='button';const id=r.id;row.onclick=()=>{if(read()?.rows.some(x=>x.id===id))window.openTransactionDetailV800?.(id)}}const desc=el('span','',tr(r.kind));desc.append(el('small','',r.account));row.append(el('small','',r.date),desc,el('span','',native(r)));list.append(row)}details.append(list);panel.append(details)}
+ const link=button('',tr('view')+' →',()=>{window.setPage?.('accounts-page');window.mmhAccountsHomeV1?.();requestAnimationFrame(()=>{const p=document.querySelector('#accounts-page .mmh-loans-r2-strip');p?.scrollIntoView({block:'nearest'});p?.querySelector('button')?.click()})});heading.append(link);
+ const totals=el('div','mmh-loans-r1-totals');for(const [kind,value] of [['payable',model.payable],['receivable',model.receivable]]){const c=el('div','mmh-loans-r1-'+kind);c.append(el('small','',tr(kind)),el('strong','',format(value)));totals.append(c)}
+ panel.replaceChildren(heading,totals,el('p','mmh-loans-r1-note',tr(model.incomplete?'review':'note')));
 }
+window.addEventListener('mmhvault:config-owner-changed',()=>closeModal(false));
+window.addEventListener('mmhvault:page-visible',()=>{if(modal&&!document.getElementById('accounts-page')?.classList.contains('active'))closeModal(false)});
+for(const event of ['mmhvault:data-state','mmhvault:data-loaded','mmhvault:data-change','mmhvault:category-config-changed','mmhvault:market-updated'])window.addEventListener(event,()=>{if(modal&&modalOptions)drawModal(read(),modalOptions)});
 window.MMHLoansReadOnlyR1={render};
 })();
 </script>
