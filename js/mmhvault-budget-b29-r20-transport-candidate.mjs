@@ -3,7 +3,7 @@
  * R20 requires explicit host capability and saved-rate context. Display FX is
  * never used to persist a budget. Server independently validates saved FX.
  */
-import {prepareIndependentSaveB29,verifyIndependentReceiptB29} from './mmhvault-budget-b29-r3-save-candidate.mjs?v=b29-r20';
+import {prepareIndependentSaveB29,verifyIndependentReceiptB29} from './mmhvault-budget-b29-r3-save-candidate.mjs?v=b29-r22';
 import {createBudgetPendingJournalB28} from './mmhvault-budget-b28-r39-pending-journal.mjs?v=b28-r80';
 const fields=['user_id','budget_month','currency','monthly_amount','category_budgets','personal_category_budgets','budget_write_token','budget_expected_token','m004_child_budget','budget_rollup_mode','budget_originals_b29'];
 export function createIndependentBudgetTransportB29({enabled=false,readScope,readContext,db,journal,hash,newId,prepareCandidate=prepareIndependentSaveB29,verifyCandidate=verifyIndependentReceiptB29,onSaved=()=>{}}={}){
