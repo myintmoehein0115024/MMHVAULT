@@ -380,6 +380,13 @@
  }
  function localRaw(id){try{const x=JSON.parse(localStorage.getItem(localKey(id))||'null');return x&&[1,2,3].includes(x.version)?x:null}catch(_){return null}}
  function localRevision(id){try{return localStorage.getItem(localKey(id)+'_cloud_revision_r1')}catch(_){return null}}
+ // A verified empty cloud is authoritative over a previously confirmed device cache.
+ // Only an unmarked legacy plan may be offered for first-time migration.
+ function clearConfirmedForecastCache(id){
+  if(!id||!localRevision(id))return false;
+  try{localStorage.removeItem(localKey(id));localStorage.removeItem(viewKey(id));localStorage.removeItem(localKey(id)+'_precloud_r1');localStorage.removeItem(localKey(id)+'_cloud_revision_r1');}catch(_){/* retain marker if earlier removal failed */}
+  return true;
+ }
  function currentCloud(c){return c===cloud&&!!c.id&&activeOwner===c.id&&owner()===c.id}
  function choiceFrom(raw){return raw?.viewChoice==='GLOBAL'||validViewCcy(raw?.viewChoice)?raw.viewChoice:validViewCcy(raw?.viewCurrency)?raw.viewCurrency:'GLOBAL'}
  function snapshot(){return {...state,dailyMonth:'',viewChoice,viewCurrency:validViewCcy(viewChoice)?viewChoice:undefined,version:3}}
@@ -427,9 +434,9 @@
     if(c.rev===undefined){c.rev=row?.revision??null;if(row)c.conflict=true}
     c.status='ready';return false;
    }
-   if(!row){c.rev=null;c.conflict=false;const old=localRaw(c.id);
+   if(!row){c.rev=null;c.conflict=false;const confirmed=clearConfirmedForecastCache(c.id),old=confirmed?null:localRaw(c.id);
     if(old){viewChoice=readViewChoice(c.id);state=getState(c.id,old);dirty=true;c.status='legacy';}
-    else{state=defaultState();state.viewCurrency=resolveViewCurrency(c.id,viewChoice);dirty=viewChoice!=='GLOBAL';c.status='ready'}
+    else{if(confirmed)viewChoice='GLOBAL';state=defaultState();state.viewCurrency=resolveViewCurrency(c.id,viewChoice);dirty=viewChoice!=='GLOBAL';c.status='ready'}
    }else{
     const legacy=localRaw(c.id),marker=localRevision(c.id);
     if(!discard&&legacy&&!marker){
@@ -463,7 +470,7 @@
    if(!currentCloud(c))return false;if(result.error)throw result.error;
    const reply=result.data;if(!validReply(reply,c))throw Error('forecast-invalid-save-receipt');
    if(reply.status==='conflict'){c.rev=undefined;c.conflict=true;c.status='ready';dirty=true;return false}
-   if(reply.status!=='saved'||!validCloudRow(reply.row)||reply.row.revision!==revision)throw Error('forecast-unconfirmed-write');
+   if(reply.status!=='saved'||!validCloudRow(reply.row)||reply.row.revision!==revision||JSON.stringify(stableBackup(reply.row.plan))!==JSON.stringify(stableBackup(raw)))throw Error('forecast-unconfirmed-write');
    c.rev=revision;c.conflict=false;c.status='ready';c.lastRead=Date.now();cacheConfirmed(c,reply.row.plan,revision);
    if(editSeq===at)dirty=false;
    return editSeq===at;
@@ -493,7 +500,7 @@
   const reply=result.data;if(!validReply(reply,{id})||!['found','empty'].includes(reply.status)||reply.status==='found'&&!validCloudRow(reply.row)||reply.status==='empty'&&reply.row!==null)throw Error('Invalid Future Assets backup receipt.');
   return reply.row;
  }
- function hasLocalForecast(id){return !!localRaw(id)||activeOwner===id&&(dirty||cloud.busy||cloud.conflict||!!modal)}
+ function hasLocalForecast(id){return !!localRaw(id)&&!localRevision(id)||activeOwner===id&&(dirty||cloud.busy||cloud.conflict||!!modal)}
  async function exportForecastBackup(id){
   const row=await backupCloudRead(id);
   if(!row){if(hasLocalForecast(id))throw Error('Save your existing Future Assets plan before exporting a complete backup.');return null;}
