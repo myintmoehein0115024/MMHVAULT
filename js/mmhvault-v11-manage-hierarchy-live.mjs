@@ -11,7 +11,7 @@ import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integra
 import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b28-r80';
 import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b29-r1';
 import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r21';
-import {createLiveIndependentBudgetTransportB29} from './mmhvault-budget-b29-r20-transport-candidate.mjs?v=b29-r20';
+import {createLiveIndependentBudgetTransportB29} from './mmhvault-budget-b29-r20-transport-candidate.mjs?v=b29-r22';
 import {nestedBudgetProjection} from './mmhvault-nested-budget-projection-m004.mjs';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=b28-r11';
@@ -199,9 +199,8 @@ function refreshBudgetB28(){
    const projection=nestedBudgetProjection(x.input);
    return {projection,budget:x.input.budget,absenceVerified:x.absenceVerified,generation:x.generation,stamp:x.stamp,current:()=>identity()&&x.current()===true&&x.input.isCurrent()===true};
   },onSaved:reload});
-  // Future server-owned saved-FX endpoint is not yet installed. No browser
-  // market rate substitution for persistence; the adapter fails closed.
-  const readSavedRates=async()=>{throw Error('B29 saved FX endpoint not enabled')};
+  // Saved FX is read only from the owner-scoped B29 RPC, never the display cache.
+  const readSavedRates=(edits,currency)=>transport.readSavedRates(edits,currency);
   b28Mount=mountBudgetPageB29({host,controller,transport,current:identity,scope:readScope,displayPicker:$('budgetCurrencyV110'),codes,displayRates,readSavedRates,reload,translate:tr,locale:language(),retainedView:retained?.node||null});
   if(!b28Mount)transport.dispose();
  }else b28Mount=mountBudgetPageB28({host,controller,current:identity,scope:readScope,reload,translate:tr,locale:language(),retainedView:retained?.node||null});
