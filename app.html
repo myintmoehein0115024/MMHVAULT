@@ -18061,6 +18061,7 @@ async function exportMyFinanceBackupV380(){
     const datasets=await Promise.all(tables.map(table=>mmhPersonalReadAllV191(table,u.id)));
     const out={schema_version:2,scope:'personal',version:'Personal AI Candidate 1.10.0',exported_at:new Date().toISOString(),customer_id:$('accountUserIdV372')?.textContent||'',user_id:u.id,transactions:datasets[0],investments:datasets[1],wallet_movements:datasets[2],rates:datasets[3][0]||{},configuration,budgets:datasets[4],goals:datasets[5],recurring:datasets[6],custom_investments:datasets[7],settings:mmhPersonalPreferencesV191()};
     if(window.MMHExchangeBackupRequiredV2){if(!window.MMHExchangeBackupV2)throw Error('Personal rates backup is not ready.');out.manual_fx_pairs=await window.MMHExchangeBackupV2.read(u.id);}
+    if(!window.MMHForecastBackupR4)throw Error('Future Assets backup is not ready.');out.future_assets_forecast=await window.MMHForecastBackupR4.read(u.id);
     if(currentSessionUser?.id!==u.id)throw Error('Account session changed. Backup export stopped.');
     const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');const filename=`MMHVAULT_Backup_${today()}.json`;a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
@@ -36224,6 +36225,9 @@ async function plan(data,u){
  const hasManual=Object.prototype.hasOwnProperty.call(data,'manual_fx_pairs');
  if(hasManual&&!window.MMHExchangeBackupV2)throw Error('This backup contains Exchange V2 personal rates; enable Exchange V2 before restoring.');
  const manual=hasManual?await window.MMHExchangeBackupV2.plan(data,u.id):[];
+ const hasForecast=Object.hasOwn(data,'future_assets_forecast')&&data.future_assets_forecast!==null;
+ if(hasForecast&&!window.MMHForecastBackupR4)throw Error('Future Assets backup is not ready.');
+ const forecast=hasForecast?await window.MMHForecastBackupR4.plan(data,u.id):{status:'absent'};
  const ntx=mmhVaultMissingRowsV1235(allTx,tx,txFp),ninv=mmhVaultMissingRowsV1235(allInv,inv,invFp),seen=new Set(moves.map(fp)),hashes=new Set(moves.map(x=>String(x.tx_hash||'').trim()).filter(Boolean)),nwallet=[];
  for(const row of wallet){const key=fp(row);if(seen.has(key))continue;if(row.tx_hash&&hashes.has(row.tx_hash))throw Error('Wallet hash conflicts with an existing or repeated backup record.');seen.add(key);if(row.tx_hash)hashes.add(row.tx_hash);nwallet.push(row)}
  // Refuse orphaned legacy generated entries rather than silently double-debiting them.
@@ -36234,7 +36238,7 @@ async function plan(data,u){
   const orphanFee=inv.some(x=>!linkedInvIds.has(String(x.id))&&x.inv_date===row.movement_date&&/^Wallet (?:Gas|Network) Fee:/i.test(x.note||'')&&eq(x.source_account,row.from_wallet)&&eq(x.symbol,row.fee_asset_symbol)&&Math.abs(number(x.quantity)+row.fee_quantity)<1e-8);
   if(orphanTx||orphanFee)throw Error('Existing Wallet-linked records need review before restoring this movement. No duplicate fee will be created.');
  }
- return {data:normalized,ntx,ninv,nwallet,manual,planning:specs.map((spec,i)=>({...spec,rows:missingPlanning(spec,data[spec.key],planning[i],u)})),rate,duplicates:allTx.length-ntx.length+allInv.length-ninv.length+wallet.length-nwallet.length};
+ return {data:normalized,ntx,ninv,nwallet,manual,forecast,planning:specs.map((spec,i)=>({...spec,rows:missingPlanning(spec,data[spec.key],planning[i],u)})),rate,duplicates:allTx.length-ntx.length+allInv.length-ninv.length+wallet.length-nwallet.length};
 }
 const basePreview=window.previewMyFinanceBackupDataV444||window.previewMyFinanceBackupDataV434;
 let previewRequest=0,restoring=false;
@@ -36245,7 +36249,7 @@ const preview=async function(file,data){
  const result=await basePreview(file,normalized);const state=window.restorePreviewV383||(typeof restorePreviewV383!=='undefined'?restorePreviewV383:null);if(!state)return result;
  const button=document.getElementById('restoreConfirmV383');button.disabled=true;const p=await plan(normalized,u);if(request!==previewRequest||currentSessionUser?.id!==u.id||window.restorePreviewV383!==state)return;
  state.data=normalized;document.getElementById('restoreNewTxV383').textContent=p.ntx.length;document.getElementById('restoreNewInvV383').textContent=p.ninv.length;document.getElementById('restoreDuplicateV383').textContent=p.duplicates;
- document.getElementById('restoreConflictV383').textContent=`Wallet Activity: ${p.nwallet.length} new. Custom investments: ${p.planning[0].rows.length}; Budget: ${p.planning[1].rows.length}; Goals: ${p.planning[2].rows.length}; Recurring: ${p.planning[3].rows.length}. Personal rates: ${p.manual.length} new. Existing records and rates are kept; only missing settings are merged. Customer ID and login identity stay unchanged.`;
+ document.getElementById('restoreConflictV383').textContent=`Wallet Activity: ${p.nwallet.length} new. Custom investments: ${p.planning[0].rows.length}; Budget: ${p.planning[1].rows.length}; Goals: ${p.planning[2].rows.length}; Recurring: ${p.planning[3].rows.length}. Personal rates: ${p.manual.length} new. Future Assets: ${p.forecast.status==='create'?'1 new plan':p.forecast.status==='keep-cloud'||p.forecast.status==='keep-local'?'existing plan kept':'not in backup'}. Existing records and rates are kept; only missing settings are merged. Customer ID and login identity stay unchanged.`;
  button.disabled=false;setRestoreStatusV383('Preview ready. No data has been changed.','ok');return result;
  }catch(e){if(request!==previewRequest)return;window.restorePreviewV383=null;try{restorePreviewV383=null}catch(_){}document.getElementById('restoreConfirmV383').disabled=true;setRestoreStatusV383('Preview blocked: '+(e.message||e),'err');}
 };
@@ -36256,7 +36260,8 @@ window.confirmRestorePreviewV383=async function(){
  try{
  const u=(await db.auth.getUser()).data.user;if(!u)throw Error('Please sign in again.');mmhVaultValidateBackupOwnerV1235(state.data,u);const p=await plan(state.data,u);
  const total=p.ntx.length+p.ninv.length+p.nwallet.length+p.manual.length+p.planning.reduce((s,x)=>s+x.rows.length,0);
- if(!await window.mmhVaultConfirmV740(`Restore ${total} missing records? ${p.duplicates} duplicates skipped. Existing records, rates and identity will be kept.`,'Review & restore'))return;
+ let forecastResult=p.forecast.status;
+ if(!await window.mmhVaultConfirmV740(`Restore ${total} missing records? ${p.duplicates} duplicates skipped. Future Assets: ${p.forecast.status==='create'?'restore only if no plan exists':'keep existing plan or skip'}. Existing records, rates and identity will be kept.`,'Review & restore'))return;
  if(window.restorePreviewV383!==state)throw Error('Backup preview was cancelled or replaced.');
  const assertOwner=()=>{if(currentSessionUser?.id!==u.id)throw Error('Account session changed. Restore stopped.');if(window.restorePreviewV383!==state)throw Error('Backup preview was cancelled or replaced. Restore stopped.');};assertOwner();setRestoreStatusV383('Restoring missing Personal records…');
  mmhVaultBeginBulkMutationV1235();try{
@@ -36267,12 +36272,13 @@ window.confirmRestorePreviewV383=async function(){
  for(const spec of p.planning){if(spec.key==='custom_investments'||!spec.rows.length)continue;assertOwner();const r=await db.from(spec.table).upsert(spec.rows,{onConflict:spec.key==='budgets'?'user_id,budget_month':'id',ignoreDuplicates:true,defaultToNull:false});if(r.error)throw r.error;}
  const rate=state.data.rates;if(!p.rate.length&&rate&&number(rate.usd_mmk)>0&&number(rate.usd_thb)>0){assertOwner();const safe={user_id:u.id,usd_mmk:number(rate.usd_mmk),usd_thb:number(rate.usd_thb),usd_cny:number(rate.usd_cny)};const r=await db.from('exchange_rates').upsert(safe,{onConflict:'user_id',ignoreDuplicates:true});if(r.error)throw r.error;}
  if(p.manual.length)await window.MMHExchangeBackupV2.restore(p.manual,u.id,assertOwner);
+ if(p.forecast.status==='create'){assertOwner();forecastResult=await window.MMHForecastBackupR4.restore(state.data,u.id,assertOwner);}
  assertOwner();if(state.data.configuration)mmhVaultMergeBackupConfigV1236(state.data.configuration,u.id);
  for(const key of mmhPersonalPreferenceKeysV191){const value=state.data.settings?.[key];if(typeof value==='string'&&window.mmhVaultLocalGetV12310?.(key)==null)window.mmhVaultLocalSetV12310?.(key,value)}
  const display=state.data.settings?.display,displayKey='mmhvault_settings_display_v2_'+u.id;if(display&&typeof display==='object'&&!Array.isArray(display)&&!localStorage.getItem(displayKey)){const safe={};for(const key of ['theme','overview','budget','currency','decimals','round'])if(['string','boolean'].includes(typeof display[key]))safe[key]=display[key];if(!(window.MMHPersonalDisplayCurrenciesV265||['USD','THB','MMK','CNY']).includes(safe.currency))delete safe.currency;localStorage.setItem(displayKey,JSON.stringify(safe));}
  }finally{mmhVaultEndBulkMutationV1235();}
  await loadAll({force:true});assertOwner();window.dispatchEvent(new Event('mmhvault:personal-display-preferences-restored'));await window.mmhRefreshWalletLocationsV191?.();refreshDataCenterV380();window.dispatchEvent(new CustomEvent('mmhvault:recurring-changed'));window.dispatchEvent(new CustomEvent('mmhvault:goals-changed'));window.dispatchEvent(new CustomEvent('mmhvault:budget-changed'));
- setRestoreStatusV383(`Restore complete: ${total} missing records processed; ${p.duplicates} duplicates skipped. Existing data and identity preserved.`,'ok');window.restorePreviewV383=null;try{restorePreviewV383=null}catch(_){}document.getElementById('restorePreviewV383').classList.remove('show');document.getElementById('backupFile').value='';
+ setRestoreStatusV383(`Restore complete: ${total} missing records processed; ${p.duplicates} duplicates skipped. Future Assets: ${forecastResult==='created'?'restored':forecastResult==='keep-cloud'||forecastResult==='keep-local'?'existing plan kept':'not restored'}. Existing data and identity preserved.`,'ok');window.restorePreviewV383=null;try{restorePreviewV383=null}catch(_){}document.getElementById('restorePreviewV383').classList.remove('show');document.getElementById('backupFile').value='';
  }catch(e){setRestoreStatusV383('Restore stopped: '+(e.message||e)+'. Completed records remain saved; preview again to recheck duplicates.','err');try{await loadAll({force:true})}catch(_){} }
  finally{restoring=false;if(window.restorePreviewV383)button.disabled=false;}
 };
@@ -36735,7 +36741,7 @@ body.light .mmh-notify-metric-v125>strong{color:#18384f}
 #forecast #mmhForecastRootV1 .fc-plan-entry:focus-visible{outline:2px solid var(--wv-accent,#91adf2);outline-offset:2px}
 @media(max-width:560px){#forecast #mmhForecastRootV1 .fc-head-actions{width:100%;justify-content:flex-end}}
 </style>
-<script src="js/mmhvault-forecast-v1.js?v=2.0.65.3-future-layout-r5"></script>
+<script src="js/mmhvault-forecast-v1.js?v=2.0.65.4-future-cloud-sync-r7"></script>
 <script defer src="js/mmhvault-life-planner-v1.js?v=9.49.0"></script>
 <script defer src="js/mmhvault-life-habits-v21.js?v=2.6.0"></script>
 <script defer src="js/mmhvault-life-spending-v31.js?v=9.49.0"></script>

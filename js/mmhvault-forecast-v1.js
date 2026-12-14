@@ -1,5 +1,5 @@
 /* MMHVAULT · Future Asset Forecast v1.7 · Compact extras and mobile month layout
- * Owner-scoped what-if estimates. Forecast is independent of saved Budget data; never writes ledger, investments, FX or Supabase.
+ * Owner-scoped what-if estimates. Forecast is independent of saved Budget data; never writes ledger, investments or official FX; sync uses an independent forecast table.
  */
 (()=>{'use strict';
  if(window.__MMH_FORECAST_V1)return;window.__MMH_FORECAST_V1=true;
@@ -27,6 +27,20 @@
  const language=()=>{try{return localStorage.getItem('mmhvault_language_v3363')||'en'}catch(_){return 'en'}};
  const isZh=()=>language()==='zh';
  const myLabels=Object.freeze({
+  "Account verification is required before forecast sync. Complete sign-in or MFA and try again.":"ခန့်မှန်းချက် စင့်ခ်မလုပ်မီ အကောင့်ကို အတည်ပြုရန် လိုအပ်သည်။ အကောင့်ဝင်ခြင်း သို့မဟုတ် MFA ပြီးစီးပြီး ထပ်စမ်းပါ။",
+  "Account no longer exists. This device’s forecast cache was cleared.":"အကောင့် မရှိတော့ပါ။ ဤစက်ရှိ ခန့်မှန်းချက် ယာယီဒေတာကို ရှင်းလင်းထားပါသည်။",
+  "Checking account sync…":"အကောင့် စင့်ခ် စစ်ဆေးနေသည်…",
+  "Saving to account…":"အကောင့်သို့ သိမ်းနေသည်…",
+  "Saved to your account. Other devices sync when opened or refreshed.":"သင့်အကောင့်တွင် သိမ်းပြီးပါပြီ။ အခြားစက်များတွင် ဖွင့်လျှင် သို့မဟုတ် ပြန်ဖွင့်လျှင် စင့်ခ်လုပ်ပါမည်။",
+  "Synced with account":"အကောင့်နှင့် စင့်ခ် ပြီးပါပြီ",
+  "Cloud sync unavailable. Changes are not confirmed saved online.":"အွန်လိုင်းစင့်ခ် မရနိုင်ပါ။ ပြောင်းလဲမှုများကို အွန်လိုင်းတွင် သိမ်းပြီးကြောင်း မအတည်ပြုနိုင်သေးပါ။",
+  "Local plan found. Save settings to sync it to your account.":"စက်တွင်းအစီအစဉ် တွေ့ရှိပါသည်။ အကောင့်နှင့် စင့်ခ်လုပ်ရန် ဆက်တင်များကို သိမ်းပါ။",
+  "Unsaved changes · Save settings to sync all devices":"မသိမ်းရသေးသော ပြောင်းလဲမှုများ · စက်အားလုံးနှင့် စင့်ခ်လုပ်ရန် သိမ်းပါ",
+  "Another device has a different plan. Save to review replacement, or discard to load the account plan.":"အခြားစက်တွင် မတူသော အစီအစဉ် ရှိပါသည်။ အစားထိုးရန် သိမ်းပါ၊ သို့မဟုတ် အကောင့်အစီအစဉ်ကို ပြန်ယူပါ။",
+  "Replace the current account forecast with this device’s plan?":"ဤစက်၏ အစီအစဉ်ဖြင့် အကောင့်၏ ခန့်မှန်းချက်ကို အစားထိုးမလား။",
+  "Discard unsaved changes and load the account forecast?":"မသိမ်းရသေးသော ပြောင်းလဲမှုများကို ပယ်ဖျက်ပြီး အကောင့်အစီအစဉ်ကို ပြန်ယူမလား။",
+  "Reset the forecast for this account on all devices? Real transactions remain unchanged.":"ဤအကောင့်၏ စက်အားလုံးရှိ ခန့်မှန်းချက်ကို မူလအတိုင်း ပြန်ထားမလား။ အမှန်တကယ်ငွေစာရင်းများ မပြောင်းလဲပါ။",
+  "Plan only. Confirmed saves sync to your account; no transactions, budgets or asset balances are changed.":"အစီအစဉ်အတွက်သာ ဖြစ်ပါသည်။ အတည်ပြုသိမ်းဆည်းမှုများသည် အကောင့်နှင့် စင့်ခ်ဖြစ်ပြီး ငွေစာရင်း၊ ဘတ်ဂျက်နှင့် လက်ကျန်ငွေ မပြောင်းလဲပါ။",
   "Current Month Total Assets":"ယခုလ ပိုင်ဆိုင်မှု စုစုပေါင်း",
   "Projected Monthly Income":"ခန့်မှန်း လစဉ်ဝင်ငွေ",
   "Projected Monthly Expenses":"ခန့်မှန်း လစဉ်အသုံးစရိတ်",
@@ -293,6 +307,8 @@
  const validViewCcy=c=>viewCodes().includes(c);
  const viewKey=id=>'mmhvault_forecast_display_currency_v265_'+id;
  let viewChoice='GLOBAL';
+ let cloud={id:'',rev:undefined,busy:false,status:'idle',lastRead:0,conflict:false},editSeq=0;
+ const CLOUD_READ='mmh_future_forecast_read_r3',CLOUD_SAVE='mmh_future_forecast_save_r3';
  function readViewChoice(id){
   if(!id)return 'GLOBAL';
   try{const choice=localStorage.getItem(viewKey(id));if(choice==='GLOBAL'||validViewCcy(choice))return choice;
@@ -307,7 +323,7 @@
  function setViewChoice(code){
   if(!activeOwner||activeOwner!==owner()||!(code==='GLOBAL'||validViewCcy(code)))return false;
   viewChoice=code;state.viewCurrency=resolveViewCurrency(activeOwner,viewChoice);
-  try{localStorage.setItem(viewKey(activeOwner),code);return true}catch(_){return false}
+  const wasDirty=dirty;save();if(!wasDirty&&cloud.rev!==undefined&&!cloud.conflict&&!cloud.busy)void persist(false);return true;
  }
   const customToField=item=>({key:item.key,en:item.label,zh:item.label,def:0,ccy:item.currency,type:item.type,base:true});
   const allFields=()=>FIELDS.filter(f=>!f.base||!state.disabledBase.includes(f.key)).concat(state.customItems.map(customToField));
@@ -318,10 +334,10 @@
   const baseCurrency=f=>FIELD[f.key]?state.baseCurrencies[f.key]:(state.customItems.find(x=>x.key===f.key)?.currency||'USD');
   const savingRate=(income,net)=>Number.isFinite(income)&&income>0&&Number.isFinite(net)?net/income*100:null;
   const savingsRateText=r=>r===null?'—':r.toFixed(1)+'%';
- function getState(id){
+ function getState(id,incoming){
   if(!id)return defaultState();
   try{
-   const raw=JSON.parse(localStorage.getItem(localKey(id))||'null');
+   const raw=arguments.length>1?incoming:JSON.parse(localStorage.getItem(localKey(id))||'null');
    if(!raw||typeof raw!=='object'||![1,2,3].includes(raw.version))return defaultState();
    const next=defaultState();
    next.viewCurrency=resolveViewCurrency(id,viewChoice);
@@ -363,18 +379,174 @@
    return next;
   }catch(_){return defaultState()}
  }
+ function localRaw(id){try{const x=JSON.parse(localStorage.getItem(localKey(id))||'null');return x&&[1,2,3].includes(x.version)?x:null}catch(_){return null}}
+ function localRevision(id){try{return localStorage.getItem(localKey(id)+'_cloud_revision_r1')}catch(_){return null}}
+ // A verified empty cloud is authoritative over a previously confirmed device cache.
+ // Only an unmarked legacy plan may be offered for first-time migration.
+ function clearForecastCache(id){
+  if(!id)return false;
+  try{localStorage.removeItem(localKey(id));localStorage.removeItem(viewKey(id));localStorage.removeItem(localKey(id)+'_precloud_r1');localStorage.removeItem(localKey(id)+'_cloud_revision_r1');return true}catch(_){return false}
+ }
+ function clearConfirmedForecastCache(id){
+  if(!id||!localRevision(id))return false;
+  clearForecastCache(id);return true;
+ }
+ function currentCloud(c){return c===cloud&&!!c.id&&activeOwner===c.id&&owner()===c.id}
+ function choiceFrom(raw){return raw?.viewChoice==='GLOBAL'||validViewCcy(raw?.viewChoice)?raw.viewChoice:validViewCcy(raw?.viewCurrency)?raw.viewCurrency:'GLOBAL'}
+ function snapshot(){return {...state,dailyMonth:'',viewChoice,viewCurrency:validViewCcy(viewChoice)?viewChoice:undefined,version:3}}
+ function cacheConfirmed(c,raw,revision){
+  if(!currentCloud(c))return;
+  try{
+   const old=localRaw(c.id);
+   if(old&&!localRevision(c.id)){const backup=localKey(c.id)+'_precloud_r1';if(!localStorage.getItem(backup))localStorage.setItem(backup,JSON.stringify(old))}
+   // Mark before writing: a quota failure must never turn a cloud plan into a legacy migration.
+   localStorage.setItem(localKey(c.id)+'_cloud_revision_r1',revision);localStorage.setItem(localKey(c.id),JSON.stringify(raw));localStorage.setItem(viewKey(c.id),choiceFrom(raw));
+  }catch(_){/* cloud is authoritative; local cache is optional */}
+ }
+ function statusText(){
+  if(!activeOwner)return '';
+  if(cloud.status==='account-missing')return cloud.cacheClearFailed?tr('Account verification is required before forecast sync. Complete sign-in or MFA and try again.','账号已不存在，设备缓存清理未完成，请重新登录检查。'):tr('Account no longer exists. This device’s forecast cache was cleared.','账号已不存在，已清理本设备预测缓存。');
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)return tr('Cloud sync unavailable. Changes are not confirmed saved online.','云端同步暂不可用，修改尚未确认保存到云端。');
+  if(cloud.busy)return cloud.status==='saving'?tr('Saving to account…','正在保存到账号…'):tr('Checking account sync…','正在检查账号同步…');
+  if(cloud.conflict)return tr('Another device has a different plan. Save to review replacement, or discard to load the account plan.','其他设备已有不同方案。点击保存确认是否替换，或撤销以加载云端方案。');
+  if(cloud.status==='denied')return tr('Account verification is required before forecast sync. Complete sign-in or MFA and try again.','同步预测前需要完成账号安全验证，请登录或完成 MFA 后重试。');
+  if(cloud.status==='error')return tr('Cloud sync unavailable. Changes are not confirmed saved online.','云端同步暂不可用，修改尚未确认保存到云端。');
+  if(cloud.status==='legacy')return tr('Local plan found. Save settings to sync it to your account.','发现旧设备方案，请点击保存设置，同步至账号。');
+  if(dirty)return tr('Unsaved changes · Save settings to sync all devices','有未保存修改 · 保存设置后同步所有设备');
+  return cloud.rev?tr('Synced with account','已与账号同步'):'';
+ }
  function updateSaveStatus(){
-    const status=el('fc-save-status'),button=el('fc-save-btn');
-    if(status){status.textContent=dirty?tr('Unsaved changes · click Save settings to keep them after refresh','有尚未保存的修改 · 请点击保存设置'):'';status.hidden=!dirty;}
-    if(button)button.disabled=!dirty||!activeOwner;
+  for(const status of [el('fc-save-status'),el('fc-dialog-sync-status')])if(status){status.textContent=statusText();status.hidden=!status.textContent;}
+  for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="save"]')||[])button.disabled=cloud.busy||!activeOwner||(!dirty&&!cloud.conflict&&!['error','denied'].includes(cloud.status));
+  for(const button of el(ROOT)?.querySelectorAll('[data-fc-action="discard"],[data-fc-action="reset"]')||[])button.disabled=cloud.busy||!activeOwner;
+ }
+ function save(){dirty=true;editSeq++;updateSaveStatus()}
+ function missingAccount(c,error){
+  // Only the structured Auth getUser response can authorize local deletion.
+  // Generic RPC 42501, MFA denial, session expiry and transport errors cannot.
+  if(!currentCloud(c)||error?.code!=='user_not_found'||error?.status!==404)return false;
+  const cleared=clearForecastCache(c.id);
+  cloud={id:c.id,rev:undefined,busy:false,status:'account-missing',lastRead:0,conflict:false,cacheClearFailed:!cleared};
+  editSeq++;dirty=false;viewChoice='GLOBAL';state=defaultState();modal='';modalReturn=[];modalOrigin='';clearPlanDraft();
+  if(active())layout();return true;
+ }
+ async function authCloud(c){const result=await db.auth.getUser();if(result.error){missingAccount(c,result.error);throw result.error}if(result.data?.user?.id!==c.id||!currentCloud(c)||result.data?.user?.is_anonymous===true)throw Object.assign(Error('forecast-owner-unavailable'),{code:'42501'})}
+ function cloudFailure(c,error){if(currentCloud(c)){c.status=error?.code==='42501'||error?.code==='28000'||error?.status===401||error?.status===403?'denied':'error';c.lastRead=0}}
+ function validReply(reply,c){return reply&&reply.owner===c.id&&typeof reply.status==='string'}
+ function validCloudRow(row){return row&&typeof row.revision==='string'&&row.plan&&typeof row.plan==='object'&&row.plan.version===3&&!Array.isArray(row.plan)}
+ async function readCloud({discard=false,inspect=false,force=false,verifyOnly=false}={}){
+  const c=cloud;if(!currentCloud(c)||c.busy||(!discard&&!inspect&&!verifyOnly&&(dirty||modal)))return false;
+  if(c.status==='account-missing')return false; // must change session/owner before editing again
+  if(!force&&!discard&&!inspect&&!verifyOnly&&Date.now()-c.lastRead<5000)return true;
+  c.busy=true;c.status='reading';updateSaveStatus();const before=editSeq;
+  try{
+   await authCloud(c);
+   const result=await db.rpc(CLOUD_READ,{p_owner:c.id});
+   if(!currentCloud(c))return false;if(result.error)throw result.error;
+   const reply=result.data;if(!validReply(reply,c)||!['found','empty'].includes(reply.status))throw Error('forecast-invalid-read-receipt');
+   const row=reply.status==='found'?reply.row:null;if(reply.status==='found'&&!validCloudRow(row)||reply.status==='empty'&&reply.row!==null)throw Error('forecast-invalid-cloud-row');
+   c.lastRead=Date.now();
+   if(verifyOnly){c.lastRead=0;c.status='ready';return true} // never adopt a new revision behind an unsaved draft
+   if(inspect){c.rev=row?.revision??null;c.status='ready';return true;}
+   if(editSeq!==before||(!discard&&(dirty||modal))){
+    if(c.rev===undefined){c.rev=row?.revision??null;if(row)c.conflict=true}
+    c.status='ready';return false;
+   }
+   if(!row){c.rev=null;c.conflict=false;const confirmed=clearConfirmedForecastCache(c.id),old=confirmed?null:localRaw(c.id);
+    if(old){viewChoice=readViewChoice(c.id);state=getState(c.id,old);dirty=true;c.status='legacy';}
+    else{if(confirmed)viewChoice='GLOBAL';state=defaultState();state.viewCurrency=resolveViewCurrency(c.id,viewChoice);dirty=viewChoice!=='GLOBAL';c.status='ready'}
+   }else{
+    const legacy=localRaw(c.id),marker=localRevision(c.id);
+    if(!discard&&legacy&&!marker){
+     const local=JSON.stringify(snapshot()),previous=viewChoice;viewChoice=choiceFrom(row.plan);
+     const normalized=getState(c.id,row.plan);const remote=JSON.stringify({...normalized,dailyMonth:'',viewChoice,viewCurrency:validViewCcy(viewChoice)?viewChoice:undefined,version:3});viewChoice=previous;
+     if(local!==remote){c.rev=row.revision;c.conflict=true;dirty=true;c.status='ready';return true}
+    }
+    const changed=c.rev!==row.revision||discard;
+    c.rev=row.revision;c.conflict=false;c.status='ready';viewChoice=choiceFrom(row.plan);
+    if(changed){state=getState(c.id,row.plan);dirty=false;cacheConfirmed(c,row.plan,row.revision)}
+   }
+   if(active()&&!modal)layout();return true;
+  }catch(error){cloudFailure(c,error);return false}
+  finally{if(currentCloud(c)){c.busy=false;updateSaveStatus()}}
+ }
+ async function persist(manual=true){
+  const c=cloud;if(!currentCloud(c)||c.busy||!state||c.status==='account-missing')return false;
+  if(c.rev===undefined){
+   if(!(await readCloud({inspect:true,force:true}))||!currentCloud(c))return false;
+   if(c.rev!==null)c.conflict=true;
   }
-  function save(){dirty=true;updateSaveStatus()}
-  function persist(){
-    if(!activeOwner||!state)return false;
-    try{localStorage.setItem(localKey(activeOwner),JSON.stringify({...state,viewCurrency:validViewCcy(viewChoice)?viewChoice:undefined,version:3}));dirty=false;updateSaveStatus();return true}
-    catch(e){console.warn('[MMHVAULT Forecast] Storage unavailable',e);showWarning(tr('Could not save settings on this device. Check browser storage.','保存失败，请检查浏览器存储是否可用。'));return false}
+  if(c.conflict){
+   if(!manual||typeof window.mmhVaultConfirmV740!=='function')return false;
+   if(!(await forecastConfirm(tr('Replace the current account forecast with this device’s plan?','确定用当前设备方案替换云端预测？所有设备都会同步此方案。'),tr('Save settings','保存设置')))||!currentCloud(c)||c.busy)return false;
   }
- function syncOwner(){const id=owner();if(id!==activeOwner){activeOwner=id;viewChoice=readViewChoice(id);state=getState(id);dirty=false;lastFirst='';selectedMonth='';extraRate='JPY';modal='';modalReturn=[];modalOrigin='';monthScroll=0;planGroup='income';summaryGroup='income';clearPlanDraft();if(!id)el('mmhDailyDashboardV13')?.remove()}if(state)state.viewCurrency=resolveViewCurrency(id,viewChoice)}
+  const raw=JSON.parse(JSON.stringify(snapshot())),at=editSeq,revision=crypto.randomUUID(),expected=c.rev;
+  c.busy=true;c.status='saving';updateSaveStatus();
+  try{
+   await authCloud(c);
+   const result=await db.rpc(CLOUD_SAVE,{p_owner:c.id,p_expected_revision:expected,p_revision:revision,p_plan:raw});
+   if(!currentCloud(c))return false;if(result.error)throw result.error;
+   const reply=result.data;if(!validReply(reply,c))throw Error('forecast-invalid-save-receipt');
+   if(reply.status==='conflict'){c.rev=undefined;c.conflict=true;c.status='ready';dirty=true;return false}
+   if(reply.status!=='saved'||!validCloudRow(reply.row)||reply.row.revision!==revision||JSON.stringify(stableBackup(reply.row.plan))!==JSON.stringify(stableBackup(raw)))throw Error('forecast-unconfirmed-write');
+   c.rev=revision;c.conflict=false;c.status='ready';c.lastRead=Date.now();cacheConfirmed(c,reply.row.plan,revision);
+   if(editSeq===at)dirty=false;
+   return editSeq===at;
+  }catch(error){if(currentCloud(c)){c.rev=undefined;dirty=true;cloudFailure(c,error)}return false}
+  finally{if(currentCloud(c)){c.busy=false;updateSaveStatus()}}
+ }
+ function syncOwner(){const id=owner();if(id!==activeOwner){activeOwner=id;cloud={id,rev:undefined,busy:false,status:'idle',lastRead:0,conflict:false};editSeq++;viewChoice=readViewChoice(id);state=getState(id);dirty=false;lastFirst='';selectedMonth='';extraRate='JPY';modal='';modalReturn=[];modalOrigin='';monthScroll=0;planGroup='income';summaryGroup='income';clearPlanDraft();if(!id)el('mmhDailyDashboardV13')?.remove()}if(!state)state=defaultState();state.viewCurrency=resolveViewCurrency(id,viewChoice)}
+ // Personal Backup: export confirmed cloud only; restore is create-if-missing, never overwrite.
+ const backupObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+ function stableBackup(v){if(Array.isArray(v))return v.map(stableBackup);if(backupObject(v))return Object.fromEntries(Object.keys(v).sort().map(k=>[k,stableBackup(v[k])]));return v}
+ function validateBackupPlan(raw,id){
+  if(!backupObject(raw)||raw.version!==3||!(raw.viewChoice==='GLOBAL'||validViewCcy(raw.viewChoice)))throw Error('Invalid Future Assets backup plan.');
+  const clean=getState(id,raw);clean.viewCurrency=validViewCcy(raw.viewChoice)?raw.viewChoice:undefined;
+  const candidate=JSON.parse(JSON.stringify({...clean,dailyMonth:'',viewChoice:raw.viewChoice,version:3}));
+  if(JSON.stringify(stableBackup(raw))!==JSON.stringify(stableBackup(candidate)))throw Error('Future Assets backup plan is malformed or unsupported.');
+  if(new TextEncoder().encode(JSON.stringify(candidate)).length>8388608)throw Error('Future Assets backup plan is too large.');
+  return candidate;
+ }
+ async function backupAuth(id,assertOwner=()=>{}){
+  assertOwner();if(!id||owner()!==id)throw Error('Account session changed.');
+  const c=cloud,result=await db.auth.getUser();assertOwner();
+  if(result.error&&c.id===id)missingAccount(c,result.error);
+  if(result.error||result.data?.user?.id!==id||result.data?.user?.is_anonymous===true||owner()!==id)throw Error('Future Assets account verification required.');
+ }
+ async function backupCloudRead(id,assertOwner){
+  await backupAuth(id,assertOwner);const result=await db.rpc(CLOUD_READ,{p_owner:id});assertOwner?.();
+  if(owner()!==id)throw Error('Account session changed.');if(result.error)throw result.error;
+  const reply=result.data;if(!validReply(reply,{id})||!['found','empty'].includes(reply.status)||reply.status==='found'&&!validCloudRow(reply.row)||reply.status==='empty'&&reply.row!==null)throw Error('Invalid Future Assets backup receipt.');
+  return reply.row;
+ }
+ function hasLocalForecast(id){return !!localRaw(id)&&!localRevision(id)||activeOwner===id&&(dirty||cloud.busy||cloud.conflict||!!modal)}
+ async function exportForecastBackup(id){
+  const row=await backupCloudRead(id);
+  if(!row){if(hasLocalForecast(id))throw Error('Save your existing Future Assets plan before exporting a complete backup.');return null;}
+  return {format:1,owner:id,plan:validateBackupPlan(row.plan,id)};
+ }
+ async function planForecastBackup(data,id){
+  if(!Object.hasOwn(data,'future_assets_forecast')||data.future_assets_forecast===null)return {status:'absent'};
+  const entry=data.future_assets_forecast;
+  if(!backupObject(entry)||entry.format!==1||entry.owner!==id||data.user_id!==id)throw Error('Future Assets backup belongs to another account or is unsupported.');
+  const plan=validateBackupPlan(entry.plan,id),row=await backupCloudRead(id);
+  if(row)return {status:'keep-cloud'};
+  if(hasLocalForecast(id))return {status:'keep-local'};
+  return {status:'create',plan};
+ }
+ async function restoreForecastBackup(data,id,assertOwner){
+  assertOwner();const p=await planForecastBackup(data,id);assertOwner();
+  if(p.status!=='create')return p.status;
+  await backupAuth(id,assertOwner);if(hasLocalForecast(id))return 'keep-local';
+  const revision=crypto.randomUUID(),result=await db.rpc(CLOUD_SAVE,{p_owner:id,p_expected_revision:null,p_revision:revision,p_plan:p.plan});
+  assertOwner();if(owner()!==id)throw Error('Account session changed.');if(result.error)throw result.error;
+  const reply=result.data;if(!validReply(reply,{id}))throw Error('Invalid Future Assets restore receipt.');
+  if(reply.status==='conflict')return 'keep-cloud';
+  if(reply.status!=='saved'||!validCloudRow(reply.row)||reply.row.revision!==revision||JSON.stringify(stableBackup(reply.row.plan))!==JSON.stringify(stableBackup(p.plan)))throw Error('Future Assets restore not confirmed.');
+  if(activeOwner===id&&!dirty&&!cloud.busy&&!modal){cloud.rev=undefined;cloud.lastRead=0;void readCloud({force:true});}
+  return 'created';
+ }
+ window.MMHForecastBackupR4=Object.freeze({read:exportForecastBackup,plan:planForecastBackup,restore:restoreForecastBackup});
  function active(){return !!el(PAGE)?.classList.contains('active')}
  function ratesNow(){
   const obj=window.rates||(typeof rates!=='undefined'?rates:null);
@@ -692,11 +864,12 @@
   if(!modal)return '';
   const title=modal==='daily'?tr('Salary for the selected month','所选月份工资')+' · '+monthLabel(dailyInfo(state.dailyMonth).selected):modal==='plan'?tr('Edit monthly plan','编辑月度计划'):modal==='fx'?tr('Forecast exchange rates','预测换算汇率'):modal==='target'?tr('Savings rate target (%)','目标储蓄率 (%)'):modal==='months'?tr('Month-by-month forecast','逐月资产预测'):modal==='summary'?tr('Projected income and expense summary','预计收支汇总'):monthLabel(selectedMonth);
   const content=modal==='daily'?dailyEditHTML():modal==='plan'?regular:modal==='fx'?fx:modal==='target'?target:modal==='months'?monthTable(dates):modal==='summary'?summaryHTML(dates):`<div id="fc-month-list" class="fc-months">${selectedMonth?monthHtml(selectedMonth,dates.indexOf(selectedMonth),modal==='edit'):''}</div>`;
-  return `<div class="fc-dialog-overlay"><section class="fc-dialog" data-fc-dialog-kind="${modal}" role="dialog" aria-modal="true" aria-labelledby="fc-dialog-title"><header class="fc-dialog-header"><div class="fc-row-actions">${modalReturn.length?iconButton('back',tr('Back','返回'),'data-fc-back-modal="1"'):''}<h2 id="fc-dialog-title">${esc(title)}</h2></div>${iconButton('close',tr('Close','关闭'),'data-fc-close-modal="1"')}</header><div class="fc-dialog-body"><p class="fc-warning" id="fc-dialog-warning" role="status" hidden></p>${content}</div><footer class="fc-dialog-footer">${modal==='plan'&&planDraft?wizardFooter():''}${['plan','fx','target','edit','daily'].includes(modal)&&!(modal==='plan'&&planDraft)?`<small>${tr('Forecast changes are saved using Save settings.','预测调整通过保存设置生效。')}</small><button type="button" class="fc-btn fc-save-primary" data-fc-action="save">${tr('Save settings','保存设置')}</button>`:''}${modal==='plan'&&planDraft?'':`<button type="button" class="fc-btn" data-fc-close-modal="1">${tr('Done','完成')}</button>`}</footer></section></div>`
+  return `<div class="fc-dialog-overlay"><section class="fc-dialog" data-fc-dialog-kind="${modal}" role="dialog" aria-modal="true" aria-labelledby="fc-dialog-title"><header class="fc-dialog-header"><div class="fc-row-actions">${modalReturn.length?iconButton('back',tr('Back','返回'),'data-fc-back-modal="1"'):''}<h2 id="fc-dialog-title">${esc(title)}</h2></div>${iconButton('close',tr('Close','关闭'),'data-fc-close-modal="1"')}</header><div class="fc-dialog-body"><p class="fc-warning" id="fc-dialog-warning" role="status" hidden></p>${content}</div><footer class="fc-dialog-footer"><small id="fc-dialog-sync-status" role="status" hidden></small>${modal==='plan'&&planDraft?wizardFooter():''}${['plan','fx','target','edit','daily'].includes(modal)&&!(modal==='plan'&&planDraft)?`<small>${tr('Forecast changes are saved using Save settings.','预测调整通过保存设置生效。')}</small><button type="button" class="fc-btn fc-save-primary" data-fc-action="save">${tr('Save settings','保存设置')}</button>`:''}${modal==='plan'&&planDraft?'':`<button type="button" class="fc-btn" data-fc-close-modal="1">${tr('Done','完成')}</button>`}</footer></section></div>`
  }
 
  function layout(){
   const root=el(ROOT);if(!root)return;
+  if(cloud.status==='account-missing'){closeForecastPickers();root.textContent=statusText();return}
   const first=startKey(),end=effectiveEnd(first),max=shift(first,239),dates=range(first,end);
   const oldOverview=root.querySelector('.fc-dialog .fc-month-overview');if(oldOverview)monthScroll=oldOverview.scrollTop;const dialogScroll=root.querySelector('.fc-dialog-body')?.scrollTop||0;
   if(!dates.includes(selectedMonth)){selectedMonth=dates[0]||'';if(['view','edit','summary'].includes(modal))modal=''}
@@ -719,7 +892,7 @@
       <div class="fc-save-bar"><span id="fc-save-status" role="status"></span><div class="fc-save-actions"><button type="button" class="fc-btn alt" data-fc-action="discard">${tr('Discard changes','撤销未保存修改')}</button><button id="fc-save-btn" type="button" class="fc-btn fc-save-primary" data-fc-action="save">✓ ${tr('Save settings','保存设置')}</button></div></div>
     </section>
     <section class="fc-panel fc-month-panel"><div class="fc-monthhead"><div><h2>${tr('Month-by-month forecast','逐月资产预测')}</h2><p>${tr('Choose a month to adjust its individual plan.','选择月份，单独调整该月计划。')}</p></div><div class="fc-row-actions">${forecastDateControls(dates)}${dates.length?iconButton('summary',tr('Projected income and expense summary','预计收支汇总'),'data-fc-open-modal="summary"'):''}${iconButton('list',tr('All months','全部月份'),'data-fc-open-modal="months"')}</div></div>${selectedMonth?monthTable([selectedMonth]):''}</section>
-    <p class="fc-footer">${tr('Plan only. Amounts are stored for this account on this device; no transactions, budgets or asset balances are changed. Classifications are copied as labels and identifiers only.','仅供规划。金额按账户保存在当前设备，不修改交易、预算或资产余额。分类只复制名称与标识。')}</p>
+    <p class="fc-footer">${tr('Plan only. Confirmed saves sync to your account; no transactions, budgets or asset balances are changed.','仅供规划。已确认保存的方案同步至账号，不修改交易、预算或资产余额。')}</p>
   </div>${modalHTML(dates,regular,fx,target)}`;
   syncForecastOverlay();
   const overview=root.querySelector('.fc-dialog .fc-month-overview');if(overview)overview.scrollTop=monthScroll;
@@ -931,9 +1104,9 @@
  }
  async function onClick(e){
   const root=el(ROOT),btn=e.target.closest('button');
-  if(!btn||!root?.contains(btn))return;
+  if(!btn||!root?.contains(btn)||cloud.busy&&['save','discard','reset'].includes(btn.dataset.fcAction))return;
   if(btn.dataset.apCurrency){const picker=btn.closest('.fc-shared-picker');if(!picker)return;const code=btn.dataset.apCurrency,kind=picker.dataset.fcPickerKind;if(!(kind==='view'?(code==='GLOBAL'||validViewCcy(code)):validCcy(code))||!Array.from(picker.querySelector('select').options).some(o=>o.value===code))return;
-  if(kind==='view'){if(!activeOwner||activeOwner!==owner())return;const saved=setViewChoice(code);if(!validDisplayRate(exchangeRates())&&SCENARIO_CURRENCIES.includes(state.viewCurrency))openScenarioRate(state.viewCurrency);else{layout();el('fc-view-picker')?.querySelector('summary')?.focus({preventScroll:true})}if(!saved)forecastMessage(tr('Could not save settings on this device. Check browser storage.','保存失败，请检查浏览器存储是否可用。'));return}
+  if(kind==='view'){if(!activeOwner||activeOwner!==owner())return;const saved=setViewChoice(code);if(!validDisplayRate(exchangeRates())&&SCENARIO_CURRENCIES.includes(state.viewCurrency))openScenarioRate(state.viewCurrency);else{layout();el('fc-view-picker')?.querySelector('summary')?.focus({preventScroll:true})}if(!saved)forecastMessage(tr('Cloud sync unavailable. Changes are not confirmed saved online.','云端同步暂不可用，修改尚未确认保存到云端。'));return}
    if(kind==='rate'){extraRate=code;layout();el(ROOT)?.querySelector('[data-fc-picker-kind="rate"] summary')?.focus({preventScroll:true});return}
    if(kind==='draft'){if(modal==='plan'&&planDraft?.step===2&&activeOwner&&activeOwner===owner()){planDraft.currency=code;wizardRender('[data-fc-picker-kind="draft"] summary')}return}
  if(kind==='field'){const group=picker.closest('.fc-money-pair');if(group)chooseCurrency(group,code);return}
@@ -1015,24 +1188,25 @@
    const bad=el(ROOT)?.querySelector('input:invalid');if(bad){bad.reportValidity?.();bad.focus?.({preventScroll:true});return}
    for(const item of state.customItems)if(!item.label.trim()){const input=el(ROOT)?.querySelector('[data-fc-label="'+item.key+'"]');input?.focus();forecastMessage(tr('Enter a name for every custom item.','请为每个自定义项目填写名称。'),tr('Name required','请填写名称'));return}
    if(modal==='plan'&&planDraft)return;
-   if(persist()){if(modal)closeModal(modal==='fx'&&modalReturn.length>0);forecastMessage(tr('Forecast settings saved on this device.','预测设置已保存到当前设备。'),tr('Saved','保存成功'));}
+   if(!dirty&&!cloud.conflict){if(modal)closeModal();await readCloud({force:true});return;}
+   if(await persist()){if(modal)closeModal(modal==='fx'&&modalReturn.length>0);forecastMessage(tr('Saved to your account. Other devices sync when opened or refreshed.','已保存至账号，其他设备打开或刷新后同步。'),tr('Saved','保存成功'));}
    return;
   }
   if(action==='discard'){
-   state=getState(activeOwner);state.viewCurrency=resolveViewCurrency(activeOwner,viewChoice);dirty=false;layout();return;
+   const c=cloud;if(dirty&&(typeof window.mmhVaultConfirmV740!=='function'||!(await forecastConfirm(tr('Discard unsaved changes and load the account forecast?','撤销未保存修改并加载云端方案？'),tr('Discard changes','撤销未保存修改')))))return;if(!currentCloud(c))return;if(await readCloud({discard:true,force:true})){if(modal)closeModal();else layout()}return;
   }
-  if(action==='refresh'){updateOutputs();return}
+  if(action==='refresh'){updateOutputs();void readCloud({force:true});return}
   if(action==='export'){exportCSV();return}
   if(action==='reset'){
-   if(typeof window.mmhVaultConfirmV740!=='function'||!(await forecastConfirm(tr('Reset local forecast settings for this account? Real transactions remain unchanged.','确定重置当前账户在本浏览器的预测设置吗？不会改变真实交易。'),tr('Reset forecast','重置资产预测'))))return;
-   const previousCurrency=state.viewCurrency;state=defaultState();state.viewCurrency=previousCurrency;persist();layout();
+   const c=cloud;if(typeof window.mmhVaultConfirmV740!=='function'||!(await forecastConfirm(tr('Reset the forecast for this account on all devices? Real transactions remain unchanged.','确定重置此账号所有设备的预测设置？不会改变真实交易。'),tr('Reset forecast','重置资产预测')))||!currentCloud(c)||c.busy)return;
+   const previousCurrency=state.viewCurrency;state=defaultState();state.viewCurrency=previousCurrency;save();layout();await persist();
   }
  }
  function resetDailyMonthOnCalendarChange(){const today=monthKey();if(lastDailyCalendar&&today!==lastDailyCalendar&&state)state.dailyMonth='';lastDailyCalendar=today}
  function dateChanged(){syncOwner();resetDailyMonthOnCalendarChange();if(active()){if(lastFirst!==startKey()){layout();return}updateOutputs()}else if(el('dashboard')?.classList.contains('active'))mountDashboardDaily()}
  function stopMidnight(){if(midnightTimer){clearTimeout(midnightTimer);midnightTimer=0}}
  function scheduleMidnight(){stopMidnight();if(!(active()||el('dashboard')?.classList.contains('active'))||document.hidden)return;const now=new Date(),tomorrow=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,2);midnightTimer=setTimeout(()=>{midnightTimer=0;dateChanged();scheduleMidnight()},Math.max(1000,tomorrow-now))}
- function onVisible(){syncOwner();resetDailyMonthOnCalendarChange();if(active()){layout();scheduleMidnight()}else{const overlay=el(ROOT)?.querySelector('.fc-dialog-overlay');if(overlay?.hasAttribute('popover')&&overlay.matches(':popover-open'))overlay.hidePopover();closeForecastPickers();modal='';modalReturn=[];modalOrigin='';clearPlanDraft();stopMidnight();if(el('dashboard')?.classList.contains('active'))mountDashboardDaily()}}
+ function onVisible(){syncOwner();resetDailyMonthOnCalendarChange();if(active()){layout();scheduleMidnight();void readCloud({verifyOnly:!!(dirty||modal)})}else{const overlay=el(ROOT)?.querySelector('.fc-dialog-overlay');if(overlay?.hasAttribute('popover')&&overlay.matches(':popover-open'))overlay.hidePopover();closeForecastPickers();modal='';modalReturn=[];modalOrigin='';clearPlanDraft();stopMidnight();if(el('dashboard')?.classList.contains('active'))mountDashboardDaily()}}
  function init(){
   syncPlanningNavV263();
   for(const event of ['mmhvault-language-change','languagechange','mmhvault:page-visible'])window.addEventListener(event,syncPlanningNavV263,{passive:true});
@@ -1071,7 +1245,9 @@
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
   let chartResizeFrame=0;
   window.addEventListener('resize',()=>{if(!active()||!state)return;closeForecastPickers();cancelAnimationFrame(chartResizeFrame);chartResizeFrame=requestAnimationFrame(()=>{if(active()&&state)updateOutputs()})},{passive:true});
-  window.addEventListener('pageshow',onVisible,{passive:true});window.addEventListener('focus',()=>{dateChanged();scheduleMidnight()},{passive:true});
+  window.addEventListener('pageshow',onVisible,{passive:true});window.addEventListener('focus',()=>{dateChanged();scheduleMidnight();if(active())void readCloud({verifyOnly:!!(dirty||modal)})},{passive:true});
+  window.addEventListener('offline',()=>{cloud.lastRead=0;updateSaveStatus()},{passive:true});
+  window.addEventListener('online',()=>{syncOwner();if(active())void readCloud({force:true,verifyOnly:!!(dirty||modal)})},{passive:true});
   document.addEventListener('click',e=>{if(e.target.closest('#mmhDailyDashboardV13 [data-mmh-open-daily]')){e.preventDefault();window.setPage?.('forecast')}});
   syncOwner();onVisible();
  }
