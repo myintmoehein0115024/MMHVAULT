@@ -355,7 +355,7 @@ export function mountCashflowV2(root,adapter){
   const ha=hierReady?childMap(m.hierarchy[0]):new Map(),hb=hierReady?childMap(m.hierarchy[1]):new Map();
   const childKeys=[...new Set([...ha.keys(),...hb.keys()])];
   const money=(x,cls='')=>'<span class="cfv2-tone '+cls+'">'+e(fmt(x))+'</span>';
-  const values=(p,c)=>money(p)+money(c)+money(c-p,tone(p-c));
+  const values=(p,c)=>money(p)+money(c)+'<span class="cfv2-tone '+tone(p-c)+'">'+e(fmt(c-p))+'<small>'+e(p>0?pct((c-p)/p):'—')+'</small></span>';
   const header='<div class="cf-layout-compare-row cf-layout-compare-head"><span>'+e(tr('category'))+'</span><span>'+e(tr('layoutPrevious'))+'</span><span>'+e(tr('layoutCurrent'))+'</span><span>'+e(tr('delta'))+'</span></div>';
   return !keys.length?empty('noData'):'<div class="cf-layout-compare">'+header+keys.map(k=>{
    const [group,name]=JSON.parse(k),p=a.get(k)||0,c=b.get(k)||0;
@@ -506,7 +506,8 @@ export function mountCashflowV2(root,adapter){
   const heading='<div class="cfv2-title"><div><h1>'+e(tr('cashflow'))+'</h1><p class="cfv2-muted">'+e(tr('overviewNote'))+'</p></div>'+controls+'</div>';
   const nav='<header class="cfv2-top'+(adapter.releaseReadOnly?' cfv2-toolbar':'')+'"><div role="group" class="cfv2-tabs">'+(adapter.releaseReadOnly?['summary','analysis']:['summary','analysis','planning']).map(k=>'<button type="button" data-action="tab" data-key="'+k+'" aria-pressed="'+(tab===k)+'">'+e(tr(k==='summary'?'cashflow':k))+'</button>').join('')+'</div>'+(adapter.releaseReadOnly?toolbar:(isFlow?btn('report','report'):''))+'</header>';
   const customFields=isFlow&&preset==='custom'?'<form data-cfv2-range><input type="date" name="start" aria-label="'+e(tr('start'))+'" value="'+e(custom.start)+'" required><input type="date" name="end" aria-label="'+e(tr('end'))+'" value="'+e(custom.end)+'" required><button>'+e(tr('apply'))+'</button></form>':'';
-  root.innerHTML='<div class="cfv2">'+(adapter.releaseReadOnly?'':heading)+nav+(isFlow?(adapter.releaseReadOnly?'':'<div id="cfv2-advanced-filters" class="cfv2-filters" '+(filtersOpen?'':'hidden')+'>'+filters+'</div>')+customFields+'<p class="cfv2-muted cfv2-range">'+e(s.range.start+' – '+s.range.end)+'</p>'+(tab==='summary'?kpis(s)+summary(s):analysisPage(s)):planning(s))+modal(s)+'</div>';
+  const visibleRange=adapter.releaseReadOnly&&tab==='analysis'&&s.layoutMonths?s.layoutMonths.current.bounds:s.range;
+  root.innerHTML='<div class="cfv2">'+(adapter.releaseReadOnly?'':heading)+nav+(isFlow?(adapter.releaseReadOnly?'':'<div id="cfv2-advanced-filters" class="cfv2-filters" '+(filtersOpen?'':'hidden')+'>'+filters+'</div>')+customFields+'<p class="cfv2-muted cfv2-range">'+e(visibleRange.start+' – '+visibleRange.end)+'</p>'+(tab==='summary'?kpis(s)+summary(s):analysisPage(s)):planning(s))+modal(s)+'</div>';
   restoreCustomDraft(customDraft,s);
   if(previousExpenseScope===expenseScopeKey(s))for(const item of root.querySelectorAll('details[data-expense-group]'))item.open=expandedExpenses.has(item.dataset.expenseGroup);
   const paintedRoot=root.firstElementChild,paintOwner=owner;const currentPaint=()=>!disposed&&root.firstElementChild===paintedRoot&&owner===paintOwner&&adapter.owner()===paintOwner;const currentCurrency=()=>currentPaint()&&last?.source.owner===paintOwner&&last.source.isCurrent?.()!==false;
