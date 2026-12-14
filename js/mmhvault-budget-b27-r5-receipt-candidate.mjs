@@ -1,5 +1,5 @@
 /* B27 R5: isolated first-month and receipt protocol candidate. No actual cloud dispatch or durable storage. */
-import {budgetB27Candidate} from './mmhvault-budget-b27-atomic-save-candidate.mjs';
+import {budgetB27Candidate} from './mmhvault-budget-b27-atomic-save-candidate.mjs?v=b28-r77';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs';
 function createBudgetR5Candidate({atomic,project}={}){
  const reply=(status,extra={})=>({status,writeEnabled:false,retry:false,...extra});
@@ -40,8 +40,8 @@ function createBudgetR5Candidate({atomic,project}={}){
   try{
    const req=env?.request;
    if(current?.()!==true||env?.status!=='envelope-ready'||!obj(receipt)||receipt.status!=='committed'||receipt.operationId!==req.operationId||receipt.owner!==req.owner||receipt.month!==req.month||receipt.currency!==req.currency||receipt.kind!==req.kind||receipt.nextToken!==req.patch.budget_write_token||receipt.categoryRevision!==req.expected.categoryRevision||!uuid(receipt.receiptId)||!obj(row))return reply('outcome-unknown');
-   if(req.kind==='convert'&&(!uuid(receipt.snapshotId)||receipt.snapshotCaptured!==true))return reply('outcome-unknown');
-   if(req.kind!=='convert'&&receipt.snapshotId!==null)return reply('outcome-unknown');
+   if(['convert','currency'].includes(req.kind)&&(!uuid(receipt.snapshotId)||receipt.snapshotCaptured!==true))return reply('outcome-unknown');
+   if(!['convert','currency'].includes(req.kind)&&receipt.snapshotId!==null)return reply('outcome-unknown');
    for(const [key,value] of Object.entries(env.expectedRow))if(stable(row[key])!==stable(value))return reply('outcome-unknown');
    return current()===true?reply('candidate-match',{receiptId:receipt.receiptId,snapshotId:receipt.snapshotId}):reply('outcome-unknown');
   }catch{return reply('outcome-unknown')}
