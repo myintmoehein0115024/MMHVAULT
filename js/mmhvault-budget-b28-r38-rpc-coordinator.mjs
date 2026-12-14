@@ -23,12 +23,12 @@ export function createBudgetRpcCoordinatorB28({enabled=false,rpc,scope,journal,g
  const ready=()=>typeof rpc==='function'&&typeof journal?.read==='function'&&typeof journal?.putIfAbsent==='function'&&typeof journal?.removeIfMatch==='function'&&typeof verifyReceipt==='function';
  const validEnv=(env,s)=>{
   const q=env?.request,e=env?.expectedRow;
-  return env?.status==='envelope-ready'&&env.writeEnabled===false&&env.retry===false&&q?.version===1&&q.owner===s.owner&&q.month===s.month&&q.currency===s.currency&&['create','edit','convert'].includes(q.kind)&&uuid(q.operationId)&&uuid(q.patch?.budget_write_token)&&Number.isSafeInteger(q.expected?.categoryRevision)&&q.expected.categoryRevision>0&&obj(e)&&keys.every(k=>Object.hasOwn(e,k))&&Object.keys(e).length===keys.length&&e.user_id===s.owner&&e.budget_month===s.month+'-01'&&e.currency===s.currency&&e.budget_rollup_mode==='leaf-rollup-v1'&&e.budget_expected_token===null&&e.budget_write_token===q.patch.budget_write_token;
+  return env?.status==='envelope-ready'&&env.writeEnabled===false&&env.retry===false&&q?.version===1&&q.owner===s.owner&&q.month===s.month&&(q.kind==='currency'?q.expected?.currency===s.currency&&q.currency!==s.currency:q.currency===s.currency)&&['create','edit','convert','currency'].includes(q.kind)&&uuid(q.operationId)&&uuid(q.patch?.budget_write_token)&&Number.isSafeInteger(q.expected?.categoryRevision)&&q.expected.categoryRevision>0&&obj(e)&&keys.every(k=>Object.hasOwn(e,k))&&Object.keys(e).length===keys.length&&e.user_id===s.owner&&e.budget_month===s.month+'-01'&&e.currency===q.currency&&e.budget_rollup_mode==='leaf-rollup-v1'&&e.budget_expected_token===null&&e.budget_write_token===q.patch.budget_write_token;
  };
  const call=async(name,args)=>{const out=await rpc(name,args);if(out?.error||!Object.hasOwn(out??{},'data'))throw Error('rpc unavailable');return out.data};
  async function prepareReview(env,sourceRow){
   if(busy)return result('busy');const s=context();
-  if(!s||!ready()||!validEnv(env,s)||env.request.kind!=='convert'||typeof gate?.review!=='function')return result('closed');
+  if(!s||!ready()||!validEnv(env,s)||!['convert','currency'].includes(env.request.kind)||typeof gate?.review!=='function')return result('closed');
   busy=true;review=null;
   try{
    const e=clone(env),row=clone(sourceRow);
@@ -46,12 +46,12 @@ export function createBudgetRpcCoordinatorB28({enabled=false,rpc,scope,journal,g
   busy=true;let dispatched=false,marked=false;
   try{
    const e=clone(env),q=e.request;
-   const reviewId=q.kind==='convert'&&confirm===true&&review?.stamp===stable(s)&&review.envelope===stable(e)?review.id:null;
-   if(q.kind==='convert'&&!uuid(reviewId))return result('confirmation-required');
+   const reviewId=['convert','currency'].includes(q.kind)&&confirm===true&&review?.stamp===stable(s)&&review.envelope===stable(e)?review.id:null;
+   if(['convert','currency'].includes(q.kind)&&!uuid(reviewId))return result('confirmation-required');
    if(await journal.read(s.owner)||!live(s))return result('pending-or-conflict');
    const rowHash=await hash(e.expectedRow);
    if(!validDigest(rowHash)||!live(s))return result('closed');
-   const marker={version:1,owner:s.owner,month:s.month,currency:s.currency,operationId:q.operationId,kind:q.kind,nextToken:q.patch.budget_write_token,categoryRevision:q.expected.categoryRevision,rowHash};
+   const marker={version:1,owner:s.owner,month:s.month,currency:q.currency,operationId:q.operationId,kind:q.kind,nextToken:q.patch.budget_write_token,categoryRevision:q.expected.categoryRevision,rowHash};
    if(await journal.putIfAbsent(s.owner,marker)!==true)return result('pending-or-conflict');
    marked=true;
    if(!live(s))return result('outcome-unknown');
@@ -73,9 +73,9 @@ export function createBudgetRpcCoordinatorB28({enabled=false,rpc,scope,journal,g
   try{
    const p=await journal.read(s.owner);
    if(!p)return result('nothing-pending');
-   if(!live(s)||p.version!==1||p.owner!==s.owner||p.month!==s.month||p.currency!==s.currency||!uuid(p.operationId)||!uuid(p.nextToken)||!['create','edit','convert'].includes(p.kind)||!Number.isSafeInteger(p.categoryRevision)||p.categoryRevision<1||!validDigest(p.rowHash))return result('pending-other-context');
+   if(!live(s)||p.version!==1||p.owner!==s.owner||p.month!==s.month||(p.kind!=='currency'&&p.currency!==s.currency)||!uuid(p.operationId)||!uuid(p.nextToken)||!['create','edit','convert','currency'].includes(p.kind)||!Number.isSafeInteger(p.categoryRevision)||p.categoryRevision<1||!validDigest(p.rowHash))return result('pending-other-context');
    const read=await call('b28_read_receipt',{p_operation:p.operationId}),r=read?.receipt,row=read?.row;
-   if(!live(s)||read?.currentMatches!==true||!obj(row)||!keys.every(k=>Object.hasOwn(row,k))||r?.status!=='committed'||r.owner!==p.owner||r.month!==p.month||r.currency!==p.currency||r.kind!==p.kind||r.operationId!==p.operationId||r.nextToken!==p.nextToken||r.categoryRevision!==p.categoryRevision||!uuid(r.receiptId)||row.user_id!==p.owner||row.budget_month!==p.month+'-01'||row.currency!==p.currency||row.budget_write_token!==p.nextToken||row.budget_expected_token!==null||row.budget_rollup_mode!=='leaf-rollup-v1'||(p.kind==='convert'?(!uuid(r.snapshotId)||r.snapshotCaptured!==true):r.snapshotId!==null))return result('outcome-unknown');
+   if(!live(s)||read?.currentMatches!==true||!obj(row)||!keys.every(k=>Object.hasOwn(row,k))||r?.status!=='committed'||r.owner!==p.owner||r.month!==p.month||r.currency!==p.currency||r.kind!==p.kind||r.operationId!==p.operationId||r.nextToken!==p.nextToken||r.categoryRevision!==p.categoryRevision||!uuid(r.receiptId)||row.user_id!==p.owner||row.budget_month!==p.month+'-01'||row.currency!==p.currency||row.budget_write_token!==p.nextToken||row.budget_expected_token!==null||row.budget_rollup_mode!=='leaf-rollup-v1'||(['convert','currency'].includes(p.kind)?(!uuid(r.snapshotId)||r.snapshotCaptured!==true):r.snapshotId!==null))return result('outcome-unknown');
    const actual=Object.fromEntries(keys.map(k=>[k,row[k]]));
    if(await hash(actual)!==p.rowHash||!live(s))return result('outcome-unknown');
    if(await journal.removeIfMatch(s.owner,p.operationId)!==true)return result('outcome-unknown');
