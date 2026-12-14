@@ -1,0 +1,5 @@
+# Guest Support R11 — closed bootstrap
+
+Target: newly created Netlify Free project `mmhvault-guest-support` only. Do not link or redeploy the existing employee sites. GitHub branch: `guest-support-r11-netlify-deployment`. Base directory: `tests/guest-support-r11-deploy`. Publish: `public`. Functions: `netlify/functions`. No build command or dependencies required. No credentials, real user data or DB resources.
+
+Acceptance: root shows an unavailable notice; every guest API method, including OPTIONS, returns 503/no-store and no CORS or Set-Cookie; no staff API exposed. This is a closed bootstrap, not a working guest service. Never enable by replacing a flag or adding an unreviewed credential. The R3/R5/R8/R9/R10 integration code still requires a real least-privilege DB login, a separate CAPTCHA secret/widget, a safe image decoder and end-to-end staging verification. Do not change DNS until the closed deploy and custom-domain target have been independently verified. Do not use paid Agent Runner, billing upgrades or production DB.
