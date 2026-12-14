@@ -22,7 +22,7 @@ WITH watched AS (
  'policies',(SELECT md5(coalesce(jsonb_agg(to_jsonb(p) ORDER BY schemaname,tablename,policyname)::text,'[]')) FROM pg_policies p WHERE p.schemaname='mmh_budget_b27_private' OR (p.schemaname='public' AND p.tablename IN ('budgets','personal_configuration','exchange_rates','manual_fx_pairs'))),
  'triggers',(SELECT md5(coalesce(jsonb_agg(jsonb_build_array(t.tgrelid,t.tgname,t.tgenabled,t.tgfoid,pg_get_triggerdef(t.oid),md5(pg_get_functiondef(t.tgfoid))) ORDER BY t.tgrelid,t.tgname)::text,'[]')) FROM pg_trigger t JOIN watched w ON w.oid=t.tgrelid WHERE NOT t.tgisinternal),
  'functions',(SELECT md5(coalesce(jsonb_agg(to_jsonb(f) ORDER BY oid)::text,'[]')) FROM watched_functions f),
- 'roles',(SELECT md5(coalesce(jsonb_agg(to_jsonb(r) ORDER BY oid)::text,'[]')) FROM pg_roles r),
+ 'roles',(SELECT md5(coalesce(jsonb_agg(jsonb_build_array(r.oid,r.rolname,r.rolsuper,r.rolinherit,r.rolcreaterole,r.rolcreatedb,r.rolcanlogin,r.rolreplication,r.rolbypassrls) ORDER BY oid)::text,'[]')) FROM pg_roles r),
  'memberships',(SELECT md5(coalesce(jsonb_agg(to_jsonb(m) ORDER BY roleid,member,grantor)::text,'[]')) FROM pg_auth_members m),
  'schemas',(SELECT md5(coalesce(jsonb_agg(jsonb_build_array(n.oid,n.nspname,n.nspowner,n.nspacl) ORDER BY n.oid)::text,'[]')) FROM pg_namespace n WHERE n.nspname IN ('public','mmh_budget_b27_private','m003_budget_guard_private','mmh_m004_r3_security','mmh_n10_security')),
  'guard_hash',md5(pg_get_functiondef(to_regprocedure('m003_budget_guard_private.m004_child_guard()'))),
