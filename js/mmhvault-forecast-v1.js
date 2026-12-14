@@ -446,7 +446,7 @@
    const reply=result.data;if(!validReply(reply,c)||!['found','empty'].includes(reply.status))throw Error('forecast-invalid-read-receipt');
    const row=reply.status==='found'?reply.row:null;if(reply.status==='found'&&!validCloudRow(row)||reply.status==='empty'&&reply.row!==null)throw Error('forecast-invalid-cloud-row');
    c.lastRead=Date.now();
-   if(verifyOnly){c.status='ready';return true} // never adopt a new revision behind an unsaved draft
+   if(verifyOnly){c.lastRead=0;c.status='ready';return true} // never adopt a new revision behind an unsaved draft
    if(inspect){c.rev=row?.revision??null;c.status='ready';return true;}
    if(editSeq!==before||(!discard&&(dirty||modal))){
     if(c.rev===undefined){c.rev=row?.revision??null;if(row)c.conflict=true}
