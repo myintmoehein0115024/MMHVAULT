@@ -1,6 +1,6 @@
 /* All exports are local. Never request libraries or transmit report data. */
 import {csv,xlsx,pdf,zip} from './mmhvault-cashflow-v2-report.mjs?v=2.0.42';
-import {reportLogo,reportCell,reportTone} from './mmhvault-cashflow-v2-report-format.mjs?v=cfa-layout-r6';
+import {reportLogo,reportCell,reportTone,reportRecordLines} from './mmhvault-cashflow-v2-report-format.mjs?v=cfa-layout-r7';
 function download(win,bytes,mime,filename,stillCurrent){
  if(!stillCurrent())throw Error('Session changed');
  const url=win.URL.createObjectURL(new win.Blob([bytes],{type:mime}));let a,started=false;
@@ -35,11 +35,11 @@ function renderPages(doc,model,logo,{onPage,stillCurrent=()=>true}={}){
   }
   const unit=section.keys.indexOf('unit'),indices=section.keys.map((_,i)=>i).filter(i=>i!==unit||!section.rows.every(row=>row[unit]===model.scope.currency));
   const weights=indices.map(i=>['category','account','name','metric','type'].includes(section.keys[i])?1.4:1),sum=weights.reduce((a,b)=>a+b,0),widths=weights.map(w=>w/sum*width);
-  const prepare=(row,header)=>{font(header);const cells=indices.map((j,i)=>wrap(header?row[j]:reportCell(section,row,j,model.locale),widths[i]-14));return {row,cells,h:Math.max(...cells.map(a=>a.length))*24+10,header}};
-  const header=prepare(section.headers,true);const first=section.rows.length?prepare(section.rows[0],false):null;
+  const prepare=(row,header,ri=-1)=>{font(header);const cells=indices.map((j,i)=>!header&&section.key==='records'&&section.keys[j]==='category'?reportRecordLines(section,row,ri,model.locale).flatMap((p,level)=>wrap(level?p.label+': '+p.value:p.value,widths[i]-14)):wrap(header?row[j]:reportCell(section,row,j,model.locale),widths[i]-14));return {row,cells,h:Math.max(...cells.map(a=>a.length))*24+10,header}};
+  const header=prepare(section.headers,true);const first=section.rows.length?prepare(section.rows[0],false,0):null;
   const paintRow=(item,index)=>{font(item.header);ctx.fillStyle=item.header?'#e8edf5':index%2===0?'#f5f7fa':'#fff';ctx.fillRect(left,y,width,item.h);let x=left;item.cells.forEach((lines,i)=>{const j=indices[i],numeric=!item.header&&typeof item.row[j]==='number',tone=item.header?'':reportTone(section,item.row,j);for(let k=0;k<lines.length;k++){const line=lines[k];draw(line,numeric?x+widths[i]-7-ctx.measureText(line).width:x+7,y+23+k*24,tones[tone]||'#202a3a')}x+=widths[i]});y+=item.h};
   if(y+40+header.h+(first?.h||0)>bottom)next();heading(section.name);paintRow(header,0);
-  for(let i=0;i<section.rows.length;i++){if(!stillCurrent())throw Error('Session changed');const row=i===0?first:prepare(section.rows[i],false);if(row.h+header.h+85>bottom-140)throw new RangeError('Report row too long');if(y+row.h>bottom){next();heading(section.name);paintRow(header,0)}paintRow(row,i)}y+=15;
+  for(let i=0;i<section.rows.length;i++){if(!stillCurrent())throw Error('Session changed');const row=i===0?first:prepare(section.rows[i],false,i);if(row.h+header.h+85>bottom-140)throw new RangeError('Report row too long');if(y+row.h>bottom){next();heading(section.name);paintRow(header,0)}paintRow(row,i)}y+=15;
  }
  finish();return pages;
  }catch(error){if(onPage&&canvas)releasePage(canvas);releasePages(pages);throw error}

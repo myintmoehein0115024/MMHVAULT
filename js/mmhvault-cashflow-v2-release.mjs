@@ -1,5 +1,5 @@
 /* V2.0.35 — V2 is the sole visible Cash Flow; preserve hidden classic DOM for existing integrations. */
-import {mountAppCashflowV2} from './mmhvault-cashflow-v2-app-entry.mjs?v=cfa-layout-r6';
+import {mountAppCashflowV2} from './mmhvault-cashflow-v2-app-entry.mjs?v=cfa-layout-r7';
 import {renderTransactionSummaryRatios} from './mmhvault-summary-ratios-v299.mjs';
 import {createBudgetBridge,createConfiguredBridge,readInvestmentSource} from './mmhvault-cashflow-v2-readonly-sources.mjs?v=b28-r11';
 export function installCashflowRelease(doc,win,bindings,mount=mountAppCashflowV2){

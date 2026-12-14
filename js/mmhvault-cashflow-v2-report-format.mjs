@@ -87,25 +87,49 @@ export function attachReportRecordPaths(model,data,source,roll,owner,readHistory
  try{
   const section=model?.sections?.find(s=>s.key==='records');
   if(!model?.exportable||!section||!owner||source?.owner!==owner||source.isCurrent?.()!==true||!Array.isArray(source.rows)||!source.rows.every(r=>r?.user_id===owner)||!Array.isArray(data?.included)||section.rows.length!==data.included.length)return model;
-  const id=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0?String(v):typeof v==='string'&&/^[1-9]\\d*$/.test(v)?v:null;
+  const id=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0?String(v):typeof v==='string'&&/^[1-9]\d*$/.test(v)?v:null;
   const index=new Map(),verified=new Map(),seen=new Set();
   for(const r of source.rows){const k=id(r.id);if(k===null)continue;if(index.has(k))return model;index.set(k,r)}
   if(roll?.status==='complete'&&roll.owner===owner&&roll.currency===model.scope.currency&&Array.isArray(roll.rows)&&['start','end','currency','accounts','categories','originalCurrencies'].every(k=>JSON.stringify(roll.scope?.[k]??[])===JSON.stringify(model.scope[k]??[]))){
    for(const r of roll.rows){const k=id(r.id);if(k===null)continue;if(verified.has(k))return model;verified.set(k,r)}
   }
+  const recordPathLines=section.rows.map(()=>null);
   const rows=section.rows.map((r,i)=>{
    const entry=data.included[i],k=id(entry.id),raw=index.get(k);
    if(k===null||!raw||seen.has(k)||r[0]!==entry.date||r[2]!==entry.category||r[3]!==entry.account||r[4]!==entry.currency||r[5]!==entry.nativeAmount||r[6]!==entry.amount||raw.category!==entry.category)return r;
    seen.add(k);const saved=typeof readHistory==='function'?readHistory(raw):null;
-   let path=null;
-   if(saved?.status==='verified'&&typeof saved.label==='string'&&saved.label.startsWith(entry.category+' / '))path=saved.label;
-   else if(saved?.status==='historical-only'&&typeof saved.label==='string'&&saved.label)path=entry.category+' · '+label('reportOriginalPath')+': '+saved.label;
-   else{const v=verified.get(k);if(v?.status==='verified'&&v.group===entry.group&&v.category===entry.category&&v.amount===entry.amount&&Array.isArray(v.path)&&v.path.length&&v.path.every(x=>typeof x.name==='string'))path=[entry.category,...v.path.map(x=>x.name)].join(' / ')}
-   if(!path)return r;const next=r.slice();next[2]=path;return next;
+   let path=null,descendants=[],historical=null;
+   const v=verified.get(k),verifiedNames=v?.status==='verified'&&v.group===entry.group&&v.category===entry.category&&v.amount===entry.amount&&Array.isArray(v.path)&&v.path.length&&v.path.every(x=>typeof x.name==='string'&&x.name.length)?v.path.map(x=>x.name):null;
+   if(saved?.status==='verified'&&typeof saved.label==='string'&&saved.label.startsWith(entry.category+' / ')){
+    path=saved.label;
+    descendants=verifiedNames&&[entry.category,...verifiedNames].join(' / ')===path?verifiedNames:path.slice(entry.category.length+3).split(' / ').filter(Boolean);
+   }else if(saved?.status==='historical-only'&&typeof saved.label==='string'&&saved.label){
+    historical=saved.label;path=entry.category+' · '+label('reportOriginalPath')+': '+historical;
+   }else if(verifiedNames){descendants=verifiedNames;path=[entry.category,...descendants].join(' / ')}
+   if(!path)return r;
+   recordPathLines[i]={category:entry.category,descendants,historical};
+   const next=r.slice();next[2]=path;return next;
   });
   if(source.isCurrent?.()!==true)return model;
-  return {...model,sections:model.sections.map(s=>s===section?{...s,rows}:s)};
+  return {...model,sections:model.sections.map(s=>s===section?{...s,rows,recordPathLines}:s)};
  }catch{return model}
+}
+
+// Each verified level is rendered as its own line; canonical export rows and amounts stay unchanged.
+export function reportRecordLines(section,row,index,locale='en'){
+ const categoryIndex=section.keys?.indexOf('category');
+ if(section.key!=='records'||categoryIndex<0)return [];
+ const l=locale.startsWith('zh')?1:locale.startsWith('my')?2:0;
+ const words=(en,zh,my)=>[en,zh,my][l];
+ const meta=section.recordPathLines?.[index];
+ const lines=[{label:words('Category','分类','အမျိုးအစား'),value:meta?.category??String(row[categoryIndex]??'—')}];
+ if(!meta)return lines;
+ if(meta.historical){lines.push({label:words('Original classification','原分类','မူလအမျိုးအစား'),value:meta.historical});return lines}
+ for(const [i,name] of meta.descendants.entries()){
+  const label=i===0?words('Subcategory','子分类','အမျိုးအစားခွဲ'):i===1?words('Sub-subcategory','子子分类','အမျိုးအစားခွဲခွဲ'):words('Level ','第 ','အဆင့် ')+(i+2)+(l===1?' 级':'');
+  lines.push({label,value:name});
+ }
+ return lines;
 }
 
 export function reportChoices(model,locale='en'){
