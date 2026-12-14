@@ -48,7 +48,7 @@ export function reportChoices(model,locale='en'){
   if(key==='expenseSplit'&&section.keys.includes('category'))key='expenseDetails';
   if(!rank.includes(key)||!section.rows.length||(key==='balance'&&model.type!=='accountBalance'))return [];
   if(key==='expenseDetails')section={...section,key,name:titles};
-  return [{...section,defaultSelected:['reportSummary','sources','expenseDetails','accounts','balance'].includes(key)}];
+  return [{...section,defaultSelected:['reportSummary','sources','expenseDetails','m004ReportDirect','accounts','balance'].includes(key)}];
  }).sort((a,b)=>rank.indexOf(a.key)-rank.indexOf(b.key));
 }
 export function selectedReport(model,overrides={},locale='en'){

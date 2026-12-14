@@ -7,7 +7,7 @@ import * as planKit from './mmhvault-cashflow-v2-planning.mjs?v=b28-r11';
 import * as planView from './mmhvault-cashflow-v2-planning-view.mjs';
 import {reportContext} from './mmhvault-cashflow-v2-report-context.mjs?v=b28-r11';
 import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=2.0.99-m019.1';
-import {reportLogo,reportCell,reportTone,reportChoices,selectedReport,appendM004ReportSection} from './mmhvault-cashflow-v2-report-format.mjs?v=2.0.44-m004-r46';
+import {reportLogo,reportCell,reportTone,reportChoices,selectedReport,appendM004ReportSection} from './mmhvault-cashflow-v2-report-format.mjs?v=cfa-layout-r4';
 import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflow-v2-presentation.mjs?v=2.0.65.2-m005';
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
 import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
@@ -556,7 +556,7 @@ export function mountCashflowV2(root,adapter){
   if(guarded&&exportTicket)return;
   const ticket={};if(guarded)exportTicket=ticket;
   const active=()=>!guarded||(!disposed&&exportTicket===ticket&&owner===uid&&adapter.owner()===uid&&dialog==='report'&&root.querySelector('[data-cfv2-dialog]')?.open===true);
-  try{const fresh=snapshot();if(!active()||!fresh?.reportModel?.exportable||fresh.source.owner!==uid||adapter.owner()!==uid)throw Error('Report unavailable');if(dialog!=='report')throw Error('Report closed');const selected=selectedReport(fresh.reportModel,reportSections,locale());if(!selected?.exportable||reportSections.m004ReportDirect===true&&!selected.sections.some(s=>s.key==='m004ReportDirect'))throw Error('Report incomplete');await exportLocal(win,selected,format,()=>active()&&adapter.owner()===uid&&fresh.source.isCurrent?.()!==false&&adapter.read()?.owner===uid);if(active())exportError=''}catch{if(active()){exportError='failed';paint()}}finally{if(exportTicket===ticket)exportTicket=null}
+  try{const expectedDirect=reportSections.m004ReportDirect===true||(reportSections.m004ReportDirect!==false&&last?.reportModel?.sections?.some(s=>s.key==='m004ReportDirect'));const fresh=snapshot();if(!active()||!fresh?.reportModel?.exportable||fresh.source.owner!==uid||adapter.owner()!==uid)throw Error('Report unavailable');if(dialog!=='report')throw Error('Report closed');const selected=selectedReport(fresh.reportModel,reportSections,locale());if(!selected?.exportable||expectedDirect&&!selected.sections.some(s=>s.key==='m004ReportDirect'))throw Error('Report incomplete');await exportLocal(win,selected,format,()=>active()&&adapter.owner()===uid&&fresh.source.isCurrent?.()!==false&&adapter.read()?.owner===uid);if(active())exportError=''}catch{if(active()){exportError='failed';paint()}}finally{if(exportTicket===ticket)exportTicket=null}
  }
  function click(ev){
   if(adapter.releaseReadOnly&&(disposed||!ev.target||!root.contains(ev.target)))return;
