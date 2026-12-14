@@ -11,3 +11,43 @@
 .b29-independent-candidate .b25-table td{white-space:nowrap}
 .b29-independent-candidate :is(select,input):focus-visible{outline:2px solid var(--mmh-notice-accent,#80a9ef);outline-offset:1px}
 @media(max-width:600px){.b29-independent-candidate .b29-original-controls .b25-input,.b29-independent-candidate .b29-currency-select{font-size:16px}}
+
+/* B29 R55: V2 neutral surfaces and scoped, compact currency controls. */
+html body #budget #mmhBudgetB28Host .b29-independent-candidate{
+ --b29-control:var(--mmh-notice-raised,var(--b58-raised));--b29-border:var(--mmh-notice-border,var(--b58-line));
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-original-controls{
+ grid-template-columns:minmax(0,1fr) 94px;width:100%;min-width:0;max-width:208px;gap:6px
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b25-input,.b29-currency-select,.b29-picker-trigger,.b29-picker-search){
+ box-sizing:border-box;background:var(--b29-control)!important;background-image:none!important;border:1px solid var(--b29-border)!important;border-radius:8px!important;box-shadow:none!important;text-shadow:none!important;color:var(--b58-text,inherit)!important;font:inherit;min-height:36px;height:36px;padding:5px 8px;min-width:0
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-input{appearance:textfield;-moz-appearance:textfield;width:100%;font-variant-numeric:tabular-nums}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-input::-webkit-inner-spin-button,
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-currency-select[hidden]{display:none!important}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-trigger{
+ display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap;width:100%;cursor:pointer
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-label{font-family:inherit;white-space:nowrap}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-arrow{color:var(--b58-muted);font-size:14px;line-height:1}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b29-picker-trigger,.b29-picker-option)::before,
+html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b29-picker-trigger,.b29-picker-option)::after{display:none!important}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-currency-popover{
+ position:fixed;inset:auto;margin:0;box-sizing:border-box;padding:8px;border:1px solid var(--b29-border)!important;border-radius:12px;
+ background:var(--b58-card)!important;background-image:none!important;color:var(--b58-text)!important;box-shadow:0 8px 24px #0003!important;overflow:hidden;
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-currency-popover:popover-open{display:flex;flex-direction:column;gap:6px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-search{width:100%;flex:0 0 36px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-list{min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-option{
+ flex:0 0 34px;display:grid;grid-template-columns:24px 1fr 18px;align-items:center;text-align:start;gap:6px;padding:4px 8px;
+ border:1px solid transparent!important;border-radius:7px;background:transparent!important;background-image:none!important;box-shadow:none!important;color:var(--b58-text)!important;font:inherit;cursor:pointer
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-option[aria-pressed=true]{background:var(--b58-selected)!important;border-color:var(--b29-border)!important}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-option:hover{background:var(--b29-control)!important}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-check{color:var(--b58-accent)}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-empty{padding:8px;color:var(--b58-muted)}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b29-picker-trigger,.b29-picker-option,.b29-picker-search,.b25-input):focus-visible{outline:2px solid var(--b58-accent)!important;outline-offset:1px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-trigger:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:600px){html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b25-input,.b29-currency-select,.b29-picker-trigger,.b29-picker-search){font-size:16px!important}}
