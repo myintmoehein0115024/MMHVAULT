@@ -11,7 +11,7 @@ export function reportTone(section,row,i){
  if(section.key==='sources'&&section.keys[i]==='amount')return 'income';
  const key=section.keys[i],v=row[i];
  if(v===0)return '';
- if(section.key==='expenseDetails'&&key==='amount'&&section.includesDirect&&row[2]!==undefined)return ''; // mixed direct income and expense; do not mislabel
+ if(section.key==='expenseDetails'&&key==='amount'&&section.includesDirect&&row[4]===null)return ''; // direct rows can include income; do not mislabel
  if(['categories','expenseSplit','expenseDetails'].includes(section.key)&&key==='amount'||['expense','outflow'].includes(key))return 'expense';
  if(['income','inflow'].includes(key))return 'income';
  if(['net','realized','unrealized','periodRealized','lifetimePL'].includes(key))return v<0?'expense':'net';
