@@ -4,10 +4,12 @@
  */
 import {createIndependentCurrencyDraftB29,mountIndependentCurrencyB29} from './mmhvault-budget-b29-r6-currency-ui-candidate.mjs?v=b29-r45';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
-export function mountBudgetPageB29({host,controller,transport,current,scope,displayPicker,codes,displayRates,readSavedRates,reload,translate=en=>en,locale='en',retainedView=null}={}){
+export function mountBudgetPageB29({host,controller,transport,current,scope,displayPicker,codes,displayRates,readSavedRates,reload,translate=en=>en,locale='en',retainedView=null,initialDisplay=null,onDisplayChange=()=>{}}={}){
  if(!host?.ownerDocument||!controller||!transport||!displayPicker||typeof current!=='function')return null;
  const doc=host.ownerDocument,t=translate;
  let disposed=false,working=false,draft=null,preview=null,phase='loading',epoch=0,retained=retainedView,approvedDisplay=scope()?.currency;
+ if(Array.isArray(codes)&&codes.includes(initialDisplay))approvedDisplay=initialDisplay;
+ const notifyDisplay=()=>{try{onDisplayChange(approvedDisplay)}catch{}};
  const live=()=>!disposed&&current()===true;
  const add=(p,tag,cls,text)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;p.append(e);return e};
  host.replaceChildren();
@@ -42,10 +44,10 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
  function selectDisplay(next){
   if(!live()||working||phase!=='ready'||!draft){displayPicker.value=approvedDisplay;return false}
   if(!preview.flush()||!draft.selectDisplay(next)){displayPicker.value=approvedDisplay;return false}
-  approvedDisplay=next;displayPicker.value=next;preview.refresh();return true;
+  approvedDisplay=next;displayPicker.value=next;preview.refresh();notifyDisplay();return true;
  }
  async function refresh(){
-  if(!live()||working||phase==='pending')return;const e=++epoch;working=true;
+  if(!live()||working||phase==='pending'||phase==='confirm'||draft?.read()?.dirty)return;const e=++epoch;working=true;
   show('loading',t('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));
   try{
    const r=await transport.read();if(!live()||e!==epoch)return;
@@ -59,8 +61,8 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
    if(!draft){blocked();return}
    if(approvedDisplay!==projection.currency&&!draft.selectDisplay(approvedDisplay))approvedDisplay=projection.currency;
    preview=mountIndependentCurrencyB29({host:slot,draft,translate:t,externalDisplay:true,showCandidateNotice:false});if(!preview){blocked();return}
-   displayPicker.value=approvedDisplay;show('ready');
-  }catch{if(live())blocked()}finally{working=false;if(live()&&phase==='ready')show('ready')}
+   displayPicker.value=approvedDisplay;notifyDisplay();show('ready');
+  }catch{if(live())blocked()}finally{working=false;if(live()&&phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}
  }
  async function begin(){
   if(!live()||working||phase!=='ready'||!preview?.flush())return;
@@ -73,7 +75,7 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
    phase='confirm';area.disabled=true;displayPicker.disabled=true;save.disabled=true;
    if(typeof dialog.showModal!=='function'){transport.cancel();blocked();return}
    dialog.showModal();cancel.focus();
-  }catch{if(live())blocked()}finally{working=false;if(live()&&phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}
+  }catch{if(live()){transport.cancel();if(dialog.open)dialog.close();show('ready',t('Saved exchange rate unavailable. Your edits are kept.','保存所需汇率暂不可用，已保留编辑内容。','ငွေလဲနှုန်း မရရှိသေးပါ။ ပြင်ဆင်ချက်များ သိမ်းထားပါသည်။'))}}finally{working=false;if(live()&&phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}
  }
  function cancelSave(){if(working)return;transport.cancel();if(dialog.open)dialog.close();show('ready')}
  async function commit(){
@@ -88,5 +90,5 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
  save.addEventListener('click',()=>void begin());cancel.addEventListener('click',cancelSave);confirm.addEventListener('click',()=>void commit());recover.addEventListener('click',()=>void recoverResult());retry.addEventListener('click',()=>{if(live()&&!working)void reload?.()});
  dialog.addEventListener('cancel',e=>{e.preventDefault();cancelSave()});
  show('loading',status.textContent);void refresh();
- return Object.freeze({refresh,previewCurrency:selectDisplay,displayCurrency:()=>approvedDisplay,busy:()=>working,dispose(){disposed=true;++epoch;clearPreview();transport.dispose();controller.dispose();if(dialog.open)dialog.close();displayPicker.disabled=false;host.removeAttribute('aria-busy');host.replaceChildren()}});
+ return Object.freeze({refresh,previewCurrency:selectDisplay,displayCurrency:()=>approvedDisplay,syncDisplayPicker(){if(live()){displayPicker.value=approvedDisplay;displayPicker.disabled=phase!=='ready'||working}},busy:()=>working,dispose(){disposed=true;++epoch;clearPreview();transport.dispose();controller.dispose();if(dialog.open)dialog.close();displayPicker.disabled=false;host.removeAttribute('aria-busy');host.replaceChildren()}});
 }
