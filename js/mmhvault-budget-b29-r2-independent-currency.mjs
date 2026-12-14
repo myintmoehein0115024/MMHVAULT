@@ -1,5 +1,5 @@
 /* B29 R2 isolated multi-currency leaf model; no network, DB writes, or runtime imports. Accounting amounts are compatibility projections, not original values. */
-export function projectIndependentBudgetB29({scope,rollup,metadata=null,edits=[],displayCurrency,codes,rates}={}){
+export function projectIndependentBudgetB29({scope,rollup,metadata=null,edits=[],displayCurrency,codes,rates,accountingOnly=false}={}){
  const fail=reason=>({status:'unavailable',reason,writeEnabled:false});
  try{
   const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -25,14 +25,14 @@ export function projectIndependentBudgetB29({scope,rollup,metadata=null,edits=[]
    const result=(2n*BigInt(n)*num+den)/(2n*den);
    if(result>BigInt(Number.MAX_SAFE_INTEGER))throw Error('amount overflow');return Number(result);
   };
-  const leaves=new Map(),seen=new Set();
+  const leaves=new Map(),savedAccounting=new Map(),seen=new Set();
   function inspect(n,depth=0,inactive=false){
    if(!obj(n)||typeof n.id!=='string'||!n.id||n.id.length>1600||seen.has(n.id)||seen.size>=2200||depth>64||typeof n.archived!=='boolean'||!safe(n.amountMinor)||!Array.isArray(n.children))throw Error('invalid node');
    seen.add(n.id);const hidden=inactive||n.archived;
    if(hidden&&n.amountMinor!==0)throw Error('archive unresolved');
    const child=n.children.map(c=>inspect(c,depth+1,hidden));
    if(child.length&&sum(child)!==n.amountMinor)throw Error('parent mismatch');
-   if(!child.length&&!hidden){if(n.editable!==true)throw Error('leaf not editable');leaves.set(n.id,{amountMinor:n.amountMinor,currency:scope.accountingCurrency});}
+   if(!child.length&&!hidden){if(n.editable!==true)throw Error('leaf not editable');leaves.set(n.id,{amountMinor:n.amountMinor,currency:scope.accountingCurrency});savedAccounting.set(n.id,n.amountMinor);}
    return n.amountMinor;
   }
   for(const g of rollup.groups){if(!Array.isArray(g.rows)||!safe(g.amountMinor)||sum(g.rows.map(n=>inspect(n)))!==g.amountMinor)throw Error('group mismatch');}
@@ -43,16 +43,18 @@ export function projectIndependentBudgetB29({scope,rollup,metadata=null,edits=[]
    if(!obj(metadata)||metadata.version!==1||!obj(metadata.binding)||Object.keys(binding).some(k=>metadata.binding[k]!==binding[k])||!obj(metadata.leaves)||Object.keys(metadata.leaves).length!==leaves.size)return fail('metadata scope or mapping changed');
    for(const [id,entry] of Object.entries(metadata.leaves)){if(!leaves.has(id)||!validEntry(entry))return fail('invalid original leaf');leaves.set(id,{...entry});}
   }
-  const edited=new Set();
+  if(accountingOnly===true&&displayCurrency!==scope.accountingCurrency)return fail('invalid accounting projection');
+  const before=new Map(leaves),edited=new Set();
   for(const e of edits){if(!obj(e)||!leaves.has(e.id)||edited.has(e.id)||!validEntry({amountMinor:e.amountMinor,currency:e.currency}))return fail('invalid leaf edit');edited.add(e.id);leaves.set(e.id,{amountMinor:e.amountMinor,currency:e.currency});}
   const visit=n=>{
    if(n.archived)return null;
    const children=n.children.map(visit).filter(Boolean);
    if(n.children.length){return {id:n.id,original:null,accountingMinor:sum(children.map(c=>c.accountingMinor)),displayMinor:sum(children.map(c=>c.displayMinor)),children};}
    const original=leaves.get(n.id);if(!original)throw Error('missing leaf');
-   const accountingMinor=convert(original.amountMinor,original.currency,scope.accountingCurrency);
+   const prior=before.get(n.id),unchanged=prior.amountMinor===original.amountMinor&&prior.currency===original.currency;
+   const accountingMinor=accountingOnly===true&&unchanged?savedAccounting.get(n.id):convert(original.amountMinor,original.currency,scope.accountingCurrency);
    if(original.amountMinor>0&&accountingMinor===0)throw Error('accounting amount below precision');
-   return {id:n.id,original:{...original},accountingMinor,displayMinor:convert(original.amountMinor,original.currency,displayCurrency),children:[]};
+   return {id:n.id,original:{...original},accountingMinor,displayMinor:accountingOnly===true?accountingMinor:convert(original.amountMinor,original.currency,displayCurrency),children:[]};
   };
   const groups=rollup.groups.map(g=>{const rows=g.rows.map(visit).filter(Boolean);return {group:g.group,rows,accountingMinor:sum(rows.map(n=>n.accountingMinor)),displayMinor:sum(rows.map(n=>n.displayMinor))}});
   const candidate={version:1,binding,leaves:Object.fromEntries(leaves)};
