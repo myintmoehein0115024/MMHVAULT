@@ -40033,7 +40033,8 @@ function update(){
  if(custom)hosts.push([custom,true]);
  const b=hosts.some(([,active])=>active)?window.MMHWorkspaceDialogBoundsV2?.(null):null;
  for(const [host,active] of hosts){
-   host.classList.toggle('mmh-tx-bounded-v2',active&&!!b);
+   const bounded=active&&!!b;
+   if(host.classList.contains('mmh-tx-bounded-v2')!==bounded)host.classList.toggle('mmh-tx-bounded-v2',bounded);
    if(!active||!b)continue;
    const vv=window.visualViewport;
    const left=Math.max(b.left,vv?vv.offsetLeft+6:0),top=Math.max(b.top,vv?vv.offsetTop+6:0);
@@ -40315,8 +40316,8 @@ html body .mmh-hier-overlay.mmh-hier-overlay .mmh-hier-dialog.mmh-hier-dialog>.m
 'use strict';
 let frame=0,activeOverlay=null;const get=id=>document.getElementById(id);
 function update(){frame=0;
- const manage=get('mmhHistoryManageV2'),svg=document.querySelector('#transactions .mmh-glass-tx-nav-manage-v1 svg');
- if(manage&&svg&&!manage.querySelector('svg'))manage.replaceChildren(svg.cloneNode(true));
+ const manage=get('mmhHistoryManageV2');
+ if(manage&&!manage.querySelector('svg')){const svg=document.querySelector('#transactions .mmh-glass-tx-nav-manage-v1 svg');if(svg)manage.replaceChildren(svg.cloneNode(true));}
  const overlay=activeOverlay=document.querySelector('.mmh-hier-overlay');if(!overlay)return;
  const b=window.MMHWorkspaceDialogBoundsV2?.(null);if(!b)return;
  const vv=window.visualViewport, left=Math.max(b.left,(vv?.offsetLeft||0)+6),top=Math.max(b.top,(vv?.offsetTop||0)+6),right=Math.min(b.right,(vv?.offsetLeft||0)+(vv?.width||innerWidth)-6),bottom=Math.min(b.bottom,(vv?.offsetTop||0)+(vv?.height||innerHeight)-6);
