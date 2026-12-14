@@ -10,7 +10,7 @@ import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
 import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b29-r53';
 import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b29-r1';
-import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r57';
+import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r58';
 import {createLiveIndependentBudgetTransportB29} from './mmhvault-budget-b29-r20-transport-candidate.mjs?v=b29-r53';
 import {nestedBudgetProjection} from './mmhvault-nested-budget-projection-m004.mjs';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
@@ -155,6 +155,10 @@ function activeBudgetContextM004(){
 const B29_BUILD_ENABLED=true; // R53 candidate branch only; requires separately approved APP release.
 let b28Mount=null,b28MountKey='',b28Frame=0,b28ViewScope='',b29Display=null;
 const b28Candidate=()=>$('budget')?.dataset.b28Build==='candidate';
+// Only an explicit successful display choice is saved; never persist accounting currency or financial data.
+const b29DisplayKey=uid=>'mmhvault_budget_display_currency_v2_'+uid;
+function readB29Display(uid,codes){try{if(!uid)return null;const value=window.localStorage.getItem(b29DisplayKey(uid));return codes.includes(value)?value:null}catch{return null}}
+function saveB29Display(uid,codes,value){try{if(uid&&codes.includes(value))window.localStorage.setItem(b29DisplayKey(uid),value)}catch{}}
 function refreshBudgetB28(){
  if(!b28Candidate())return;
  const page=$('budget'),host=$('mmhBudgetB28Host'),st=window.MMHBudgetV110?.state;
@@ -207,7 +211,7 @@ function refreshBudgetB28(){
   }});
   // Saved FX is read only from the owner-scoped B29 RPC, never the display cache.
   const readSavedRates=(edits,currency)=>transport.readSavedRates(edits,currency);
-  b28Mount=mountBudgetPageB29({host,controller,transport,current:identity,scope:readScope,displayPicker:$('budgetCurrencyV110'),codes,displayRates,readSavedRates,reload,translate:tr,locale:language(),retainedView:retained?.node||null,initialDisplay:b29Display?.scope===viewScope?b29Display.currency:null,onDisplayChange:next=>{if(identity())b29Display={scope:viewScope,currency:next}}});
+  b28Mount=mountBudgetPageB29({host,controller,transport,current:identity,scope:readScope,displayPicker:$('budgetCurrencyV110'),codes,displayRates,readSavedRates,reload,translate:tr,locale:language(),retainedView:retained?.node||null,initialDisplay:readB29Display(uid,codes)??(b29Display?.scope===viewScope?b29Display.currency:null),onDisplayChange:(next,explicit)=>{if(identity()){b29Display={scope:viewScope,currency:next};if(explicit)saveB29Display(uid,codes,next)}}});
   if(!b28Mount)transport.dispose();
  }else b28Mount=mountBudgetPageB28({host,controller,current:identity,scope:readScope,reload,translate:tr,locale:language(),retainedView:retained?.node||null});
  restoreScroll(retained);
