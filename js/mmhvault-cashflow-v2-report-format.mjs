@@ -11,7 +11,7 @@ export function reportTone(section,row,i){
  if(section.key==='sources'&&section.keys[i]==='amount')return 'income';
  const key=section.keys[i],v=row[i];
  if(v===0)return '';
- if(section.key==='expenseDetails'&&key==='amount'&&section.includesDirect&&row[4]===null)return ''; // direct rows can include income; do not mislabel
+ // Expense detail now contains expense groups only.
  if(['categories','expenseSplit','expenseDetails'].includes(section.key)&&key==='amount'||['expense','outflow'].includes(key))return 'expense';
  if(['income','inflow'].includes(key))return 'income';
  if(['net','realized','unrealized','periodRealized','lifetimePL'].includes(key))return v<0?'expense':'net';
@@ -40,6 +40,74 @@ export function appendM004ReportSection(model,roll,owner,label){
   return {...model,sections:[...model.sections,{key:'m004ReportDirect',name:label('m004ReportDirect'),keys,headers:keys.map(label),rows}]};
  }catch{return model}
 }
+
+// Report-only grouping; use the verified, scope-matched rollup without recalculating the ledger.
+export function attachReportHierarchy(model,roll,owner,label){
+ try{
+  const base=model?.sections?.find(s=>s.key==='expenseSplit'&&s.keys.includes('category'));
+  if(!model?.exportable||!base||roll?.status!=='complete'||roll.owner!==owner||roll.currency!==model.scope.currency||!Array.isArray(roll.categories)||!Array.isArray(roll.nodes))return model;
+  if(['start','end','currency','accounts','categories','originalCurrencies'].some(k=>JSON.stringify(roll.scope?.[k]??[])!==JSON.stringify(model.scope[k]??[])))return model;
+  const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(a),Math.abs(b));
+  const total=roll.totals?.expense;
+  if(!Number.isFinite(total)||total<=0||!close(total,base.rows.reduce((s,r)=>s+r[2],0)))return model;
+  const groupLabel=g=>label(g==='Personal'?'personal':'individual');
+  const rows=[],children=new Map(),keys=new Set(),cats=roll.categories.filter(c=>['Expense','Personal'].includes(c.group)&&c.total>0);
+  for(const n of roll.nodes){
+   if(keys.has(n.key)||typeof n.name!=='string'||!Number.isFinite(n.total)||!Number.isFinite(n.direct)||n.total<0||n.direct<0||n.direct>n.total+1e-8*Math.max(1,n.total))return model;
+   keys.add(n.key);if(n.total===0||!['Expense','Personal'].includes(n.group))continue;
+   const k=JSON.stringify([n.group,n.category,n.parent]);if(!children.has(k))children.set(k,[]);children.get(k).push(n);
+  }
+  const kids=(g,c,p)=>(children.get(JSON.stringify([g,c,p]))||[]).slice().sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
+  const row=(type,path,name,basis,amount,depth,share)=>rows.push({type,path,name,basis,amount,depth,share});
+  const visited=new Set();
+  function walk(n,path,depth,type){
+   if(depth>64||visited.has(n.key))throw Error('Invalid report hierarchy');visited.add(n.key);
+   const name=n.name+(n.archived?' · '+label('m004Archived'):'');
+   const full=path+' / '+name,sub=kids(n.group,n.category,n.key);
+   if(!close(n.total,n.direct+sub.reduce((s,x)=>s+x.total,0)))throw Error('Invalid subtotal');
+   row(type,full,name,'subtotal',n.total,depth,n.total/total);
+   if(sub.length&&n.direct>0)row(type,full,name,'direct',n.direct,depth+1,null);
+   for(const x of sub)walk(x,full,depth+1,type);
+  }
+  for(const r of base.rows){
+   const match=cats.filter(c=>groupLabel(c.group)===r[0]&&c.category===r[1]);
+   if(match.length!==1||!close(match[0].total,r[2]))return model;
+   const c=match[0],sub=kids(c.group,c.category,null);
+   if(!close(c.total,c.direct+sub.reduce((s,x)=>s+x.total,0)))return model;
+   row(r[0],r[1],r[1],'root',r[2],0,r[3]);
+   if(sub.length&&c.direct>0)row(r[0],r[1],r[1],'unassigned',c.direct,1,null);
+   for(const n of sub)walk(n,r[1],1,r[0]);
+  }
+  if(cats.length!==base.rows.length||visited.size!==roll.nodes.filter(n=>n.total>0&&['Expense','Personal'].includes(n.group)).length)return model;
+  return {...model,reportExpenseHierarchy:rows};
+ }catch{return model}
+}
+// Records retain canonical amounts and row order. Only an exact owned record may supply a saved path.
+export function attachReportRecordPaths(model,data,source,roll,owner,readHistory,label){
+ try{
+  const section=model?.sections?.find(s=>s.key==='records');
+  if(!model?.exportable||!section||!owner||source?.owner!==owner||source.isCurrent?.()!==true||!Array.isArray(source.rows)||!source.rows.every(r=>r?.user_id===owner)||!Array.isArray(data?.included)||section.rows.length!==data.included.length)return model;
+  const id=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0?String(v):typeof v==='string'&&/^[1-9]\\d*$/.test(v)?v:null;
+  const index=new Map(),verified=new Map(),seen=new Set();
+  for(const r of source.rows){const k=id(r.id);if(k===null)continue;if(index.has(k))return model;index.set(k,r)}
+  if(roll?.status==='complete'&&roll.owner===owner&&roll.currency===model.scope.currency&&Array.isArray(roll.rows)&&['start','end','currency','accounts','categories','originalCurrencies'].every(k=>JSON.stringify(roll.scope?.[k]??[])===JSON.stringify(model.scope[k]??[]))){
+   for(const r of roll.rows){const k=id(r.id);if(k===null)continue;if(verified.has(k))return model;verified.set(k,r)}
+  }
+  const rows=section.rows.map((r,i)=>{
+   const entry=data.included[i],k=id(entry.id),raw=index.get(k);
+   if(k===null||!raw||seen.has(k)||r[0]!==entry.date||r[2]!==entry.category||r[3]!==entry.account||r[4]!==entry.currency||r[5]!==entry.nativeAmount||r[6]!==entry.amount||raw.category!==entry.category)return r;
+   seen.add(k);const saved=typeof readHistory==='function'?readHistory(raw):null;
+   let path=null;
+   if(saved?.status==='verified'&&typeof saved.label==='string'&&saved.label.startsWith(entry.category+' / '))path=saved.label;
+   else if(saved?.status==='historical-only'&&typeof saved.label==='string'&&saved.label)path=entry.category+' · '+label('reportOriginalPath')+': '+saved.label;
+   else{const v=verified.get(k);if(v?.status==='verified'&&v.group===entry.group&&v.category===entry.category&&v.amount===entry.amount&&Array.isArray(v.path)&&v.path.length&&v.path.every(x=>typeof x.name==='string'))path=[entry.category,...v.path.map(x=>x.name)].join(' / ')}
+   if(!path)return r;const next=r.slice();next[2]=path;return next;
+  });
+  if(source.isCurrent?.()!==true)return model;
+  return {...model,sections:model.sections.map(s=>s===section?{...s,rows}:s)};
+ }catch{return model}
+}
+
 export function reportChoices(model,locale='en'){
  if(!model)return [];
  const rank=['reportSummary','sources','expenseDetails','accounts','balance','investmentReport','priorNote','history','records','budget','goalsCurrent','recurringCurrent'];
@@ -48,11 +116,15 @@ export function reportChoices(model,locale='en'){
  const titles=words('Expense & subcategory details','支出与子分类明细','အသုံးစရိတ်နှင့် အမျိုးအစားခွဲ အသေးစိတ်');
  const base=model.sections.find(s=>s.key==='expenseSplit'&&s.keys.includes('category'));
  const direct=model.sections.find(s=>s.key==='m004ReportDirect');
- const combined=(base?.rows.length||direct?.rows.length)?{
-  key:'expenseDetails',name:titles,includesDirect:!!direct?.rows.length,
+ const basis={root:words('Category total','分类合计','အမျိုးအစား စုစုပေါင်း'),subtotal:words('Subtotal','小计','စုစုပေါင်းခွဲ'),direct:words('Direct only','本级直接支出','တိုက်ရိုက်သာ'),unassigned:words('No verified subcategory','未核实子分类','အတည်မပြုရသေးသော အမျိုးအစားခွဲ')};
+ const hierarchy=model.reportExpenseHierarchy;
+ const fallback=(base?.rows||[]).map(r=>({type:r[0],path:r[1],name:r[1],basis:'root',amount:r[2],share:r[3],depth:0}));
+ const detail=Array.isArray(hierarchy)?hierarchy:fallback;
+ const combined=detail.length?{
+  key:'expenseDetails',name:titles,includesDirect:detail.some(r=>r.depth>0),hierarchy:detail,
   keys:['type','category','detailLevel','amount','share','unit'],
-  headers:[base?.headers[0]??direct.headers[0],base?.headers[1]??direct.headers[1],words('Amount basis','金额口径','ပမာဏအမျိုးအစား'),base?.headers[2]??direct.headers[2],base?.headers[3]??words('Share','占比','အချိုး'),base?.headers[4]??direct.headers[3]],
-  rows:[...(base?.rows||[]).map(r=>[r[0],r[1],words('Category total','分类合计','အမျိုးအစား စုစုပေါင်း'),r[2],r[3],r[4]]),...(direct?.rows||[]).map(r=>[r[0],r[1],words('Direct only (excludes descendants)','直接金额（不含下级）','တိုက်ရိုက်ပမာဏ (အောက်ဆင့်မပါ)'),r[2],null,r[3]])]
+  headers:[base.headers[0],base.headers[1],words('Level (not additive)','层级（不可重复相加）','အဆင့် (ထပ်မပေါင်းရ)'),base.headers[2],base.headers[3],base.headers[4]],
+  rows:detail.map(r=>[r.type,r.path,basis[r.basis],r.amount,r.share,model.scope.currency])
  }:null;
  const summary=model.sections.find(s=>s.key==='reportSummary');
  const prior=model.sections.find(s=>s.key==='priorNote');
