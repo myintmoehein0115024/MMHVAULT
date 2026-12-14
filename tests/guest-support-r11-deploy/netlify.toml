@@ -27,3 +27,8 @@
   for = "/index.html"
   [headers.values]
     Content-Security-Policy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+
+[[headers]]
+  for = "/tls-qa.html"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
