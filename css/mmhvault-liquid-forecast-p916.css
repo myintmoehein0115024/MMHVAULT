@@ -889,3 +889,30 @@ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1
 html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-date-controls-r3>.fc-icon-btn{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}
 @media(max-width:900px){html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-wrap > .fc-regular-panel > .fc-end-row{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-end-row .fc-bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-end-row .fc-btns{width:100%!important}}
 @media(max-width:520px){html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-end-row .fc-bar{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-date-controls-r3{grid-template-columns:40px minmax(64px,1fr) minmax(64px,1fr) 40px;width:100%}html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-date-controls-r3>.fc-icon-btn{width:40px!important;min-width:40px!important}html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-date-controls-r3 .fc-date-part-r5>summary{font-size:16px!important}html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-panel .fc-row-actions:has(>.fc-date-controls-r3){width:100%;justify-content:flex-end!important}}
+
+/* Future Assets Layout R6 — align all KPI amounts independently of label and footer length. */
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 > .fc-stat{
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:minmax(2.75rem,auto) auto minmax(1.15rem,auto)!important;
+ align-content:normal!important;align-items:start!important;justify-content:stretch!important;
+ gap:3px!important;min-width:0;box-sizing:border-box;text-align:center;
+}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 > .fc-stat > span{
+ grid-row:1;grid-column:1;align-self:end!important;min-width:0;
+ margin:0!important;line-height:1.35!important;white-space:normal!important;overflow-wrap:anywhere;
+}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 > .fc-stat > strong{
+ grid-row:2;grid-column:1;align-self:start!important;min-width:0;
+ display:block!important;margin:0!important;line-height:1.25!important;
+ white-space:normal!important;overflow-wrap:anywhere;font-variant-numeric:tabular-nums!important;
+}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 > .fc-stat > small:not([hidden]){
+ grid-row:3;grid-column:1;align-self:start!important;min-width:0;margin:0!important;
+ line-height:1.35!important;overflow-wrap:anywhere;
+}
+/* Shared row tracks follow the tallest label/amount/footer in each visual card row.
+   Older browsers keep the independent three-row fallback above. */
+@supports (grid-template-rows:subgrid){
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3{grid-auto-rows:auto!important;align-items:stretch!important}
+ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 > .fc-stat{grid-row:span 3;grid-template-rows:subgrid!important}
+}
