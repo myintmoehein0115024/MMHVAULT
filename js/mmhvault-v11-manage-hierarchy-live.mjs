@@ -10,7 +10,7 @@ import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
 import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b28-r80';
 import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b29-r1';
-import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r45';
+import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r51';
 import {createLiveIndependentBudgetTransportB29} from './mmhvault-budget-b29-r20-transport-candidate.mjs?v=b29-r45';
 import {nestedBudgetProjection} from './mmhvault-nested-budget-projection-m004.mjs';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
@@ -159,10 +159,11 @@ function refreshBudgetB28(){
  if(!b28Candidate())return;
  const page=$('budget'),host=$('mmhBudgetB28Host'),st=window.MMHBudgetV110?.state;
  const dispose=()=>{b28Mount?.dispose();b28Mount=null;b28MountKey='';b28ViewScope='';host?.replaceChildren();host?.removeAttribute('aria-busy')};
- if(!page?.classList.contains('active')||!host){dispose();return}
+ if(!page?.classList.contains('active')||!host){dispose();b29Display=null;return}
  const uid=owner(),gen=Number(window.__mmhSessionEpochV1239)||0,month=st?.month,currency=st?.currency;
  const identity=()=>!!uid&&owner()===uid&&configOwner()===uid&&ready()&&!cloudConflict&&(Number(window.__mmhSessionEpochV1239)||0)===gen&&page.classList.contains('active')&&window.MMHBudgetV110?.state?.month===month&&window.MMHBudgetV110?.state?.currency===currency;
  const viewScope=JSON.stringify([uid,gen,month,currency]);
+ if(B29_BUILD_ENABLED&&(!identity()||b29Display?.scope!==viewScope))b29Display=null;
  // A frozen same-scope view is visual only, never an input to the budget controller.
  const retainView=()=>{
   if(!identity()||b28ViewScope!==viewScope)return null;
@@ -183,8 +184,8 @@ function refreshBudgetB28(){
  const ctx=readContext();
  if(!ctx){const retained=st?.loading===true?retainView():null;dispose();if(st?.loading===true){const loading=elt('p','b28-status mmh-local-loading-v2115 b28-loading-r83',tr('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));loading.setAttribute('role','status');host.replaceChildren(loading);if(retained){host.append(retained.node);b28ViewScope=viewScope;restoreScroll(retained)}host.setAttribute('aria-busy','true')}else host.textContent=tr('Waiting for verified Budget data or previous save recovery.','等待已验证的预算数据或上一次保存恢复。','ဘတ်ဂျက် အချက်အလက် စောင့်ဆိုင်းနေသည်။');return}
  const key=JSON.stringify([uid,gen,month,currency,st.request,ctx.stamp,ctx.input.nested?.revision,ctx.input.budget?.budget_write_token,language()]);
- if(b28Mount&&b28MountKey===key)return;
- const retained=retainView();if(B29_BUILD_ENABLED&&b28Mount?.displayCurrency)b29Display={scope:viewScope,currency:b28Mount.displayCurrency()};dispose();b28MountKey=key;b28ViewScope=viewScope;
+ if(b28Mount&&b28MountKey===key){if(B29_BUILD_ENABLED)b28Mount.syncDisplayPicker?.();return}
+ const retained=retainView();if(B29_BUILD_ENABLED&&b28ViewScope===viewScope&&b28Mount?.displayCurrency)b29Display={scope:viewScope,currency:b28Mount.displayCurrency()};dispose();b28MountKey=key;b28ViewScope=viewScope;
  const controller=createBudgetAppControllerB28({enabled:true,readContext,readScope,db,indexedDB:window.indexedDB,newId:()=>crypto.randomUUID(),onSaved:async result=>{
   if(!identity()||result.owner!==uid||result.month!==month)return;
   await window.MMHBudgetV110.load(month);
@@ -198,10 +199,14 @@ function refreshBudgetB28(){
    const x=readContext();if(!x||x.current?.()!==true||x.input?.isCurrent?.()!==true)return null;
    const projection=nestedBudgetProjection(x.input);
    return {projection,budget:x.input.budget,absenceVerified:x.absenceVerified,generation:x.generation,stamp:x.stamp,current:()=>identity()&&x.current()===true&&x.input.isCurrent()===true};
-  },onSaved:reload});
+  },onSaved:async result=>{
+   if(!identity()||result.owner!==uid||result.month!==month)return;
+   await reload();
+   if(identity())window.dispatchEvent(new Event('mmhvault:budget-changed'));
+  }});
   // Saved FX is read only from the owner-scoped B29 RPC, never the display cache.
   const readSavedRates=(edits,currency)=>transport.readSavedRates(edits,currency);
-  b28Mount=mountBudgetPageB29({host,controller,transport,current:identity,scope:readScope,displayPicker:$('budgetCurrencyV110'),codes,displayRates,readSavedRates,reload,translate:tr,locale:language(),retainedView:retained?.node||null});
+  b28Mount=mountBudgetPageB29({host,controller,transport,current:identity,scope:readScope,displayPicker:$('budgetCurrencyV110'),codes,displayRates,readSavedRates,reload,translate:tr,locale:language(),retainedView:retained?.node||null,initialDisplay:b29Display?.scope===viewScope?b29Display.currency:null,onDisplayChange:next=>{if(identity())b29Display={scope:viewScope,currency:next}}});
   if(!b28Mount)transport.dispose();
  }else b28Mount=mountBudgetPageB28({host,controller,current:identity,scope:readScope,reload,translate:tr,locale:language(),retainedView:retained?.node||null});
  restoreScroll(retained);
