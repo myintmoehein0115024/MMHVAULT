@@ -60,15 +60,15 @@ function mountEmojiPicker(emoji,toggle,compose){
 function mountImagePreview(thread,picker){
  const panel=make('div','mc-image-preview-r3'),inner=make('div','mc-image-inner-r3'),closeBtn=make('button','mc-image-close-r3'),title=make('div','mc-image-title-r3'),img=make('img'),error=make('div','mc-image-error-r3');
  panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',t('Image preview','图片预览','ပုံကြိုတင်ကြည့်ရန်'));closeBtn.type='button';setIcon(closeBtn,'m6 6 12 12M18 6 6 18');closeBtn.setAttribute('aria-label',t('Close preview','关闭预览','ပိတ်ရန်'));error.hidden=true;error.textContent=t('Image unavailable. Close the preview and try again.','图片暂时无法显示，请关闭后重试。','ပုံကို မပြနိုင်ပါ။ ပိတ်ပြီး ထပ်စမ်းပါ။');inner.append(title,closeBtn,img,error);panel.append(inner);drawer.append(panel);
- let trigger=null;
+ let trigger=null;const originals=new Map();
  const close=(restore=true)=>{if(panel.hidden)return;panel.hidden=true;img.removeAttribute('src');img.alt='';error.hidden=true;head.inert=false;body.inert=false;if(restore){if(trigger?.isConnected)trigger.focus({preventScroll:true});else x.focus({preventScroll:true})}trigger=null};
  const open=(button,source)=>{picker.close();trigger=button;title.textContent=t('Image preview','图片预览','ပုံကြိုတင်ကြည့်ရန်');img.alt=source.alt||title.textContent;error.hidden=true;img.hidden=false;panel.hidden=false;head.inert=true;body.inert=true;img.src=source.currentSrc||source.src;closeBtn.focus({preventScroll:true})};
  img.onerror=()=>{if(!panel.hidden){img.hidden=true;error.hidden=false}};img.onload=()=>{if(!panel.hidden){img.hidden=false;error.hidden=true}};
  closeBtn.onclick=()=>close();panel.onclick=e=>{if(e.target===panel)close()};
- const prepare=()=>{for(const a of thread.querySelectorAll('.cs-attachments-v1518 a')){const source=a.querySelector('img');if(!source)continue;const button=make('button','mc-image-thumb-r3');button.type='button';button.setAttribute('aria-label',t('Preview image','预览图片','ပုံကြည့်ရန်')+' '+source.alt);button.append(source);a.replaceWith(button)}};
+ const prepare=()=>{for(const button of originals.keys())if(!thread.contains(button))originals.delete(button);for(const a of thread.querySelectorAll('.cs-attachments-v1518 a')){const source=a.querySelector('img');if(!source)continue;const button=make('button','mc-image-thumb-r3');button.type='button';button.setAttribute('aria-label',t('Preview image','预览图片','ပုံကြည့်ရန်')+' '+source.alt);button.append(source);a.replaceWith(button);originals.set(button,a)}};
  const click=e=>{const button=e.target.closest('.mc-image-thumb-r3');if(!button||!thread.contains(button))return;const source=button.querySelector('img');if(source)open(button,source)};
  thread.addEventListener('click',click);prepare();
- return{prepare,destroy(){close(false);thread.removeEventListener('click',click);panel.remove()}};
+ return{prepare,destroy(){close(false);thread.removeEventListener('click',click);for(const [button,a] of originals)if(thread.contains(button)){const source=button.querySelector('img');if(source){a.append(source);button.replaceWith(a)}}originals.clear();panel.remove()}};
 }
 function attachSupportUI(page){
  const thread=$('csThreadV1518'),input=$('csMessageV1518'),send=$('csSendV1518'),preview=$('csPhotoPreviewV1518'),emoji=$('csEmojiPanelV1518'),toggle=$('csEmojiToggleV1518');
