@@ -51,3 +51,5 @@ html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-empty
 html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b29-picker-trigger,.b29-picker-option,.b29-picker-search,.b25-input):focus-visible{outline:2px solid var(--b58-accent)!important;outline-offset:1px}
 html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-trigger:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:600px){html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b25-input,.b29-currency-select,.b29-picker-trigger,.b29-picker-search){font-size:16px!important}}
+
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-trigger[hidden]{display:none!important}
