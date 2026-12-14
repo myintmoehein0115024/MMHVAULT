@@ -111,3 +111,6 @@ commit;
 
 ## Release gates
 Actual isolated N10 fixture verification (unenrolled AAL1 accepted; enrolled AAL1 denied; AAL2 accepted), anonymous and wrong-owner denied, no-row vs denied distinction, grant readback, concurrent insert/update, actual REST auth/receipt and rollback. Verify current API exposure, account deletion/export scope and APP script cache revision. Physical iPhone PWA and real multi-device tests remain pending. No production changes, resources or deployment in R3.
+
+## R3 client readback and simulated verification
+JavaScript parsed successfully. 14/14 in-memory mocked RPC checks passed: denied is not empty; explicit empty legacy migration; confirmed save and backup; second device load and currency; matching revision save; stale conflict preserves newer cloud data; discard loads latest; wrong owner read rejected; malformed empty rejected; independent account empty; anonymous auth blocked; wrong revision save not confirmed; network failure keeps dirty state; account switch resets local session state. No actual RPC SQL, REST session, or production data operation was performed. The prior staging test was R1 only.
