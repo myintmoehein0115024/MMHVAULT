@@ -2534,7 +2534,7 @@ BEGIN
  row2:=public.b29_read_budget('2099-12-01')->'row';
  IF row2->'budget_originals_b29' IS DISTINCT FROM meta OR row2#>ARRAY['budget_originals_b29','accountingMinorByLeaf',breakfast] IS DISTINCT FROM '100'::jsonb THEN RAISE EXCEPTION 'R47 unchanged leaf and new original'; END IF;
  IF public.b29_read_receipt(op)->'currentMatches' IS DISTINCT FROM 'true'::jsonb OR public.b29_read_receipt(oldop)->'currentMatches' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'R47 receipt history'; END IF;
- IF public.b29_commit_once(jsonb_set(req,'{operationId}','"a2000000-0000-4000-8000-000000000003"'))->>'status' NOT IN ('review-required','conflict') THEN RAISE EXCEPTION 'R47 stale token'; END IF;
+ IF (public.b29_commit_once(jsonb_set(req,'{operationId}','"a2000000-0000-4000-8000-000000000003"'))->>'status' IN ('review-required','conflict')) IS DISTINCT FROM true THEN RAISE EXCEPTION 'R47 stale token'; END IF;
  -- An old B28 edit cannot overwrite a B29 sidecar.
  oldreq:=jsonb_build_object('version',1,'kind','edit','owner',o,'month','2099-12','currency','USD','operationId','a2000000-0000-4000-8000-000000000004','expected',jsonb_build_object('owner',o,'month','2099-12','currency','USD','categoryRevision',1,'token',tok,'revision',2),'patch',(patch-'budget_originals_b29')||jsonb_build_object('budget_expected_token',tok,'budget_write_token','a1000000-0000-4000-8000-000000000004','monthly_amount',3,'category_budgets','{"Dining":1,"Shopping":2}'::jsonb,'m004_child_budget',child||jsonb_build_object('parentToken','a1000000-0000-4000-8000-000000000004','revision',3)));
  BEGIN
