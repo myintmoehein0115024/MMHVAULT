@@ -269,31 +269,51 @@ export function mountCashflowV2(root,adapter){
   const fields=trendFields(r,expenseOnly);
   return ' data-cfv2-trend-point="" data-period="'+e(r.key)+'" data-values="'+e(JSON.stringify(fields))+'" aria-label="'+e([r.key,...fields.map(([label,value])=>label+' '+value)].join(' · '))+'" aria-pressed="false"';
  }
- const trendTip=()=>'<div class="cfv2-trend-tip" hidden role="status" aria-live="polite"></div>';
+ const trendTip=()=>'<div class="cfv2-trend-cross" hidden aria-hidden="true"><i class="cfv2-trend-vline"></i><i class="cfv2-trend-hline"></i><span class="cfv2-trend-date"></span></div><div class="cfv2-trend-tip" hidden role="status" aria-live="polite"></div>';
  function bindTrendInspect(box,isCurrent){
-  const tip=box.querySelector('.cfv2-trend-tip');if(!tip)return;
-  let pinned=null,active=null;
+  const tip=box.querySelector('.cfv2-trend-tip'),cross=box.querySelector('.cfv2-trend-cross');
+  if(!tip||!cross)return;
+  const vertical=cross.querySelector('.cfv2-trend-vline'),horizontal=cross.querySelector('.cfv2-trend-hline'),date=cross.querySelector('.cfv2-trend-date');
+  const hits=[...box.querySelectorAll('[data-cfv2-trend-point]')];
+  let pinned=null,active=null,pointerKind='';
   const point=target=>{const p=target?.closest?.('[data-cfv2-trend-point]');return p&&box.contains(p)?p:null};
-  function clear(){if(active)active.removeAttribute('data-trend-active');if(pinned)pinned.setAttribute('aria-pressed','false');active=null;pinned=null;tip.hidden=true;tip.replaceChildren()}
-  function show(p){
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,Math.max(lo,hi)));
+  function clear(){if(active)active.removeAttribute('data-trend-active');if(pinned)pinned.setAttribute('aria-pressed','false');active=null;pinned=null;tip.hidden=true;cross.hidden=true;tip.replaceChildren()}
+  function show(p,ev){
    if(!isCurrent()||!p||!box.contains(p)){clear();return}
-   let fields;try{fields=JSON.parse(p.dataset.values)}catch{clear();return}
-   if(active&&active!==p)active.removeAttribute('data-trend-active');active=p;p.setAttribute('data-trend-active','true');
-   const heading=doc.createElement('strong');heading.className='cfv2-trend-period';heading.textContent=p.dataset.period;
-   const rows=fields.map(([label,value,kind])=>{const row=doc.createElement('div'),name=doc.createElement('span'),amount=doc.createElement('b');row.className='cfv2-trend-row';name.textContent=label;amount.textContent=value;amount.className='cfv2-trend-'+kind;row.append(name,amount);return row});
-   tip.replaceChildren(heading,...rows);tip.hidden=false;
-   const bounds=box.getBoundingClientRect(),target=p.getBoundingClientRect(),w=tip.offsetWidth;
-   const x=target.left+target.width/2-bounds.left-w/2;
-   tip.style.left=(box.scrollLeft+Math.max(4,Math.min(x,box.clientWidth-w-4)))+'px';
-   tip.style.top=(box.scrollTop+4)+'px';
+   if(active!==p||tip.hidden){
+    let fields;try{fields=JSON.parse(p.dataset.values)}catch{clear();return}
+    if(active)active.removeAttribute('data-trend-active');active=p;p.setAttribute('data-trend-active','true');
+    const heading=doc.createElement('strong');heading.className='cfv2-trend-period';heading.textContent=p.dataset.period;
+    const rows=fields.map(([label,value,kind])=>{const row=doc.createElement('div'),name=doc.createElement('span'),amount=doc.createElement('b');row.className='cfv2-trend-row';name.textContent=label;amount.textContent=value;amount.className='cfv2-trend-'+kind;row.append(name,amount);return row});
+    tip.replaceChildren(heading,...rows);date.textContent=p.dataset.period;tip.hidden=false;cross.hidden=false;
+   }
+   const bounds=box.getBoundingClientRect(),target=p.getBoundingClientRect();
+   const sx=box.scrollLeft,sy=box.scrollTop,w=box.clientWidth,h=box.clientHeight;
+   const first=hits[0].getBoundingClientRect(),last=hits[hits.length-1].getBoundingClientRect();
+   const x=clamp(target.left+target.width/2-bounds.left,0,w);
+   const top=clamp(target.top-bounds.top,0,h),bottom=clamp(target.bottom-bounds.top-20,top,h);
+   const y=clamp(Number.isFinite(ev?.clientY)?ev.clientY-bounds.top:(top+bottom)/2,top,bottom);
+   const left=clamp(first.left-bounds.left,0,w),right=clamp(last.right-bounds.left,left,w);
+   vertical.style.cssText='left:'+(sx+x)+'px;top:'+(sy+top)+'px;height:'+(bottom-top)+'px';
+   horizontal.style.cssText='left:'+(sx+left)+'px;top:'+(sy+y)+'px;width:'+(right-left)+'px';
+   const dw=date.offsetWidth,dh=date.offsetHeight;
+   date.style.left=(sx+clamp(x-dw/2,4,w-dw-4))+'px';
+   date.style.top=(sy+clamp(bottom+2,0,h-dh-2))+'px';
+   const tw=tip.offsetWidth,th=tip.offsetHeight;
+   const px=x+14+tw<=w-4?x+14:x-14-tw;
+   const py=y+12+th<=h-4?y+12:y-12-th;
+   tip.style.left=(sx+clamp(px,4,w-tw-4))+'px';
+   tip.style.top=(sy+clamp(py,4,h-th-4))+'px';
   }
-  function toggle(p){if(!isCurrent()){clear();return}if(pinned===p){clear();return}if(pinned)pinned.setAttribute('aria-pressed','false');pinned=p;p.setAttribute('aria-pressed','true');show(p)}
-  box.addEventListener('pointerover',ev=>{const p=point(ev.target);if(ev.pointerType==='mouse'&&!pinned&&p&&point(ev.relatedTarget)!==p)show(p)});
-  box.addEventListener('pointerout',ev=>{if(ev.pointerType==='mouse'&&!pinned&&point(ev.target)&&point(ev.target)!==point(ev.relatedTarget)&&!box.contains(doc.activeElement))clear()});
-  box.addEventListener('focusin',ev=>{const p=point(ev.target);if(p&&!pinned)show(p)});
+  function toggle(p,ev){if(!isCurrent()){clear();return}if(pinned===p){clear();return}if(pinned)pinned.setAttribute('aria-pressed','false');pinned=p;p.setAttribute('aria-pressed','true');show(p,ev)}
+  box.addEventListener('pointerdown',ev=>{pointerKind=ev.pointerType});
+  box.addEventListener('pointermove',ev=>{if(ev.pointerType!=='mouse'||pinned)return;const p=point(ev.target);if(p)show(p,ev);else clear()});
+  box.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse'&&!pinned)clear()});
+  box.addEventListener('focusin',ev=>{const p=point(ev.target);if(p&&!pinned&&pointerKind!=='touch')show(p)});
   box.addEventListener('focusout',ev=>{if(!pinned&&!point(ev.relatedTarget))clear()});
-  box.addEventListener('click',ev=>{const p=point(ev.target);if(p)toggle(p);else clear()});
-  box.addEventListener('keydown',ev=>{const p=point(ev.target);if(ev.key==='Escape'){clear();ev.preventDefault();ev.stopPropagation()}else if(p&&p.tagName.toLowerCase()!=='button'&&['Enter',' '].includes(ev.key)){ev.preventDefault();if(!ev.repeat)toggle(p)}});
+  box.addEventListener('click',ev=>{const p=point(ev.target),kind=ev.pointerType||pointerKind;pointerKind='';if(!p){clear();return}if(ev.detail===0||kind==='touch'||kind==='pen')toggle(p,ev.detail===0?undefined:ev);else{if(pinned)clear();show(p,ev)}});
+  box.addEventListener('keydown',ev=>{pointerKind='';const p=point(ev.target);if(ev.key==='Escape'){clear();ev.preventDefault();ev.stopPropagation()}else if(p&&['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();if(pinned)clear();const i=hits.indexOf(p),next=hits[clamp(i+(ev.key==='ArrowLeft'?-1:1),0,hits.length-1)];next?.focus();if(next)show(next)}else if(p&&p.tagName.toLowerCase()!=='button'&&['Enter',' '].includes(ev.key)){ev.preventDefault();if(!ev.repeat)toggle(p)}});
   box.addEventListener('scroll',clear,{passive:true});box.addEventListener('cfv2-trend-clear',clear);
  }
  function chart(series,inspect=false){
