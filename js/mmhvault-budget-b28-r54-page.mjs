@@ -1,12 +1,12 @@
 /* R81: modal save confirmation and single-selection verified currency conversion; unchanged R53 controller. */
-import {mountBudgetPreviewB25} from './mmhvault-budget-b25-preview.mjs?v=b28-r81';
+import {mountBudgetPreviewB25} from './mmhvault-budget-b25-preview.mjs?v=b28-r83';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
 import {budgetMappingIssuesR59} from './mmhvault-budget-b28-r59-mapping-diagnostics.mjs?v=b28-r59';
 import {previewBudgetCurrencyR60} from './mmhvault-budget-b28-r60-currency-preview.mjs?v=b28-r80';
 export function mountBudgetPageB28({host,controller,current,scope,reload,translate=(en)=>en,locale='en'}={}){
  if(!host?.ownerDocument||!controller||typeof current!=='function')return null;
  const doc=host.ownerDocument,t=translate,live=()=>!disposed&&current()===true;
- let disposed=false,busy=false,preview=null,epoch=0,phase='waiting',review=null,pendingMatch=false,legacy=false;
+ let disposed=false,busy=false,preview=null,epoch=0,phase='waiting',review=null,pendingMatch=false,legacy=false,checking=false,checkTimer=0;
  const matchesPending=p=>{try{const s=scope?.();return s?.month===p.month&&(p.kind==='currency'||s?.currency===p.currency)}catch{return false}};
  function pendingMessage(p){pendingMatch=matchesPending(p);phase='pending';message((pendingMatch?t('Previous save is unconfirmed. Check the saved result.','上一次保存尚未确认，请查询保存结果。','ယခင်သိမ်းဆည်းမှုကို အတည်မပြုရသေးပါ။ ရလဒ် စစ်ဆေးပါ။'):t('Select the pending month and currency before checking the saved result.','请先选择待确认记录的月份与币种，再查询保存结果。','ဆိုင်းငံ့ထားသည့် လနှင့် ငွေကြေးကို ရွေးပါ။'))+' · '+p.month+' · '+p.currency)}
  const add=(parent,tag,cls,txt)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;parent.append(el);return el};
@@ -29,7 +29,7 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
  const check=button(t('Check again','重新检查','ထပ်မံစစ်ဆေးရန်'),()=>phase==='saved-refresh'?reloadSaved():refresh());
  function message(s){if(live()){status.textContent=s;status.hidden=false}}
  function show(){
-  if(!live())return;fieldset.disabled=busy||!['ready','mapping-blocked','readonly'].includes(phase);mappingBox.hidden=phase!=='mapping-blocked';save.textContent=legacy?t('Review to enable editing','核对并开启编辑','ပြင်ဆင်နိုင်ရန် စစ်ဆေးပါ'):t('Save Budget','保存预算','ဘတ်ဂျက် သိမ်းရန်');commit.textContent=phase==='server-review'?t('Confirm conversion','确认转换','ပြောင်းလဲမှု အတည်ပြုရန်'):t('Confirm and save','确认保存','အတည်ပြုပြီး သိမ်းရန်');fieldset.hidden=!preview||['pending','blocked','waiting','saved-refresh'].includes(phase);
+  if(!live())return;status.classList.toggle('mmh-local-loading-v2115',checking);status.classList.toggle('b28-loading-r83',checking);host.setAttribute('aria-busy',String(checking));fieldset.disabled=busy||checking||!['ready','mapping-blocked','readonly'].includes(phase);mappingBox.hidden=phase!=='mapping-blocked';save.textContent=legacy?t('Review to enable editing','核对并开启编辑','ပြင်ဆင်နိုင်ရန် စစ်ဆေးပါ'):t('Save Budget','保存预算','ဘတ်ဂျက် သိမ်းရန်');commit.textContent=phase==='server-review'?t('Confirm conversion','确认转换','ပြောင်းလဲမှု အတည်ပြုရန်'):t('Confirm and save','确认保存','အတည်ပြုပြီး သိမ်းရန်');fieldset.hidden=!preview||['pending','blocked','waiting','saved-refresh'].includes(phase);
   const modal=phase==='ready-confirm'&&typeof confirmDialog.showModal==='function';
   const actionsOnTop=legacy||!['ready','ready-confirm','currency-auto'].includes(phase);
   if(modal){if(actions.parentElement!==confirmDialog)confirmDialog.append(reviewBox,actions)}
@@ -41,8 +41,8 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
   if(busy||phase!=='ready')currencyBox.hidden=true;
   reviewBox.hidden=!['local-review','currency-local','server-review','ready-confirm'].includes(phase);
   save.hidden=phase!=='ready';accept.hidden=!['local-review','currency-local'].includes(phase);commit.hidden=!['server-review','ready-confirm'].includes(phase);cancel.hidden=!['local-review','currency-local','server-review','ready-confirm'].includes(phase);
-  recover.hidden=phase!=='pending';check.hidden=!['pending','blocked','waiting','readonly','mapping-blocked','saved-refresh'].includes(phase);check.textContent=phase==='saved-refresh'?t('Reload saved budget','刷新已保存预算','သိမ်းထားသော ဘတ်ဂျက် ပြန်ဖွင့်ရန်'):t('Check again','重新检查','ထပ်မံစစ်ဆေးရန်');
-  for(const b of [save,accept,commit,cancel,recover,check])b.disabled=busy;recover.disabled=busy||!pendingMatch;
+  recover.hidden=phase!=='pending';check.hidden=checking||!['pending','blocked','waiting','readonly','mapping-blocked','saved-refresh'].includes(phase);check.textContent=phase==='saved-refresh'?t('Reload saved budget','刷新已保存预算','သိမ်းထားသော ဘတ်ဂျက် ပြန်ဖွင့်ရန်'):t('Check again','重新检查','ထပ်မံစစ်ဆေးရန်');
+  for(const b of [save,accept,commit,cancel,recover,check])b.disabled=busy||checking;recover.disabled=busy||!pendingMatch;
   if(modal&&!confirmDialog.open){try{confirmDialog.showModal();cancel.focus()}catch{host.append(reviewBox,actions)}}
  }
  function displayReview(binding,server=false){
@@ -115,9 +115,11 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
   currencyBox.hidden=false;return true;
  }
  async function refresh(){
-  if(!live()||busy||phase==='saved-refresh')return;
-  const e=++epoch;phase='waiting';show();message(t('Checking saved budget…','正在检查已保存预算…','ဘတ်ဂျက်ကို စစ်ဆေးနေသည်…'));
+  if(!live()||busy||checking||phase==='saved-refresh')return;
+  const e=++epoch;phase='waiting';checking=true;show();message(t('Checking saved budget…','正在检查已保存预算…','ဘတ်ဂျက်ကို စစ်ဆေးနေသည်…'));
+  checkTimer=setTimeout(()=>{if(!live()||e!==epoch)return;checking=false;checkTimer=0;++epoch;phase='blocked';message(t('Budget verification timed out. Check again before editing.','预算核对超时，请重新检查后再编辑。','ဘတ်ဂျက် ပြန်စစ်ပါ။'));show()},15000);
   let p;try{p=await controller.pending()}catch{p={status:'storage-unavailable'}}if(!live()||e!==epoch)return;
+  clearTimeout(checkTimer);checkTimer=0;checking=false;
   if(p.status==='pending'){pendingMessage(p);show();return}
   if(p.status!=='ready'||!controller.readPreview()){phase='blocked';message(t('Budget or secure browser storage unavailable. No write allowed.','预算或安全浏览器存储暂不可用，已禁止写入。','ဘတ်ဂျက် သို့မဟုတ် သိုလှောင်မှု မရရှိနိုင်ပါ။'));show();return}
   if(!preview)preview=mountBudgetPreviewB25({host:area,read:controller.readPreview,calculate:controller.calculate,locale,translate:t});else preview.refresh();
@@ -168,5 +170,5 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
   if(phase!=='pending'||!pendingMatch)return;
   return run(()=>controller.recover(),r=>{if(r.status==='saved'||r.status==='saved-refresh-required'){phase='saved-refresh';message(t('Saved receipt verified. Reload the saved budget.','保存回执已确认，请刷新已保存预算。','သိမ်းဆည်းမှု အတည်ပြုပြီးပါပြီ။'))}else if(r.status==='nothing-pending'){phase='waiting';message(t('No pending marker. Check again before editing.','没有待确认标记，请重新检查后编辑。','စစ်ဆေးရန် မှတ်တမ်းမရှိပါ။'))}else{phase='pending';message(t('Result still unconfirmed. No new write was sent.','结果仍未确认，没有发送新的写入请求。','ရလဒ်ကို အတည်မပြုရသေးပါ။'))}})
  }
- show();void refresh();return Object.freeze({refresh,previewCurrency,dispose(){disposed=true;epoch++;preview?.dispose();if(confirmDialog.open)confirmDialog.close();controller.dispose();host.replaceChildren()},busy:()=>busy});
+ show();void refresh();return Object.freeze({refresh,previewCurrency,dispose(){disposed=true;epoch++;clearTimeout(checkTimer);checking=false;host.removeAttribute('aria-busy');preview?.dispose();if(confirmDialog.open)confirmDialog.close();controller.dispose();host.replaceChildren()},busy:()=>busy});
 }
