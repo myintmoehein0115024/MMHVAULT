@@ -13,6 +13,28 @@ html.mmh-v2-first-paint body:not(#mmh-first-a):not(#mmh-first-b):not(#mmh-first-
 html.mmh-v2-first-paint body:not(#mmh-first-a):not(#mmh-first-b):not(#mmh-first-c):not(#mmh-first-d)::before,html.mmh-v2-first-paint body:not(#mmh-first-a):not(#mmh-first-b):not(#mmh-first-c):not(#mmh-first-d)::after{background:none!important;box-shadow:none!important}
 html.mmh-v2-first-paint body #dataLoadOverlayV384#dataLoadOverlayV384.show,html.mmh-v2-first-paint body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282{background:var(--mmh-first-bg)!important;background-image:none!important;color:var(--mmh-first-text)!important}
 </style>
+<style id="mmh-r5-logo-only-first-paint">
+/* The loading mask remains active; only the progress-card presentation changes. */
+html body #dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384,
+html body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282>div:has(>#mmhBootWorkspaceTextV2){
+ position:relative!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:62px!important;min-width:62px!important;max-width:62px!important;height:62px!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;box-shadow:none!important;overflow:visible!important
+}
+html body #dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384.show .mmh-v2-transition-logo,
+html body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282>div:has(>#mmhBootWorkspaceTextV2) .mmh-v2-transition-logo{display:block!important;width:48px!important;height:48px!important;margin:0!important;object-fit:contain!important;animation:none!important;transform:none!important}
+html body #dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384::after,
+html body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282>div:has(>#mmhBootWorkspaceTextV2)::after{content:""!important;display:block!important;position:absolute!important;inset:0!important;width:62px!important;height:62px!important;margin:0!important;box-sizing:border-box!important;border:2px solid var(--mmh-first-track,#344052)!important;border-top-color:var(--mmh-first-accent,var(--mmh-v2-load-accent,#a9c0f1))!important;border-right-color:var(--mmh-first-accent,var(--mmh-v2-load-accent,#a9c0f1))!important;border-radius:50%!important;background:transparent!important;animation:mmhR5LogoSpin .95s linear infinite!important;pointer-events:none!important}
+html body #dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384.show :is(.mmh-data-progress-row-v2,.data-load-title-v384,.data-load-sub-v384),
+html body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282 #mmhBootWorkspaceTextV2{position:absolute!important;width:1px!important;min-width:0!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+@keyframes mmhR5LogoSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+ html body #dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384::after,
+ html body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282>div:has(>#mmhBootWorkspaceTextV2)::after{animation:none!important}
+}
+/* Empty/stale error banners and inert legacy Cash Flow shell must not reserve layout space. */
+html body #dataErrorBannerV384#dataErrorBannerV384:not(.show),
+html body #dataErrorBannerV384#dataErrorBannerV384:has(>#dataErrorMsgV384:empty){display:none!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important}
+html body #cashflow-analyze#cashflow-analyze#cashflow-analyze > .cfa-shell[hidden][inert]{display:none!important}
+</style>
 <script id="mmh-v2-early-boot-language">
 (()=>{
  const root=document.documentElement;root.classList.add('mmh-v2-first-paint');
@@ -14486,7 +14508,7 @@ function editTheme(){initTheme();}
 function showAppBootErrorV328(message){
   const el=document.getElementById("dataErrorBannerV384"); const msg=document.getElementById("dataErrorMsgV384");
   if(msg)msg.textContent=message||"MMHVAULT could not start.";
-  if(el)el.style.display="flex";
+  if(el){el.style.removeProperty("display");el.classList.add("show");}
 }
 function init(){
 initTheme();
@@ -14969,7 +14991,7 @@ function mmhWaitM004StartupR9(uid,epoch,timeoutMs=12000){
   timer=setTimeout(()=>finish('timeout'),timeoutMs);check();
  });
 }
-function setDataErrorV384(message=""){lastLoadErrorV384=message||"";const box=$("dataErrorBannerV384"),msg=$("dataErrorMsgV384");if(msg)msg.textContent=message||"";if(box)box.classList.toggle("show",!!message);}
+function setDataErrorV384(message=""){lastLoadErrorV384=message||"";const box=$("dataErrorBannerV384"),msg=$("dataErrorMsgV384");if(msg)msg.textContent=message||"";if(box){box.style.removeProperty("display");box.classList.toggle("show",!!String(message||"").trim());}}
 function retryLoadAllV384(){setDataErrorV384("");return loadAll({force:true});}
 async function loadAll(opts={}){
   const requestedOwner=currentSessionUser?.id||'';
@@ -41272,8 +41294,8 @@ html body #invest#invest #mmhUnifiedHistoryV1 #mmhHistoryRowsV1 .iw226-ledger-fo
 }
 </style>
 <script src="js/mmhvault-market-workspace-v2.js?v=2.0.106-personal-fx" defer></script>
-<link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=cfa-layout-r4">
-<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=cfa-layout-r4"></script>
+<link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=cfa-layout-r5">
+<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=cfa-layout-r5"></script>
 <style id="mmhInvestUiPolishV227">
 /* Scoped UI-only: use the shared Transaction palette, preserve form actions. */
 html body #editModal#editModal#editModal#editModal #editInvForm#editInvForm :is(#eiSource,label:has(#eiSource) button,.mmh-shared-trigger-v217,.mmh-receipt-cta-p22){
