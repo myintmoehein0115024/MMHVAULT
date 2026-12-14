@@ -7,10 +7,14 @@ import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.
 export function mountBudgetPageB29({host,controller,transport,current,scope,displayPicker,codes,displayRates,readSavedRates,reload,translate=en=>en,locale='en',retainedView=null,initialDisplay=null,onDisplayChange=()=>{}}={}){
  if(!host?.ownerDocument||!controller||!transport||!displayPicker||typeof current!=='function')return null;
  const doc=host.ownerDocument,t=translate;
- let disposed=false,working=false,draft=null,preview=null,phase='loading',epoch=0,retained=retainedView,approvedDisplay=scope()?.currency;
+ let disposed=false,working=false,draft=null,preview=null,phase='loading',epoch=0,retained=retainedView,approvedDisplay=scope()?.currency,lastRatesKey=null,lateRateRetry=false;
  if(Array.isArray(codes)&&codes.includes(initialDisplay))approvedDisplay=initialDisplay;
  const notifyDisplay=()=>{try{onDisplayChange(approvedDisplay)}catch{}};
  const live=()=>!disposed&&current()===true;
+ // R57: read the current display FX snapshot, never the persistence FX port.
+ const ratesNow=()=>typeof displayRates==='function'?displayRates():displayRates;
+ const rateKey=r=>JSON.stringify(r??null);
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const add=(p,tag,cls,text)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;p.append(e);return e};
  host.replaceChildren();
  const status=add(host,'p','b28-status mmh-local-loading-v2115 b28-loading-r83',t('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));status.setAttribute('role','status');
@@ -49,20 +53,39 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
  async function refresh(){
   if(!live()||working||phase==='pending'||phase==='confirm'||draft?.read()?.dirty)return;const e=++epoch;working=true;
   show('loading',t('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));
+  const active=()=>live()&&e===epoch;
   try{
-   const r=await transport.read();if(!live()||e!==epoch)return;
-   if(r.status==='pending'){pending(r);return}
-   if(r.status!=='ready'){blocked();return}
-   const c=controller.readPreview();if(!c||c.current()!==true||r.row?.budget_rollup_mode==='legacy'){blocked();return}
-   const budget=r.row??c.budget,projection=c.projection;
-   const rollup=projectLeafBudgetB24({projection,budget});
-   const stamp={owner:projection.owner,month:projection.month,token:budget.budget_write_token,categoryRevision:projection.revision,accountingCurrency:projection.currency};
-   clearPreview();draft=createIndependentCurrencyDraftB29({scope:stamp,rollup,projection,metadata:r.row?.budget_originals_b29??null,codes,rates:displayRates,current:()=>live()&&c.current()===true,locale});
-   if(!draft){blocked();return}
-   if(approvedDisplay!==projection.currency&&!draft.selectDisplay(approvedDisplay))approvedDisplay=projection.currency;
-   preview=mountIndependentCurrencyB29({host:slot,draft,translate:t,externalDisplay:true,showCandidateNotice:false});if(!preview){blocked();return}
-   displayPicker.value=approvedDisplay;notifyDisplay();show('ready');
-  }catch{if(live())blocked()}finally{working=false;if(live()&&phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}
+   // At most three read attempts per refresh; never retry a write, receipt, or conflict.
+   for(const delay of [0,350,900]){
+    if(delay)await wait(delay);if(!active())return;
+    const rates=ratesNow();lastRatesKey=rateKey(rates);
+    const r=await transport.read();if(!active())return;
+    if(r.status==='pending'){pending(r);return}
+    if(r.status!=='ready'){
+     if(['unavailable','context-changed','closed','busy'].includes(r.status))continue;
+     blocked();return;
+    }
+    const c=controller.readPreview();if(!c||c.current()!==true)continue;
+    if(r.row?.budget_rollup_mode==='legacy'){blocked();return}
+    const budget=r.row??c.budget,projection=c.projection;
+    const rollup=projectLeafBudgetB24({projection,budget});
+    const stamp={owner:projection.owner,month:projection.month,token:budget.budget_write_token,categoryRevision:projection.revision,accountingCurrency:projection.currency};
+    // Capture rates again after the verified read; initial FX may have arrived meanwhile.
+    const freshRates=ratesNow();lastRatesKey=rateKey(freshRates);
+    clearPreview();draft=createIndependentCurrencyDraftB29({scope:stamp,rollup,projection,metadata:r.row?.budget_originals_b29??null,codes,rates:freshRates,current:()=>live()&&c.current()===true,locale});
+    if(!draft)continue;
+    if(approvedDisplay!==projection.currency&&!draft.selectDisplay(approvedDisplay))approvedDisplay=projection.currency;
+    preview=mountIndependentCurrencyB29({host:slot,draft,translate:t,externalDisplay:true,showCandidateNotice:false});if(!preview){clearPreview();blocked();return}
+    displayPicker.value=approvedDisplay;notifyDisplay();show('ready');return;
+   }
+   if(active())blocked();
+  }catch{if(active())blocked()}finally{working=false;if(active()){retry.disabled=phase==='pending';if(phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}}
+ }
+ function refreshIfRatesChanged(){
+  if(!live()||working||phase!=='blocked'||lateRateRetry||draft?.read()?.dirty)return;
+  let next;try{next=rateKey(ratesNow())}catch{return}
+  if(next===lastRatesKey)return;
+  lateRateRetry=true;void refresh();
  }
  async function begin(){
   if(!live()||working||phase!=='ready'||!preview?.flush())return;
@@ -90,5 +113,5 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
  save.addEventListener('click',()=>void begin());cancel.addEventListener('click',cancelSave);confirm.addEventListener('click',()=>void commit());recover.addEventListener('click',()=>void recoverResult());retry.addEventListener('click',()=>{if(live()&&!working)void reload?.()});
  dialog.addEventListener('cancel',e=>{e.preventDefault();cancelSave()});
  show('loading',status.textContent);void refresh();
- return Object.freeze({refresh,previewCurrency:selectDisplay,displayCurrency:()=>approvedDisplay,syncDisplayPicker(){if(live()){displayPicker.value=approvedDisplay;displayPicker.disabled=phase!=='ready'||working}},busy:()=>working,dispose(){disposed=true;++epoch;clearPreview();transport.dispose();controller.dispose();if(dialog.open)dialog.close();displayPicker.disabled=false;host.removeAttribute('aria-busy');host.replaceChildren()}});
+ return Object.freeze({refresh,refreshIfRatesChanged,previewCurrency:selectDisplay,displayCurrency:()=>approvedDisplay,syncDisplayPicker(){if(live()){displayPicker.value=approvedDisplay;displayPicker.disabled=phase!=='ready'||working}},busy:()=>working,dispose(){disposed=true;++epoch;clearPreview();transport.dispose();controller.dispose();if(dialog.open)dialog.close();displayPicker.disabled=false;host.removeAttribute('aria-busy');host.replaceChildren()}});
 }

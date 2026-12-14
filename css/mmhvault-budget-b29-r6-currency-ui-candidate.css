@@ -53,3 +53,13 @@ html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-trigg
 @media(max-width:600px){html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b25-input,.b29-currency-select,.b29-picker-trigger,.b29-picker-search){font-size:16px!important}}
 
 html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-picker-trigger[hidden]{display:none!important}
+
+/* B29 R57: preserve readable table columns instead of shrinking inputs. */
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-table{width:100%;min-width:1280px;table-layout:fixed}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-table th:nth-child(1){width:246px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-table th:nth-child(3){width:274px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-table :is(td,th){padding:12px 10px;box-sizing:border-box}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-original-controls{grid-template-columns:minmax(138px,1fr) 102px;width:100%;max-width:none;gap:8px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b29-original-controls :is(.b25-input,.b29-currency-select,.b29-picker-trigger){height:40px;min-height:40px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-table-wrap{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-label{min-width:0}

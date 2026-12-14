@@ -10,7 +10,7 @@ import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
 import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b29-r53';
 import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b29-r1';
-import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r56';
+import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r57';
 import {createLiveIndependentBudgetTransportB29} from './mmhvault-budget-b29-r20-transport-candidate.mjs?v=b29-r53';
 import {nestedBudgetProjection} from './mmhvault-nested-budget-projection-m004.mjs';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
@@ -184,7 +184,7 @@ function refreshBudgetB28(){
  const ctx=readContext();
  if(!ctx){const retained=st?.loading===true?retainView():null;dispose();if(st?.loading===true){const loading=elt('p','b28-status mmh-local-loading-v2115 b28-loading-r83',tr('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));loading.setAttribute('role','status');host.replaceChildren(loading);if(retained){host.append(retained.node);b28ViewScope=viewScope;restoreScroll(retained)}host.setAttribute('aria-busy','true')}else host.textContent=tr('Waiting for verified Budget data or previous save recovery.','等待已验证的预算数据或上一次保存恢复。','ဘတ်ဂျက် အချက်အလက် စောင့်ဆိုင်းနေသည်။');return}
  const key=JSON.stringify([uid,gen,month,currency,st.request,ctx.stamp,ctx.input.nested?.revision,ctx.input.budget?.budget_write_token,language()]);
- if(b28Mount&&b28MountKey===key){if(B29_BUILD_ENABLED)b28Mount.syncDisplayPicker?.();return}
+ if(b28Mount&&b28MountKey===key){if(B29_BUILD_ENABLED){b28Mount.syncDisplayPicker?.();b28Mount.refreshIfRatesChanged?.()}return}
  const retained=retainView();if(B29_BUILD_ENABLED&&b28ViewScope===viewScope&&b28Mount?.displayCurrency)b29Display={scope:viewScope,currency:b28Mount.displayCurrency()};dispose();b28MountKey=key;b28ViewScope=viewScope;
  const controller=createBudgetAppControllerB28({enabled:true,readContext,readScope,db,indexedDB:window.indexedDB,newId:()=>crypto.randomUUID(),onSaved:async result=>{
   if(!identity()||result.owner!==uid||result.month!==month)return;
@@ -194,7 +194,7 @@ function refreshBudgetB28(){
  const reload=async()=>{if(!identity())return;await window.MMHBudgetV110.load(month);if(identity())scheduleBudgetB28()};
  if(B29_BUILD_ENABLED&&ctx.input.budget?.budget_rollup_mode!=='legacy'){
   const codes=typeof MMHVAULT_ACCOUNT_CURRENCY_CODES_V140==='undefined'?[]:Array.from(MMHVAULT_ACCOUNT_CURRENCY_CODES_V140);
-  const displayRates=Object.fromEntries(codes.flatMap(c=>{const v=c==='USD'?1:window.MMHExchangeEffectiveFXV2?.getUsdRate?.(c);return typeof v==='number'&&Number.isFinite(v)&&v>0?[[c,v]]:[]}));
+  const displayRates=()=>Object.fromEntries(codes.flatMap(c=>{const v=c==='USD'?1:window.MMHExchangeEffectiveFXV2?.getUsdRate?.(c);return typeof v==='number'&&Number.isFinite(v)&&v>0?[[c,v]]:[]}));
   const transport=createLiveIndependentBudgetTransportB29({enabled:true,readScope,db,indexedDB:window.indexedDB,readContext:()=>{
    const x=readContext();if(!x||x.current?.()!==true||x.input?.isCurrent?.()!==true)return null;
    const projection=nestedBudgetProjection(x.input);
@@ -2678,7 +2678,7 @@ function boot(){
       else if(page.dataset.b16Mode==='ready'||page.dataset.b16Mode==='parent')page.dataset.b16Mode='waiting';
       // The bounded wait can only move to a blocked state, never to the legacy layout.
     };
-    for(const name of ['mmhvault:m004-config-state','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loading','mmhvault:data-loaded','mmhvault:data-change','mmhvault:budget-changed','mmhvault-language-change','mmhvault:exchange-reference-updated','mmhvault:b28-budget-context'])window.addEventListener(name,refreshBudget);
+    for(const name of ['mmhvault:m004-config-state','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loading','mmhvault:data-loaded','mmhvault:data-change','mmhvault:budget-changed','mmhvault-language-change','mmhvault:exchange-reference-updated','mmhvault:account-reference-fx-updated','mmhvault:b28-budget-context'])window.addEventListener(name,refreshBudget);
     const list=$('budgetCategoryListV110'),page=$('budget');
     if(typeof MutationObserver==='function'){const observer=new MutationObserver(refreshBudget);for(const target of [list,$('budgetPersonalListM003')])if(target)observer.observe(target,{childList:true});}
     if(typeof MutationObserver==='function'&&page)new MutationObserver(refreshBudget).observe(page,{attributes:true,attributeFilter:['class']});
