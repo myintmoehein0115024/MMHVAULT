@@ -38,7 +38,7 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
   recover.hidden=next!=='pending';recover.disabled=working;retry.hidden=!['blocked','saved','pending'].includes(next);retry.disabled=working||next==='pending';
   if(!loading&&retained){retained.remove();retained=null}
  }
- function pending(){show('pending',t('Previous save is unconfirmed. Check the saved result; do not resubmit.','上一次保存尚未确认，请查询保存结果，不要重复保存。','သိမ်းဆည်းမှု ရလဒ် စစ်ဆေးပါ။'))}
+ function pending(marker=null){show('pending',t('Previous save is unconfirmed. Check the saved result; do not resubmit.','上一次保存尚未确认，请查询保存结果，不要重复保存。','သိမ်းဆည်းမှု ရလဒ် စစ်ဆေးပါ။')+(marker?.month?' · '+marker.month+' · '+marker.currency:''))}
  function blocked(){show('blocked',t('Budget or exchange rates unavailable. No write allowed.','预算或汇率暂不可用，已禁止写入。','ဘတ်ဂျက် မရရှိနိုင်ပါ။'))}
  function clearPreview(){preview?.dispose();preview=null;draft=null;slot.replaceChildren()}
  function selectDisplay(next){
@@ -51,7 +51,7 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
   show('loading',t('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));
   try{
    const r=await transport.read();if(!live()||e!==epoch)return;
-   if(r.status==='pending'){pending();return}
+   if(r.status==='pending'){pending(r);return}
    if(r.status!=='ready'){blocked();return}
    const c=controller.readPreview();if(!c||c.current()!==true||r.row?.budget_rollup_mode==='legacy'){blocked();return}
    const budget=r.row??c.budget,projection=c.projection;
@@ -81,11 +81,11 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
  async function commit(){
   if(!live()||working||phase!=='confirm')return;working=true;if(dialog.open)dialog.close();
   show('saving',t('Saving Budget…','正在保存预算…','ဘတ်ဂျက် သိမ်းနေသည်…'));
-  try{const r=await transport.submit({confirm:true});if(!live())return;if(['saved','saved-refresh-required'].includes(r.status))show('saved',t('Saved. Reload the budget.','保存已确认，请重新加载预算。','သိမ်းဆည်းပြီးပါပြီ။'));else pending()}catch{if(live())pending()}finally{working=false;if(live()){recover.disabled=false;retry.disabled=phase==='pending'}}
+  try{const r=await transport.submit({confirm:true});if(!live())return;if(['saved','saved-refresh-required'].includes(r.status))show('saved',t('Saved. Reload the budget.','保存已确认，请重新加载预算。','သိမ်းဆည်းပြီးပါပြီ။'));else if(['review-required','rate-unavailable'].includes(r.status))show('ready',t('The server rejected the save. Check the rate and try again manually; edits are kept.','服务器未保存，请检查汇率后手动重新确认；编辑内容已保留。','သိမ်းဆည်းမှု မအောင်မြင်ပါ။ ငွေလဲနှုန်း စစ်ဆေးပါ။'));else pending()}catch{if(live())pending()}finally{working=false;if(live()){recover.disabled=false;retry.disabled=phase==='pending';if(phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}}
  }
  async function recoverResult(){
   if(!live()||working||phase!=='pending')return;working=true;recover.disabled=true;
-  try{const r=await transport.recover();if(!live())return;if(['saved','saved-refresh-required'].includes(r.status))show('saved',t('Saved result verified. Reload Budget.','保存结果已确认，请重新加载预算。','သိမ်းဆည်းမှု အတည်ပြုပြီးပါပြီ။'));else if(r.status==='nothing-pending'){phase='blocked';blocked()}else pending()}catch{if(live())pending()}finally{working=false;if(live()){recover.disabled=false;retry.disabled=phase==='pending'}}
+  try{let r=await transport.recover();if(!live())return;if(r.status==='pending-legacy'){r=await controller.recover();if(!live())return;}if(['saved','saved-refresh-required'].includes(r.status))show('saved',t('Saved result verified. Reload Budget.','保存结果已确认，请重新加载预算。','သိမ်းဆည်းမှု အတည်ပြုပြီးပါပြီ။'));else if(r.status==='nothing-pending'){phase='blocked';blocked()}else pending()}catch{if(live())pending()}finally{working=false;if(live()){recover.disabled=false;retry.disabled=phase==='pending'}}
  }
  save.addEventListener('click',()=>void begin());cancel.addEventListener('click',cancelSave);confirm.addEventListener('click',()=>void commit());recover.addEventListener('click',()=>void recoverResult());retry.addEventListener('click',()=>{if(live()&&!working)void reload?.()});
  dialog.addEventListener('cancel',e=>{e.preventDefault();cancelSave()});
