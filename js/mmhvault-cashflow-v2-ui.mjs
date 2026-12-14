@@ -35,7 +35,7 @@ const D={
  layoutMaxExpense:['Largest expense','最大单笔支出','အများဆုံး တစ်ကြိမ် အသုံးစရိတ်'],
  layoutBudget:['Monthly budget vs actual','月度预算与实际','လစဉ် ဘတ်ဂျက်နှင့် အမှန်တကယ် အသုံးစရိတ်'],
  layoutBudgetUnavailable:['No verified budget for this selection','所选月份暂无已核实预算','ရွေးထားသောလအတွက် အတည်ပြုဘတ်ဂျက် မရှိသေးပါ'],
- layoutBudgetBasis:['Current saved budget · all accounts · budget currency','当前已保存预算 · 全部账户 · 预算原币','လက်ရှိ သိမ်းထားသောဘတ်ဂျက် · အကောင့်အားလုံး · ဘတ်ဂျက်ငွေကြေး'],
+ layoutBudgetBasis:['Current saved budget · all accounts · display currency','当前已保存预算 · 全部账户 · 显示币种','လက်ရှိ သိမ်းထားသောဘတ်ဂျက် · အကောင့်အားလုံး · ပြသငွေကြေး'],
  layoutShare:['Expense share','支出占比','အသုံးစရိတ် အချိုး'],
  layoutSpendingRank:['Expense category ranking','支出分类排行','အသုံးစရိတ် အမျိုးအစား အဆင့်'],
  layoutNoChange:['No change','无变化','ပြောင်းလဲမှု မရှိပါ'],
@@ -97,6 +97,19 @@ export function resolvePersonalCashflowCurrencyV265(storage,uid,view,codes,fallb
 export function savePersonalCashflowCurrencyV265(storage,uid,view,code,codes){
  if(!uid||!cashflowPreferenceViewsV265.includes(view)||(code!=='GLOBAL'&&!codes.includes(code)))return false;
  try{storage.setItem(cashflowPreferenceKeyV265(uid,view),code);return true}catch{return false}
+}
+// Display-only projection; the verified budget, original currency and utilization remain unchanged.
+export function displayLayoutBudgetR3(b,target,rate){
+ if(!b||!/^[A-Z]{3}$/.test(target)||!/^[A-Z]{3}$/.test(b.currency))return null;
+ if(b.currency===target)return b;
+ const from=b.currency==='USD'?1:rate(b.currency),to=target==='USD'?1:rate(target);
+ if(!safeNum(from)||from<=0||!safeNum(to)||to<=0)return null;
+ const ratio=to/from;if(!safeNum(ratio)||ratio<=0)return null;
+ const project=(row,fields)=>{const out={...row};for(const field of fields){if(!safeNum(row[field])||!safeNum(row[field]*ratio))return null;out[field]=row[field]*ratio}return out};
+ const top=project(b,['total','used','remaining']);if(!top)return null;
+ const categories=(b.categories||[]).map(c=>project(c,['amount','used','remaining']));
+ if(categories.some(c=>c===null))return null;
+ return {...top,currency:target,categories};
 }
 export function mountCashflowV2(root,adapter){
  if(!root||typeof adapter?.owner!=='function'||typeof adapter?.read!=='function'||typeof adapter?.today!=='function')throw new TypeError('Explicit workspace adapter required');
@@ -395,11 +408,11 @@ export function mountCashflowV2(root,adapter){
  }
  function layoutAnalysis(s){
   const m=s.layoutMonths;if(!m)return empty('missing');
-  const data=m.current.data,prior=m.previous.data,t=data.totals,b=layoutBudgetModel(s),a=analyze(data);
+  const data=m.current.data,prior=m.previous.data,t=data.totals,verifiedBudget=layoutBudgetModel(s),b=displayLayoutBudgetR3(verifiedBudget,currency,s.source.displayRate),a=analyze(data);
   const delta=data.complete&&prior.complete?t.expense-prior.totals.expense:null,relative=delta!==null&&prior.totals.expense>0?delta/prior.totals.expense:null;
   const remaining=data.complete?t.net:null;
-  const kpi='<div class="cfv2-metrics cfv2-kpis">'+metric('expenseRatio',pct(a?.expenseRatio),'negative')+metric('budgetUtilization',pct(b?.ratio),b?.over?'negative':'')+metric('layoutChange',pct(relative),delta===null?'':tone(-delta))+metric('layoutRemaining',fmt(remaining),tone(remaining))+'</div>';
-  const budget=b?card('layoutBudget','<div class="cfv2-metrics">'+metric('budgetLimit',fmt(b.total,b.currency))+metric('used',fmt(b.used,b.currency),'negative')+metric('layoutBudgetRemaining',fmt(b.remaining,b.currency),tone(b.remaining))+metric('budgetUtilization',pct(b.ratio),b.over?'negative':'')+'</div><p class="cfv2-muted">'+e(tr('layoutBudgetBasis')+' · '+b.currency)+'</p>'+((b.categories||[]).length?detailTable(['category','budgetLimit','used','remaining'],b.categories.map(c=>[e(c.category+(c.group?' · '+c.group:'')),amountCell(c.amount,'',b.currency),amountCell(c.used,'negative',b.currency),amountCell(c.remaining,tone(c.remaining),b.currency)])):'') ):card('layoutBudget',empty('layoutBudgetUnavailable'));
+  const kpi='<div class="cfv2-metrics cfv2-kpis">'+metric('expenseRatio',pct(a?.expenseRatio),'negative')+metric('budgetUtilization',pct(verifiedBudget?.ratio),verifiedBudget?.over?'negative':'')+metric('layoutChange',pct(relative),delta===null?'':tone(-delta))+metric('layoutRemaining',fmt(remaining),tone(remaining))+'</div>';
+  const budget=b?card('layoutBudget','<div class="cfv2-metrics">'+metric('budgetLimit',fmt(b.total,b.currency))+metric('used',fmt(b.used,b.currency),'negative')+metric('layoutBudgetRemaining',fmt(b.remaining,b.currency),tone(b.remaining))+metric('budgetUtilization',pct(b.ratio),b.over?'negative':'')+'</div><p class="cfv2-muted">'+e(tr('layoutBudgetBasis')+' · '+b.currency)+'</p>'+((b.categories||[]).length?detailTable(['category','budgetLimit','used','remaining'],b.categories.map(c=>[e(c.category+(c.group?' · '+c.group:'')),amountCell(c.amount,'',b.currency),amountCell(c.used,'negative',b.currency),amountCell(c.remaining,tone(c.remaining),b.currency)])):'') ):card('layoutBudget',empty(verifiedBudget?'missing':'layoutBudgetUnavailable'));
   const history=m.history.map(x=>({key:x.key,expense:x.data.totals.expense,income:x.data.totals.income,net:x.data.totals.net}));
   return (data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>')+kpi+'<div class="cf-layout-analysis-grid">'+card('expenseSplit',layoutDonut(data,a))+card('layoutMonthly',layoutMonthComparison(s))+card('layoutSix',layoutTrend(history,true))+budget+'</div>'+card('layoutChanges',layoutMonthlyCategories(s));
  }
