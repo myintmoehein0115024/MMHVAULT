@@ -40884,15 +40884,15 @@ html body.mmh-workspace-active:not(.auth-page-active) :is(main.wrap,#editModal,#
   const text=(en,zh,my)=>({zh,my}[localStorage.getItem('mmhvault_language_v3363')]||en);
   const notice=document.createElement('div');notice.id='mmhPullRefreshV2';notice.hidden=true;notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');notice.innerHTML='<span class="mmh-pull-ring" aria-hidden="true"></span><span></span>';document.body.append(notice);
   let gesture=null,busy=false,hideTimer=0;
-  const say=(message,spinning=false)=>{clearTimeout(hideTimer);notice.lastElementChild.textContent=message;notice.dataset.busy=String(spinning);notice.hidden=false};
-  const hide=()=>{clearTimeout(hideTimer);notice.hidden=true;notice.dataset.busy='false'};
+  const say=(message,spinning=false)=>{clearTimeout(hideTimer);if(notice.lastElementChild.textContent!==message)notice.lastElementChild.textContent=message;const state=String(spinning);if(notice.dataset.busy!==state)notice.dataset.busy=state;if(notice.hidden)notice.hidden=false};
+  const hide=()=>{clearTimeout(hideTimer);if(!notice.hidden)notice.hidden=true;if(notice.dataset.busy!=='false')notice.dataset.busy='false'};
   const overlay=()=>[...document.querySelectorAll('.modal-backdrop.open,[aria-modal="true"],#moreNavMenu.open,#mmhContactLayerV2.open,.mmh-hier-overlay')].some(visible);
   const mark=e=>{if(e.isTrusted&&e.target.matches?.(field))dirty.add(e.target)};
   document.addEventListener('input',mark,true);document.addEventListener('change',mark,true);
   document.addEventListener('reset',e=>e.target.querySelectorAll(field).forEach(el=>dirty.delete(el)),true);
   const canRefresh=()=>{const p=page();if(!p||overlay()||!currentSessionUser?.id||Number(window.__mmhBulkMutationV1235||0)>0)return false;
     if(document.activeElement?.matches?.(field))return false;
-    return ![...p.querySelectorAll(field)].some(e=>visible(e)&&dirty.has(e));
+    return ![...p.querySelectorAll(field)].some(e=>dirty.has(e)&&visible(e));
   };
   const scrollHost=target=>{for(let el=target;el&&el!==document.body&&el!==document.documentElement;el=el.parentElement){const st=getComputedStyle(el);if(/auto|scroll/.test(st.overflowY)&&el.scrollHeight>el.clientHeight+2)return el}return root()};
   function start(e){gesture=null;if(!workspace()||busy||overlay()||e.touches.length!==1||!page()?.contains(e.target)||e.target.closest('input,textarea,select,button,a,[contenteditable=true],canvas,svg'))return;
