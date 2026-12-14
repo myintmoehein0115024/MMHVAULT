@@ -41086,7 +41086,9 @@ function screenHeight(){
  // The display height is only a bounded trial, never a forced screen-size assumption.
  return delta>=8&&delta<=144?h:0;
 }
-function clear(){root.classList.remove(flag);root.style.removeProperty(heightVar);root.removeAttribute('data-mmh-ios-layout-v2116');}
+function writeHeight(h){const value=h+'px';if(root.style.getPropertyValue(heightVar)!==value||root.style.getPropertyPriority(heightVar)!=='')root.style.setProperty(heightVar,value);}
+function clearHeight(){if(root.style.getPropertyValue(heightVar)!=='')root.style.removeProperty(heightVar);}
+function clear(){if(root.classList.contains(flag))root.classList.remove(flag);clearHeight();if(root.hasAttribute('data-mmh-ios-layout-v2116'))root.removeAttribute('data-mmh-ios-layout-v2116');} 
 function check(token){
  if(token!==generation||!root.classList.contains(flag)||!workspace()||overlay())return;
  const nav=document.getElementById('bottomNav');if(!nav?.getClientRects().length)return;
@@ -41113,19 +41115,19 @@ function apply(){
  if(mode==='auth'){
   const h=authHeight();
   if(!h||(!screenValidated&&overlay())){mode='screen';screenValidated=false;}
-  else root.style.setProperty(heightVar,h+'px');
+  else writeHeight(h);
  }
  if(mode==='screen'){
   const h=screenHeight();
   if(!h||(!screenValidated&&overlay())){mode='large';screenValidated=false;}
-  else root.style.setProperty(heightVar,h+'px');
+  else writeHeight(h);
  }
  if(mode==='measured'){
   const h=measuredHeight();if(!h){clear();return;}
-  root.style.setProperty(heightVar,h+'px');
- }else if(mode!=='screen'&&mode!=='auth')root.style.removeProperty(heightVar);
- root.setAttribute('data-mmh-ios-layout-v2116',mode);
- root.classList.add(flag);
+  writeHeight(h);
+ }else if(mode!=='screen'&&mode!=='auth')clearHeight();
+ if(root.getAttribute('data-mmh-ios-layout-v2116')!==mode)root.setAttribute('data-mmh-ios-layout-v2116',mode);
+ if(!root.classList.contains(flag))root.classList.add(flag);
  requestAnimationFrame(()=>requestAnimationFrame(()=>check(token)));
 }
 function schedule(){if(!raf)raf=requestAnimationFrame(apply)}
