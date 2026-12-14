@@ -79,7 +79,7 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
     displayPicker.value=approvedDisplay;notifyDisplay();show('ready');return;
    }
    if(active())blocked();
-  }catch{if(active())blocked()}finally{working=false;if(active()){retry.disabled=phase==='pending';if(phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}}
+  }catch{if(active())blocked()}finally{working=false;if(active()){recover.disabled=false;retry.disabled=phase==='pending';if(phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}}
  }
  function refreshIfRatesChanged(){
   if(!live()||working||phase!=='blocked'||lateRateRetry||draft?.read()?.dirty)return;
