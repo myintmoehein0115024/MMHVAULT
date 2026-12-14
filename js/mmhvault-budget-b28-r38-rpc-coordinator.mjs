@@ -73,6 +73,7 @@ export function createBudgetRpcCoordinatorB28({enabled=false,rpc,scope,journal,g
   try{
    const p=await journal.read(s.owner);
    if(!p)return result('nothing-pending');
+   if(p.version===2)return result('pending-b29',{month:p.month,currency:p.currency});
    if(!live(s)||p.version!==1||p.owner!==s.owner||p.month!==s.month||(p.kind!=='currency'&&p.currency!==s.currency)||!uuid(p.operationId)||!uuid(p.nextToken)||!['create','edit','convert','currency'].includes(p.kind)||!Number.isSafeInteger(p.categoryRevision)||p.categoryRevision<1||!validDigest(p.rowHash))return result('pending-other-context');
    const read=await call('b28_read_receipt',{p_operation:p.operationId}),r=read?.receipt,row=read?.row;
    if(!live(s)||read?.currentMatches!==true||!obj(row)||!keys.every(k=>Object.hasOwn(row,k))||r?.status!=='committed'||r.owner!==p.owner||r.month!==p.month||r.currency!==p.currency||r.kind!==p.kind||r.operationId!==p.operationId||r.nextToken!==p.nextToken||r.categoryRevision!==p.categoryRevision||!uuid(r.receiptId)||row.user_id!==p.owner||row.budget_month!==p.month+'-01'||row.currency!==p.currency||row.budget_write_token!==p.nextToken||row.budget_expected_token!==null||row.budget_rollup_mode!=='leaf-rollup-v1'||(['convert','currency'].includes(p.kind)?(!uuid(r.snapshotId)||r.snapshotCaptured!==true):r.snapshotId!==null))return result('outcome-unknown');
