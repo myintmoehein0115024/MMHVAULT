@@ -9,7 +9,7 @@ import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
 import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b28-r80';
-import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b28-r83';
+import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b29-r1';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=b28-r11';
 import {createNativeChildBudgetEditor} from './mmhvault-m004-native-child-budget-editor.mjs';
@@ -147,15 +147,27 @@ function activeBudgetContextM004(){
 
 // R54 candidate only: the existing verified data port is the source of truth.
 // The page flag is fixed in the branch HTML, never from browser storage or URL.
-let b28Mount=null,b28MountKey='',b28Frame=0;
+let b28Mount=null,b28MountKey='',b28Frame=0,b28ViewScope='';
 const b28Candidate=()=>$('budget')?.dataset.b28Build==='candidate';
 function refreshBudgetB28(){
  if(!b28Candidate())return;
  const page=$('budget'),host=$('mmhBudgetB28Host'),st=window.MMHBudgetV110?.state;
- const dispose=()=>{b28Mount?.dispose();b28Mount=null;b28MountKey='';host?.removeAttribute('aria-busy')};
+ const dispose=()=>{b28Mount?.dispose();b28Mount=null;b28MountKey='';b28ViewScope='';host?.replaceChildren();host?.removeAttribute('aria-busy')};
  if(!page?.classList.contains('active')||!host){dispose();return}
  const uid=owner(),gen=Number(window.__mmhSessionEpochV1239)||0,month=st?.month,currency=st?.currency;
  const identity=()=>!!uid&&owner()===uid&&configOwner()===uid&&ready()&&!cloudConflict&&(Number(window.__mmhSessionEpochV1239)||0)===gen&&page.classList.contains('active')&&window.MMHBudgetV110?.state?.month===month&&window.MMHBudgetV110?.state?.currency===currency;
+ const viewScope=JSON.stringify([uid,gen,month,currency]);
+ // A frozen same-scope view is visual only, never an input to the budget controller.
+ const retainView=()=>{
+  if(!identity()||b28ViewScope!==viewScope)return null;
+  const panel=host.querySelector('.b25-preview');if(!panel)return null;
+  const frozen=elt('div','b28-preview-area b29-retained-view');frozen.setAttribute('inert','');frozen.setAttribute('aria-hidden','true');frozen.style.pointerEvents='none';
+  const copy=panel.cloneNode(true);for(const el of copy.querySelectorAll('[id]'))el.removeAttribute('id');
+  for(const el of copy.querySelectorAll('input,button,select,textarea')){el.disabled=true;el.tabIndex=-1}
+  for(const el of copy.querySelectorAll('a,[tabindex],[contenteditable]')){el.tabIndex=-1;el.removeAttribute('href');el.removeAttribute('contenteditable')}
+  frozen.append(copy);return {node:frozen,scrollLeft:panel.querySelector('.b25-table-wrap')?.scrollLeft||0};
+ };
+ const restoreScroll=retained=>{const wrap=retained?.node.querySelector('.b25-table-wrap');if(wrap)wrap.scrollLeft=retained.scrollLeft};
  const readScope=()=>({ready:identity(),owner:uid,generation:gen,month,currency});
  const readContext=()=>{
   const c=activeBudgetContextM004(),now=window.MMHBudgetV110?.state;
@@ -163,17 +175,18 @@ function refreshBudgetB28(){
   return {...c,absenceVerified:c.input.budget===null&&now.row===null&&now.loadedOwner===uid&&now.loadedMonth===month&&now.guardEnabled===true};
  };
  const ctx=readContext();
- if(!ctx){dispose();if(st?.loading===true){const loading=elt('p','b28-status mmh-local-loading-v2115 b28-loading-r83',tr('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));loading.setAttribute('role','status');host.replaceChildren(loading);host.setAttribute('aria-busy','true')}else host.textContent=tr('Waiting for verified Budget data or previous save recovery.','等待已验证的预算数据或上一次保存恢复。','ဘတ်ဂျက် အချက်အလက် စောင့်ဆိုင်းနေသည်။');return}
+ if(!ctx){const retained=st?.loading===true?retainView():null;dispose();if(st?.loading===true){const loading=elt('p','b28-status mmh-local-loading-v2115 b28-loading-r83',tr('Loading Budget…','正在加载预算…','ဘတ်ဂျက် ဖွင့်နေသည်…'));loading.setAttribute('role','status');host.replaceChildren(loading);if(retained){host.append(retained.node);b28ViewScope=viewScope;restoreScroll(retained)}host.setAttribute('aria-busy','true')}else host.textContent=tr('Waiting for verified Budget data or previous save recovery.','等待已验证的预算数据或上一次保存恢复。','ဘတ်ဂျက် အချက်အလက် စောင့်ဆိုင်းနေသည်။');return}
  const key=JSON.stringify([uid,gen,month,currency,st.request,ctx.stamp,ctx.input.nested?.revision,ctx.input.budget?.budget_write_token,language()]);
  if(b28Mount&&b28MountKey===key)return;
- dispose();b28MountKey=key;
+ const retained=retainView();dispose();b28MountKey=key;b28ViewScope=viewScope;
  const controller=createBudgetAppControllerB28({enabled:true,readContext,readScope,db,indexedDB:window.indexedDB,newId:()=>crypto.randomUUID(),onSaved:async result=>{
   if(!identity()||result.owner!==uid||result.month!==month)return;
   await window.MMHBudgetV110.load(month);
   if(owner()===uid&&configOwner()===uid&&(Number(window.__mmhSessionEpochV1239)||0)===gen)window.dispatchEvent(new Event('mmhvault:budget-changed'));
  }});
- b28Mount=mountBudgetPageB28({host,controller,current:identity,scope:readScope,reload:async()=>{if(!identity())return;await window.MMHBudgetV110.load(month);if(identity())scheduleBudgetB28()},translate:tr,locale:language()});
- if(!b28Mount){controller.dispose();b28MountKey='';host.textContent=tr('Budget unavailable.','预算暂不可用。','ဘတ်ဂျက် မရရှိနိုင်ပါ။')}
+ b28Mount=mountBudgetPageB28({host,controller,current:identity,scope:readScope,reload:async()=>{if(!identity())return;await window.MMHBudgetV110.load(month);if(identity())scheduleBudgetB28()},translate:tr,locale:language(),retainedView:retained?.node||null});
+ restoreScroll(retained);
+ if(!b28Mount){controller.dispose();b28MountKey='';b28ViewScope='';host.textContent=tr('Budget unavailable.','预算暂不可用。','ဘတ်ဂျက် မရရှိနိုင်ပါ။')}
 }
 function scheduleBudgetB28(){if(b28Frame)return;b28Frame=requestAnimationFrame(()=>{b28Frame=0;refreshBudgetB28()})}
 // R77: saved-budget picker requires reviewed conversion; never fall through to the legacy change handler.
