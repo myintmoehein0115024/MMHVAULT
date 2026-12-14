@@ -471,6 +471,56 @@
   finally{if(currentCloud(c)){c.busy=false;updateSaveStatus()}}
  }
  function syncOwner(){const id=owner();if(id!==activeOwner){activeOwner=id;cloud={id,rev:undefined,busy:false,status:'idle',lastRead:0,conflict:false};editSeq++;viewChoice=readViewChoice(id);state=getState(id);dirty=false;lastFirst='';selectedMonth='';extraRate='JPY';modal='';modalReturn=[];modalOrigin='';monthScroll=0;planGroup='income';summaryGroup='income';clearPlanDraft();if(!id)el('mmhDailyDashboardV13')?.remove()}if(!state)state=defaultState();state.viewCurrency=resolveViewCurrency(id,viewChoice)}
+ // Personal Backup: export confirmed cloud only; restore is create-if-missing, never overwrite.
+ const backupObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+ function stableBackup(v){if(Array.isArray(v))return v.map(stableBackup);if(backupObject(v))return Object.fromEntries(Object.keys(v).sort().map(k=>[k,stableBackup(v[k])]));return v}
+ function validateBackupPlan(raw,id){
+  if(!backupObject(raw)||raw.version!==3||!(raw.viewChoice==='GLOBAL'||validViewCcy(raw.viewChoice)))throw Error('Invalid Future Assets backup plan.');
+  const clean=getState(id,raw);clean.viewCurrency=validViewCcy(raw.viewChoice)?raw.viewChoice:undefined;
+  const candidate=JSON.parse(JSON.stringify({...clean,dailyMonth:'',viewChoice:raw.viewChoice,version:3}));
+  if(JSON.stringify(stableBackup(raw))!==JSON.stringify(stableBackup(candidate)))throw Error('Future Assets backup plan is malformed or unsupported.');
+  if(new TextEncoder().encode(JSON.stringify(candidate)).length>8388608)throw Error('Future Assets backup plan is too large.');
+  return candidate;
+ }
+ async function backupAuth(id,assertOwner=()=>{}){
+  assertOwner();if(!id||owner()!==id)throw Error('Account session changed.');
+  const result=await db.auth.getUser();assertOwner();
+  if(result.error||result.data?.user?.id!==id||result.data?.user?.is_anonymous===true||owner()!==id)throw Error('Future Assets account verification required.');
+ }
+ async function backupCloudRead(id,assertOwner){
+  await backupAuth(id,assertOwner);const result=await db.rpc(CLOUD_READ,{p_owner:id});assertOwner?.();
+  if(owner()!==id)throw Error('Account session changed.');if(result.error)throw result.error;
+  const reply=result.data;if(!validReply(reply,{id})||!['found','empty'].includes(reply.status)||reply.status==='found'&&!validCloudRow(reply.row)||reply.status==='empty'&&reply.row!==null)throw Error('Invalid Future Assets backup receipt.');
+  return reply.row;
+ }
+ function hasLocalForecast(id){return !!localRaw(id)||activeOwner===id&&(dirty||cloud.busy||cloud.conflict||!!modal)}
+ async function exportForecastBackup(id){
+  const row=await backupCloudRead(id);
+  if(!row){if(hasLocalForecast(id))throw Error('Save your existing Future Assets plan before exporting a complete backup.');return null;}
+  return {format:1,owner:id,plan:validateBackupPlan(row.plan,id)};
+ }
+ async function planForecastBackup(data,id){
+  if(!Object.hasOwn(data,'future_assets_forecast')||data.future_assets_forecast===null)return {status:'absent'};
+  const entry=data.future_assets_forecast;
+  if(!backupObject(entry)||entry.format!==1||entry.owner!==id||data.user_id!==id)throw Error('Future Assets backup belongs to another account or is unsupported.');
+  const plan=validateBackupPlan(entry.plan,id),row=await backupCloudRead(id);
+  if(row)return {status:'keep-cloud'};
+  if(hasLocalForecast(id))return {status:'keep-local'};
+  return {status:'create',plan};
+ }
+ async function restoreForecastBackup(data,id,assertOwner){
+  assertOwner();const p=await planForecastBackup(data,id);assertOwner();
+  if(p.status!=='create')return p.status;
+  await backupAuth(id,assertOwner);if(hasLocalForecast(id))return 'keep-local';
+  const revision=crypto.randomUUID(),result=await db.rpc(CLOUD_SAVE,{p_owner:id,p_expected_revision:null,p_revision:revision,p_plan:p.plan});
+  assertOwner();if(owner()!==id)throw Error('Account session changed.');if(result.error)throw result.error;
+  const reply=result.data;if(!validReply(reply,{id}))throw Error('Invalid Future Assets restore receipt.');
+  if(reply.status==='conflict')return 'keep-cloud';
+  if(reply.status!=='saved'||!validCloudRow(reply.row)||reply.row.revision!==revision||JSON.stringify(stableBackup(reply.row.plan))!==JSON.stringify(stableBackup(p.plan)))throw Error('Future Assets restore not confirmed.');
+  if(activeOwner===id&&!dirty&&!cloud.busy&&!modal){cloud.rev=undefined;cloud.lastRead=0;void readCloud({force:true});}
+  return 'created';
+ }
+ window.MMHForecastBackupR4=Object.freeze({read:exportForecastBackup,plan:planForecastBackup,restore:restoreForecastBackup});
  function active(){return !!el(PAGE)?.classList.contains('active')}
  function ratesNow(){
   const obj=window.rates||(typeof rates!=='undefined'?rates:null);
