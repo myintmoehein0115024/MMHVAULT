@@ -187,10 +187,12 @@ body.mmh-n10-modal-lock{overflow:hidden}
 @media(max-width:560px){#mmhN10RecoveryLoginPanel{padding:18px 14px;border-radius:20px}#mmhN10RecoveryLoginPanel .mmh-a769-word-inputs{gap:6px}}
 </style>
 <style id="mmh-n10-auth-isolated-sheets">
-/* V2 login MFA R1: presentation only; existing security gate stays in place. */
-#mmhMfaDialogV783{position:fixed!important;inset:0!important;z-index:999999!important;display:none;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 15% 20%,rgba(65,92,145,.19),transparent 48%),var(--bg)!important;overscroll-behavior:contain;box-sizing:border-box;overflow:auto}
+/* V2 login MFA R2: independent sign-in step; existing security gate stays in place. */
+body.mmh-n10-mfa-page > .shell{display:none!important}
+#mmhMfaDialogV783{position:relative;z-index:5;display:none;min-height:100vh;min-height:100dvh;grid-template-columns:minmax(0,420px);justify-content:center;align-content:center;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));box-sizing:border-box;color:var(--text)}
 #mmhMfaDialogV783[data-open="true"]{display:grid!important}
-#mmhMfaDialogV783 .n10-mfa-sheet{position:relative;width:min(420px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:clamp(20px,5vw,32px);border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 16px 56px #0002;color:var(--text);text-align:center}
+#mmhMfaDialogV783 .n10-mfa-sheet{position:relative;width:100%;min-width:0;box-sizing:border-box;padding:12px 0 24px;color:var(--text);text-align:center}
+#mmhMfaDialogV783 .n10-mfa-page-nav{display:flex;align-items:center;justify-content:flex-start;min-height:48px;margin-bottom:clamp(24px,6vh,48px)}
 #mmhMfaDialogV783 .n10-mfa-emblem{display:block;width:48px;height:48px;object-fit:contain;border-radius:10px;margin:0 auto 15px}
 #mmhMfaDialogV783 .n10-mfa-eyebrow{font-size:11px;letter-spacing:.045em;color:var(--muted);font-weight:600;line-height:1.5}
 #mmhMfaDialogV783 h2{font-size:clamp(22px,5vw,25px);font-weight:650;letter-spacing:-.55px;line-height:1.35;margin:9px 0 8px;color:var(--text);overflow-wrap:anywhere}
@@ -202,15 +204,16 @@ body.mmh-n10-modal-lock{overflow:hidden}
 #mmhMfaDialogV783 [data-mfa-submit]{display:block;width:100%;min-height:45px;margin-top:16px;padding:11px 14px;border:0;border-radius:8px;background:var(--auth-button);color:var(--auth-button-text);line-height:1.5;font-family:inherit;font-size:14px;font-weight:650;cursor:pointer;white-space:normal}
 #mmhMfaDialogV783 [data-mfa-submit]:hover:not(:disabled){filter:brightness(.95)}
 #mmhMfaDialogV783 [data-mfa-submit]:disabled{opacity:.55;cursor:wait}
-#mmhMfaDialogV783 #mmhMfaSignOutV783{display:block;min-height:44px;margin:8px auto 0;padding:9px;background:none;border:0;color:var(--gold2);cursor:pointer;font-size:13px;line-height:1.5}
+#mmhMfaDialogV783 #mmhMfaSignOutV783{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px 8px 0;background:none;border:0;color:var(--text);cursor:pointer;font:inherit;font-size:13px;font-weight:600;line-height:1.5;text-align:left}
+#mmhMfaDialogV783 #mmhMfaSignOutV783 svg{width:20px;height:20px;flex:none}
 #mmhMfaDialogV783 #mmhMfaSignOutV783:disabled{opacity:.55;cursor:wait}
 #mmhMfaDialogV783 button:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
 #mmhMfaDialogV783 .n10-mfa-footnote{text-align:center;font-size:11px;line-height:1.6;color:var(--muted);border-top:1px solid var(--line);margin-top:12px;padding-top:15px;overflow-wrap:anywhere}
 #mmhN10RecoveryLoginOverlay,#mmhN10RecoveryDialog{background:rgba(2,8,19,.86)!important;backdrop-filter:blur(19px);-webkit-backdrop-filter:blur(19px)}
 #mmhN10RecoveryLoginPanel,#mmhN10RecoveryPanel{border-color:rgba(239,203,139,.39)!important;box-shadow:0 35px 115px rgba(0,0,0,.75),inset 0 1px rgba(255,255,255,.1)!important}
-@media(max-width:480px){#mmhMfaDialogV783 .n10-mfa-sheet{padding:22px 18px;border-radius:14px}#mmhMfaDialogV783 [data-mfa-code]{letter-spacing:.22em;padding-left:calc(8px + .22em)}}
-@media(max-height:540px){#mmhMfaDialogV783{align-items:start}#mmhMfaDialogV783 .n10-mfa-sheet{padding-top:16px;padding-bottom:16px}}
-@media(prefers-reduced-motion:no-preference){#mmhMfaDialogV783[data-open="true"] .n10-mfa-sheet{animation:n10MfaIn .22s ease-out both}@keyframes n10MfaIn{from{opacity:.55;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}}
+@media(max-width:480px){#mmhMfaDialogV783{align-content:start;padding-top:max(16px,env(safe-area-inset-top))}#mmhMfaDialogV783 .n10-mfa-sheet{padding:8px 0 20px}#mmhMfaDialogV783 [data-mfa-code]{letter-spacing:.22em;padding-left:calc(8px + .22em)}}
+@media(max-height:540px){#mmhMfaDialogV783{align-content:start}#mmhMfaDialogV783 .n10-mfa-page-nav{margin-bottom:12px}}
+@media(prefers-reduced-motion:no-preference){#mmhMfaDialogV783[data-open="true"] .n10-mfa-sheet{animation:n10MfaIn .18s ease-out both}@keyframes n10MfaIn{from{opacity:.7;transform:translateY(5px)}to{opacity:1;transform:none}}}
 </style><style id="n10-recovery-link-layout">
 #signin .row.mmh-n10-login-links{display:flex!important;align-items:center;justify-content:space-between!important;gap:12px!important;flex-wrap:wrap;margin:13px 0 18px}
 #signin .mmh-n10-login-links .forgot{white-space:nowrap;min-width:0;font-size:12px;line-height:1.5}
@@ -505,8 +508,8 @@ async function mmhShowMfaChallengeV783(uid){
  'Authenticator code':'အတည်ပြုကုဒ်',
  'Verify & continue':'အတည်ပြုပြီး ဆက်လက်လုပ်ဆောင်ရန်',
  'Enter the current six-digit code from your authenticator app.':'Authenticator အက်ပ်တွင် ပြသထားသော လက်ရှိ ဂဏန်းခြောက်လုံးကုဒ်ကို ထည့်ပါ။',
- 'Use another account / Sign out':'အခြားအကောင့် အသုံးပြုရန် / ထွက်ရန်',
- 'Complete verification or use Sign out below.':'အတည်ပြုခြင်းကို အပြီးသတ်ပါ၊ သို့မဟုတ် အောက်ရှိ ထွက်ရန်ကို နှိပ်ပါ။',
+ 'Back to sign in':'အကောင့်ဝင်ရန် ပြန်သွားပါ',
+ 'Complete verification or use Back to sign in.':'အတည်ပြုခြင်းကို အပြီးသတ်ပါ၊ သို့မဟုတ် အကောင့်ဝင်ရန် ပြန်သွားပါ။',
  'Unable to confirm sign out. Please try again.':'ထွက်ခြင်းကို အတည်မပြုနိုင်ပါ။ ထပ်မံကြိုးစားပါ။',
  'Enter all six digits.':'ဂဏန်းခြောက်လုံးလုံး ထည့်ပါ။',
  'Verifying identity…':'အထောက်အထား စစ်ဆေးနေပါသည်…',
@@ -516,7 +519,7 @@ async function mmhShowMfaChallengeV783(uid){
  };
  const tr=(cn,en)=>zh?cn:my?(myText[en]||en):en;
  layer.dataset.owner=uid;layer.hidden=false;layer.dataset.open='true';
- document.body.classList.add('mmh-n10-modal-lock');
+ document.body.classList.add('mmh-n10-mfa-page');
  const status=layer.querySelector('[data-mfa-status]'),code=layer.querySelector('[data-mfa-code]'),submit=layer.querySelector('[data-mfa-submit]');
  layer.querySelector('#mmhMfaTitleV783').textContent=tr('双重身份验证','Two-step verification');
  layer.querySelector('.n10-mfa-eyebrow').textContent=tr('MMHVAULT · 账户保护','MMHVAULT · ACCOUNT PROTECTION');
@@ -527,16 +530,10 @@ async function mmhShowMfaChallengeV783(uid){
  code.value='';code.disabled=false;
  const fresh=submit.cloneNode(true);submit.replaceWith(fresh);
  const signOut=layer.querySelector('#mmhMfaSignOutV783');
- if(signOut){signOut.disabled=false;signOut.textContent=tr('使用其他账号 / 退出登录','Use another account / Sign out');}
+ if(signOut){signOut.disabled=false;signOut.querySelector('[data-mfa-back-label]').textContent=tr('返回登录','Back to sign in');}
  layer.onkeydown=event=>{
-  if(event.key==='Escape'){event.preventDefault();status.textContent=tr('请完成二次验证，或使用下方的退出登录。','Complete verification or use Sign out below.');return}
+  if(event.key==='Escape'){event.preventDefault();status.textContent=tr('请完成二次验证，或点击返回登录。','Complete verification or use Back to sign in.');return}
   if(event.key==='Enter'&&document.activeElement===code){event.preventDefault();fresh.click();return}
-  if(event.key==='Tab'){
-   const controls=[code,fresh,signOut].filter(el=>el&&!el.disabled);
-   const first=controls[0],last=controls[controls.length-1];
-   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
-   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
-  }
  };
  if(signOut)signOut.onclick=async()=>{
   signOut.disabled=true;fresh.disabled=true;
@@ -547,7 +544,7 @@ async function mmhShowMfaChallengeV783(uid){
    const {data:afterLogout,error:sessionError}=await db.auth.getSession();
    if(sessionError||afterLogout?.session)throw sessionError||Error('logout_not_confirmed');
    layer.dataset.owner='';layer.dataset.open='false';layer.hidden=true;
-   document.body.classList.remove('mmh-n10-modal-lock');
+   document.body.classList.remove('mmh-n10-mfa-page');
    location.replace('login.html');
   }catch(_){
    status.textContent=tr('无法确认安全退出，请重试。','Unable to confirm sign out. Please try again.');
@@ -558,7 +555,7 @@ async function mmhShowMfaChallengeV783(uid){
  };
  fresh.onclick=async()=>{
   const value=code.value.trim();if(!/^\d{6}$/.test(value)){status.textContent=tr('请输入完整的六位验证码。','Enter all six digits.');code.focus();return}
-  fresh.disabled=true;status.textContent=tr('正在核验身份…','Verifying identity…');
+  fresh.disabled=true;if(signOut)signOut.disabled=true;status.textContent=tr('正在核验身份…','Verifying identity…');
   try{
    const {data:user,error:ue}=await db.auth.getUser();if(ue||user?.user?.id!==uid)throw Error('identity_changed');
    const {data:list,error:le}=await db.auth.mfa.listFactors();if(le)throw le;
@@ -572,9 +569,9 @@ async function mmhShowMfaChallengeV783(uid){
    const redirected=await verifiedRedirectV946(uid);
    if(redirected!==true)throw Error('verified_redirect_failed');
    layer.dataset.owner='';layer.dataset.open='false';layer.hidden=true;
-   document.body.classList.remove('mmh-n10-modal-lock');
+   document.body.classList.remove('mmh-n10-mfa-page');
   }catch(_){status.textContent=tr('验证失败，请输入验证器中的新验证码。','Verification failed. Try a fresh code from your authenticator.');}
-  finally{code.value='';fresh.disabled=false;if(layer.dataset.open==='true')code.focus();}
+  finally{code.value='';fresh.disabled=false;if(layer.dataset.open==='true'){if(signOut)signOut.disabled=false;code.focus();}}
  };
  code.focus();return true;
 }
@@ -763,8 +760,9 @@ if(db){
 }else if(recoveryCallbackPendingV944)msg('Authentication service is unavailable.','err');
 </script>
 
-<div id="mmhMfaDialogV783" role="dialog" aria-modal="true" aria-labelledby="mmhMfaTitleV783" aria-describedby="mmhMfaSubtitleV783" hidden data-open="false">
+<main id="mmhMfaDialogV783" aria-labelledby="mmhMfaTitleV783" aria-describedby="mmhMfaSubtitleV783" hidden data-open="false">
   <section class="n10-mfa-sheet" tabindex="-1">
+    <div class="n10-mfa-page-nav"><button id="mmhMfaSignOutV783" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span data-mfa-back-label>Back to sign in</span></button></div>
     <img class="n10-mfa-emblem" src="images/mmhvault-v2-auth-mark.webp" alt="" width="48" height="48" aria-hidden="true">
     <div class="n10-mfa-eyebrow">MMHVAULT · ACCOUNT PROTECTION</div>
     <h2 id="mmhMfaTitleV783">Two-step verification</h2>
@@ -772,10 +770,9 @@ if(db){
     <label for="mmhMfaCodeV783" id="mmhMfaCodeLabelV783">Authenticator code</label>
     <input id="mmhMfaCodeV783" data-mfa-code type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••">
     <button data-mfa-submit type="button">Verify &amp; continue</button>
-    <button id="mmhMfaSignOutV783" type="button">Use another account / Sign out</button>
     <div class="n10-mfa-footnote">PRIVATE &amp; SECURE · YOUR ACCOUNT, YOUR CONTROL</div>
   </section>
-</div>
+</main>
 <style id="mmh-a740-method-styles">
 .mmh-a740-method-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 0 16px;padding:4px;border-radius:14px;background:rgba(3,12,22,.58);border:1px solid rgba(170,190,211,.18)}
 .mmh-a740-method-switch button{border:0;border-radius:10px;background:transparent;color:#aebcce;padding:11px 8px;font-size:13px;font-weight:700;line-height:1.3;font-family:inherit;cursor:pointer}
