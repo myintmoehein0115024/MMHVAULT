@@ -497,6 +497,18 @@ const strings={
 };
 function lang(){let l=document.documentElement.lang||'en';try{l=localStorage.getItem('mmhvault_language_v3363')||l}catch{}return l.startsWith('zh')?'zh':l.startsWith('my')?'my':'en'}
 const t=k=>strings[lang()][k]||strings.en[k];
+function deviceIcon(os){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:'24',height:'24',fill:'none',stroke:'currentColor','stroke-width':'1.6','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',class:'mmh-r37-device-icon'}))svg.setAttribute(k,v);
+ const rect=(x,y,w,h,r)=>{const n=document.createElementNS(ns,'rect');for(const [k,v] of Object.entries({x,y,width:w,height:h,rx:r}))n.setAttribute(k,v);svg.append(n)};
+ const line=d=>{const n=document.createElementNS(ns,'path');n.setAttribute('d',d);svg.append(n)};
+ if(['iPhone','Android'].includes(os)){rect(7,2,10,20,2);line('M10 18h4')}
+ else if(os==='iPad'){rect(4,2,16,20,2);line('M11 19h2')}
+ else if(['Windows','macOS','Linux'].includes(os)){rect(3,3,18,13,2);line('M12 16v4M8 21h8')}
+ else {rect(5,5,14,14,3);line('M10 10a2 2 0 1 1 3 2l-1 1M12 16h.01')}
+ return svg;
+}
+
 function el(tag,cls){const n=document.createElement(tag);if(cls)n.className=cls;return n}
 const root=el('section');root.id='mmhR36DeviceInventory';
 const header=el('div','mmh-r36-head'),title=el('h3'),toggle=el('button','btn');
@@ -504,12 +516,12 @@ toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttr
 const panel=el('div','mmh-r36-panel');panel.id='mmhR36DevicePanel';panel.hidden=true;
 const note=el('p','mmh-r36-note'),refresh=el('button','btn'),status=el('p','mmh-r36-note'),list=el('div','mmh-r36-list');
 refresh.type='button';status.setAttribute('role','status');status.setAttribute('aria-live','polite');panel.append(note,refresh,status,list);root.append(header,panel);actions.before(root);
-const style=el('style');style.textContent='#mmhR36DeviceInventory{box-sizing:border-box;min-width:0;margin:12px 0;padding:12px;border:1px solid var(--uv-line,#64748b);border-radius:12px;background:var(--uv-card,transparent);color:var(--uv-text,inherit)} #mmhR36DeviceInventory [hidden]{display:none!important} #mmhR36DeviceInventory .mmh-r36-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap} #mmhR36DeviceInventory h3{margin:0;font-size:15px} #mmhR36DeviceInventory button{min-height:44px;white-space:normal;overflow-wrap:anywhere} #mmhR36DeviceInventory .mmh-r36-panel{display:grid;gap:10px;margin-top:10px;min-width:0} #mmhR36DeviceInventory .mmh-r36-note{font-size:12px;line-height:1.5;color:var(--uv-muted,inherit);margin:0;overflow-wrap:anywhere} #mmhR36DeviceInventory .mmh-r36-list{display:grid;gap:8px;min-width:0} #mmhR36DeviceInventory .mmh-r36-row{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:10px;border:1px solid var(--uv-line,#64748b);border-radius:9px;background:var(--uv-raised,transparent);min-width:0;overflow-wrap:anywhere} #mmhR36DeviceInventory .mmh-r36-current{font-size:12px;color:var(--uv-text,inherit);font-weight:600}';document.head.append(style);
+const style=el('style');style.textContent='#mmhR36DeviceInventory{box-sizing:border-box;min-width:0;margin:12px 0;padding:12px;border:1px solid var(--uv-line,#64748b);border-radius:12px;background:var(--uv-card,transparent);color:var(--uv-text,inherit)} #mmhR36DeviceInventory [hidden]{display:none!important} #mmhR36DeviceInventory .mmh-r36-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap} #mmhR36DeviceInventory h3{margin:0;font-size:15px} #mmhR36DeviceInventory button{min-height:44px;white-space:normal;overflow-wrap:anywhere} #mmhR36DeviceInventory .mmh-r36-panel{display:grid;gap:10px;margin-top:10px;min-width:0} #mmhR36DeviceInventory .mmh-r36-note{font-size:12px;line-height:1.5;color:var(--uv-muted,inherit);margin:0;overflow-wrap:anywhere} #mmhR36DeviceInventory .mmh-r36-list{display:grid;gap:8px;min-width:0} #mmhR36DeviceInventory .mmh-r36-row{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:10px;border:1px solid var(--uv-line,#64748b);border-radius:9px;background:var(--uv-raised,transparent);min-width:0;overflow-wrap:anywhere} #mmhR36DeviceInventory .mmh-r37-device-identity{display:flex;align-items:center;gap:10px;min-width:0} #mmhR36DeviceInventory .mmh-r37-device-icon{flex:0 0 24px;color:var(--uv-muted,inherit)} #mmhR36DeviceInventory .mmh-r37-device-identity strong{min-width:0;overflow-wrap:anywhere} #mmhR36DeviceInventory .mmh-r36-current{font-size:12px;color:var(--uv-text,inherit);font-weight:600}';document.head.append(style);
 let version=0, rows=[], owner='',state='',loaded=false;
 function fmt(s){if(!s)return '—';const d=new Date(s);if(!Number.isFinite(d.getTime()))return '—';try{return new Intl.DateTimeFormat(lang()==='zh'?'zh-CN':lang()==='my'?'my-MM':'en',{dateStyle:'medium',timeStyle:'short'}).format(d)}catch{return d.toLocaleString()}}
 function render(){title.textContent=t('title');toggle.textContent=t(panel.hidden?'open':'close');refresh.textContent=t('refresh');note.textContent=t('note');status.textContent=state?t(state):'';list.replaceChildren();if(panel.hidden)return;
  for(const row of rows){const item=el('div','mmh-r36-row'),name=el('strong'),login=el('div','mmh-r36-note'),last=el('div','mmh-r36-note');
- name.textContent=(row.device_os==='Unknown'?t('unknown'):row.device_os)+' · '+(row.browser==='Unknown'?t('unknown'):row.browser);item.append(name);
+ name.textContent=(row.device_os==='Unknown'?t('unknown'):row.device_os)+' · '+(row.browser==='Unknown'?t('unknown'):row.browser);const identity=el('div','mmh-r37-device-identity');identity.append(deviceIcon(row.device_os),name);item.append(identity);
  if(row.current_device===true){const current=el('div','mmh-r36-current');current.textContent=t('current');item.append(current)}
  login.textContent=t('login')+': '+fmt(row.signed_in_at);last.textContent=t('last')+': '+fmt(row.last_refresh_at);item.append(login,last);list.append(item)}
 }
