@@ -10980,7 +10980,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
 (function(){
   'use strict';
   const pending=[];
-  let retries=0;
+  let retries=0,retryTimer=null;
   function fallback(title,message){
     try{
       let host=document.getElementById('mmhLegacyNoticeV930');
@@ -10989,7 +10989,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
         host.id='mmhLegacyNoticeV930';
         host.setAttribute('role','status');
         host.setAttribute('aria-live','polite');
-        Object.assign(host.style,{position:'fixed',left:'50%',bottom:'calc(24px + env(safe-area-inset-bottom, 0px))',transform:'translateX(-50%)',zIndex:'2147483647',width:'min(92vw,520px)',padding:'14px 16px',borderRadius:'14px',border:'1px solid rgba(145,189,226,.28)',background:'rgba(8,24,40,.97)',boxShadow:'0 18px 48px rgba(0,0,0,.38)',color:'#e8f2fb',font:'600 14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',whiteSpace:'pre-wrap'});
+        Object.assign(host.style,{position:'fixed',left:'50%',bottom:'calc(24px + env(safe-area-inset-bottom, 0px))',transform:'translateX(-50%)',zIndex:'2147483647',width:'min(92vw,520px)',padding:'14px 16px',borderRadius:'10px',border:'1px solid var(--mmh-notice-border,#344052)',background:'var(--mmh-notice-bg,#1c2531)',boxShadow:'var(--mmh-notice-shadow,0 12px 36px #0005)',color:'var(--mmh-notice-text,#edf0f6)',font:'600 14px/1.5 var(--mmh-notice-font,system-ui)',whiteSpace:'pre-wrap',overflowWrap:'anywhere',boxSizing:'border-box',maxHeight:'calc(100dvh - 64px)',overflow:'auto'});
         document.body.appendChild(host);
       }
       host.textContent=(title?title+'\n':'')+message;
@@ -11008,11 +11008,15 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
   function flush(){
     if(!pending.length)return;
     if(window.mmhEditDeleteUI&&typeof window.mmhEditDeleteUI.message==='function'){
+      if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null;}
+      retries=0;
       const items=pending.splice(0);
       (async()=>{for(const item of items){try{await window.mmhEditDeleteUI.message(item.title,item.message);}catch(err){console.warn('[MMHVAULT] queued notice failed',err);}}})();
       return;
     }
-    if(retries++<24){setTimeout(flush,100);return;}
+    if(retryTimer!==null)return;
+    if(retries++<24){retryTimer=setTimeout(()=>{retryTimer=null;flush();},100);return;}
+    retries=0;
     const items=pending.splice(0);
     items.forEach(item=>fallback(item.title,item.message));
   }
