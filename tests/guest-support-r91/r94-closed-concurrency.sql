@@ -8,6 +8,7 @@ do $qa$ begin
 if exists(select 1 from mmh_guest_r91_qa.gate) or pg_has_role(current_user,'mmh_guest_r91_qa_owner','SET') or not exists(select 1 from pg_auth_members where roleid='mmh_guest_r91_qa_owner'::regrole and member='postgres'::regrole and grantor='supabase_admin'::regrole and admin_option and not set_option and not inherit_option) then raise exception 'R94 closed baseline required';end if;
 end $qa$;
 grant mmh_guest_r91_qa_owner to postgres with inherit false,set true granted by postgres;
+grant create on schema mmh_guest_r91_qa to mmh_guest_r91_qa_owner;
 set local role mmh_guest_r91_qa_owner;
 create or replace function mmh_guest_r91_qa.guest_op(p_action text,p_invite text)
 returns jsonb language plpgsql security definer set search_path=pg_catalog as $fn$
@@ -60,7 +61,8 @@ begin
 end $fn$;
 revoke all on function mmh_guest_r91_qa.guest_op(text,text),mmh_guest_r91_qa.admin_target(text) from public,anon,authenticated,service_role;
 reset role;
+revoke create on schema mmh_guest_r91_qa from mmh_guest_r91_qa_owner;
 revoke mmh_guest_r91_qa_owner from postgres granted by postgres;
 do $qa$ begin
-if pg_has_role(current_user,'mmh_guest_r91_qa_owner','SET') or (select count(*) from pg_auth_members where roleid='mmh_guest_r91_qa_owner'::regrole)<>1 or exists(select 1 from pg_proc p where p.oid in ('mmh_guest_r91_qa.guest_op(text,text)'::regprocedure,'mmh_guest_r91_qa.admin_target(text)'::regprocedure,'public.mmh_guest_r91_guest_qa(text,text)'::regprocedure,'public.mmh_guest_r91_admin_qa(text,text)'::regprocedure) and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'R94 closure check failed';end if;end $qa$;
+if has_schema_privilege('mmh_guest_r91_qa_owner','mmh_guest_r91_qa','CREATE') or pg_has_role(current_user,'mmh_guest_r91_qa_owner','SET') or (select count(*) from pg_auth_members where roleid='mmh_guest_r91_qa_owner'::regrole)<>1 or exists(select 1 from pg_proc p where p.oid in ('mmh_guest_r91_qa.guest_op(text,text)'::regprocedure,'mmh_guest_r91_qa.admin_target(text)'::regprocedure,'public.mmh_guest_r91_guest_qa(text,text)'::regprocedure,'public.mmh_guest_r91_admin_qa(text,text)'::regprocedure) and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'R94 closure check failed';end if;end $qa$;
 commit;
