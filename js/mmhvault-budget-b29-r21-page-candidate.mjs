@@ -28,7 +28,15 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
  const retry=add(actions,'button','btn',t('Reload Budget','重新加载预算','ဘတ်ဂျက် ပြန်ဖွင့်ရန်'));
  const dialog=add(host,'dialog','b28-confirm-dialog');
  dialog.setAttribute('aria-label',t('Confirm budget save','确认保存预算','ဘတ်ဂျက် သိမ်းရန် အတည်ပြုပါ'));
- add(dialog,'p',null,t('Save the original amounts and currencies for this month?','确认保存本月各分类的原始金额和币种？','မူလ ပမာဏနှင့် ငွေကြေး သိမ်းမလား။'));
+ dialog.classList.add('mmh-notice-r30');
+ const header=add(dialog,'header','mmh-r30-head');
+ const back=add(header,'button','mmh-r30-back',t('‹ Back','‹ 返回','‹ နောက်သို့'));
+ add(header,'h3','',t('Confirm budget save','确认保存预算','ဘတ်ဂျက် သိမ်းရန် အတည်ပြုပါ'));
+ const dismiss=add(header,'button','mmh-r30-close','×');
+ dismiss.setAttribute('aria-label',t('Close','关闭','ပိတ်ရန်'));
+ back.type=dismiss.type='button';
+ back.addEventListener('click',cancelSave);dismiss.addEventListener('click',cancelSave);
+ add(dialog,'p','mmh-r30-message',t('Save the original amounts and currencies for this month?','确认保存本月各分类的原始金额和币种？','မူလ ပမာဏနှင့် ငွေကြေး သိမ်းမလား။'));
  const buttons=add(dialog,'div','b28-actions');
  const cancel=add(buttons,'button','btn',t('Cancel','取消','မလုပ်တော့ပါ'));
  const confirm=add(buttons,'button','btn primary',t('Confirm and save','确认保存','အတည်ပြုပြီး သိမ်းရန်'));
