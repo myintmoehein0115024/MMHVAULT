@@ -126,6 +126,12 @@ function sessionCorrelation(jwt){
  return payload.session_id;
 }
 const factorSet=factors=>JSON.stringify(factors.map(x=>x.id).sort());
+ // R7: identical snapshots choose the same reserved name. The native per-user
+ // unique constraint rejects duplicate names; this is not a global MFA lock.
+ function enrollmentSlot(all){
+  const used=new Set(all.map(x=>String(x.friendly_name||'')));
+  return ['MMHVAULT Authenticator Slot A','MMHVAULT Authenticator Slot B'].find(name=>!used.has(name))||'';
+ }
 async function assertMfaSession(expected,sid){
  const v=await verifiedUser();if(v.user.id!==expected||owner!==expected||ownerSession!==sid||sessionCorrelation(v.jwt)!==sid)throw Error('session_changed');return v;
 }
@@ -247,11 +253,13 @@ async function refresh(){
      label('mmhA783GoogleStatus','Temporarily unavailable');
    }
    // Failed factor inventory is never interpreted as no enrollment.
-   if(fr&&!fr.error&&Array.isArray(fr.data?.totp)){
+   if(fr&&!fr.error&&Array.isArray(fr.data?.totp)&&Array.isArray(fr.data?.all)){
      verifiedTotps=sortedVerified(fr.data);const verified=verifiedTotps[0];resetRemoval();renderFactorList();
      label('mmhA783TotpStatus',verified?'Authenticator enabled':'Not enabled');
      const level=ar&&!ar.error?ar.data?.currentLevel:null;
-     const allowAdd=!!sid&&lockSupported()&&N10A790_TOTP_ENROLLMENT_RELEASED&&(verified?level==='aal2'&&verifiedTotps.length<2:level==='aal1'||level==='aal2');
+     const remotePending=fr.data.all.some(x=>x.factor_type==='totp'&&x.status==='unverified');
+     const ownRetry=cancelledPending?.expected===user.id&&cancelledPending?.sid===sid;
+     const allowAdd=!!sid&&lockSupported()&&N10A790_TOTP_ENROLLMENT_RELEASED&&(!remotePending||ownRetry)&&(verified?level==='aal2'&&verifiedTotps.length<2:level==='aal1'||level==='aal2');
      $('mmhA783TotpStart').hidden=verifiedTotps.length>=2;
      $('mmhA783TotpStart').disabled=!allowAdd;
      $('mmhA783TotpConsent').disabled=!allowAdd;
@@ -259,7 +267,7 @@ async function refresh(){
      $('mmhA783TotpReleaseNotice').hidden=!!verified||N10A790_TOTP_ENROLLMENT_RELEASED;
      $('mmhA783TotpRemove').hidden=!verified;
      $('mmhA783TotpRemove').disabled=!sid||!lockSupported()||(!!verified&&level!=='aal2');
-     label('mmhA783TotpHelp',!sid?'Account session could not be verified. Please sign in again or refresh.':!lockSupported()?'This browser cannot safely coordinate authenticator changes. Use a supported browser.':verified
+     label('mmhA783TotpHelp',remotePending&&!ownRetry?'A pending authenticator setup already exists. Complete or cancel it on the original device.':!sid?'Account session could not be verified. Please sign in again or refresh.':!lockSupported()?'This browser cannot safely coordinate authenticator changes. Use a supported browser.':verified
        ?(level==='aal2'?'Two-step verification is active for this session.':'Verify your six-digit code at sign-in to manage this factor.')
        :(!N10A790_TOTP_ENROLLMENT_RELEASED?N10A790_HOLD:'Use Google Authenticator or another TOTP app. After binding, a six-digit code is required on new sign-ins.'));
      if(!ar||ar.error)incomplete=true;
@@ -359,10 +367,14 @@ $('mmhA783TotpStart').addEventListener('click',()=>void withMfaMutation(async()=
   if((inv.factors.length||inv.next==='aal2')&&inv.level!=='aal2'){status('Complete two-step verification before adding a backup authenticator.');return}
   if(inv.all.some(x=>x.factor_type==='totp'&&x.status==='unverified')){status('A pending authenticator setup already exists. Complete or cancel it on the original device.');return}
   const isBackup=inv.factors.length>0;
-  const friendlyName=isBackup?'MMHVAULT Backup '+new Date().toISOString().slice(0,19).replace('T',' '):'MMHVAULT Authenticator';
+  const friendlyName=enrollmentSlot(inv.all);
+  if(!friendlyName){status('Authenticator selection changed. Refresh and try again.');return;}
   await assertMfaSession(enrollmentUser.id,inv.sid);
   const {data,error}=await client().auth.mfa.enroll({factorType:'totp',friendlyName});
-  if(error||!data?.id||!data?.totp?.qr_code)throw error||Error('Enrollment unavailable');
+  if(error||!data?.id||!data?.totp?.qr_code){
+   // A conflict or lost response is ambiguous. Never delete a factor by name.
+   setTimeout(()=>void refresh(),0);throw error||Error('Enrollment unavailable');
+  }
   pendingFactor=data.id;pendingSecret=data.totp.secret||'';pendingOwner=enrollmentUser.id;pendingBackup=isBackup;pendingSession=inv.sid;pendingFactorSet=factorSet(inv.factors);
   try{const after=await verifiedInventory(enrollmentUser.id,inv.sid);if(factorSet(after.factors)!==pendingFactorSet||after.all.filter(x=>x.factor_type==='totp'&&x.status==='unverified').length!==1||!after.all.some(x=>x.id===data.id&&x.status==='unverified'))throw Error('inventory_changed');}catch(e){clearMfa();await cleanupPending(data.id,enrollmentUser.id,inv.sid);throw e;}
   if(!$('mmhA783TotpSetup').closest('.mmh-n10-modal-overlay:not([hidden])')){const id=pendingFactor,expected=pendingOwner,sid=pendingSession;clearMfa();await cleanupPending(id,expected,sid);return;}
