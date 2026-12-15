@@ -541,5 +541,8 @@ refresh.addEventListener('click',()=>void load());
 window.addEventListener('mmhvault-language-change',render);
 const settings=document.getElementById('settings');if(settings){const visible=()=>{const sec=document.getElementById('stPage_security');return settings.classList.contains('active')&&(!sec||!sec.hidden)};new MutationObserver(()=>{if(!panel.hidden&&!visible())clear()}).observe(settings,{subtree:true,attributes:true,attributeFilter:['class','hidden']})}
 c.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(owner&&session?.user?.id!==owner)){clear();return}if(event==='SIGNED_IN'&&!panel.hidden&&!loaded&&!refresh.disabled)setTimeout(()=>{if(!panel.hidden)void load()},0)});
-window.addEventListener('pagehide',()=>clear());render();
+window.addEventListener('pagehide',()=>clear());
+// R38: clear the in-memory session inventory when the app is backgrounded.
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!panel.hidden)clear()});
+render();
 })();
