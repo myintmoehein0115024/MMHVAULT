@@ -13054,18 +13054,24 @@ window.MMHPersonalDisplayCurrenciesV265=Object.freeze(["USD","THB","MMK","CNY","
   </section>
   <section class="mmh-a783-section">
     <div class="mmh-a783-title"><b>Authenticator · Two-step verification</b><strong id="mmhA783TotpStatus">Checking…</strong></div>
-    <p id="mmhA783TotpHelp">Use a time-based six-digit code for additional protection during sign-in.</p>
+    <p id="mmhA783TotpHelp" class="mmh-r31-totp-intro">Use a time-based six-digit code for additional protection during sign-in.</p>
     <p id="mmhA783TotpReleaseNotice" class="mmh-a783-note mmh-a790-hold" role="status">Authenticator setup is temporarily paused until recovery and finance protection checks are complete.</p>
-    <p class="mmh-a783-note">Before enabling: save a backup of your authenticator codes or setup on a second trusted device. If you lose your authenticator, the permanent 10-word key alone does not bypass the second step. Do not enable until you have a recovery plan.</p>
-    <label class="mmh-a783-label"><input id="mmhA783TotpConsent" type="checkbox"> I understand this second-step recovery limitation.</label>
+    <p class="mmh-a783-note mmh-r31-totp-intro">Before enabling: save a backup of your authenticator codes or setup on a second trusted device. If you lose your authenticator, the permanent 10-word key alone does not bypass the second step. Do not enable until you have a recovery plan.</p>
+    <label class="mmh-a783-label mmh-r31-totp-intro"><input id="mmhA783TotpConsent" type="checkbox"><span>I understand this second-step recovery limitation.</span></label>
     <button type="button" class="btn mmh-a783-btn" id="mmhA783TotpStart">Set up Authenticator</button>
     <div id="mmhA783TotpSetup" hidden>
-      <p class="mmh-a783-note">Scan the QR with Google Authenticator or a compatible app. Do not share this QR or setup secret.</p>
-      <div id="mmhA783TotpQr" role="img" aria-label="Authenticator QR" class="mmh-a783-totp-qr"></div>
-      <div class="mmh-a783-secret"><button type="button" class="mmh-a783-mini" id="mmhA783KeyReveal">Show setup key</button><code id="mmhA783TotpSecret" hidden></code></div>
-      <label for="mmhA783TotpCode" class="mmh-a783-label">Six-digit code</label>
-      <input id="mmhA783TotpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000">
-      <div class="mmh-a783-actions"><button type="button" id="mmhA783TotpConfirm" class="btn primary">Verify & enable</button><button type="button" id="mmhA783TotpCancel" class="btn">Cancel</button></div>
+      <p class="mmh-a783-note mmh-r31-setup-note">Scan the QR with Google Authenticator or a compatible app. Do not share this QR or setup secret.</p>
+      <div class="mmh-r31-setup-grid">
+        <div class="mmh-r31-setup-qr">
+          <div id="mmhA783TotpQr" role="img" aria-label="Authenticator QR" class="mmh-a783-totp-qr"></div>
+          <div class="mmh-a783-secret"><span>Manual setup key</span><code id="mmhA783TotpSecret" hidden></code></div>
+        </div>
+        <div class="mmh-r31-setup-verify">
+          <label for="mmhA783TotpCode" class="mmh-a783-label">Six-digit code</label>
+          <input id="mmhA783TotpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000">
+          <div class="mmh-a783-actions"><button type="button" id="mmhA783TotpConfirm" class="btn primary">Verify & enable</button><button type="button" id="mmhA783TotpCancel" class="btn">Cancel</button></div>
+        </div>
+      </div>
     </div>
     <button type="button" id="mmhA783TotpRemove" class="btn mmh-a783-btn" hidden>Remove authenticator</button>
     <div id="mmhA783TotpRemoveConfirm" hidden>
@@ -38308,7 +38314,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 #settings #mmhA783TotpReleaseNotice[hidden]{display:none!important}
 #settings #mmhA783TotpStart:disabled{cursor:not-allowed!important;opacity:.48!important}
 </style>
-<script src="js/mmhvault-n10-a7-83-security-center.js?v=10.790.1"></script>
+<script src="js/mmhvault-n10-a7-83-security-center.js?v=10.790.1-cleanup-r31"></script>
 <script src="js/mmhvault-account-reference-fx-v1.js?v=1.0.1"></script>
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
@@ -42558,6 +42564,34 @@ html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoog
 html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) :is(button,input):focus-visible{outline:2px solid var(--uv-accent,#9bb7fb)!important;outline-offset:2px!important}
 html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-scroll [hidden]{display:none!important}
 @media(max-width:530px){html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-card{border-radius:14px!important}html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-header{padding:12px!important}html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-scroll{padding:12px!important}html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-status{padding:10px 12px!important}html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-scroll > button{width:100%!important}html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-scroll .mmh-a783-actions>button{flex:1 1 130px}}
+
+/* R31: compact V2 security notices, accessible inline consent, responsive enrollment step. */
+html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-card{width:min(520px,100%)!important}
+html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-header{display:grid!important;grid-template-columns:36px minmax(0,1fr) 36px!important;gap:8px!important;padding:12px 16px!important}
+html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-heading{grid-column:2;text-align:center!important;font-family:var(--mmh-notice-font,system-ui)!important}
+html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-close{grid-column:3;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;border-radius:7px!important}
+html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-scroll > p:not(.mmh-a783-note){padding:12px!important;background:var(--mmh-notice-raised)!important;border:1px solid var(--mmh-notice-border)!important;border-radius:9px!important;color:var(--mmh-notice-text)!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpStart) .mmh-n10-modal-scroll .mmh-a783-label:has(:is(#mmhA783TotpConsent,#mmhA783TotpBackupConfirmed)){display:grid!important;grid-template-columns:22px minmax(0,1fr)!important;align-items:start!important;gap:10px!important;padding:10px 12px!important;border:1px solid var(--mmh-notice-border)!important;border-radius:9px!important;background:var(--mmh-notice-raised)!important;margin:10px 0!important;min-height:44px!important;cursor:pointer}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpStart) .mmh-n10-modal-scroll .mmh-a783-label:has(:is(#mmhA783TotpConsent,#mmhA783TotpBackupConfirmed)) > span{display:block!important;min-width:0!important;overflow-wrap:anywhere!important;line-height:1.55!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpStart) .mmh-n10-modal-scroll :is(#mmhA783TotpConsent,#mmhA783TotpBackupConfirmed){appearance:none!important;-webkit-appearance:none!important;position:relative!important;display:grid!important;place-content:center!important;box-sizing:border-box!important;inset:auto!important;transform:none!important;width:20px!important;min-width:20px!important;max-width:20px!important;height:20px!important;min-height:20px!important;max-height:20px!important;padding:0!important;margin:0!important;border:1.5px solid var(--mmh-notice-muted)!important;border-radius:5px!important;background:var(--mmh-notice-bg)!important;box-shadow:none!important;cursor:pointer}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpStart) .mmh-n10-modal-scroll :is(#mmhA783TotpConsent,#mmhA783TotpBackupConfirmed):checked{background:#226bd2!important;border-color:#226bd2!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpStart) .mmh-n10-modal-scroll :is(#mmhA783TotpConsent,#mmhA783TotpBackupConfirmed):checked::after{content:"";width:5px;height:10px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-2px}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpStart) .mmh-n10-modal-scroll :is(#mmhA783TotpConsent,#mmhA783TotpBackupConfirmed):disabled{opacity:.5;cursor:not-allowed}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpSetup:not([hidden])) .mmh-n10-modal-card{width:min(780px,100%)!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpSetup:not([hidden])) .mmh-n10-modal-scroll > :is(.mmh-r31-totp-intro,#mmhA783TotpStart,#mmhA783TotpReleaseNotice){display:none!important}
+html body > .mmh-n10-modal-overlay #mmhA783TotpSetup:not([hidden]){display:block!important;min-width:0!important}
+html body > .mmh-n10-modal-overlay #mmhA783TotpSetup.mmh-r31-masked{visibility:hidden!important;pointer-events:none!important}
+html body > .mmh-n10-modal-overlay .mmh-r31-setup-grid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:16px!important;align-items:start!important}
+html body > .mmh-n10-modal-overlay .mmh-r31-setup-grid > div{min-width:0!important;box-sizing:border-box!important;padding:14px!important;border:1px solid var(--mmh-notice-border)!important;border-radius:10px!important;background:var(--mmh-notice-bg)!important}
+html body > .mmh-n10-modal-overlay #mmhA783TotpQr{width:max-content!important;max-width:100%!important;background:white!important;padding:12px!important;border-radius:9px!important;box-sizing:border-box!important;margin:0 auto 12px!important}
+html body > .mmh-n10-modal-overlay #mmhA783TotpQr :is(img,canvas){max-width:100%!important;height:auto!important;object-fit:contain!important}
+html body > .mmh-n10-modal-overlay #mmhA783TotpSetup .mmh-a783-secret{display:grid!important;gap:6px!important;text-align:center!important;font-size:12px!important}
+html body > .mmh-n10-modal-overlay #mmhA783TotpSecret{display:block!important;box-sizing:border-box!important;padding:9px!important;border-radius:7px!important;border:1px solid var(--mmh-notice-border)!important;background:var(--mmh-notice-raised)!important;font-size:12px!important;line-height:1.6!important;overflow-wrap:anywhere!important;word-break:break-all!important;user-select:text!important}
+html body > .mmh-n10-modal-overlay #mmhA783TotpSecret[hidden]{display:none!important}
+html body > .mmh-n10-modal-overlay .mmh-r31-setup-verify > label:first-child{margin-top:0!important}
+html body > .mmh-n10-modal-overlay #mmhA783TotpCode{text-align:center!important;font-variant-numeric:tabular-nums;letter-spacing:.22em}
+html body > .mmh-n10-modal-overlay .mmh-r31-setup-verify .mmh-a783-actions{margin:12px 0 0!important;justify-content:flex-end!important}
+@media(max-width:600px){html body > .mmh-n10-modal-overlay .mmh-r31-setup-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}html body > .mmh-n10-modal-overlay .mmh-r31-setup-grid > div{padding:10px!important}html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-close{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-header{grid-template-columns:44px minmax(0,1fr) 44px!important;padding:10px 12px!important}}
 </style>
 <style id="mmhAccountsDetailLogoR1">
 /* Account identity row: same controls, compact avatar-style presentation. */
@@ -42725,6 +42759,9 @@ html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head)>:is(h2,h3){mi
 html body .mmh-notice-r30 .mmh-r30-close{box-sizing:border-box!important}
 html body dialog#mmhCaptureConfirmV222.mmh-notice-r30[open]{max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);background-image:none!important;animation:none!important}
 @media(max-width:480px){html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head){grid-template-columns:minmax(0,1.15fr) minmax(0,2.7fr) minmax(0,1.15fr)!important;gap:6px!important}html body .mmh-notice-r30 .mmh-r30-back{padding-inline:5px!important}}
+
+/* R31: content-sized Budget confirmation, not a full-height form dialog. */
+html body #mmhBudgetB28Host#mmhBudgetB28Host dialog.b28-confirm-dialog.mmh-notice-r30[open]{position:fixed!important;inset:0!important;margin:auto!important;height:fit-content!important;block-size:fit-content!important;min-height:0!important;min-block-size:0!important;max-height:calc(100vh - 28px)!important;max-height:calc(100dvh - 28px)!important;max-block-size:calc(100dvh - 28px)!important;align-self:center!important;overflow:auto!important}
 </style>
 <script id="mmhNativeNoticeEscapeR30">
 (()=>{
