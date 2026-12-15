@@ -484,7 +484,7 @@ if(client()){
 }
 })();
 
-/* R52: standalone read-only Active sessions; reuse R44 RPC and R43 ownership checks. */
+/* R53: standalone Active sessions without manual refresh; keep R44 RPC and R43 ownership checks. */
 (()=>{'use strict';
 function init(){
 const settings=document.getElementById('settings'),page=document.getElementById('stPage_sessions'),root=document.getElementById('mmhR52SessionsBody');
@@ -492,9 +492,9 @@ if(!settings||!page||!root||root.dataset.ready)return;
 root.dataset.ready='1';
 const c=typeof db!=='undefined'?db:null;
 const strings={
- en:{title:'Active sessions',password:'Password',passwordDesc:'Password, sign-in methods and recovery',desc:'View signed-in sessions',back:'‹ Back',refresh:'Refresh',thisDevice:'This device',others:'Other active sessions',current:'Current session',login:'Signed in',last:'Last session refresh',unknown:'Unknown',loading:'Loading login sessions…',empty:'No other active sessions.',error:'Session list is temporarily unavailable. Please try again.',unverified:'Sign in and complete any required two-step verification first.',note:'Each row represents a login session, not necessarily a separate physical device.'},
- zh:{title:'登录会话',password:'密码',passwordDesc:'密码、登录方式与账户恢复',desc:'查看已登录会话',back:'‹ 返回',refresh:'刷新',thisDevice:'当前设备',others:'其他活跃会话',current:'当前会话',login:'登录时间',last:'最近会话刷新',unknown:'未知',loading:'正在加载登录会话…',empty:'没有其他活跃会话。',error:'登录会话列表暂不可用，请重试。',unverified:'请先登录并完成所需的双重验证。',note:'每项代表一次登录会话，不一定对应独立的实体设备。'},
- my:{title:'ဝင်ရောက်ထားသော စက်များ',password:'စကားဝှက်',passwordDesc:'စကားဝှက်၊ ဝင်ရောက်နည်းနှင့် အကောင့်ပြန်လည်ရယူခြင်း',desc:'ဝင်ရောက်ထားသော စက်များကို ကြည့်ရန်',back:'‹ နောက်သို့',refresh:'ပြန်လည်ရယူရန်',thisDevice:'လက်ရှိစက်',others:'အခြားဝင်ရောက်မှုများ',current:'လက်ရှိဝင်ရောက်မှု',login:'ဝင်ရောက်ချိန်',last:'နောက်ဆုံး session အသစ်ပြုလုပ်ချိန်',unknown:'မသိရှိပါ',loading:'ဝင်ရောက်မှုစာရင်းကို ရယူနေသည်…',empty:'အခြားဝင်ရောက်မှု မရှိပါ။',error:'ဝင်ရောက်မှုစာရင်းကို ယာယီမရနိုင်ပါ။ ထပ်စမ်းကြည့်ပါ။',unverified:'အကောင့်ဝင်ပြီး လိုအပ်သော နှစ်ဆင့်အတည်ပြုမှုကို ပြီးစီးပါ။',note:'စာရင်းတစ်ခုစီသည် ဝင်ရောက်မှုတစ်ခုဖြစ်ပြီး သီးခြားစက်တစ်လုံးစီဖြစ်ရန် မလိုပါ။'}
+ en:{title:'Active sessions',password:'Password',passwordDesc:'Password, sign-in methods and recovery',desc:'View signed-in sessions',back:'‹ Back',thisDevice:'This device',others:'Other active sessions',current:'Current session',login:'Signed in',last:'Last session refresh',unknown:'Unknown',loading:'Loading login sessions…',empty:'No other active sessions.',error:'Session list is temporarily unavailable. Reopen this page to try again.',unverified:'Sign in and complete any required two-step verification first.',note:'Each row represents a login session, not necessarily a separate physical device.'},
+ zh:{title:'登录会话',password:'密码',passwordDesc:'密码、登录方式与账户恢复',desc:'查看已登录会话',back:'‹ 返回',thisDevice:'当前设备',others:'其他活跃会话',current:'当前会话',login:'登录时间',last:'最近会话刷新',unknown:'未知',loading:'正在加载登录会话…',empty:'没有其他活跃会话。',error:'登录会话列表暂不可用，请重新进入此页面。',unverified:'请先登录并完成所需的双重验证。',note:'每项代表一次登录会话，不一定对应独立的实体设备。'},
+ my:{title:'ဝင်ရောက်ထားသော စက်များ',password:'စကားဝှက်',passwordDesc:'စကားဝှက်၊ ဝင်ရောက်နည်းနှင့် အကောင့်ပြန်လည်ရယူခြင်း',desc:'ဝင်ရောက်ထားသော စက်များကို ကြည့်ရန်',back:'‹ နောက်သို့',thisDevice:'လက်ရှိစက်',others:'အခြားဝင်ရောက်မှုများ',current:'လက်ရှိဝင်ရောက်မှု',login:'ဝင်ရောက်ချိန်',last:'နောက်ဆုံး session အသစ်ပြုလုပ်ချိန်',unknown:'မသိရှိပါ',loading:'ဝင်ရောက်မှုစာရင်းကို ရယူနေသည်…',empty:'အခြားဝင်ရောက်မှု မရှိပါ။',error:'ဝင်ရောက်မှုစာရင်းကို ယာယီမရနိုင်ပါ။ ဤစာမျက်နှာကို ပြန်ဖွင့်ကြည့်ပါ။',unverified:'အကောင့်ဝင်ပြီး လိုအပ်သော နှစ်ဆင့်အတည်ပြုမှုကို ပြီးစီးပါ။',note:'စာရင်းတစ်ခုစီသည် ဝင်ရောက်မှုတစ်ခုဖြစ်ပြီး သီးခြားစက်တစ်လုံးစီဖြစ်ရန် မလိုပါ။'}
 };
 function lang(){let l=document.documentElement.lang||'en';try{l=localStorage.getItem('mmhvault_language_v3363')||l}catch{}return l.startsWith('zh')?'zh':/^(my|mm)/.test(l)?'my':'en'}
 const t=k=>strings[lang()][k]||strings.en[k];
@@ -512,17 +512,15 @@ function deviceIcon(os){
 
 
 function el(tag,cls){const n=document.createElement(tag);if(cls)n.className=cls;return n}
-const bar=el('div','mmh-r52-bar'),refresh=el('button','btn'),status=el('p','mmh-r52-note'),note=el('p','mmh-r52-note');
-refresh.type='button';status.setAttribute('role','status');status.setAttribute('aria-live','polite');bar.append(refresh);
+const status=el('p','mmh-r52-note'),note=el('p','mmh-r52-note');
+status.setAttribute('role','status');status.setAttribute('aria-live','polite');
 const currentGroup=el('section','mmh-r52-group'),currentHeading=el('h3'),currentList=el('div','mmh-r52-list mmh-r52-current');
 const otherGroup=el('section','mmh-r52-group'),otherHeading=el('h3'),otherList=el('div','mmh-r52-list');
-currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);root.append(bar,status,currentGroup,otherGroup,note);
+currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);root.append(status,currentGroup,otherGroup,note);
 const style=el('style');style.id='mmh-r52-sessions-style';style.textContent=`
 html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(74px,env(safe-area-inset-top,0px))!important;scroll-margin-top:84px}
 #mmhR52SessionsBody{display:grid;gap:20px;min-width:0;width:100%;box-sizing:border-box;color:var(--uv-text,inherit)}
 #mmhR52SessionsBody [hidden]{display:none!important}
-#mmhR52SessionsBody .mmh-r52-bar{display:flex;justify-content:flex-end}
-#mmhR52SessionsBody button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 #mmhR52SessionsBody .mmh-r52-group{min-width:0;display:grid;gap:8px;margin:0;padding:0}
 #mmhR52SessionsBody .mmh-r52-group h3{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.055em;color:var(--uv-muted,inherit);margin:0;padding:0 3px;overflow-wrap:anywhere}
 #mmhR52SessionsBody .mmh-r52-list{min-width:0;overflow:hidden;border:1px solid var(--uv-line,#344052);border-radius:15px;background:var(--uv-card,transparent)}
@@ -538,7 +536,7 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r52-list>.mmh-r52-note{padding:14px}
 @media(max-width:650px){html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(76px,env(safe-area-inset-top,0px))!important}#mmhR52SessionsBody{gap:16px}#mmhR52SessionsBody .mmh-r52-row{padding:12px;grid-template-columns:36px minmax(0,1fr);gap:10px}#mmhR52SessionsBody .mmh-r52-icon{width:36px;height:36px}}
 `;document.head.append(style);
-let version=0,rows=[],owner='',state='',loaded=false,wasVisible=false;
+let version=0,rows=[],owner='',state='',loaded=false,wasVisible=false,loading=false;
 function visible(){return settings.classList.contains('active')&&!page.hidden&&!document.hidden}
 function fmt(s){if(!s)return '—';const d=new Date(s);if(!Number.isFinite(d.getTime()))return '—';try{return new Intl.DateTimeFormat(lang()==='zh'?'zh-CN':lang()==='my'?'my-MM':'en',{dateStyle:'medium',timeStyle:'short'}).format(d)}catch{return d.toLocaleString()}}
 function setText(node,value){if(node&&node.textContent!==value)node.textContent=value}
@@ -549,7 +547,7 @@ function navLabel(id,title,desc){
 }
 function render(){
  navLabel('sessions','title','desc');navLabel('security','password','passwordDesc');setText(page.querySelector('.st-back'),t('back'));
- setText(refresh,t('refresh'));setText(currentHeading,t('thisDevice'));setText(otherHeading,t('others'));setText(note,t('note'));setText(status,state?t(state):'');status.hidden=!state;
+ setText(currentHeading,t('thisDevice'));setText(otherHeading,t('others'));setText(note,t('note'));setText(status,state?t(state):'');status.hidden=!state;
  currentList.replaceChildren();otherList.replaceChildren();currentGroup.hidden=!loaded;otherGroup.hidden=!loaded;
  if(!visible()||!loaded)return;
  for(const row of rows){
@@ -561,8 +559,8 @@ function render(){
  }
  if(!otherList.childElementCount){const empty=el('p','mmh-r52-note');empty.textContent=t('empty');otherList.append(empty)}
 }
-function clear(next=''){version++;owner='';rows=[];state=next;loaded=false;refresh.disabled=false;render()}
-async function load(){if(!visible()||refresh.disabled)return;const seq=++version;rows=[];state='loading';loaded=false;refresh.disabled=true;render();
+function clear(next=''){version++;owner='';rows=[];state=next;loaded=false;loading=false;render()}
+async function load(){if(!visible()||loading)return;const seq=++version;rows=[];state='loading';loaded=false;loading=true;render();
  try{const user=await c.auth.getUser();if(seq!==version)return;if(user.error||!user.data?.user?.id||user.data.user.is_anonymous){state='unverified';return}
  const expected=user.data.user.id;owner=expected;
  const result=await c.rpc('mmh_r36_list_login_devices');if(seq!==version||!visible())return;
@@ -570,15 +568,14 @@ async function load(){if(!visible()||refresh.disabled)return;const seq=++version
  if(result.error){state=result.error.code==='42501'?'unverified':'error';return}
  if(!Array.isArray(result.data)||!result.data.every(r=>r&&typeof r.device_os==='string'&&typeof r.browser==='string'&&typeof r.current_device==='boolean')||result.data.filter(r=>r.current_device===true).length!==1){state='error';return}
  rows=result.data.map(r=>({device_os:r.device_os,browser:r.browser,current_device:r.current_device,signed_in_at:r.signed_in_at,last_refresh_at:r.last_refresh_at}));state='';loaded=true;
- }catch{if(seq===version)state='error'}finally{if(seq===version){refresh.disabled=false;render()}}
+ }catch{if(seq===version)state='error'}finally{if(seq===version){loading=false;render()}}
 }
 
 function syncVisibility(){const next=visible();if(next===wasVisible)return;wasVisible=next;if(next){if(c)void load();else clear('error')}else clear()}
-refresh.addEventListener('click',()=>{if(c)void load();else clear('error')});
 settings.querySelector('.mmh-session-actions-v1')?.addEventListener('click',event=>{if(event.target instanceof Element&&event.target.closest('button'))clear()},true);
 window.addEventListener('mmhvault-language-change',render);window.addEventListener('languagechange',render);
 const obs=new MutationObserver(syncVisibility);obs.observe(settings,{attributes:true,attributeFilter:['class']});obs.observe(page,{attributes:true,attributeFilter:['hidden']});
-c?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(owner&&session?.user?.id!==owner)){clear('unverified');return}if(event==='SIGNED_IN'&&visible()&&!loaded&&!refresh.disabled)setTimeout(()=>{if(visible()&&!loaded)void load()},0)});
+c?.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(owner&&session?.user?.id!==owner)){clear('unverified');return}if(event==='SIGNED_IN'&&visible()&&!loaded&&!loading)setTimeout(()=>{if(visible()&&!loaded)void load()},0)});
 window.addEventListener('pagehide',()=>{wasVisible=false;clear()});window.addEventListener('pageshow',syncVisibility);
 document.addEventListener('visibilitychange',syncVisibility);
 render();syncVisibility();
