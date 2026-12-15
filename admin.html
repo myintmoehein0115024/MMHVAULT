@@ -174,7 +174,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
  // R48: guest integration remains hard-closed until the existing admin's server-side
  // authorization and isolated guest transport are reviewed. Never reuse member feedback RPCs.
  const GUEST_INBOX_ENABLED=false;
- let guestInbox=null,guestGroups=[],guestPreviewUrl=null;
+ let guestInbox=null,guestGroups=[],guestPreviewUrl=null,guestSyncFailed=false;
  let chatRenderGeneration=0,chatReadyKey=null,chatReadyRow=null;
  const isGuest=g=>g?.kind==='Guest';
  const contactLabel=g=>isGuest(g)?g.email:memberId(g.customer_no);
@@ -202,10 +202,28 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
   guestInit=job;
   try{return await job}finally{if(guestInit===job)guestInit=null}
  }
- function clearGuestState(){guestInitEpoch++;guestInit=null;guestInbox?.clear();guestInbox=null;guestGroups=[];if(guestPreviewUrl){URL.revokeObjectURL(guestPreviewUrl);guestPreviewUrl=null}}
+ function clearGuestState(){guestInitEpoch++;guestInit=null;guestInbox?.clear();guestInbox=null;guestGroups=[];guestSyncFailed=false;clearGuestPreview()}
  function clearGuestPreview(){if(guestPreviewUrl){$('av32ImagePreview')?.close();URL.revokeObjectURL(guestPreviewUrl);guestPreviewUrl=null}}
- async function loadGuestGroups(token){const api=await getGuestInbox();if(token!==inboxEpoch||$('dashboard').hidden||$('adminChatView').hidden)return;if(!api){guestGroups=[];return}const next=await api.list();if(token===inboxEpoch&&!$('dashboard').hidden&&!$('adminChatView').hidden)guestGroups=next}
- function guestSignature(){return JSON.stringify(guestGroups.map(g=>[g.key,g.email,g.closed,g.lastMessageAt]))}
+ async function loadGuestGroups(token){
+  const api=await getGuestInbox();if(token!==inboxEpoch||$('dashboard').hidden||$('adminChatView').hidden)return;
+  if(!api){guestGroups=[];guestSyncFailed=false;return}
+  try{
+   const next=await api.list();if(token!==inboxEpoch||!guestAdminVisible())return;
+   guestGroups=next;guestSyncFailed=false;
+  }catch(e){
+   if(token!==inboxEpoch||!guestAdminVisible())return;
+   // A transient failure must not silently select a member and discard a guest draft.
+   guestSyncFailed=true;
+   if(e?.code==='denied'){
+    if(selectedMember?.startsWith('guest:')){$('acReplyV1517').value='';clearAdminFiles();$('acThreadV1517').replaceChildren();cs001CloseDetails();cs003CloseHistory();cs002CloseQuick();invalidateChatRender()}
+    clearGuestState();guestSyncFailed=true;
+   }else if(selectedMember?.startsWith('guest:')){
+    // Stale data is hidden; retain only the draft and selection until the next successful poll.
+    $('acThreadV1517').replaceChildren();cs001CloseDetails();cs003CloseHistory();cs002CloseQuick();invalidateChatRender();
+   }
+  }
+ }
+ function guestSignature(){return JSON.stringify([guestSyncFailed,guestGroups.map(g=>[g.key,g.email,g.closed,g.lastMessageAt])])}
  async function renderGuestConversation(g,valid,thread){
   const api=await getGuestInbox();if(!api||!valid())throw Error('guest_unavailable');
   const messages=await api.history(g);if(!valid())return null;
@@ -317,10 +335,11 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
   if(!wasSame)thread.replaceChildren();thread.setAttribute('aria-busy','true');$('acReplyResultV1517').textContent='正在加载会话…';
   try{
    if(isGuest(g)){
+    if(guestSyncFailed){thread.replaceChildren();$('acReplyResultV1517').textContent='访客会话暂不可同步，回复草稿已保留。';return}
     const latest=await renderGuestConversation(g,valid,thread);if(!valid())return;
     thread.scrollTop=wasSame&&!nearBottom?oldTop:thread.scrollHeight;
     if(latest){chatReadyKey=key;chatReadyRow=latest.id;$('acReplyV1517').dataset.rowId=latest.id}
-    $('acReplySendV1517').disabled=chatSending||!latest||g.closed;$('acReplyResultV1517').textContent=g.closed?'访客会话已关闭，等待访客重新发送。':'';renderAttachPreview();return;
+    $('acReplySendV1517').disabled=chatSending||!latest||g.closed;$('acReplyResultV1517').textContent=g.closed?'访客会话已关闭，等待访客重新发送。':'';renderAttachPreview();if(!$('cs003History').hidden)cs003RefreshSearch();return;
    }
    const fragment=document.createDocumentFragment();
    const cache=new Map();for(const event of cs002Events(g)){if(!valid())return;if(!event.reply){const bubble=await messageBubble(event.row,token);if(!valid())return;fragment.append(bubble)}else{if(!cache.has(event.row)){const replies=await adminBubbles(event.row,token);if(!valid())return;cache.set(event.row,replies)}const next=cache.get(event.row)[event.replyIndex];if(next)fragment.append(next)}}
@@ -332,7 +351,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
   finally{if(generation===chatRenderGeneration){thread.removeAttribute('aria-busy');if(valid())cs015ClearVisibleNew()}}
  }
  function chatSignature(rows){return JSON.stringify(rows.map(r=>[r.id,r.created_at,r.updated_at,r.revision,r.body,r.reply,Array.isArray(r.photos)?r.photos.join('|'):'']))}
- async function loadChat(options={}){const silent=!!options.silent;if(inboxLoading||chatSending||$('dashboard').hidden||$('adminChatView').hidden||document.hidden)return;if(!online()){if(!silent)$('acMessageV1517').textContent='当前网络已断开，恢复网络后会自动同步。';return;}inboxLoading=true;const token=++inboxEpoch;if(!silent)$('acMessageV1517').textContent='正在同步会员消息…';try{const result=await fetchAll(token);supportRows=result.rows.filter(r=>isSupport(r)&&isRecent72(r)).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));cs002Track(supportRows);try{await loadGuestGroups(token)}catch{guestGroups=[];if(token!==inboxEpoch)return;}if(token!==inboxEpoch)return;const gs=groups();if(!selectedMember||!gs.some(g=>g.key===selectedMember)){const next=gs[0]?.key||null;if(next!==selectedMember){cs003CloseHistory();cs002CloseQuick();cs001CloseDetails();invalidateChatRender();$('acReplyV1517').value='';clearAdminFiles();$('acEmojiPanelV1518').hidden=true}selectedMember=next;}if(selectedMember&&!selectedMember.startsWith('guest:'))sessionStorage.setItem(MEMBER_KEY,selectedMember);const sig=chatSignature(supportRows)+guestSignature();if(sig!==lastChatSignature||chatReadyKey!==selectedMember||(!selectedMember&&!$('acConversationV1517').hidden)){lastChatSignature=sig;renderMembers();await renderConversation(selectedMember)}else if(!silent){renderMembers()}if(token===inboxEpoch)$('acMessageV1517').textContent=result.truncated?'记录很多，当前仅扫描最近一部分数据。':'已同步'}catch(err){if(token===inboxEpoch&&!err?.stale&&!silent)$('acMessageV1517').textContent='会员消息同步失败，请重试。'}finally{if(token===inboxEpoch)inboxLoading=false}}
+ async function loadChat(options={}){const silent=!!options.silent;if(inboxLoading||chatSending||$('dashboard').hidden||$('adminChatView').hidden||document.hidden)return;if(!online()){if(!silent)$('acMessageV1517').textContent='当前网络已断开，恢复网络后会自动同步。';return;}inboxLoading=true;const token=++inboxEpoch;if(!silent)$('acMessageV1517').textContent='正在同步会员消息…';try{const result=await fetchAll(token);supportRows=result.rows.filter(r=>isSupport(r)&&isRecent72(r)).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));cs002Track(supportRows);try{await loadGuestGroups(token)}catch{if(token!==inboxEpoch)return;guestSyncFailed=true;if(selectedMember?.startsWith('guest:')){invalidateChatRender();$('acThreadV1517').replaceChildren();cs001CloseDetails();cs003CloseHistory();cs002CloseQuick();}}if(token!==inboxEpoch)return;const gs=groups();if(!selectedMember||!gs.some(g=>g.key===selectedMember)){const next=gs[0]?.key||null;if(next!==selectedMember){cs003CloseHistory();cs002CloseQuick();cs001CloseDetails();invalidateChatRender();$('acReplyV1517').value='';clearAdminFiles();$('acEmojiPanelV1518').hidden=true}selectedMember=next;}if(selectedMember&&!selectedMember.startsWith('guest:'))sessionStorage.setItem(MEMBER_KEY,selectedMember);const sig=chatSignature(supportRows)+guestSignature();if(sig!==lastChatSignature||chatReadyKey!==selectedMember||(!selectedMember&&!$('acConversationV1517').hidden)){lastChatSignature=sig;renderMembers();await renderConversation(selectedMember)}else if(!silent){renderMembers()}if(token===inboxEpoch)$('acMessageV1517').textContent=guestSyncFailed?'会员消息已同步；访客服务暂不可同步。':result.truncated?'记录很多，当前仅扫描最近一部分数据。':'已同步'}catch(err){if(token===inboxEpoch&&!err?.stale&&!silent)$('acMessageV1517').textContent='会员消息同步失败，请重试。'}finally{if(token===inboxEpoch)inboxLoading=false}}
  const allowedFile=f=>/^image\/(jpeg|png|webp)$/i.test(f.type)||['application/pdf','text/plain','text/csv','application/zip','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'].includes(f.type)||/\.(pdf|txt|csv|zip|doc|docx|xls|xlsx)$/i.test(f.name||'');
  function setAdminFiles(list){const files=[...list].filter(allowedFile);if(files.length>3){$('acReplyResultV1517').textContent='最多 3 个附件。';return}if(files.some(f=>f.size>5*1024*1024)){$('acReplyResultV1517').textContent='每个附件不能超过 5 MB。';return}selectedAdminFiles=files;renderAttachPreview()}
  function mergeAdminFiles(list){const merged=[...selectedAdminFiles,...[...list].filter(allowedFile)].slice(0,3);if(merged.some(f=>f.size>5*1024*1024)){$('acReplyResultV1517').textContent='每个附件不能超过 5 MB。';return}selectedAdminFiles=merged;renderAttachPreview()}
@@ -359,8 +378,9 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
   if(chatSending)return;
   const g=groups().find(x=>x.key===selectedMember),text=$('acReplyV1517').value.trim(),btn=$('acReplySendV1517'),out=$('acReplyResultV1517');
   if(isGuest(g)){
-   if(g.closed||!chatReadyRow||chatReadyKey!==g.key||!online()||$('dashboard').hidden||$('adminChatView').hidden){out.textContent='访客会话未就绪。';return}
+   if(guestSyncFailed||g.closed||!chatReadyRow||chatReadyKey!==g.key||!online()||$('dashboard').hidden||$('adminChatView').hidden){out.textContent='访客会话未就绪。';return}
    if(selectedAdminFiles.length){out.textContent='访客图片回复尚未开放，请先移除附件后发送文字。';return}
+   if(!text||text.length>2000){out.textContent='请输入 1–2000 字符的回复。';return}
    const api=await getGuestInbox();if(!api||selectedMember!==g.key||chatSending)return;
    chatSending=true;btn.disabled=true;stopPoll();const at=inboxEpoch;
    try{await api.reply(g,text,selectedAdminFiles.slice());if(at!==inboxEpoch||selectedMember!==g.key||$('dashboard').hidden)return;$('acReplyV1517').value='';clearAdminFiles();$('acEmojiPanelV1518').hidden=true;await renderConversation(g.key);out.textContent='回复已保存，等待访客同步。'}
@@ -368,7 +388,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
    finally{chatSending=false;if(at===inboxEpoch&&!$('dashboard').hidden&&selectedMember===g.key){btn.disabled=g.closed||!chatReadyRow||chatReadyKey!==g.key;schedulePoll(900)}}
    return;
   }
-  const latest=g?.rows.at(-1);
+  const latest=g?.rows?.at(-1);
   if(!latest){out.textContent='请先选择会员。';return}
   if(!chatCanSend(selectedMember,latest)){out.textContent='请等待当前会话加载完成后再发送。';return}
   if(!online()){out.textContent='当前网络已断开，回复内容已保留，恢复网络后再发送。';return}
