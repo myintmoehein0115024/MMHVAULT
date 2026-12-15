@@ -63,12 +63,12 @@ export function createGuestStaffDesk({enabled=false,reviewedIsolation=false,appr
  const photoHashes=await Promise.all(photos.map(async f=>[f.type,f.bytes.length,await digest(f.bytes)]));
  if(photoHashes.some(x=>!HASH.test(x[2])))throw Error('digest');
  const fingerprint=await digest(JSON.stringify(['staff-guest-r19',p.text.trim(),photoHashes]));if(!HASH.test(fingerprint))throw Error('digest');
- const r=one(await q('select '+SCHEMA+'.staff_guest_reply($1::uuid,$2,$3,$4,$5::text[],$6::bytea[]) as id',[p.guestId,'staff-'+p.requestId,fingerprint,p.text.trim(),photos.map(f=>f.type),photos.map(f=>f.bytes)]));if(!uuid(r?.id))throw Error('reply');result={ok:true,kind:'Guest',messageId:r.id};
+ const r=one(await q('select '+SCHEMA+'.staff_guest_reply($1::uuid,$2,$3,$4,$5::text[],$6::bytea[]) as id',[p.guestId,'staff-'+p.requestId,fingerprint,p.text.trim(),photos.map(f=>f.type),photos.map(f=>Buffer.from(f.bytes))]));if(!uuid(r?.id))throw Error('reply');result={ok:true,kind:'Guest',messageId:r.id};
  }else{
  const r=one(await q('select '+SCHEMA+'.staff_guest_close($1::uuid) as closed',[p.guestId]));result=r?.closed===true?{ok:true,kind:'Guest',closed:true}:fail('not_found');
  }
  phase='committing';await q('COMMIT');phase='committed';return result;
- }catch(e){if(phase==='open')try{await c.query('ROLLBACK',[])}catch{}return fail(e?.code==='P0001'&&errors.has(e.message)?e.message:'unavailable')}
+ }catch(e){if(phase==='open')try{await c.query('ROLLBACK',[])}catch{}return fail(e?.code==='invalid_image'?'invalid_image':e?.code==='P0001'&&errors.has(e.message)?e.message:'unavailable')}
  finally{if(c)try{await c.close({discard:phase!=='committed'})}catch{throw Error('connection_close_uncertain')}}
  });
  }catch{return fail('unavailable')}
