@@ -7,18 +7,18 @@
 :root{color-scheme:light dark;font:15px system-ui,sans-serif}body{margin:0;background:Canvas;color:CanvasText}main{max-width:680px;margin:40px auto;padding:20px;box-sizing:border-box}section{border:1px solid GrayText;border-radius:14px;padding:18px;margin:14px 0}h1{font-size:24px;letter-spacing:.04em}h2{font-size:17px}p{line-height:1.6}label{display:block;margin:12px 0}input,select{box-sizing:border-box;width:100%;padding:10px;margin-top:6px;border:1px solid GrayText;border-radius:8px;background:Canvas;color:CanvasText}button{font:inherit;padding:9px 13px;margin:4px 4px 4px 0;border:1px solid GrayText;border-radius:8px;cursor:pointer}button:disabled{cursor:default;opacity:.45}output{display:block;white-space:pre-wrap;line-height:1.7}small{display:block;line-height:1.6}
 </style>
 <script defer src="qa.js"></script></head><body><main>
-<h1>MMHVAULT</h1><p>Guest Support · Auth-Staging · R91</p>
+<h1>MMHVAULT</h1><p>Guest Support · Auth-Staging · R93</p>
 <section><h2>独立验收 / Isolated QA</h2><p>仅限专用合成测试账号和短期测试邀请。默认关闭，禁止输入正式 APP 的账号密码。此页面不提供正式客服或会员管理。</p>
 <label>Auth-Staging 公开 API Key（仅 publishable 或 legacy anon）<input id="key" type="password" autocomplete="off" spellcheck="false" maxlength="2048"></label>
 <label>一次性测试邀请（64 位十六进制，由批准的测试流程生成）<input id="invite" type="password" autocomplete="off" spellcheck="false" maxlength="64"></label>
 <button id="health" type="button">检查 HTTPS</button>
 <output id="network" role="status">尚未检查</output></section>
 <section><h2>1 · 访客</h2><button id="start" type="button" disabled>创建合成会话</button><button id="send" type="button" disabled>发送固定测试消息</button><button id="history" type="button" disabled>检查访客历史</button><output id="guest" role="status">尚未开始</output></section>
-<section><h2>2 · 专用管理员 MFA</h2><p>仅在专用测试账号已获批准、已绑定 TOTP 后使用。不进行注册、绑定、重置或提权。</p>
+<section><h2>2 · 专用管理员 MFA</h2><p>仅使用事先创建的专用合成账号。可先完成原生 TOTP 绑定；绑定后退出，再进行联合验收。不注册账号、不重置已有因子、不授予管理员权限。</p>
 <label>测试账号<input id="email" type="email" value="r91-admin@example.invalid" readonly></label>
 <label>测试密码<input id="password" type="password" autocomplete="off" maxlength="256"></label>
 <button id="login" type="button" disabled>测试登录</button>
-<label>已验证的 TOTP 因子<select id="factor" disabled></select></label>
+<button id="enroll" type="button" disabled>绑定专用测试 TOTP</button><output id="setup" hidden></output><label>TOTP 因子<select id="factor" disabled></select></label>
 <label>动态验证码<input id="code" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
 <button id="mfa" type="button" disabled>验证 MFA</button>
 <button id="adminHistory" type="button" disabled>读取合成消息</button><button id="reply" type="button" disabled>发送固定客服回复</button>
