@@ -95,7 +95,7 @@ document.addEventListener('click',event=>{
 });
 
 let owner='',busy=false,pendingFactor='',pendingSecret='',pendingOwner='',pendingTimer=null,pendingHiddenAt=0,pendingQrNodes=[],factorId='',verifiedPhrase='',clearTimer=null,usernameOnly=false;
-let verifiedTotps=[],removeSnapshot=null,pendingBackup=false,inventoryEpoch=0,pendingSession='',pendingFactorSet='';
+let verifiedTotps=[],removeSnapshot=null,pendingBackup=false,inventoryEpoch=0,pendingSession='',pendingFactorSet='',ownerSession='';
 const factorGroup=document.createElement('div');factorGroup.hidden=true;
 const factorLabel=document.createElement('label');factorLabel.className='mmh-a783-label';factorLabel.htmlFor='mmhA783FactorR4';factorLabel.dataset.mmhA783DynamicEn='Choose authenticator';factorLabel.textContent=a783Text('Choose authenticator');
 const factorSelect=document.createElement('select');factorSelect.id='mmhA783FactorR4';factorSelect.style.cssText='width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--uv-line,#344052);border-radius:10px;background:var(--uv-raised,#273242);color:var(--uv-text,#edf0f6);font:inherit;font-size:16px';
@@ -105,12 +105,13 @@ const changeNotice=document.createElement('p');changeNotice.className='mmh-a783-
 const MFA_LOCK='mmhvault-native-mfa-mutation-r5';
 const lockSupported=()=>typeof navigator.locks?.request==='function';
 async function withMfaMutation(action){
- const expectedOwner=owner;
- if(!expectedOwner||busy)return false;
+ const expectedOwner=owner,expectedSession=ownerSession;
+ if(!expectedOwner||!expectedSession||busy)return false;
  if(!lockSupported()){status('This browser cannot safely coordinate authenticator changes. Use a supported browser.');return false;}
  try{return await navigator.locks.request(MFA_LOCK,{mode:'exclusive',ifAvailable:true},async lock=>{
   if(!lock||busy){status('Another authenticator operation is in progress. Try again after it finishes.');return false;}
-  if(owner!==expectedOwner)return false;
+  if(owner!==expectedOwner||ownerSession!==expectedSession)return false;
+  await assertMfaSession(expectedOwner,expectedSession);
   return await action();
  });}catch(_){status('Account session could not be verified. Please sign in again or refresh.');return false;}
 }
@@ -122,7 +123,7 @@ function sessionCorrelation(jwt){
 }
 const factorSet=factors=>JSON.stringify(factors.map(x=>x.id).sort());
 async function assertMfaSession(expected,sid){
- const v=await verifiedUser();if(v.user.id!==expected||owner!==expected||sessionCorrelation(v.jwt)!==sid)throw Error('session_changed');return v;
+ const v=await verifiedUser();if(v.user.id!==expected||owner!==expected||ownerSession!==sid||sessionCorrelation(v.jwt)!==sid)throw Error('session_changed');return v;
 }
 function sortedVerified(list){return (Array.isArray(list?.totp)?list.totp:[]).filter(x=>x.status==='verified'&&typeof x.id==='string'&&x.id).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))||a.id.localeCompare(b.id))}
 function resetRemoval(){removeSnapshot=null;$('mmhA783TotpRemoveConfirm').hidden=true;$('mmhA783TotpRemoveText').value='';}
@@ -199,10 +200,10 @@ async function refresh(){
  if(busy)return;
  const epoch=++inventoryEpoch;
  try{
-   const {user}=await verifiedUser();
+   const {user,jwt}=await verifiedUser();const sid=sessionCorrelation(jwt);
    if(epoch!==inventoryEpoch||busy)return;
-   if(owner&&owner!==user.id){hideKey();clearMfa();resetSensitiveState();}
-   owner=user.id;
+   if(owner&&(owner!==user.id||ownerSession!==sid)){hideKey();clearMfa();resetSensitiveState();}
+   owner=user.id;ownerSession=sid;
    if(pendingFactor)return;
    const refreshEpoch=inventoryEpoch;
    // Do not let a temporary failure in one service disable independent,
@@ -211,7 +212,7 @@ async function refresh(){
      api('status'),client().auth.getUserIdentities(),
      client().auth.mfa.listFactors(),client().auth.mfa.getAuthenticatorAssuranceLevel()
    ]);
-   if(owner!==user.id||refreshEpoch!==inventoryEpoch||busy||pendingFactor)return;
+   if(owner!==user.id||ownerSession!==sid||refreshEpoch!==inventoryEpoch||busy||pendingFactor)return;
    const [sr,ir,fr,ar]=results.map(x=>x.status==='fulfilled'?x.value:null);
    let incomplete=false;
    if(sr?.ok&&sr.body?.code==='account_status'&&typeof sr.body.username_only==='boolean'){
@@ -370,7 +371,7 @@ $('mmhA783TotpConfirm').addEventListener('click',()=>void withMfaMutation(async(
   await assertMfaSession(expected,sid);if(id!==pendingFactor||document.hidden||!$('mmhA783TotpSetup').closest('.mmh-n10-modal-overlay:not([hidden])'))throw Error('setup_closed');
   const {error}=await client().auth.mfa.verify({factorId:id,challengeId:challenge.id,code});
   if(error)throw error;
-  const after=await verifiedInventory(expected,sid);if(after.level!=='aal2'||!after.factors.some(x=>x.id===id)||after.factors.length>2||factorSet(after.factors.filter(x=>x.id!==id))!==initialSet){clearMfa();setTimeout(()=>void refresh(),0);throw Error('verification_not_confirmed');}
+  let after;try{after=await verifiedInventory(expected,sid);if(after.level!=='aal2'||!after.factors.some(x=>x.id===id)||after.factors.length>2||factorSet(after.factors.filter(x=>x.id!==id))!==initialSet)throw Error('verification_not_confirmed');}catch(e){clearMfa();setTimeout(()=>void refresh(),0);throw e;}
   clearMfa();status(wasBackup?'Backup authenticator enabled.':'Authenticator enabled. New sign-ins will require a six-digit code.');
   setTimeout(()=>void refresh(),0);
  }catch(_){status('Could not verify this code. Check your device time and try a new code.');}
@@ -381,7 +382,7 @@ $('mmhA783TotpCancel').addEventListener('click',async()=>{
 });
 $('mmhA783TotpRemove').addEventListener('click',()=>{
  if(busy||pendingFactor||!owner||!verifiedTotps.some(x=>x.id===factorId))return;
- resetRemoval();removeSnapshot={id:factorId,owner,set:factorSet(verifiedTotps)};
+ resetRemoval();removeSnapshot={id:factorId,owner,sid:ownerSession,set:factorSet(verifiedTotps)};
  const message=verifiedTotps.length===1?'Removing the last factor reduces account protection. Type REMOVE to confirm.':'Remove the selected authenticator. Other verified authenticators will remain active. Type REMOVE to confirm.';
  removeNote.dataset.mmhA783DynamicEn=message;removeNote.textContent=a783Text(message);
  $('mmhA783TotpRemoveConfirm').hidden=false;
@@ -389,15 +390,15 @@ $('mmhA783TotpRemove').addEventListener('click',()=>{
 });
 $('mmhA783TotpRemoveNow').addEventListener('click',()=>void withMfaMutation(async()=>{
  if(busy||pendingFactor||$('mmhA783TotpRemoveText').value!=='REMOVE'||!removeSnapshot)return;
- const target={...removeSnapshot};if(target.id!==factorId||target.owner!==owner)return;
+ const target={...removeSnapshot};if(target.id!==factorId||target.owner!==owner||target.sid!==ownerSession)return;
  busy=true;factorSelect.disabled=true;
  try{
-  const inv=await verifiedInventory(target.owner);
+  const inv=await verifiedInventory(target.owner,target.sid);
   if(inv.level!=='aal2'){status('Complete two-step verification before removing an authenticator.');return}
   if(factorSet(inv.factors)!==target.set||!inv.factors.some(x=>x.id===target.id)||target.owner!==owner||removeSnapshot?.id!==target.id){status('Authenticator selection changed. Refresh and try again.');return}
   await assertMfaSession(target.owner,inv.sid);if(removeSnapshot?.id!==target.id||factorId!==target.id)throw Error('selection_changed');
   const {error}=await client().auth.mfa.unenroll({factorId:target.id});if(error)throw error;
-  const {data:remaining,error:readError}=await client().auth.mfa.listFactors();if(readError||!Array.isArray(remaining?.all)||remaining.all.some(x=>x.id===target.id))throw Error('removal_not_confirmed');
+  const {data:remaining,error:readError}=await client().auth.mfa.listFactors();await assertMfaSession(target.owner,target.sid);if(readError||!Array.isArray(remaining?.all)||remaining.all.some(x=>x.id===target.id))throw Error('removal_not_confirmed');
   resetRemoval();status('Authenticator removed.');
  }catch(_){status('Unable to remove the authenticator.');}
  finally{busy=false;resetRemoval();void refresh();}
@@ -603,7 +604,11 @@ function onPageChange(){
 if(settingsPage){new MutationObserver(onPageChange).observe(settingsPage,{attributes:true,subtree:true,attributeFilter:['class','hidden']});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onPageChange,{once:true});else onPageChange();}
 a783RenderLanguage();
 if(client()){
- client().auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(owner&&session?.user?.id&&session.user.id!==owner)){owner='';hideKey();clearMfa();resetSensitiveState();}if(['SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))setTimeout(()=>{if(event==='SIGNED_OUT'){status('Sign in to manage account security.');}else void refresh()},0)});
+ client().auth.onAuthStateChange((event,session)=>{
+  let sid='';if(session?.access_token)try{sid=sessionCorrelation(session.access_token)}catch(_){}
+  if(event==='SIGNED_OUT'||(owner&&session&&(session.user?.id!==owner||sid!==ownerSession))){owner='';ownerSession='';hideKey();clearMfa();resetSensitiveState();}
+  if(['SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))setTimeout(()=>{if(event==='SIGNED_OUT'){status('Sign in to manage account security.');}else void refresh()},0)
+ });
  setTimeout(refresh,400);
 }
 })();
