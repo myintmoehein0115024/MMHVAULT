@@ -127,16 +127,6 @@
     overflow-wrap:break-word;
     min-height:42px;
   }
-  /* Life Planner already uses a body portal and fixed footer.
-     Fix long bilingual event titles without changing its warm theme. */
-  #lpOverlayV1.lp-portal-overlay .lp-modal-heading > div:first-child {min-width:0;flex:1 1 auto;}
-  #lpOverlayV1.lp-portal-overlay .lp-modal-heading :is(h2,p) {
-    min-width:0;max-width:100%;
-    overflow-wrap:break-word;
-    word-break:normal;
-  }
-  #lpOverlayV1.lp-portal-overlay .lp-modal-actions-row {min-width:0;flex-wrap:wrap;}
-  #lpOverlayV1.lp-portal-overlay .lp-modal-actions-row .lp-btn {max-width:100%;white-space:normal;overflow-wrap:break-word;}
 }
 @media (max-width: 390px) {
   html body.mmh-p954-business #modalBackdrop .form-actions > :is(button,.btn) {flex:1 1 42%;}

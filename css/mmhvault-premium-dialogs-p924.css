@@ -143,17 +143,6 @@ html body.mmh-workspace-active:not(.light) #mmhVaultDialogV449 .mmh-v449-dialog-
 html body.mmh-workspace-active :is(#editModal.open,#mmhVaultDialogV449.show,#mmhManageOverlayV1.open,#receiptViewerModalV3297.show) :is(button,input,textarea,select):focus-visible{
   outline:2px solid var(--p924-gold)!important;outline-offset:2px!important;
 }
-/* Life Planner has intentional warm tones; align modal frame geometry without
-   recoloring sensitive habit forms, labels, or data-entry semantics. */
-html body #lpOverlayV1.lp-portal-overlay:not([hidden]){align-items:center!important;justify-content:center!important;}
-html body #lpOverlayV1 .lp-modal,
-html body :is(dialog.lh-dialog,dialog.ls-dialog,dialog.lf-dialog,dialog.lg-dialog,dialog.li-dialog){
-  box-sizing:border-box!important;min-width:0!important;
-  max-width:calc(100vw - 24px)!important;
-  max-height:calc(100dvh - 24px)!important;
-  border-radius:var(--p924-radius)!important;
-  box-shadow:0 26px 80px rgba(0,7,17,.36),inset 0 1px 0 rgba(255,255,255,.18)!important;
-}
 /* High-priority phone corrections override legacy align-items:flex-end and 100dvh.
    Keep overlay opaque on first frame to avoid Safari's transient pale blur flash. */
 @media(max-width:699px){
@@ -186,9 +175,6 @@ html body :is(dialog.lh-dialog,dialog.ls-dialog,dialog.lf-dialog,dialog.lg-dialo
   html body.mmh-workspace-active :is(#editModal.open,#mmhVaultDialogV449.show,#mmhManageOverlayV1.open) :is(button,.btn){min-height:44px;}
   html body.mmh-workspace-active #mmhVaultDialogV449 .mmh-v449-dialog-actions{min-width:0!important;gap:8px!important;}
   html body.mmh-workspace-active #mmhVaultDialogV449 .mmh-v449-dialog-actions>button{min-width:0!important;max-width:100%!important;}
-  html body #lpOverlayV1 .lp-modal,html body :is(dialog.lh-dialog,dialog.ls-dialog,dialog.lf-dialog,dialog.lg-dialog,dialog.li-dialog){
-    max-height:calc(100dvh - 20px)!important;border-radius:17px!important;
-  }
 }
 @media(max-width:380px){
   html body.mmh-workspace-active #mmhVaultDialogV449 .mmh-v449-dialog-actions{grid-template-columns:minmax(0,1fr)!important;}
