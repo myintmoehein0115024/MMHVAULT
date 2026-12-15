@@ -187,24 +187,29 @@ body.mmh-n10-modal-lock{overflow:hidden}
 @media(max-width:560px){#mmhN10RecoveryLoginPanel{padding:18px 14px;border-radius:20px}#mmhN10RecoveryLoginPanel .mmh-a769-word-inputs{gap:6px}}
 </style>
 <style id="mmh-n10-auth-isolated-sheets">
-#mmhMfaDialogV783{position:fixed!important;inset:0!important;z-index:999999!important;display:none;place-items:center;padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));background:rgba(2,8,19,.86)!important;backdrop-filter:blur(19px);-webkit-backdrop-filter:blur(19px);overscroll-behavior:contain}
+/* V2 login MFA R1: presentation only; existing security gate stays in place. */
+#mmhMfaDialogV783{position:fixed!important;inset:0!important;z-index:999999!important;display:none;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 15% 20%,rgba(65,92,145,.19),transparent 48%),var(--bg)!important;overscroll-behavior:contain;box-sizing:border-box;overflow:auto}
 #mmhMfaDialogV783[data-open="true"]{display:grid!important}
-#mmhMfaDialogV783 .n10-mfa-sheet{width:min(440px,100%);max-height:min(91dvh,760px);overflow-y:auto;overscroll-behavior:contain;padding:clamp(21px,5vw,34px);border:1px solid rgba(239,203,139,.39);border-radius:27px;background:linear-gradient(142deg,rgba(16,39,60,.985),rgba(5,18,32,.985));box-shadow:0 35px 115px rgba(0,0,0,.75),inset 0 1px rgba(255,255,255,.1);color:#eef3f6}
-#mmhMfaDialogV783 .n10-mfa-emblem{display:grid;place-items:center;width:52px;height:52px;border-radius:17px;border:1px solid rgba(242,203,134,.49);background:linear-gradient(145deg,rgba(235,195,119,.18),rgba(247,220,157,.04));color:#f0cf93;font-size:25px;margin-bottom:20px}
-#mmhMfaDialogV783 .n10-mfa-eyebrow{font-size:10px;letter-spacing:.2em;color:#e9c788;font-weight:800}
-#mmhMfaDialogV783 h2{font-size:clamp(23px,5vw,29px);letter-spacing:-.045em;line-height:1.15;margin:10px 0 12px;color:#faf2e5}
-#mmhMfaDialogV783 [data-mfa-status]{color:#afc0cf;font-size:13px;line-height:1.65;min-height:39px;margin:0 0 16px}
-#mmhMfaDialogV783 label{display:block;font-size:12px;font-weight:700;color:#c9d6df;margin:15px 0 9px}
-#mmhMfaDialogV783 [data-mfa-code]{width:100%;font-size:25px;text-align:center;letter-spacing:.27em;padding:16px 12px;border:1px solid rgba(177,205,224,.36);background:rgba(2,13,25,.65);color:#fff4df;border-radius:14px;outline:0;font-variant-numeric:tabular-nums}
-#mmhMfaDialogV783 [data-mfa-code]:focus{border-color:#efcf94;box-shadow:0 0 0 3px rgba(241,203,133,.15)}
-#mmhMfaDialogV783 [data-mfa-submit]{display:block;width:100%;margin-top:19px;padding:15px;border:0;border-radius:13px;background:linear-gradient(120deg,#eecf94,#d0a75e);color:#112034;font-weight:850;cursor:pointer}
+#mmhMfaDialogV783 .n10-mfa-sheet{position:relative;width:min(420px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:clamp(20px,5vw,32px);border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 16px 56px #0002;color:var(--text);text-align:center}
+#mmhMfaDialogV783 .n10-mfa-emblem{display:block;width:48px;height:48px;object-fit:contain;border-radius:10px;margin:0 auto 15px}
+#mmhMfaDialogV783 .n10-mfa-eyebrow{font-size:11px;letter-spacing:.045em;color:var(--muted);font-weight:600;line-height:1.5}
+#mmhMfaDialogV783 h2{font-size:clamp(22px,5vw,25px);font-weight:650;letter-spacing:-.55px;line-height:1.35;margin:9px 0 8px;color:var(--text);overflow-wrap:anywhere}
+#mmhMfaDialogV783 [data-mfa-status]{color:var(--muted);font-size:13px;line-height:1.65;min-height:43px;margin:0 0 19px;overflow-wrap:anywhere}
+#mmhMfaDialogV783 label{display:block;text-align:left;font-size:13px;font-weight:550;color:var(--text);margin:0 0 7px;line-height:1.5}
+#mmhMfaDialogV783 [data-mfa-code]{display:block;box-sizing:border-box;width:100%;height:56px;font:600 25px/1.3 ui-monospace,SFMono-Regular,Consolas,monospace;text-align:center;letter-spacing:.32em;padding:8px 8px 8px calc(8px + .32em);border:1px solid var(--line);background:var(--auth-input);color:var(--text);border-radius:8px;outline:0;font-variant-numeric:tabular-nums}
+#mmhMfaDialogV783 [data-mfa-code]::placeholder{color:var(--muted);opacity:.65}
+#mmhMfaDialogV783 [data-mfa-code]:focus{outline:2px solid var(--gold2);outline-offset:1px}
+#mmhMfaDialogV783 [data-mfa-submit]{display:block;width:100%;min-height:45px;margin-top:16px;padding:11px 14px;border:0;border-radius:8px;background:var(--auth-button);color:var(--auth-button-text);line-height:1.5;font-family:inherit;font-size:14px;font-weight:650;cursor:pointer;white-space:normal}
+#mmhMfaDialogV783 [data-mfa-submit]:hover:not(:disabled){filter:brightness(.95)}
 #mmhMfaDialogV783 [data-mfa-submit]:disabled{opacity:.55;cursor:wait}
-#mmhMfaDialogV783 #mmhMfaSignOutV783{display:block;margin:13px auto 0;padding:9px;background:none;border:0;color:#b5c3cd;cursor:pointer;font-size:12px}
-#mmhMfaDialogV783 button:focus-visible{outline:2px solid #f4d49e;outline-offset:3px}
-#mmhMfaDialogV783 .n10-mfa-footnote{text-align:center;font-size:11px;color:#8fa4b6;border-top:1px solid rgba(171,197,216,.13);margin-top:17px;padding-top:16px}
+#mmhMfaDialogV783 #mmhMfaSignOutV783{display:block;min-height:44px;margin:8px auto 0;padding:9px;background:none;border:0;color:var(--gold2);cursor:pointer;font-size:13px;line-height:1.5}
+#mmhMfaDialogV783 #mmhMfaSignOutV783:disabled{opacity:.55;cursor:wait}
+#mmhMfaDialogV783 button:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+#mmhMfaDialogV783 .n10-mfa-footnote{text-align:center;font-size:11px;line-height:1.6;color:var(--muted);border-top:1px solid var(--line);margin-top:12px;padding-top:15px;overflow-wrap:anywhere}
 #mmhN10RecoveryLoginOverlay,#mmhN10RecoveryDialog{background:rgba(2,8,19,.86)!important;backdrop-filter:blur(19px);-webkit-backdrop-filter:blur(19px)}
 #mmhN10RecoveryLoginPanel,#mmhN10RecoveryPanel{border-color:rgba(239,203,139,.39)!important;box-shadow:0 35px 115px rgba(0,0,0,.75),inset 0 1px rgba(255,255,255,.1)!important}
-@media(max-width:480px){#mmhMfaDialogV783 .n10-mfa-sheet{padding:23px 20px;border-radius:21px}#mmhMfaDialogV783 [data-mfa-code]{letter-spacing:.17em}}
+@media(max-width:480px){#mmhMfaDialogV783 .n10-mfa-sheet{padding:22px 18px;border-radius:14px}#mmhMfaDialogV783 [data-mfa-code]{letter-spacing:.22em;padding-left:calc(8px + .22em)}}
+@media(max-height:540px){#mmhMfaDialogV783{align-items:start}#mmhMfaDialogV783 .n10-mfa-sheet{padding-top:16px;padding-bottom:16px}}
 @media(prefers-reduced-motion:no-preference){#mmhMfaDialogV783[data-open="true"] .n10-mfa-sheet{animation:n10MfaIn .22s ease-out both}@keyframes n10MfaIn{from{opacity:.55;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}}
 </style><style id="n10-recovery-link-layout">
 #signin .row.mmh-n10-login-links{display:flex!important;align-items:center;justify-content:space-between!important;gap:12px!important;flex-wrap:wrap;margin:13px 0 18px}
@@ -494,11 +499,28 @@ async function mmhShowMfaChallengeV783(uid){
  const layer=document.getElementById('mmhMfaDialogV783');if(!layer||!uid)throw Error('mfa_dialog_unavailable');
  if(layer.dataset.owner===uid&&layer.dataset.open==='true')return true;
  const zh=isZhV1531();
- const tr=(cn,en)=>zh?cn:en;
+ const my=window.getMMHVAULTLanguage?.()==='my';
+ const myText={
+ 'Two-step verification':'အဆင့်နှစ်ဆင့် အတည်ပြုခြင်း',
+ 'Authenticator code':'အတည်ပြုကုဒ်',
+ 'Verify & continue':'အတည်ပြုပြီး ဆက်လက်လုပ်ဆောင်ရန်',
+ 'Enter the current six-digit code from your authenticator app.':'Authenticator အက်ပ်တွင် ပြသထားသော လက်ရှိ ဂဏန်းခြောက်လုံးကုဒ်ကို ထည့်ပါ။',
+ 'Use another account / Sign out':'အခြားအကောင့် အသုံးပြုရန် / ထွက်ရန်',
+ 'Complete verification or use Sign out below.':'အတည်ပြုခြင်းကို အပြီးသတ်ပါ၊ သို့မဟုတ် အောက်ရှိ ထွက်ရန်ကို နှိပ်ပါ။',
+ 'Unable to confirm sign out. Please try again.':'ထွက်ခြင်းကို အတည်မပြုနိုင်ပါ။ ထပ်မံကြိုးစားပါ။',
+ 'Enter all six digits.':'ဂဏန်းခြောက်လုံးလုံး ထည့်ပါ။',
+ 'Verifying identity…':'အထောက်အထား စစ်ဆေးနေပါသည်…',
+ 'Verification failed. Try a fresh code from your authenticator.':'အတည်ပြုခြင်း မအောင်မြင်ပါ။ Authenticator မှ ကုဒ်အသစ်ကို ထည့်ပါ။',
+ 'MMHVAULT · ACCOUNT PROTECTION':'MMHVAULT · အကောင့် ကာကွယ်မှု',
+ 'PRIVATE & SECURE · YOUR ACCOUNT, YOUR CONTROL':'လုံခြုံပြီး သီးသန့် · သင့်အကောင့်၊ သင့်ထိန်းချုပ်မှု'
+ };
+ const tr=(cn,en)=>zh?cn:my?(myText[en]||en):en;
  layer.dataset.owner=uid;layer.hidden=false;layer.dataset.open='true';
  document.body.classList.add('mmh-n10-modal-lock');
  const status=layer.querySelector('[data-mfa-status]'),code=layer.querySelector('[data-mfa-code]'),submit=layer.querySelector('[data-mfa-submit]');
  layer.querySelector('#mmhMfaTitleV783').textContent=tr('双重身份验证','Two-step verification');
+ layer.querySelector('.n10-mfa-eyebrow').textContent=tr('MMHVAULT · 账户保护','MMHVAULT · ACCOUNT PROTECTION');
+ layer.querySelector('.n10-mfa-footnote').textContent=tr('隐私与安全 · 您的账户，由您掌控','PRIVATE & SECURE · YOUR ACCOUNT, YOUR CONTROL');
  layer.querySelector('#mmhMfaCodeLabelV783').textContent=tr('六位动态验证码','Authenticator code');
  submit.textContent=tr('验证并继续','Verify & continue');
  status.textContent=tr('输入验证器应用中当前的六位动态验证码。','Enter the current six-digit code from your authenticator app.');
@@ -743,7 +765,7 @@ if(db){
 
 <div id="mmhMfaDialogV783" role="dialog" aria-modal="true" aria-labelledby="mmhMfaTitleV783" aria-describedby="mmhMfaSubtitleV783" hidden data-open="false">
   <section class="n10-mfa-sheet" tabindex="-1">
-    <div class="n10-mfa-emblem" aria-hidden="true">✦</div>
+    <img class="n10-mfa-emblem" src="images/mmhvault-v2-auth-mark.webp" alt="" width="48" height="48" aria-hidden="true">
     <div class="n10-mfa-eyebrow">MMHVAULT · ACCOUNT PROTECTION</div>
     <h2 id="mmhMfaTitleV783">Two-step verification</h2>
     <p id="mmhMfaSubtitleV783" data-mfa-status role="status" aria-live="polite">Enter the six-digit code from your authenticator app.</p>
