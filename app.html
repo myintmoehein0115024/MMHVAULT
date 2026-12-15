@@ -42603,16 +42603,24 @@ html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mm
 html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mmhA783TotpRemoveConfirm:not([hidden])) #mmhA783TotpRemoveText{width:100%!important;min-width:0!important;margin:0!important;min-height:44px!important}
 html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mmhA783TotpRemoveConfirm:not([hidden])) #mmhA783TotpRemoveNow{width:100%!important;min-width:0!important;margin:0!important;min-height:44px!important}
 @media(max-width:560px){html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mmhA783TotpRemoveConfirm:not([hidden])) #mmhA783TotpRemoveConfirm{grid-template-columns:minmax(0,1fr)!important;padding:10px!important;gap:10px!important}}
-/* R34: share V2 security dialog styling with the permanent recovery-key view. */
-html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-n10-modal-card{width:min(640px,100%)!important}
+/* R35: responsive recovery-key view, scoped to the existing dialog. */
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-n10-modal-card{width:min(680px,100%)!important;max-width:100%!important;min-height:0!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify):has(#mmhA783KeyDisplay:not([hidden])) .mmh-n10-modal-card{width:min(920px,100%)!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-n10-modal-scroll{padding:20px!important;scroll-padding:20px!important;min-height:0!important}
 html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-a789-phrase-field{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:stretch!important;gap:10px!important;margin:0 0 12px!important;min-width:0!important}
 html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783Phrase{box-sizing:border-box!important;width:100%!important;min-width:0!important;margin:0!important}
 html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783PhraseToggle{margin:0!important;min-width:0!important}
 html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyVerify:not(:disabled){background:#226bd2!important;background-image:none!important;color:#fff!important;border-color:#226bd2!important;width:100%!important;margin:0!important}
-html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyDisplay:not([hidden]){min-width:0!important;margin-top:14px!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyDisplay:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,240px);gap:14px 20px;align-items:center;min-width:0!important;margin-top:18px!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyWords{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin:0!important;min-width:0;overflow-wrap:anywhere!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-a783-word{padding:10px 12px!important;background:var(--uv-raised,#273242)!important;border:1px solid var(--uv-line,#344052)!important;color:var(--uv-text,#edf0f6)!important;border-radius:9px!important;font-size:13px!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyQr{display:flex!important;justify-content:center!important;align-items:center!important;width:max-content!important;max-width:100%!important;box-sizing:border-box;padding:10px!important;background:#fff!important;border-radius:10px!important;margin:0 auto!important}
 html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyQr :is(img,canvas){max-width:100%!important;height:auto!important}
-html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyWords{overflow-wrap:anywhere!important}
-@media(max-width:480px){html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-a789-phrase-field{grid-template-columns:minmax(0,1fr)!important}html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783PhraseToggle{width:100%!important}}
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyDisplay .mmh-a783-actions{grid-column:1/-1;display:flex!important;justify-content:flex-end!important;gap:10px!important;margin:0!important;flex-wrap:wrap!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyDisplay .mmh-a783-note{grid-column:1/-1;margin:0!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-n10-modal-status{background:var(--uv-card,#1c2531)!important;border-top:1px solid var(--uv-line,#344052)!important;padding:12px 20px!important;color:var(--uv-muted,#b1b8c5)!important}
+@media(max-width:680px){html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyDisplay:not([hidden]){grid-template-columns:minmax(0,1fr);gap:12px}html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-n10-modal-scroll{padding:14px!important}html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783KeyDisplay .mmh-a783-actions>button{flex:1 1 120px}}
+@media(max-width:480px){html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-a789-phrase-field{grid-template-columns:minmax(0,1fr)!important}html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) #mmhA783PhraseToggle{width:100%!important}html body > .mmh-n10-modal-overlay:has(#mmhA783KeyVerify) .mmh-n10-modal-status{padding:10px 14px!important}}
 </style>
 <style id="mmhAccountsDetailLogoR1">
 /* Account identity row: same controls, compact avatar-style presentation. */
