@@ -31,7 +31,7 @@ export function createGuestRuntime({enabled=false,reviewedIsolation=false,approv
  if(!ready)return Object.freeze({guest:closed,staff:async()=>deny(),cleanup:async()=>deny()});
  const query=createRestrictedQuery({connect:connectGuest,kind:'guest'});
  let core;const verify=createTurnstileVerifier({secret:turnstileSecret,hostname:'mmhvault.com',request:fetcher,claimChallenge:t=>core.claimChallenge(t)});
- const normalize=async f=>{const p=await normalizePhoto(f);if(!p||!(p.bytes instanceof Uint8Array)||p.bytes.length<1||p.bytes.length>3145728)throw Error('invalid_image');return p};
+ const normalize=async f=>{const p=await normalizePhoto(f);if(!p||!['image/jpeg','image/png','image/webp'].includes(p.type)||!(p.bytes instanceof Uint8Array)||p.bytes.length<1||p.bytes.length>3145728)throw Object.assign(Error('invalid_image'),{code:'invalid_image'});return p};
  core=createDatabaseGuestCore({query,crypto,verifyCaptcha:verify,now:clock});
  const transport=createGuestTransport({core,origin:PAGE,normalizePhoto:normalize,enabled:true});
  const key=Buffer.from(rateKey);
