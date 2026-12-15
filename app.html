@@ -23588,9 +23588,9 @@ body.mmhvault-scroll-active #invest .panel{transition:none!important}
     el=document.createElement('div');
     el.id=rootId;
     el.setAttribute('aria-hidden','true');
-    el.innerHTML='<div class="mmh-reset-card" role="dialog" aria-modal="true" aria-labelledby="mmhResetTitleV49">'+
+    el.innerHTML='<div class="mmh-reset-card mmh-notice-r30" data-r30-tone="warning" role="dialog" aria-modal="true" aria-labelledby="mmhResetTitleV49">'+
       '<div class="mmh-reset-head"><div class="mmh-reset-icon">!</div><div><div class="mmh-reset-eyebrow" id="mmhResetEyebrowV49"></div><h3 class="mmh-reset-title" id="mmhResetTitleV49"></h3></div></div>'+
-      '<div class="mmh-reset-copy"><p id="mmhResetCopyV49"></p><div class="mmh-reset-scope"><span class="mmh-reset-chip" id="mmhResetChip1V49"></span><span class="mmh-reset-chip" id="mmhResetChip2V49"></span><span class="mmh-reset-chip" id="mmhResetChip3V49"></span></div></div>'+
+      '<div class="mmh-reset-copy"><p id="mmhResetCopyV49" class="mmh-r30-message"></p><div class="mmh-reset-scope"><span class="mmh-reset-chip" id="mmhResetChip1V49"></span><span class="mmh-reset-chip" id="mmhResetChip2V49"></span><span class="mmh-reset-chip" id="mmhResetChip3V49"></span></div></div>'+
       '<div class="mmh-reset-form"><label class="mmh-reset-label" for="mmhResetInputV49" id="mmhResetLabelV49"></label><input class="mmh-reset-input" id="mmhResetInputV49" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="mmhResetNoteV49"><div class="mmh-reset-note" id="mmhResetNoteV49"></div></div>'+
       '<div class="mmh-reset-actions"><button class="mmh-reset-btn mmh-reset-cancel" type="button" id="mmhResetCancelV49"></button><button class="mmh-reset-btn mmh-reset-danger" type="button" id="mmhResetConfirmBtnV49" disabled></button></div>'+
       '</div>';
@@ -37663,9 +37663,9 @@ html body.mmh-workspace-active #moreNavMenu .mmh-more-list-v153:focus-visible{ou
 <script src="js/mmhvault-invest-plans-v15.js?v=2.0.14-r3" defer></script>
 <script src="js/mmhvault-invest-drawdown-v16.js?v=2.0.1" defer></script>
 <script src="js/mmhvault-invest-snapshots-v18.js?v=1.8.0" defer></script>
-<script src="js/mmhvault-invest-auto-v19.js?v=1.9.1-r1" defer></script>
+<script src="js/mmhvault-invest-auto-v19.js?v=1.9.1-r1-cleanup-r30" defer></script>
 <script src="js/mmhvault-invest-auto-pnl-v110.js?v=1.10.1" defer></script>
-<script src="js/mmhvault-invest-auto-pnl-v111.js?v=1.11.0" defer></script>
+<script src="js/mmhvault-invest-auto-pnl-v111.js?v=1.11.0-cleanup-r30" defer></script>
 <script src="js/mmhvault-invest-workspace-v2.js?v=2.0.21-r1" defer></script>
 
 <!-- MMHVAULT Liquid Glass v2 · loaded AFTER legacy inline styles so the premium dashboard wins the cascade. -->
@@ -42681,6 +42681,23 @@ html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.b28-actions)>button.primary
 html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.mmh-history-dialog-actions)>button:is(.danger,[data-confirm]),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button.danger{color:var(--mmh-notice-error)!important}
 html body #mmhBudgetB28Host .b28-confirm-dialog.mmh-notice-r30::backdrop{background:var(--mmh-notice-scrim)!important}
 @media(max-width:480px){html body .mmh-notice-r30 :is(.mmh-r30-back,.mmh-r30-close,.mmh-v4-modal-actions>button,.b28-actions>button,.mmh-history-dialog-actions>button),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button{min-height:44px!important}html body .mmh-notice-r30 :is(.mmh-r30-message,#mmhVaultDialogMessageV449,.mmh-v449-dialog-note){font-size:14px!important;padding:12px!important}}
+/* R30: Reset is a typed-confirmation form, not a dismiss-only notice.
+   Keep its original input, Cancel, disabled Confirm, handlers and warning scope. */
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49{background:var(--mmh-notice-scrim)!important;padding:14px!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-reset-card.mmh-notice-r30{box-sizing:border-box!important;width:min(640px,100%)!important;max-width:calc(100vw - 28px)!important;max-height:calc(100dvh - 28px)!important;overflow:auto!important;overscroll-behavior:contain!important;border:1px solid var(--mmh-notice-border)!important;border-radius:10px!important;background:var(--mmh-notice-bg)!important;color:var(--mmh-notice-text)!important;box-shadow:var(--mmh-notice-shadow)!important;font-family:var(--mmh-notice-font,system-ui)!important;padding:14px 16px!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-reset-card.mmh-notice-r30::after{display:none!important;content:none!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-head{display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;gap:8px!important;padding:0 0 14px!important;border-bottom:1px solid var(--mmh-notice-border)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-title{font:650 16px/1.4 var(--mmh-notice-font,system-ui)!important;color:var(--mmh-notice-text)!important;overflow-wrap:anywhere}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 :is(.mmh-reset-icon,.mmh-reset-eyebrow){color:var(--mmh-notice-error)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 :is(.mmh-reset-copy,.mmh-reset-form){padding-inline:0!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 :is(.mmh-reset-chip,.mmh-reset-input,.mmh-reset-cancel){background:var(--mmh-notice-raised)!important;color:var(--mmh-notice-text)!important;border-color:var(--mmh-notice-border)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-input.valid{border-color:var(--mmh-notice-success)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-input.invalid{border-color:var(--mmh-notice-error)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important;justify-content:flex-end!important;margin-top:15px!important;padding:10px 0 4px!important;border-top:1px solid var(--mmh-notice-border)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-btn{min-height:34px!important;flex:0 1 auto!important;padding:7px 12px!important;border-radius:7px!important;font:600 12px/1.4 var(--mmh-notice-font,system-ui)!important;white-space:normal!important}
+@media(max-width:480px){html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-btn{min-height:44px!important}}
+/* Shared native confirmation backdrop (only the R30 Invest notice). */
+html body dialog#mmhCaptureConfirmV222.mmh-notice-r30::backdrop{background:var(--mmh-notice-scrim)!important}
 </style>
 </body>
 </html>
