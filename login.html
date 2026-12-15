@@ -206,6 +206,9 @@ body.mmh-mfa-page-active #mmhMfaDialogV783[data-open="true"]:not([hidden]){displ
 #mmhMfaDialogV783 .n10-mfa-eyebrow{font-size:11px;letter-spacing:.045em;color:var(--muted);font-weight:600;line-height:1.5;margin:0 0 9px}
 #mmhMfaDialogV783 [data-mfa-status]{overflow-wrap:anywhere;min-height:3em}
 #mmhMfaDialogV783 label{text-align:left}
+#mmhMfaFactorWrapR4[hidden]{display:none!important}
+#mmhMfaFactorR4{display:block;width:100%;height:45px;padding:0 12px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--auth-input);color:var(--text)}
+#mmhMfaFactorR4:focus-visible{outline:2px solid var(--gold2);outline-offset:1px}
 #mmhMfaDialogV783 [data-mfa-code]{text-align:center;letter-spacing:.3em;font-variant-numeric:tabular-nums}
 #mmhMfaDialogV783 [data-mfa-submit]{display:block;width:100%;margin:16px 0 0!important;cursor:pointer}
 #mmhMfaDialogV783 [data-mfa-submit]:disabled{cursor:wait}
@@ -327,6 +330,7 @@ body.mmh-mfa-page-active #mmhMfaDialogV783[data-open="true"]:not([hidden]){displ
   <div class="n10-mfa-eyebrow">MMHVAULT · ACCOUNT PROTECTION</div>
   <h1 id="mmhMfaTitleV783">Two-step verification</h1>
   <p class="sub" id="mmhMfaSubtitleV783" data-mfa-status role="status" aria-live="polite">Enter the current six-digit code from your authenticator app.</p>
+  <div id="mmhMfaFactorWrapR4" hidden><label for="mmhMfaFactorR4" id="mmhMfaFactorLabelR4">Choose authenticator</label><select id="mmhMfaFactorR4" disabled></select></div>
   <label for="mmhMfaCodeV783" id="mmhMfaCodeLabelV783">Authenticator code</label>
   <div class="field"><input id="mmhMfaCodeV783" data-mfa-code type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••"></div>
   <button class="primary" data-mfa-submit type="button">Verify &amp; continue</button>
@@ -513,6 +517,11 @@ async function mmhShowMfaChallengeV783(uid){
  const layer=document.getElementById('mmhMfaDialogV783');if(!layer||!uid)throw Error('mfa_dialog_unavailable');
  if(layer.dataset.owner===uid&&layer.dataset.open==='true')return true;
  const myText={
+ 'Choose authenticator':'အတည်ပြုကိရိယာ ရွေးပါ',
+ 'Primary authenticator':'အဓိက အတည်ပြုကိရိယာ',
+ 'Backup authenticator':'အရန် အတည်ပြုကိရိယာ',
+ 'Unable to load authenticators. Return to sign in and retry.':'အတည်ပြုကိရိယာများ မရနိုင်ပါ။ ပြန်ဝင်ပြီး ထပ်ကြိုးစားပါ။',
+ 'Authenticator selection changed. Choose again and enter a new code.':'အတည်ပြုကိရိယာ ပြောင်းလဲသွားပါသည်။ ပြန်ရွေးပြီး ကုဒ်အသစ်ထည့်ပါ။',
  'Two-step verification':'အဆင့်နှစ်ဆင့် အတည်ပြုခြင်း',
  'Authenticator code':'အတည်ပြုကုဒ်',
  'Verify & continue':'အတည်ပြုပြီး ဆက်လက်လုပ်ဆောင်ရန်',
@@ -533,6 +542,23 @@ async function mmhShowMfaChallengeV783(uid){
  code.value='';code.disabled=false;
  const fresh=submit.cloneNode(true);submit.replaceWith(fresh);
  const signOut=layer.querySelector('#mmhMfaSignOutV783');
+ const factorWrap=layer.querySelector('#mmhMfaFactorWrapR4'),factorSelect=layer.querySelector('#mmhMfaFactorR4');
+ let factors=[],working=true;
+ const sortedFactors=list=>(Array.isArray(list?.totp)?list.totp:[]).filter(x=>x.status==='verified'&&typeof x.id==='string'&&x.id).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))||a.id.localeCompare(b.id));
+ const renderFactors=()=>{
+  const previous=factorSelect.value;factorSelect.replaceChildren();
+  factors.forEach((factor,i)=>{const option=document.createElement('option');option.value=factor.id;option.textContent=(i===0?tr('主验证器','Primary authenticator'):tr('备用验证器','Backup authenticator')+(i>1?' '+i:''));if(factor.friendly_name)option.textContent+=' · '+String(factor.friendly_name).slice(0,80);factorSelect.append(option);});
+  if(factors.some(x=>x.id===previous))factorSelect.value=previous;
+  factorWrap.hidden=factors.length<2;factorSelect.disabled=working||factors.length<2;
+ };
+ const lockControls=()=>{fresh.disabled=true;code.disabled=true;factorSelect.disabled=true;if(signOut)signOut.disabled=true;};
+ const unlockControls=()=>{working=false;fresh.disabled=!factors.length;code.disabled=!factors.length;factorSelect.disabled=factors.length<2;if(signOut)signOut.disabled=false;};
+ const loadFactors=async()=>{
+  const {data:user,error:ue}=await db.auth.getUser();if(ue||user?.user?.id!==uid)throw Error('identity_changed');
+  const {data:list,error:le}=await db.auth.mfa.listFactors();if(le)throw le;
+  return sortedFactors(list);
+ };
+ factorSelect.onchange=()=>{code.value='';code.focus();};
  if(signOut)signOut.disabled=false;
  let statusMessage=['输入验证器应用中当前的六位动态验证码。','Enter the current six-digit code from your authenticator app.'];
  const setStatus=(cn,en)=>{statusMessage=[cn,en];status.textContent=tr(cn,en);};
@@ -543,6 +569,7 @@ async function mmhShowMfaChallengeV783(uid){
   layer.querySelector('#mmhMfaCodeLabelV783').textContent=tr('六位动态验证码','Authenticator code');
   fresh.textContent=tr('验证并继续','Verify & continue');
   if(signOut)signOut.querySelector('[data-mfa-back-text]').textContent=tr('返回登录','Back to sign in');
+  layer.querySelector('#mmhMfaFactorLabelR4').textContent=tr('选择验证器','Choose authenticator');renderFactors();
   status.textContent=tr(...statusMessage);
  };
  if(layer._mmhMfaLanguageListener)window.removeEventListener('mmhvault-language-change',layer._mmhMfaLanguageListener);
@@ -554,7 +581,7 @@ async function mmhShowMfaChallengeV783(uid){
   if(event.key==='Enter'&&document.activeElement===code){event.preventDefault();fresh.click();return}
  };
  if(signOut)signOut.onclick=async()=>{
-  signOut.disabled=true;fresh.disabled=true;
+  if(working)return;working=true;lockControls();
   try{
    // Never navigate away while an authenticated session might remain cached.
    const {error:logoutError}=await db.auth.signOut({scope:'local'});
@@ -566,18 +593,22 @@ async function mmhShowMfaChallengeV783(uid){
    location.replace('login.html');
   }catch(_){
    setStatus('无法确认安全退出，请重试。','Unable to confirm sign out. Please try again.');
-   signOut.disabled=false;fresh.disabled=false;
+   unlockControls();
    code.value='';
    code.focus();
   }
  };
  fresh.onclick=async()=>{
+  if(working||!factors.length)return;
+  const selectedId=factorSelect.value;
   const value=code.value.trim();if(!/^\d{6}$/.test(value)){setStatus('请输入完整的六位验证码。','Enter all six digits.');code.focus();return}
-  fresh.disabled=true;setStatus('正在核验身份…','Verifying identity…');
+  working=true;lockControls();setStatus('正在核验身份…','Verifying identity…');
   try{
    const {data:user,error:ue}=await db.auth.getUser();if(ue||user?.user?.id!==uid)throw Error('identity_changed');
    const {data:list,error:le}=await db.auth.mfa.listFactors();if(le)throw le;
-   const factor=(list?.totp||[]).find(x=>x.status==='verified');if(!factor)throw Error('No verified factor');
+   const available=sortedFactors(list);
+   const factor=available.find(x=>x.id===selectedId);
+   if(!factor){factors=available;renderFactors();setStatus('验证器已变更，请重新选择并输入新验证码。','Authenticator selection changed. Choose again and enter a new code.');return;}
    const {data:challenge,error:ce}=await db.auth.mfa.challenge({factorId:factor.id});if(ce||!challenge?.id)throw ce||Error('challenge_failed');
    const {error:ve}=await db.auth.mfa.verify({factorId:factor.id,challengeId:challenge.id,code:value});if(ve)throw ve;
    const {data:level,error:ae}=await db.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -589,9 +620,13 @@ async function mmhShowMfaChallengeV783(uid){
    layer.dataset.owner='';layer.dataset.open='false';layer.hidden=true;
    document.body.classList.remove('mmh-mfa-page-active');
   }catch(_){setStatus('验证失败，请输入验证器中的新验证码。','Verification failed. Try a fresh code from your authenticator.');}
-  finally{code.value='';fresh.disabled=false;if(layer.dataset.open==='true')code.focus();}
+  finally{code.value='';if(layer.dataset.open==='true'){unlockControls();code.focus();}}
  };
- window.scrollTo(0,0);code.focus();return true;
+ lockControls();
+ try{factors=await loadFactors();if(!factors.length)throw Error('No verified factor');renderFactors();}
+ catch(_){factors=[];renderFactors();setStatus('无法加载验证器，请返回登录重试。','Unable to load authenticators. Return to sign in and retry.');}
+ finally{unlockControls();}
+ window.scrollTo(0,0);if(factors.length)code.focus();else signOut?.focus();return true;
 }
 async function verifiedRedirectV946(expectedUserId){
   if(!db||!expectedUserId||verifiedRedirectInFlightV946||recoveryCallbackPendingV944||recoveryModeV943||recoveryCompletedV943)return false;
