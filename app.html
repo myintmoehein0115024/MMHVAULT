@@ -42592,6 +42592,17 @@ html body > .mmh-n10-modal-overlay .mmh-r31-setup-verify > label:first-child{mar
 html body > .mmh-n10-modal-overlay #mmhA783TotpCode{text-align:center!important;font-variant-numeric:tabular-nums;letter-spacing:.22em}
 html body > .mmh-n10-modal-overlay .mmh-r31-setup-verify .mmh-a783-actions{margin:12px 0 0!important;justify-content:flex-end!important}
 @media(max-width:600px){html body > .mmh-n10-modal-overlay .mmh-r31-setup-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}html body > .mmh-n10-modal-overlay .mmh-r31-setup-grid > div{padding:10px!important}html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-close{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}html body > .mmh-n10-modal-overlay:has(:is(#mmhA783BindUsername,#mmhA783LinkGoogle,#mmhA783TotpStart)) .mmh-n10-modal-header{grid-template-columns:44px minmax(0,1fr) 44px!important;padding:10px 12px!important}}
+
+/* R33: distinguish enabled authenticator and removal confirmation; presentation only. */
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])) .mmh-n10-modal-card{width:min(640px,100%)!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])) .mmh-n10-modal-scroll > .mmh-r31-totp-intro:has(#mmhA783TotpConsent){display:none!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])) .mmh-n10-modal-scroll > #mmhA783TotpRemove{width:100%!important;margin:0!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mmhA783TotpRemoveConfirm:not([hidden])) .mmh-n10-modal-scroll > :is(p.mmh-r31-totp-intro:not(#mmhA783TotpHelp),#mmhA783TotpRemove){display:none!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mmhA783TotpRemoveConfirm:not([hidden])) #mmhA783TotpRemoveConfirm{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.78fr);gap:12px!important;align-items:center!important;padding:14px!important;border:1px solid var(--mmh-notice-border)!important;border-radius:10px!important;background:var(--mmh-notice-bg)!important;margin:0!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mmhA783TotpRemoveConfirm:not([hidden])) #mmhA783TotpRemoveConfirm > .mmh-a783-note{grid-column:1/-1;margin:0!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mmhA783TotpRemoveConfirm:not([hidden])) #mmhA783TotpRemoveText{width:100%!important;min-width:0!important;margin:0!important;min-height:44px!important}
+html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mmhA783TotpRemoveConfirm:not([hidden])) #mmhA783TotpRemoveNow{width:100%!important;min-width:0!important;margin:0!important;min-height:44px!important}
+@media(max-width:560px){html body > .mmh-n10-modal-overlay:has(#mmhA783TotpRemove:not([hidden])):has(#mmhA783TotpRemoveConfirm:not([hidden])) #mmhA783TotpRemoveConfirm{grid-template-columns:minmax(0,1fr)!important;padding:10px!important;gap:10px!important}}
 </style>
 <style id="mmhAccountsDetailLogoR1">
 /* Account identity row: same controls, compact avatar-style presentation. */
