@@ -23623,6 +23623,8 @@ body.mmhvault-scroll-active #invest .panel{transition:none!important}
   }
   function openResetConfirm(){
     const el=ensureResetModal(),zh=isZh();
+    if(el.classList.contains('show'))return Promise.resolve(false);
+    const opener=document.activeElement;
     const input=el.querySelector('#mmhResetInputV49'),ok=el.querySelector('#mmhResetConfirmBtnV49'),cancel=el.querySelector('#mmhResetCancelV49');
     el.querySelector('#mmhResetEyebrowV49').textContent=zh?'危险操作 · 云端数据':'Danger Zone · Cloud Data';
     el.querySelector('#mmhResetTitleV49').textContent=zh?'确定要重置云端数据吗？':'Reset your cloud data?';
@@ -23636,20 +23638,31 @@ body.mmhvault-scroll-active #invest .panel{transition:none!important}
     ok.textContent=zh?'重置数据':'Reset Data';
     input.value='';input.classList.remove('valid','invalid');ok.disabled=true;
     let done=false;
-    const finish=(result)=>{if(done)return;done=true;el.classList.remove('show');el.setAttribute('aria-hidden','true');cleanup();resolvePromise(result);};
+    const finish=(result)=>{if(done)return;done=true;el.classList.remove('show');el.setAttribute('aria-hidden','true');cleanup();if(opener?.isConnected&&!document.querySelector('dialog[open]'))opener.focus({preventScroll:true});resolvePromise(result);};
     let resolvePromise=()=>{};
-    const cleanup=()=>{input.removeEventListener('input',onInput);cancel.removeEventListener('click',onCancel);ok.removeEventListener('click',onOk);el.removeEventListener('click',onBg);document.removeEventListener('keydown',onKey);};
+    const cleanup=()=>{input.removeEventListener('input',onInput);cancel.removeEventListener('click',onCancel);ok.removeEventListener('click',onOk);el.removeEventListener('click',onBg);window.removeEventListener('keydown',onKey,true);};
     const onInput=()=>{const valid=input.value==='RESET';ok.disabled=!valid;input.classList.toggle('valid',valid);input.classList.toggle('invalid',input.value.length>0&&!valid);};
-    const onCancel=()=>finish(false),onOk=()=>finish(true),onBg=(e)=>{if(e.target===el)finish(false)},onKey=(e)=>{if(e.key==='Escape')finish(false);if(e.key==='Enter'&&!ok.disabled)finish(true)};
+    const onCancel=()=>finish(false),onOk=()=>{if(!ok.disabled&&input.value==='RESET')finish(true);},onBg=(e)=>{if(e.target===el)finish(false)};
+    // R30: keep keyboard events inside this typed-confirmation dialog.
+    const onKey=e=>{
+      if(done||e.defaultPrevented||e.isComposing||document.querySelector('dialog[open],.mmh-v4-modal-backdrop .mmh-notice-r30'))return;
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)finish(false);return;}
+      if(e.key==='Enter'&&e.target===input){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)onOk();return;}
+      if(e.key!=='Tab')return;
+      const items=[input,cancel,ok].filter(b=>!b.disabled&&b.getClientRects().length);
+      if(!items.length)return;
+      const index=items.indexOf(document.activeElement);
+      if(index<0||(e.shiftKey?index===0:index===items.length-1)){e.preventDefault();e.stopImmediatePropagation();items[e.shiftKey?items.length-1:0].focus({preventScroll:true});}
+    };
     return new Promise(resolve=>{
       resolvePromise=resolve;
       input.addEventListener('input',onInput);
       cancel.addEventListener('click',onCancel);
       ok.addEventListener('click',onOk);
       el.addEventListener('click',onBg);
-      document.addEventListener('keydown',onKey);
+      window.addEventListener('keydown',onKey,true);
       el.classList.add('show');el.setAttribute('aria-hidden','false');
-      setTimeout(()=>input.focus(),30);
+      input.focus({preventScroll:true});
     });
   }
   window.resetMyCloudDataV380=async function(){
