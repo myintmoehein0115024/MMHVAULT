@@ -178,12 +178,31 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
  let chatRenderGeneration=0,chatReadyKey=null,chatReadyRow=null;
  const isGuest=g=>g?.kind==='Guest';
  const contactLabel=g=>isGuest(g)?g.email:memberId(g.customer_no);
+ // Both source gates remain false until separately reviewed server install and REST checks.
+ const GUEST_RPC_REVIEWED=false;
+ let guestInit=null,guestInitEpoch=0;
+ const guestAdminVisible=()=>!$('dashboard').hidden&&!$('adminChatView').hidden&&!document.hidden;
  async function getGuestInbox(){
-  if(!GUEST_INBOX_ENABLED||$('dashboard').hidden)return null;
-  // No approved server transport installed. Do not send admin tokens to another origin.
-  return guestInbox;
+  if(!GUEST_INBOX_ENABLED||!GUEST_RPC_REVIEWED||!guestAdminVisible())return null;
+  if(guestInbox)return guestInbox;
+  if(guestInit)return guestInit;
+  const at=guestInitEpoch;
+  const still=()=>at===guestInitEpoch&&guestAdminVisible();
+  const job=(async()=>{
+   // Use existing client only. Server RPC must independently check admin and MFA.
+   const [{createAdminGuestInbox},{createAdminGuestRpcTransport}]=await Promise.all([
+    import('./js/mmhvault-admin-guest-inbox-r47.mjs'),
+    import('./js/mmhvault-admin-guest-transport-r49.mjs')
+   ]);
+   if(!still())return null;
+   const transport=createAdminGuestRpcTransport({client,enabled:true,reviewedServerAuth:true,isCurrentAdmin:still});
+   guestInbox=createAdminGuestInbox({enabled:true,reviewedServerAuth:true,transport,isCurrentAdmin:still});
+   return guestInbox;
+  })();
+  guestInit=job;
+  try{return await job}finally{if(guestInit===job)guestInit=null}
  }
- function clearGuestState(){guestInbox?.clear();guestInbox=null;guestGroups=[];if(guestPreviewUrl){URL.revokeObjectURL(guestPreviewUrl);guestPreviewUrl=null}}
+ function clearGuestState(){guestInitEpoch++;guestInit=null;guestInbox?.clear();guestInbox=null;guestGroups=[];if(guestPreviewUrl){URL.revokeObjectURL(guestPreviewUrl);guestPreviewUrl=null}}
  function clearGuestPreview(){if(guestPreviewUrl){$('av32ImagePreview')?.close();URL.revokeObjectURL(guestPreviewUrl);guestPreviewUrl=null}}
  async function loadGuestGroups(token){const api=await getGuestInbox();if(token!==inboxEpoch||$('dashboard').hidden||$('adminChatView').hidden)return;if(!api){guestGroups=[];return}const next=await api.list();if(token===inboxEpoch&&!$('dashboard').hidden&&!$('adminChatView').hidden)guestGroups=next}
  function guestSignature(){return JSON.stringify(guestGroups.map(g=>[g.key,g.email,g.closed,g.lastMessageAt]))}
@@ -341,6 +360,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
   const g=groups().find(x=>x.key===selectedMember),text=$('acReplyV1517').value.trim(),btn=$('acReplySendV1517'),out=$('acReplyResultV1517');
   if(isGuest(g)){
    if(g.closed||!chatReadyRow||chatReadyKey!==g.key||!online()||$('dashboard').hidden||$('adminChatView').hidden){out.textContent='访客会话未就绪。';return}
+   if(selectedAdminFiles.length){out.textContent='访客图片回复尚未开放，请先移除附件后发送文字。';return}
    const api=await getGuestInbox();if(!api||selectedMember!==g.key||chatSending)return;
    chatSending=true;btn.disabled=true;stopPoll();const at=inboxEpoch;
    try{await api.reply(g,text,selectedAdminFiles.slice());if(at!==inboxEpoch||selectedMember!==g.key||$('dashboard').hidden)return;$('acReplyV1517').value='';clearAdminFiles();$('acEmojiPanelV1518').hidden=true;await renderConversation(g.key);out.textContent='回复已保存，等待访客同步。'}
