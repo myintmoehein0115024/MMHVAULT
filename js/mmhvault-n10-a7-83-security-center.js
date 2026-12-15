@@ -532,12 +532,15 @@ async function load(){if(panel.hidden)return;const seq=++version;rows=[];state='
  const result=await c.rpc('mmh_r36_list_login_devices');if(seq!==version||panel.hidden)return;
  const after=await c.auth.getUser();if(seq!==version||panel.hidden)return;if(after.error||after.data?.user?.id!==expected){clear();return}
  if(result.error){state=result.error.code==='42501'?'unverified':'error';return}
- if(!Array.isArray(result.data)){state='error';return}
- rows=result.data.filter(r=>r&&typeof r.device_os==='string'&&typeof r.browser==='string'&&typeof r.current_device==='boolean').map(r=>({device_os:r.device_os,browser:r.browser,current_device:r.current_device,signed_in_at:r.signed_in_at,last_refresh_at:r.last_refresh_at}));state=rows.length?'':'empty';loaded=true;
+ if(!Array.isArray(result.data)||!result.data.every(r=>r&&typeof r.device_os==='string'&&typeof r.browser==='string'&&typeof r.current_device==='boolean')||result.data.filter(r=>r.current_device===true).length!==1){state='error';return}
+ rows=result.data.map(r=>({device_os:r.device_os,browser:r.browser,current_device:r.current_device,signed_in_at:r.signed_in_at,last_refresh_at:r.last_refresh_at}));state='';loaded=true;
  }catch{if(seq===version)state='error'}finally{if(seq===version){refresh.disabled=false;render()}}
 }
 toggle.addEventListener('click',()=>{if(!panel.hidden){clear();return}panel.hidden=false;toggle.setAttribute('aria-expanded','true');void load()});
 refresh.addEventListener('click',()=>void load());
+// R42: native sign-out of other devices does not necessarily emit a local SIGNED_OUT event.
+// Discard stale inventory before either existing device action, without changing auth behavior.
+actions.addEventListener('click',event=>{if(event.target instanceof Element&&event.target.closest('button')&&!panel.hidden)clear()},true);
 window.addEventListener('mmhvault-language-change',render);
 const settings=document.getElementById('settings');if(settings){const visible=()=>{const sec=document.getElementById('stPage_security');return settings.classList.contains('active')&&(!sec||!sec.hidden)};new MutationObserver(()=>{if(!panel.hidden&&!visible())clear()}).observe(settings,{subtree:true,attributes:true,attributeFilter:['class','hidden']})}
 c.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(owner&&session?.user?.id!==owner)){clear();return}if(event==='SIGNED_IN'&&!panel.hidden&&!loaded&&!refresh.disabled)setTimeout(()=>{if(!panel.hidden)void load()},0)});
