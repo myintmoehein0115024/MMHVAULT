@@ -128,19 +128,22 @@ async function api(action,extra={}){
  return {ok:r.ok,body:d};
 }
 async function refresh(){
- if(busy||pendingFactor)return;
+ if(busy)return;
  const epoch=++inventoryEpoch;
  try{
    const {user}=await verifiedUser();
-   if(owner&&owner!==user.id){hideKey();clearMfa();}
+   if(epoch!==inventoryEpoch||busy)return;
+   if(owner&&owner!==user.id){hideKey();clearMfa();resetSensitiveState();}
    owner=user.id;
+   if(pendingFactor)return;
+   const refreshEpoch=inventoryEpoch;
    // Do not let a temporary failure in one service disable independent,
    // Auth-verified Google and MFA controls, or claim the user signed out.
    const results=await Promise.allSettled([
      api('status'),client().auth.getUserIdentities(),
      client().auth.mfa.listFactors(),client().auth.mfa.getAuthenticatorAssuranceLevel()
    ]);
-   if(owner!==user.id||epoch!==inventoryEpoch||busy||pendingFactor)return;
+   if(owner!==user.id||refreshEpoch!==inventoryEpoch||busy||pendingFactor)return;
    const [sr,ir,fr,ar]=results.map(x=>x.status==='fulfilled'?x.value:null);
    let incomplete=false;
    if(sr?.ok&&sr.body?.code==='account_status'&&typeof sr.body.username_only==='boolean'){
@@ -193,6 +196,7 @@ async function refresh(){
    }
    status(incomplete?'Some security details are temporarily unavailable. Other verified controls remain usable.':'Security details updated.');
  }catch(_){
+   if(epoch!==inventoryEpoch)return;
    hideKey();clearMfa();resetSensitiveState();
    status('Account session could not be verified. Please sign in again or refresh.');
  }
@@ -263,6 +267,7 @@ $('mmhA783TotpStart').addEventListener('click',async()=>{
   const {user:enrollmentUser}=await verifiedUser();
   if(pendingFactor||!owner||enrollmentUser.id!==owner)return;
   const inv=await verifiedInventory(enrollmentUser.id);
+  if(owner!==enrollmentUser.id)throw Error('identity_changed');
   if(inv.factors.length>=2){status('Two authenticators are configured.');return}
   if((inv.factors.length||inv.next==='aal2')&&inv.level!=='aal2'){status('Complete two-step verification before adding a backup authenticator.');return}
   if(inv.all.some(x=>x.factor_type==='totp'&&x.status==='unverified')){status('A pending authenticator setup already exists. Complete or cancel it on the original device.');return}
@@ -281,7 +286,7 @@ $('mmhA783TotpStart').addEventListener('click',async()=>{
   else {const scroll=$('mmhA783TotpSetup').closest('.mmh-n10-modal-scroll');if(scroll)scroll.scrollTop=0;}
   status('Scan this QR with Google Authenticator, then enter its six-digit code. Do not share this secret.');
  }catch(_){status('Could not start authenticator setup. Please check the account and try again.');}
- finally{busy=false;}
+ finally{busy=false;if(pendingFactor&&!$('mmhA783TotpSetup').closest('.mmh-n10-modal-overlay:not([hidden])'))void cancelPendingMfa();}
 });
 $('mmhA783TotpConfirm').addEventListener('click',async()=>{
  if(busy||!pendingFactor||document.hidden||$('mmhA783TotpSetup').classList.contains('mmh-r31-masked'))return;
@@ -299,7 +304,7 @@ $('mmhA783TotpConfirm').addEventListener('click',async()=>{
   clearMfa();status(wasBackup?'Backup authenticator enabled.':'Authenticator enabled. New sign-ins will require a six-digit code.');
   setTimeout(()=>void refresh(),0);
  }catch(_){status('Could not verify this code. Check your device time and try a new code.');}
- finally{busy=false;$('mmhA783TotpCode').value='';}
+ finally{busy=false;$('mmhA783TotpCode').value='';if(pendingFactor&&!$('mmhA783TotpSetup').closest('.mmh-n10-modal-overlay:not([hidden])'))void cancelPendingMfa();}
 });
 $('mmhA783TotpCancel').addEventListener('click',async()=>{
  const ok=await cancelPendingMfa();status(ok?'Authenticator setup cancelled.':'Unable to cancel setup; refresh before retrying.');
@@ -526,7 +531,7 @@ function onPageChange(){
 if(settingsPage){new MutationObserver(onPageChange).observe(settingsPage,{attributes:true,subtree:true,attributeFilter:['class','hidden']});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onPageChange,{once:true});else onPageChange();}
 a783RenderLanguage();
 if(client()){
- client().auth.onAuthStateChange((event)=>{if(['SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))setTimeout(()=>{if(event==='SIGNED_OUT'){owner='';hideKey();clearMfa();resetSensitiveState();status('Sign in to manage account security.');}else void refresh()},0)});
+ client().auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(owner&&session?.user?.id&&session.user.id!==owner)){owner='';hideKey();clearMfa();resetSensitiveState();}if(['SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))setTimeout(()=>{if(event==='SIGNED_OUT'){status('Sign in to manage account security.');}else void refresh()},0)});
  setTimeout(refresh,400);
 }
 })();
