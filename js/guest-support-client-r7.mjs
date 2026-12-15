@@ -48,7 +48,7 @@ export function createGuestClient({post,newId=()=>globalThis.crypto.randomUUID()
  async function show(){
   if(open)return state();invalidate();open=true;loading=true;emit();const at=epoch;
   try{const r=await post('resume',{});if(at!==epoch)return state();acceptGuest(r);await refresh()}
-  catch(e){if(at===epoch&&e.code!=='verification_required'){blocked=true;throw e}}
+  catch(e){if(at===epoch&&e.code!=='verification_required'){if(!verified)blocked=true;throw e}}
   finally{if(at===epoch){loading=false;emit()}}
   return state();
  }
@@ -56,7 +56,7 @@ export function createGuestClient({post,newId=()=>globalThis.crypto.randomUUID()
  async function verify({email,name='',captcha}){
   if(!open||verified||loading||blocked)throw err('invalid_state');
   const at=epoch;loading=true;emit();
-  try{const r=await post('start',{email,name,captcha});if(at!==epoch)return false;acceptGuest(r);await refresh();return true}
+  try{const r=await post('start',{email,name,captcha});if(at!==epoch)return false;acceptGuest(r);try{await refresh()}catch(e){if(e?.code==='verification_required'||at!==epoch)throw e}return at===epoch&&verified}
   catch(e){authFailure(e,at);throw e}finally{if(at===epoch){loading=false;emit()}}
  }
  function setDraft(text,photos=[]){
