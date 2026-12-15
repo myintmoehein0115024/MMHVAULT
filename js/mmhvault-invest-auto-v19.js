@@ -60,17 +60,24 @@ async function load(force=false){const own=owner();if(!own){if(uid)clear();rende
  finally{if(cur===seq&&uid===own){loading=false;render();}}
 }
 let capturePrompt=null;
-function confirmCapture222(){
+function confirmNativeNoticeR30({title,message,confirmLabel,danger=false}={}){
+ if(!title||!message||!confirmLabel)return Promise.resolve(false);
  if(capturePrompt)return Promise.resolve(false);
  const l=String(window.getMMHVAULTLanguage?.()||document.documentElement.lang||'en').toLowerCase();
  const t=(en,zh,my)=>/^zh/.test(l)?zh:/^(my|mm)/.test(l)?my:en;
  const d=document.createElement('dialog');if(typeof d.showModal!=='function')return Promise.resolve(false);
  d.id='mmhCaptureConfirmV222';d.setAttribute('aria-labelledby','mmhCaptureConfirmTitleV222');
- d.classList.add('mmh-notice-r30');d.dataset.r30Tone='info';
+ d.classList.add('mmh-notice-r30');d.dataset.r30Tone=danger?'warning':'info';
  d.style.cssText='width:min(640px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 28px);height:auto;min-height:0;box-sizing:border-box;margin:auto;padding:14px 16px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--mmh-notice-border);border-radius:10px;background:var(--mmh-notice-bg);color:var(--mmh-notice-text);box-shadow:var(--mmh-notice-shadow);font-family:var(--mmh-notice-font,system-ui);';
- d.innerHTML='<header class="mmh-r30-head"><button type="button" data-cancel class="mmh-r30-back">'+esc(t('‹ Back','‹ 返回','‹ နောက်သို့'))+'</button><h2 id="mmhCaptureConfirmTitleV222">'+esc(t('Enable automatic quotes?','开启自动行情？','အလိုအလျောက် ဈေးနှုန်း ရယူမလား။'))+'</h2><button type="button" data-cancel class="mmh-r30-close" aria-label="'+esc(t('Close','关闭','ပိတ်ရန်'))+'">×</button></header><p class="mmh-r30-message">'+esc(t('Background checking reads your crypto symbol list and stores public historical prices. This may consume Supabase usage quota. No orders or trading will occur.','后台仅读取你的 Crypto 币种列表并存储公开历史价格，可能消耗 Supabase 使用额度，不会下单或自动交易。','နောက်ခံစစ်ဆေးမှုသည် သင့် Crypto စာရင်းကို ဖတ်ပြီး အများပြည်သူသုံး သမိုင်းဝင်ဈေးနှုန်းများကို သိမ်းဆည်းပါမည်။ Supabase အသုံးပြုမှု ကန့်သတ်ချက်ကို သုံးစွဲနိုင်သည်။ အရောင်းအဝယ် မပြုလုပ်ပါ။'))+'</p><div class="mmh-v4-modal-actions"><button type="button" data-cancel autofocus>'+esc(t('Cancel','取消','မလုပ်တော့ပါ'))+'</button><button type="button" data-enable class="primary">'+esc(t('Enable','开启','ဖွင့်ပါ'))+'</button></div>';
+ d.innerHTML='<header class="mmh-r30-head"><button type="button" data-cancel class="mmh-r30-back">'+esc(t('‹ Back','‹ 返回','‹ နောက်သို့'))+'</button><h2 id="mmhCaptureConfirmTitleV222">'+esc(title)+'</h2><button type="button" data-cancel class="mmh-r30-close" aria-label="'+esc(t('Close','关闭','ပိတ်ရန်'))+'">×</button></header><p class="mmh-r30-message">'+esc(message)+'</p><div class="mmh-v4-modal-actions"><button type="button" data-cancel autofocus>'+esc(t('Cancel','取消','မလုပ်တော့ပါ'))+'</button><button type="button" data-enable class="'+(danger?'danger':'primary')+'">'+esc(confirmLabel)+'</button></div>';
  document.body.append(d);capturePrompt=d;
  return new Promise(resolve=>{let accepted=false;d.querySelectorAll('[data-cancel]').forEach(b=>{b.onclick=()=>d.close()});d.querySelector('[data-enable]').onclick=()=>{accepted=true;d.close()};d.addEventListener('close',()=>{capturePrompt=null;d.remove();resolve(accepted);},{once:true});try{d.showModal()}catch(_){capturePrompt=null;d.remove();resolve(false)}});
+}
+window.mmhNativeNoticeConfirmR30=confirmNativeNoticeR30;
+function confirmCapture222(){
+ const l=String(window.getMMHVAULTLanguage?.()||document.documentElement.lang||'en').toLowerCase();
+ const t=(en,zh,my)=>/^zh/.test(l)?zh:/^(my|mm)/.test(l)?my:en;
+ return confirmNativeNoticeR30({title:t('Enable automatic quotes?','开启自动行情？','အလိုအလျောက် ဈေးနှုန်း ရယူမလား။'),message:t('Background checking reads your crypto symbol list and stores public historical prices. This may consume Supabase usage quota. No orders or trading will occur.','后台仅读取你的 Crypto 币种列表并存储公开历史价格，可能消耗 Supabase 使用额度，不会下单或自动交易。','နောက်ခံစစ်ဆေးမှုသည် သင့် Crypto စာရင်းကို ဖတ်ပြီး အများပြည်သူသုံး သမိုင်းဝင်ဈေးနှုန်းများကို သိမ်းဆည်းပါမည်။ Supabase အသုံးပြုမှု ကန့်သတ်ချက်ကို သုံးစွဲနိုင်သည်။ အရောင်းအဝယ် မပြုလုပ်ပါ။'),confirmLabel:t('Enable','开启','ဖွင့်ပါ')});
 }
 async function toggle(){if(busy||loading||!uid||capturePrompt)return;
  const current=uid,saveEnabled=!enabled,offsetAtEnable=offsetNow();
