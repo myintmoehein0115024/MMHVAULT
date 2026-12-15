@@ -71,7 +71,7 @@ export function mountGuestSupport({host=document.body,enabled=false,challenge=nu
 }
 // Production integrations must explicitly enable via a reviewed deployment, not URL flags.
 const LIVE_GUEST_SUPPORT=false; // Explicit release gate: no collection while closed.
-const REVIEWED_TURNSTILE_SITEKEY=null; // No unverified site key. Review actual provider configuration before release.
+const REVIEWED_TURNSTILE_SITEKEY='0x4AAAAAAGvt-fPy96VI4UUw'; // Public widget key; both hostnames confirmed by owner screenshot. Live Siteverify remains untested.
 if(typeof document!=='undefined'){
  const theme=()=>document.documentElement.dataset.mmhLoginTheme==='light'||document.documentElement.dataset.theme==='light'?'light':'dark';
  const ready=LIVE_GUEST_SUPPORT===true&&typeof REVIEWED_TURNSTILE_SITEKEY==='string'&&REVIEWED_TURNSTILE_SITEKEY.length>0&&location.origin==='https://mmhvault.com';
