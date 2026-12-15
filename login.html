@@ -151,22 +151,32 @@ footer{width:min(1240px,calc(100% - 48px));margin:0 auto;}
 <style id="n10-phase2">body .access{background:linear-gradient(145deg,rgba(5,18,34,.93),rgba(3,13,25,.89));border:1px solid rgba(239,194,114,.30);border-radius:26px;box-shadow:0 25px 90px rgba(0,0,0,.42);backdrop-filter:blur(25px);-webkit-backdrop-filter:blur(25px)}body .access .primary{background:linear-gradient(115deg,#c99b54,#f5d18c,#e0ac60);color:#111921}body .access .field{background:rgba(7,25,42,.68);border-color:rgba(178,196,211,.35)}body .access .field:focus-within{border-color:#eac17a}#signin .mmh-a740-method-switch{display:none!important}#smartRecovery{background:none;border:none;color:#ebc583;text-decoration:underline;cursor:pointer}#signin .row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}#smartStatus[hidden],#mmhSmartCaptchaRetry[hidden]{display:none!important}#mmhSmartCaptchaRetry{display:block;margin:3px 0 12px;padding:8px 11px;border:1px solid rgba(230,187,113,.38);border-radius:10px;background:rgba(8,28,45,.72);color:#efd09d;cursor:pointer;font-size:12px}@media(max-width:600px){body .access{border-radius:20px}#smartRecovery{font-size:12px}}</style><style id="n10-recovery-modal-css">
 #mmhN10RecoveryDialog{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));overscroll-behavior:contain;background:rgba(1,8,17,.78);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px)}
 #mmhN10RecoveryDialog.mmh-open{display:flex}
-#mmhN10RecoveryPanel{width:min(490px,100%);max-height:min(90dvh,850px);overflow-y:auto;overscroll-behavior:contain;border-radius:23px;padding:23px;background:linear-gradient(145deg,rgba(8,26,44,.98),rgba(3,15,30,.98));border:1px solid rgba(239,193,110,.39);box-shadow:0 24px 85px rgba(0,0,0,.68),inset 0 1px rgba(255,255,255,.12);color:#e9eff4}
-#mmhN10RecoveryPanel #mmhA769Backup{display:block!important}
+#mmhN10RecoveryPanel{width:min(820px,100%);min-width:0;max-height:calc(100vh - 40px);max-height:calc(100dvh - max(20px,env(safe-area-inset-top)) - max(20px,env(safe-area-inset-bottom)));overflow:auto;overscroll-behavior:contain;border-radius:16px;padding:clamp(16px,2.5vw,24px);border:1px solid var(--line);background:var(--panel);color:var(--text);scrollbar-width:thin}
+#mmhN10RecoveryPanel #mmhA769Backup{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);grid-template-areas:"heading heading" "guidance guidance" "words qr" "words actions" "agree agree" "cancel confirm";gap:12px;align-items:center}
+#mmhN10RecoveryPanel .mmh-a769-heading{grid-area:heading;margin:0;text-align:center}
+#mmhN10RecoveryPanel .mmh-a740-guidance{grid-area:guidance;margin:0;text-align:center}
+#mmhN10RecoveryPanel #mmhA769WordGrid{grid-area:words;margin:0;align-self:stretch}
+#mmhN10RecoveryPanel #mmhA769Qr{grid-area:qr}
+#mmhN10RecoveryPanel .mmh-a769-actions{grid-area:actions}
+#mmhN10RecoveryPanel .mmh-a769-agree{grid-area:agree}
+#mmhN10RecoveryPanel #mmhA769Cancel{grid-area:cancel}
+#mmhN10RecoveryPanel #mmhA769ModalConfirm{grid-area:confirm}
+#mmhN10RecoveryNotice{overflow-wrap:anywhere}#mmhN10RecoveryNotice:empty{display:none}
 #mmhN10RecoveryPanel .mmh-a769-words{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #mmhN10RecoveryPanel .mmh-a769-word{min-width:0;overflow-wrap:anywhere}
-#mmhN10RecoveryPanel .mmh-a769-qr{margin:15px auto;max-width:230px}
-#mmhN10RecoveryPanel .mmh-a769-actions{display:flex;flex-wrap:wrap;gap:9px}
-#mmhN10RecoveryPanel .mmh-a769-actions button{flex:1;min-width:135px}
-#mmhN10RecoveryPanel #mmhA769ModalConfirm{display:block;width:100%;margin-top:14px}
-#mmhN10RecoveryPanel #mmhA769ModalConfirm:disabled{opacity:.45;cursor:not-allowed}
+#mmhN10RecoveryPanel .mmh-a769-qr{margin:0 auto;max-width:min(230px,100%);box-sizing:border-box;box-shadow:none}
+#mmhN10RecoveryPanel .mmh-a769-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#mmhN10RecoveryPanel .mmh-a769-actions button{min-width:0;min-height:44px;overflow-wrap:anywhere}
+#mmhN10RecoveryPanel #mmhA769ModalConfirm{display:block;width:100%;min-height:45px;margin:0;padding:10px 14px;border:0;border-radius:8px;background:var(--auth-button);color:var(--auth-button-text);box-shadow:none;font-family:inherit;font-size:14px;font-weight:650;line-height:1.4;cursor:pointer;overflow-wrap:anywhere}
+#mmhN10RecoveryPanel #mmhA769ModalConfirm:not(:disabled):hover{filter:brightness(.95)}
+#mmhN10RecoveryPanel #mmhA769ModalConfirm:disabled{opacity:.5;cursor:not-allowed}
 #mmhN10RecoveryPanel #mmhA769ModalConfirm[hidden]{display:none!important}
 #mmhN10RecoveryPanel button:focus-visible,#mmhN10RecoveryLoginPanel button:focus-visible,#mmhN10RecoveryLoginPanel input:focus-visible{outline:2px solid #efd19b;outline-offset:3px}
-#mmhN10RecoveryPanel #mmhA769Cancel{margin-top:10px}
-#mmhN10RecoveryPanel .mmh-a769-agree{display:flex;align-items:flex-start;gap:8px;margin-top:15px}
+#mmhN10RecoveryPanel #mmhA769Cancel{width:100%;min-height:45px;margin:0;overflow-wrap:anywhere}
+#mmhN10RecoveryPanel .mmh-a769-agree{display:flex;align-items:flex-start;gap:10px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
 #mmhN10RecoveryPanel .mmh-a769-agree input{flex-shrink:0}
 body.mmh-n10-modal-lock{overflow:hidden}
-@media(max-width:560px){#mmhN10RecoveryPanel{padding:17px 14px;max-height:94dvh}#mmhN10RecoveryPanel .mmh-a769-words{gap:5px}}
+@media(max-width:640px){#mmhN10RecoveryPanel{padding:16px 14px}#mmhN10RecoveryPanel #mmhA769Backup{grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "guidance" "words" "qr" "actions" "agree" "cancel" "confirm";gap:10px}#mmhN10RecoveryPanel .mmh-a769-words{gap:6px}#mmhN10RecoveryPanel .mmh-a769-word{padding:7px}#mmhN10RecoveryPanel .mmh-a769-qr{max-width:min(210px,100%)}}
 </style><style id="mmh-n10-recovery-signin-css">
 #mmhN10RecoveryLoginOverlay{position:fixed;inset:0;z-index:100002;display:none;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));overscroll-behavior:contain;background:rgba(2,8,17,.82);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px)}
 #mmhN10RecoveryLoginOverlay.is-open{display:flex}
@@ -294,7 +304,7 @@ body.mmh-mfa-page-active #mmhMfaDialogV783[data-open="true"]:not([hidden]){displ
   <div class="mmh-a769-actions"><button type="button" id="mmhA769Copy">Copy ten words</button><button type="button" id="mmhA769SaveQr">Save recovery QR</button></div>
   <label class="mmh-a769-agree"><input type="checkbox" id="mmhA769BackupAgree"> I have saved all ten words and the recovery QR code safely.</label>
   <button type="button" id="mmhA769Cancel" class="mmh-a769-small-btn">Cancel and generate again</button>
-  <button type="button" id="mmhA769ModalConfirm" class="primary" disabled>Confirm backup &amp; create account</button>
+  <button type="button" id="mmhA769ModalConfirm" disabled>Confirm backup &amp; create account</button>
 </div>
 <div class="row"><label class="remember"><input type="checkbox" id="mmhA756Terms"> I agree to the <a href="terms.html" target="_blank" rel="noopener">terms</a> and <a href="privacy.html" target="_blank" rel="noopener">privacy notice</a></label></div>
 <button class="primary" type="submit" id="mmhA756Submit" disabled>Generate recovery key</button>
