@@ -484,7 +484,7 @@ if(client()){
 }
 })();
 
-/* R54: read-only session details; keep R53 automatic loading, R44 RPC and R43 ownership checks. */
+/* R57: verified read-only session IP, R54 details and R53 automatic loading; retain R43 ownership checks. */
 (()=>{'use strict';
 function init(){
 const settings=document.getElementById('settings'),page=document.getElementById('stPage_sessions'),root=document.getElementById('mmhR52SessionsBody');
@@ -496,9 +496,9 @@ const strings={
  zh:{title:'登录会话',password:'密码',passwordDesc:'密码、登录方式与账户恢复',desc:'查看已登录会话',back:'‹ 返回',thisDevice:'当前设备',others:'其他活跃会话',current:'当前会话',login:'登录时间',last:'最近会话刷新',unknown:'未知',loading:'正在加载登录会话…',empty:'没有其他活跃会话。',error:'登录会话列表暂不可用，请重新进入此页面。',unverified:'请先登录并完成所需的双重验证。',note:'每项代表一次登录会话，不一定对应独立的实体设备。'},
  my:{title:'ဝင်ရောက်ထားသော စက်များ',password:'စကားဝှက်',passwordDesc:'စကားဝှက်၊ ဝင်ရောက်နည်းနှင့် အကောင့်ပြန်လည်ရယူခြင်း',desc:'ဝင်ရောက်ထားသော စက်များကို ကြည့်ရန်',back:'‹ နောက်သို့',thisDevice:'လက်ရှိစက်',others:'အခြားဝင်ရောက်မှုများ',current:'လက်ရှိဝင်ရောက်မှု',login:'ဝင်ရောက်ချိန်',last:'နောက်ဆုံး session အသစ်ပြုလုပ်ချိန်',unknown:'မသိရှိပါ',loading:'ဝင်ရောက်မှုစာရင်းကို ရယူနေသည်…',empty:'အခြားဝင်ရောက်မှု မရှိပါ။',error:'ဝင်ရောက်မှုစာရင်းကို ယာယီမရနိုင်ပါ။ ဤစာမျက်နှာကို ပြန်ဖွင့်ကြည့်ပါ။',unverified:'အကောင့်ဝင်ပြီး လိုအပ်သော နှစ်ဆင့်အတည်ပြုမှုကို ပြီးစီးပါ။',note:'စာရင်းတစ်ခုစီသည် ဝင်ရောက်မှုတစ်ခုဖြစ်ပြီး သီးခြားစက်တစ်လုံးစီဖြစ်ရန် မလိုပါ။'}
 };
-Object.assign(strings.en,{details:'Session details',openDetails:'View session details',os:'Operating system',browser:'Browser',ip:'IP address',region:'Country / region',unavailable:'Not available',networkNote:'IP address and region are not provided by the current verified session interface.',sessionStatus:'Session status',otherSession:'Other active session',close:'Close',revokeNote:'Signing out an individual remote session is not available yet.'});
-Object.assign(strings.zh,{details:'登录会话详情',openDetails:'查看会话详情',os:'操作系统',browser:'浏览器',ip:'IP 地址',region:'国家 / 地区',unavailable:'暂不可用',networkNote:'当前已验证的会话接口未提供 IP 地址和地区。',sessionStatus:'会话状态',otherSession:'其他活跃会话',close:'关闭',revokeNote:'暂不支持单独退出远程会话。'});
-Object.assign(strings.my,{details:'ဝင်ရောက်မှု အသေးစိတ်',openDetails:'ဝင်ရောက်မှု အသေးစိတ်ကြည့်ရန်',os:'လည်ပတ်မှုစနစ်',browser:'ဘရောက်ဇာ',ip:'IP လိပ်စာ',region:'နိုင်ငံ / ဒေသ',unavailable:'မရရှိနိုင်သေးပါ',networkNote:'လက်ရှိ အတည်ပြုထားသော session interface မှ IP လိပ်စာနှင့် ဒေသကို မပေးထားပါ။',sessionStatus:'ဝင်ရောက်မှု အခြေအနေ',otherSession:'အခြား လက်ရှိဝင်ရောက်မှု',close:'ပိတ်ရန်',revokeNote:'အခြားစက်တစ်ခုကို သီးခြားထွက်ရန် မရနိုင်သေးပါ။'});
+Object.assign(strings.en,{details:'Session details',openDetails:'View session details',os:'Operating system',browser:'Browser',ip:'Recorded session IP',region:'Country / region',unavailable:'Not available',networkNote:'The recorded session IP may change during refresh. It is not a live location. Country / region is not available yet.',sessionStatus:'Session status',otherSession:'Other active session',close:'Close',revokeNote:'Signing out an individual remote session is not available yet.'});
+Object.assign(strings.zh,{details:'登录会话详情',openDetails:'查看会话详情',os:'操作系统',browser:'浏览器',ip:'会话记录 IP',region:'国家 / 地区',unavailable:'暂不可用',networkNote:'会话记录 IP 可能随刷新更新，并非实时位置。国家及地区暂不可用。',sessionStatus:'会话状态',otherSession:'其他活跃会话',close:'关闭',revokeNote:'暂不支持单独退出远程会话。'});
+Object.assign(strings.my,{details:'ဝင်ရောက်မှု အသေးစိတ်',openDetails:'ဝင်ရောက်မှု အသေးစိတ်ကြည့်ရန်',os:'လည်ပတ်မှုစနစ်',browser:'ဘရောက်ဇာ',ip:'မှတ်တမ်းတင်ထားသော session IP',region:'နိုင်ငံ / ဒေသ',unavailable:'မရရှိနိုင်သေးပါ',networkNote:'မှတ်တမ်းတင်ထားသော session IP သည် refresh လုပ်စဉ် ပြောင်းလဲနိုင်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ နိုင်ငံ / ဒေသကို မရရှိနိုင်သေးပါ။',sessionStatus:'ဝင်ရောက်မှု အခြေအနေ',otherSession:'အခြား လက်ရှိဝင်ရောက်မှု',close:'ပိတ်ရန်',revokeNote:'အခြားစက်တစ်ခုကို သီးခြားထွက်ရန် မရနိုင်သေးပါ။'});
 function lang(){let l=document.documentElement.lang||'en';try{l=localStorage.getItem('mmhvault_language_v3363')||l}catch{}return l.startsWith('zh')?'zh':/^(my|mm)/.test(l)?'my':'en'}
 const t=k=>strings[lang()][k]||strings.en[k];
 function deviceIcon(os){
@@ -575,7 +575,7 @@ function renderDetails(){
  const row=selected;
  setText(detailTitle,t('details'));detailClose.setAttribute('aria-label',t('close'));detailClose.title=t('close');
  const glyph=el('span','mmh-r52-icon'),name=el('strong');glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);detailDevice.replaceChildren(glyph,name);detailFields.replaceChildren();
- const fields=[['sessionStatus',t(row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',t('unavailable')],['region',t('unavailable')],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
+ const fields=[['sessionStatus',t(row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',t('unavailable')],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
  for(const [key,value] of fields){const field=el('div','mmh-r54-field'),label=el('dt'),data=el('dd');label.textContent=t(key);data.textContent=value;field.append(label,data);detailFields.append(field)}
  setText(detailNetwork,t('networkNote'));setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=row.current_device;
 }
@@ -603,11 +603,17 @@ function clear(next=''){closeDetails();version++;owner='';rows=[];state=next;loa
 async function load(){if(!visible()||loading)return;const seq=++version;rows=[];state='loading';loaded=false;loading=true;render();
  try{const user=await c.auth.getUser();if(seq!==version)return;if(user.error||!user.data?.user?.id||user.data.user.is_anonymous){state='unverified';return}
  const expected=user.data.user.id;owner=expected;
- const result=await c.rpc('mmh_r36_list_login_devices');if(seq!==version||!visible())return;
+ let result=await c.rpc('mmh_r55_list_login_devices');if(seq!==version||!visible())return;
+ let hasIp=true;
+ if(result.error&&['PGRST202','42883'].includes(result.error.code)){
+  const beforeFallback=await c.auth.getUser();if(seq!==version||!visible())return;
+  if(beforeFallback.error||beforeFallback.data?.user?.id!==expected){clear('unverified');return}
+  hasIp=false;result=await c.rpc('mmh_r36_list_login_devices');if(seq!==version||!visible())return;
+ }
  const after=await c.auth.getUser();if(seq!==version||!visible())return;if(after.error||after.data?.user?.id!==expected){clear('unverified');return}
  if(result.error){state=result.error.code==='42501'?'unverified':'error';return}
- if(!Array.isArray(result.data)||!result.data.every(r=>r&&typeof r.device_os==='string'&&typeof r.browser==='string'&&typeof r.current_device==='boolean')||result.data.filter(r=>r.current_device===true).length!==1){state='error';return}
- rows=result.data.map(r=>({device_os:r.device_os,browser:r.browser,current_device:r.current_device,signed_in_at:r.signed_in_at,last_refresh_at:r.last_refresh_at}));state='';loaded=true;
+ if(!Array.isArray(result.data)||!result.data.every(r=>r&&typeof r.device_os==='string'&&typeof r.browser==='string'&&typeof r.current_device==='boolean'&&(!hasIp||r.session_ip===null||(typeof r.session_ip==='string'&&r.session_ip.length<=45&&/^[0-9a-fA-F:.]+$/.test(r.session_ip))))||result.data.filter(r=>r.current_device===true).length!==1){state='error';return}
+ rows=result.data.map(r=>({device_os:r.device_os,browser:r.browser,current_device:r.current_device,signed_in_at:r.signed_in_at,last_refresh_at:r.last_refresh_at,session_ip:hasIp?r.session_ip:null}));state='';loaded=true;
  }catch{if(seq===version)state='error'}finally{if(seq===version){loading=false;render()}}
 }
 
