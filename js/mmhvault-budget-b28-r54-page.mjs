@@ -17,9 +17,16 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
  host.insertBefore(mappingBox,fieldset);mappingBox.hidden=true;
  const currencyBox=add(host,'section','b28-review');host.insertBefore(currencyBox,fieldset);currencyBox.hidden=true;
  currencyBox.setAttribute('aria-label',t('Saved budget currency preview','已保存预算币种预览','သိမ်းထားသော ဘတ်ဂျက် ငွေကြေး အစမ်းကြည့်ရန်'));
- const confirmDialog=add(host,'dialog','b28-confirm-dialog');
+ const confirmDialog=add(host,'dialog','b28-confirm-dialog mmh-notice-r30');
  confirmDialog.setAttribute('aria-label',t('Confirm budget save','确认保存预算','ဘတ်ဂျက် သိမ်းရန် အတည်ပြုပါ'));
- confirmDialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy&&phase==='ready-confirm')cancel.click()});
+ const header=add(confirmDialog,'header','mmh-r30-head');
+ const back=add(header,'button','mmh-r30-back',t('‹ Back','‹ 返回','‹ နောက်သို့'));
+ add(header,'h3','',t('Confirm budget save','确认保存预算','ဘတ်ဂျက် သိမ်းရန် အတည်ပြုပါ'));
+ const dismiss=add(header,'button','mmh-r30-close','×');
+ dismiss.setAttribute('aria-label',t('Close','关闭','ပိတ်ရန်'));back.type=dismiss.type='button';
+ const cancelNotice=()=>{if(live()&&!busy&&phase==='ready-confirm')cancel.click()};
+ back.addEventListener('click',cancelNotice);dismiss.addEventListener('click',cancelNotice);
+ confirmDialog.addEventListener('cancel',e=>{e.preventDefault();cancelNotice()});
  const button=(label,fn,primary=false)=>{const b=add(actions,'button','btn'+(primary?' primary':''),label);b.type='button';b.addEventListener('click',()=>{void fn()});return b};
  const save=button(t('Save Budget','保存预算','ဘတ်ဂျက် သိမ်းရန်'),()=>begin(),true);
  const accept=button(t('Confirm values for review','确认金额并核对','ပမာဏ အတည်ပြုရန်'),()=>localReview(),true);
@@ -42,7 +49,7 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
   reviewBox.hidden=!['local-review','currency-local','server-review','ready-confirm'].includes(phase);
   save.hidden=phase!=='ready';accept.hidden=!['local-review','currency-local'].includes(phase);commit.hidden=!['server-review','ready-confirm'].includes(phase);cancel.hidden=!['local-review','currency-local','server-review','ready-confirm'].includes(phase);
   recover.hidden=phase!=='pending';check.hidden=checking||!['pending','blocked','waiting','readonly','mapping-blocked','saved-refresh'].includes(phase);check.textContent=phase==='saved-refresh'?t('Reload saved budget','刷新已保存预算','သိမ်းထားသော ဘတ်ဂျက် ပြန်ဖွင့်ရန်'):t('Check again','重新检查','ထပ်မံစစ်ဆေးရန်');
-  for(const b of [save,accept,commit,cancel,recover,check])b.disabled=busy||checking;recover.disabled=busy||!pendingMatch;
+  for(const b of [save,accept,commit,cancel,recover,check,back,dismiss])b.disabled=busy||checking;recover.disabled=busy||!pendingMatch;
   if(modal&&!confirmDialog.open){try{confirmDialog.showModal();cancel.focus()}catch{host.append(reviewBox,actions)}}
  }
  function displayReview(binding,server=false){
@@ -134,7 +141,7 @@ export function mountBudgetPageB28({host,controller,current,scope,reload,transla
   if(!preview?.flush()){message(t('Check the budget amounts and current data before saving.','请检查预算金额与当前数据后再保存。','ဘတ်ဂျက် ပမာဏကို စစ်ဆေးပါ။'));return}
   const r=controller.prepare();
   if(r.status==='local-review'){review=r.binding;phase='local-review';displayReview(review);show()}
-  else if(r.status==='ready'){phase='ready-confirm';reviewBox.replaceChildren();add(reviewBox,'p',null,t('Save these leaf budgets for the selected month?','确认保存当前月份的预算金额？','ဤလ ဘတ်ဂျက်ကို သိမ်းမလား။'));show()}
+  else if(r.status==='ready'){phase='ready-confirm';reviewBox.replaceChildren();add(reviewBox,'p','mmh-r30-message',t('Save these leaf budgets for the selected month?','确认保存当前月份的预算金额？','ဤလ ဘတ်ဂျက်ကို သိမ်းမလား။'));show()}
   else if(r.status==='mapping-review-required'&&showMappingIssues())return;
   else message(r.status==='mapping-review-required'?t('Resolve archived or unmapped saved amounts first. No conversion was made.','请先处理已归档或未映射金额，尚未转换预算。','မူလ ပမာဏကို ပြန်စစ်ပါ။'):t('No valid changes or current budget unavailable.','没有有效修改或当前预算不可用。','ပြောင်းလဲမှု မရှိပါ။'));
  }

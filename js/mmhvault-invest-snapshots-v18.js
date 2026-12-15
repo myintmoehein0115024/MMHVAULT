@@ -118,7 +118,15 @@ async function refresh(force=false){const root=mount();if(!root)return;
 }
 async function deleteSnapshot(id){
  const uid=owner();if(!uid||!id||busy||typeof db==='undefined')return;
- if(!window.confirm(T('确定删除这份历史复核快照吗？只删除这份存档，不修改投资记录。','Delete this saved audit snapshot? This removes the archive only, not investment transactions.')))return;
+ // R30: reuse the existing native V2 notice; async confirmation must revalidate its context.
+ const row=stored.find(x=>String(x.id)===String(id)),before=loadSeq,parent=$('mmhInvestSnapshotsV18')?.closest('dialog');
+ if(!row||currentOwner!==uid||loading)return;
+ const lang=String(window.getMMHVAULTLanguage?.()||document.documentElement.lang||'en').toLowerCase();
+ const tr=(cn,en,my)=>/^zh/.test(lang)?cn:/^(my|mm)/.test(lang)?my:en;
+ const open=window.mmhNativeNoticeConfirmR30;
+ if(typeof open!=='function'){error=tr('确认窗口暂不可用，请刷新后重试。','Confirmation unavailable. Refresh and retry.','အတည်ပြုဝင်းဒိုး မရနိုင်သေးပါ။ ပြန်ဖွင့်၍ ထပ်ကြိုးစားပါ။');render();return;}
+ try{if(await open({title:tr('删除历史快照','Delete audit snapshot','ယခင် စစ်ဆေးမှတ်တမ်း ဖျက်ရန်'),message:tr('确定删除这份历史复核快照吗？只删除这份存档，不修改投资记录。','Delete this saved audit snapshot? This removes the archive only, not investment transactions.','ဤသိမ်းထားသော စစ်ဆေးမှတ်တမ်းကို ဖျက်မလား။ ဤမှတ်တမ်းသာ ဖျက်မည်ဖြစ်ပြီး ရင်းနှီးမြှုပ်နှံမှု အရောင်းအဝယ်များ မပြောင်းလဲပါ။'),confirmLabel:tr('删除','Delete','ဖျက်ပါ'),danger:true})!==true)return;}catch(_){return;}
+ if(owner()!==uid||currentOwner!==uid||loadSeq!==before||busy||loading||!stored.includes(row)||!$('invest')?.classList.contains('active')||(parent&&(!parent.isConnected||!parent.open)))return;
  busy=true;error='';render();
  try{const auth=(await db.auth.getUser()).data?.user;if(!auth||auth.id!==uid||owner()!==uid)throw Error('Session changed');
   const {error:e}=await db.from('invest_daily_audit_snapshots').delete().eq('user_id',uid).eq('id',id);

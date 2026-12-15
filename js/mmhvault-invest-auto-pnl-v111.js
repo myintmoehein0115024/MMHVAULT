@@ -64,9 +64,20 @@ async function load(force=false){const uid=owner();if(uid!==st.uid)reset(uid);if
  }catch{if(token===st.seq&&uid===st.uid)st.error=T('读取失败，请重试。','Cloud read failed. Retry.');}
  finally{if(token===st.seq&&uid===st.uid){st.loading=false;render();}}
 }
+// R30: use a native V2 notice above the existing Invest tool dialog; never consent by fallback.
+const noticeWordsR30=(z,e,my)=>/^(my|mm)/i.test(String(window.getMMHVAULTLanguage?.()||document.documentElement.lang||''))?my:T(z,e);
+async function noticeConfirmR30(title,message,confirmLabel,danger=false){
+ const open=window.mmhNativeNoticeConfirmR30;
+ if(typeof open!=='function'){st.error=T('确认窗口暂不可用，请刷新后重试。','Confirmation unavailable. Refresh and retry.');render();return false;}
+ try{return (await open({title,message,confirmLabel,danger}))===true;}catch(_){return false;}
+}
 async function toggle(){if(!st.uid||st.busy||st.loading)return;const uid=st.uid,on=!st.enabled;
  if(on&&!st.quotesEnabled){st.error=T('先开启 1.9 自动历史行情采集。','Enable 1.9 quote capture first.');render();return;}
- if(on&&!confirm(T('确认授权？后台将按计划读取你的 Crypto 投资日期、买卖金额、数量与手续费，并保存“初步”每日盈亏（非已审计收益）。可随时关闭，不进行任何实际交易。','Allow server-side processing of your Crypto trade dates, amounts, quantities and fees for provisional daily P/L? Never executes trades. This consent is separate and can be disabled.')))return;
+ if(on){
+  const before=st.seq,parent=$('#mmhInvestPnlArchiveV111')?.closest('dialog');
+  if(!await noticeConfirmR30(noticeWordsR30('开启收益复算','Enable P/L','အမြတ်အရှုံး ပြန်လည်တွက်ချက်မှု ဖွင့်ရန်'),noticeWordsR30('确认授权？后台将按计划读取你的 Crypto 投资日期、买卖金额、数量与手续费，并保存“初步”每日盈亏（非已审计收益）。可随时关闭，不进行任何实际交易。','Allow server-side processing of your Crypto trade dates, amounts, quantities and fees for provisional daily P/L? Never executes trades. This consent is separate and can be disabled.','သီးခြားခွင့်ပြုချက် ပေးမလား။ နောက်ခံစနစ်က သင်၏ Crypto ဝယ်ရောင်းရက်စွဲ၊ ငွေပမာဏ၊ အရေအတွက်နှင့် အခကြေးငွေကို အချိန်ဇယားအတိုင်း ဖတ်၍ စာရင်းစစ်မထားသော ကနဦးနေ့စဉ် အမြတ်အရှုံးကို သိမ်းဆည်းပါမည်။ အချိန်မရွေး ပိတ်နိုင်ပြီး အရောင်းအဝယ် မပြုလုပ်ပါ။'),noticeWordsR30('开启','Enable','ဖွင့်ပါ')))return;
+  if(st.uid!==uid||owner()!==uid||st.seq!==before||st.busy||st.loading||st.enabled||!st.quotesEnabled||!$('#invest')?.classList.contains('active')||(parent&&(!parent.isConnected||!parent.open)))return;
+ }
  const sdk=api();if(!sdk)return;st.busy=true;st.error='';const token=++st.seq;render();
  try{const who=(await sdk.auth.getUser()).data?.user;if(who?.id!==uid)throw Error('session');
  const v=await sdk.from('invest_auto_pnl_settings').upsert({user_id:uid,enabled:on,updated_at:new Date().toISOString()},{onConflict:'user_id'});
@@ -75,7 +86,9 @@ async function toggle(){if(!st.uid||st.busy||st.loading)return;const uid=st.uid,
  finally{if(token===st.seq&&uid===st.uid){st.busy=false;render();}}
 }
 async function remove(id){const row=st.history.find(x=>String(x.id)===String(id));if(!row||!st.uid||st.busy)return;
- if(!confirm(T('删除这条初步收益记录？不会删除原始投资交易或历史行情。','Delete this provisional result? Trades and quotes remain unchanged.')))return;
+ const requestedOwner=st.uid,before=st.seq,parent=$('#mmhInvestPnlArchiveV111')?.closest('dialog');
+ if(!await noticeConfirmR30(noticeWordsR30('删除初步记录','Delete provisional result','ကနဦးမှတ်တမ်း ဖျက်ရန်'),noticeWordsR30('删除这条初步收益记录？不会删除原始投资交易或历史行情。','Delete this provisional result? Trades and quotes remain unchanged.','ဤကနဦးအမြတ်အရှုံးမှတ်တမ်းကို ဖျက်မလား။ မူလရင်းနှီးမြှုပ်နှံမှု အရောင်းအဝယ်နှင့် ယခင်ဈေးနှုန်းများ မပြောင်းလဲပါ။'),noticeWordsR30('删除','Delete','ဖျက်ပါ'),true))return;
+ if(st.uid!==requestedOwner||owner()!==requestedOwner||st.seq!==before||st.busy||st.loading||!st.history.includes(row)||!$('#invest')?.classList.contains('active')||(parent&&(!parent.isConnected||!parent.open)))return;
  const uid=st.uid,token=++st.seq;st.busy=true;st.error='';render();
  try{const sdk=api();const who=(await sdk.auth.getUser()).data?.user;if(who?.id!==uid)throw Error('session');
  const r=await sdk.from('invest_auto_daily_pnl_previews').delete().eq('user_id',uid).eq('id',row.id);

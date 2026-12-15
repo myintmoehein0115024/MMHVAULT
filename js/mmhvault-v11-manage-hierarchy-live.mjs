@@ -9,8 +9,8 @@ import {createNestedAppBridge} from './mmhvault-nested-app-m004.mjs';
 import {createM004NativeHost} from './mmhvault-nested-native-host-m004.mjs';
 import {createM004NativeAppIntegration} from './mmhvault-m004-native-app-integration.mjs?v=b28-r11';
 import {createBudgetAppControllerB28} from './mmhvault-budget-b28-r53-app-controller.mjs?v=b29-r53';
-import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b29-r1';
-import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r58';
+import {mountBudgetPageB28} from './mmhvault-budget-b28-r54-page.mjs?v=b29-r1-cleanup-r30';
+import {mountBudgetPageB29} from './mmhvault-budget-b29-r21-page-candidate.mjs?v=b29-r58-cleanup-r30';
 import {createLiveIndependentBudgetTransportB29} from './mmhvault-budget-b29-r20-transport-candidate.mjs?v=b29-r53';
 import {nestedBudgetProjection} from './mmhvault-nested-budget-projection-m004.mjs';
 import {nativeHistoryLabel} from './mmhvault-m004-native-history-label.mjs';
@@ -543,7 +543,7 @@ function r13OpenNested(ids,nodeId,ticket,mode,onBack=null){
   const goBack=typeof onBack==='function'?()=>{if(ready()&&!cloudConflict&&owner()===currentOwner&&configOwner()===currentOwner&&epoch===(Number(window.__mmhSessionEpochV1239)||0)&&m004R4Tab==='category')onBack()}:null;
   close(); // The native dialog opens above the unchanged classification tree.
   if(m004Live.focusManage?.(ids,nodeId,ticket,mode,goBack)===true)return true;
-  notify('Refresh categories before making a change.');return false;
+  notify(tr('Refresh categories before making a change.','请刷新分类后再进行修改。','ပြင်ဆင်မှု မလုပ်မီ အမျိုးအစားများကို ပြန်လည်ဖွင့်ပါ။'));return false;
 }
 // R13: one archive entry, preserving existing per-level restore and deletion safeguards.
 function openR13Archive(){

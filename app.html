@@ -10950,13 +10950,6 @@ html.mmh-desktop-compact-v11110 body.mmh-workspace-active #moreNavMenu.more-nav-
 </style>
 
 <link rel="stylesheet" href="css/mmhvault-forecast-v1.css?v=2.0.63"/>
-<link rel="stylesheet" href="css/mmhvault-life-planner-v1.css?v=1.8.0"/>
-<link rel="stylesheet" href="css/mmhvault-life-planner-modal-v18.css?v=1.8.0"/>
-<link rel="stylesheet" href="css/mmhvault-life-habits-v21.css?v=2.5.0"/>
-<link rel="stylesheet" href="css/mmhvault-life-spending-v31.css?v=3.3.0"/>
-<link rel="stylesheet" href="css/mmhvault-life-funds-v41.css?v=4.5.0"/>
-<link rel="stylesheet" href="css/mmhvault-life-goals-v51.css?v=5.1.0"/>
-<link rel="stylesheet" href="css/mmhvault-life-insights-v52.css?v=5.3.0"/>
 <link rel="stylesheet" href="css/mmhvault-invest-daily-v1.css?v=2.0.12">
 <link rel="stylesheet" href="css/mmhvault-invest-guidance-v12.css?v=2.0.13">
 <link rel="stylesheet" href="css/mmhvault-invest-watch-v13.css?v=2.0.13">
@@ -10987,7 +10980,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
 (function(){
   'use strict';
   const pending=[];
-  let retries=0;
+  let retries=0,retryTimer=null;
   function fallback(title,message){
     try{
       let host=document.getElementById('mmhLegacyNoticeV930');
@@ -10996,7 +10989,7 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
         host.id='mmhLegacyNoticeV930';
         host.setAttribute('role','status');
         host.setAttribute('aria-live','polite');
-        Object.assign(host.style,{position:'fixed',left:'50%',bottom:'calc(24px + env(safe-area-inset-bottom, 0px))',transform:'translateX(-50%)',zIndex:'2147483647',width:'min(92vw,520px)',padding:'14px 16px',borderRadius:'14px',border:'1px solid rgba(145,189,226,.28)',background:'rgba(8,24,40,.97)',boxShadow:'0 18px 48px rgba(0,0,0,.38)',color:'#e8f2fb',font:'600 14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',whiteSpace:'pre-wrap'});
+        Object.assign(host.style,{position:'fixed',left:'50%',bottom:'calc(24px + env(safe-area-inset-bottom, 0px))',transform:'translateX(-50%)',zIndex:'2147483647',width:'min(92vw,520px)',padding:'14px 16px',borderRadius:'10px',border:'1px solid var(--mmh-notice-border,#344052)',background:'var(--mmh-notice-bg,#1c2531)',boxShadow:'var(--mmh-notice-shadow,0 12px 36px #0005)',color:'var(--mmh-notice-text,#edf0f6)',font:'600 14px/1.5 var(--mmh-notice-font,system-ui)',whiteSpace:'pre-wrap',overflowWrap:'anywhere',boxSizing:'border-box',maxHeight:'calc(100dvh - 64px)',overflow:'auto'});
         document.body.appendChild(host);
       }
       host.textContent=(title?title+'\n':'')+message;
@@ -11015,11 +11008,15 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
   function flush(){
     if(!pending.length)return;
     if(window.mmhEditDeleteUI&&typeof window.mmhEditDeleteUI.message==='function'){
+      if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null;}
+      retries=0;
       const items=pending.splice(0);
       (async()=>{for(const item of items){try{await window.mmhEditDeleteUI.message(item.title,item.message);}catch(err){console.warn('[MMHVAULT] queued notice failed',err);}}})();
       return;
     }
-    if(retries++<24){setTimeout(flush,100);return;}
+    if(retryTimer!==null)return;
+    if(retries++<24){retryTimer=setTimeout(()=>{retryTimer=null;flush();},100);return;}
+    retries=0;
     const items=pending.splice(0);
     items.forEach(item=>fallback(item.title,item.message));
   }
@@ -11267,7 +11264,6 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     <p class="recurring-method-v114">Recurring schedules are reminders and reusable templates. They never create transactions or move money automatically. You review and submit each transaction yourself.</p>
   </div>
 </section>
-<section class="page" id="life-planner" aria-label="Life Planner"><div id="mmhLifePlannerV1"></div></section>
 <section class="page" id="forecast" aria-label="Future Asset Forecast"><div id="mmhForecastRootV1"></div></section>
 <section class="page" id="dashboard">
 <div id="mmhPremiumDashboardV500"></div>
@@ -12575,6 +12571,16 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     document.body.append(modal);
     let busy=false;const close=()=>{if(busy)return;modal.close();};
     modal.querySelector('[data-cancel]').onclick=close;
+    // R30 notice presentation: retain the existing busy-guarded close and delete handlers.
+    modal.classList.add('mmh-notice-r30');modal.dataset.r30Tone='warning';
+    const header=document.createElement('header');header.className='mmh-r30-head';
+    const back=document.createElement('button'),dismiss=document.createElement('button');
+    back.type=dismiss.type='button';back.className='mmh-r30-back';dismiss.className='mmh-r30-close';
+    const lang=String(document.documentElement.lang||'en').toLowerCase();
+    const labels=lang.startsWith('zh')?['‹ 返回','关闭']:lang.startsWith('my')?['‹ နောက်သို့','ပိတ်ရန်']:['‹ Back','Close'];
+    back.textContent=labels[0];dismiss.textContent='×';dismiss.setAttribute('aria-label',labels[1]);
+    const heading=modal.querySelector('h2');heading.before(header);header.append(back,heading,dismiss);
+    modal.querySelector('p').classList.add('mmh-r30-message');back.onclick=dismiss.onclick=close;
     modal.addEventListener('click',e=>{if(e.target===modal)close();});
     modal.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
     modal.addEventListener('close',()=>{modal.remove();deleting.delete(key);},{once:true});
@@ -13424,7 +13430,7 @@ function mmhvaultFinishAuthBootV3285(session){
     location.replace('index.html');
   }
 }
-/* P9.47: prevent previously rendered account data, including Life Planner subpages,
+/* P9.47: prevent previously rendered account data
    from being exposed during identity changes or Auth verification failures. */
 let mmhP947AuthGateTicket=0;
 function mmhP947GuardV947(phase='switch'){
@@ -14058,7 +14064,7 @@ function mmhVaultResolveDialogV449(result=false){
   const handoff=!!(m._editHandoffR28&&edit?.classList.contains('mmh-edit-handoff-r28')&&edit.classList.contains('open')&&!edit.hidden);
   m._editHandoffR28=false;
   if(handoff){const panel=edit.querySelector('.modal');if(panel){panel.tabIndex=-1;panel.focus({preventScroll:true});}}
-  else if(m._returnFocus?.isConnected){if(m.querySelector('.mmh-account-dialog-v148,.mmh-account-add-v2,.am-dialog-editor-v136'))m._returnFocus.focus({preventScroll:true});else m._returnFocus.focus();}
+  else if(m._returnFocus?.isConnected){if(m.querySelector('.mmh-notice-r30,.mmh-account-dialog-v148,.mmh-account-add-v2,.am-dialog-editor-v136'))m._returnFocus.focus({preventScroll:true});else m._returnFocus.focus();}
   else if($('mmhManageOverlayV1')?.classList.contains('open'))$('mmhManageCloseV1')?.focus();
   const returnScroll=handoff?null:m._returnScrollY;
   m._returnFocus=null;
@@ -14083,6 +14089,26 @@ function mmhVaultOpenDialogV449({title,message='',body='',actions=[],dialogClass
   $('mmhVaultDialogTitleV449').textContent=title||'MMHVAULT';
   $('mmhVaultDialogMessageV449').textContent=message||'';
   bodyHost.innerHTML=body||'';
+  // R30: apply notice layout only to plain notices and text-only confirmations.
+  const r30Head=dialog?.querySelector('.mmh-v449-dialog-head');
+  r30Head?.querySelectorAll('.mmh-r30-back,.mmh-r30-close').forEach(n=>n.remove());
+  const r30Simple=!dialogClass&&!bodyClass&&!actionsClass&&(!body||(
+    bodyHost.children.length===1&&bodyHost.firstElementChild.matches('.mmh-v449-dialog-note')&&
+    !bodyHost.firstElementChild.children.length&&!bodyHost.querySelector('input,select,textarea,button,a')
+  ));
+  if(r30Simple&&dialog&&r30Head){
+    dialog.classList.add('mmh-notice-r30');
+    const r30Warning=actions.some(x=>String(x.className||'').split(/\s+/).includes('danger'))||
+      /cannot be deleted|deletion eligibility cannot|无法删除|不能删除|无法确认删除资格|ဖျက်၍မရ|ဖျက်ခွင့်ကို အတည်မပြု/i.test(String(message||''));
+    dialog.dataset.r30Tone=r30Warning?'warning':'info';
+    const lang=String(document.documentElement.lang||'en').toLowerCase();
+    const labels=lang.startsWith('zh')?['‹ 返回','关闭']:lang.startsWith('my')?['‹ နောက်သို့','ပိတ်ရန်']:['‹ Back','Close'];
+    const back=document.createElement('button'),dismiss=document.createElement('button');
+    back.type=dismiss.type='button';back.className='mmh-r30-back';dismiss.className='mmh-r30-close';
+    back.textContent=labels[0];dismiss.textContent='×';dismiss.setAttribute('aria-label',labels[1]);
+    back.onclick=dismiss.onclick=()=>mmhVaultResolveDialogV449(false);
+    const h=$('mmhVaultDialogTitleV449');h.before(back);h.after(dismiss);
+  }else if(dialog){delete dialog.dataset.r30Tone;}
   a.innerHTML='';
   actions.forEach(x=>{
     const b=document.createElement('button');
@@ -14116,7 +14142,7 @@ function mmhVaultOpenDialogV449({title,message='',body='',actions=[],dialogClass
   m.style.display='';
   m.classList.add('show');m.setAttribute('aria-hidden','false');
   window.MMHTransactionDialogLayoutV2?.();
-  return new Promise(resolve=>{m._resolver=resolve;});
+  return new Promise(resolve=>{m._resolver=resolve;if(r30Simple&&dialog?.classList.contains('mmh-notice-r30'))dialog.querySelector('.mmh-r30-back')?.focus({preventScroll:true});});
 }
 window.mmhVaultCloseDialogV449=()=>mmhVaultResolveDialogV449(false);
 if(!window.__mmhStandaloneDialogLifecycleV1238){
@@ -20579,7 +20605,7 @@ Object.assign(zh,{
 });
 const zhWorkspaceV2=Object.freeze({"Theme":"主题","System":"跟随系统","Light":"浅色","Dark":"深色","Overview":"财务概览","Your personal finances at a glance.":"一览您的个人财务状况。","Welcome back,":"欢迎回来，","Total Balance":"总资产","Cash + investments + receivable":"现金 + 投资 + 应收款","Cash Flow · This Month":"本月现金流","vs. last month":"对比上月","Portfolio Value":"投资组合价值","vs. investment cost":"对比投资成本","Investment Profit / Loss":"投资盈亏","unrealized":"未实现","Portfolio Trend":"投资组合趋势","Market Watch":"市场观察","Live crypto & gold reference":"加密货币与黄金实时参考价","Crypto market snapshot":"加密货币市场概览","Gold market reference":"黄金市场参考价","Live movers with available prices":"实时报价涨跌","Open Invest →":"打开投资 →","Crypto":"加密货币","Gold":"黄金","Investments":"投资","Recent Transactions":"近期交易","Monthly Budget":"月度预算","MONTHLY BUDGET":"月度预算","Over budget":"超出预算","Budget watch":"预算提醒","On track":"预算正常","Not set":"未设置","Budget":"预算","Spent":"已支出","Remaining":"剩余","Usage":"使用率","Cloud limit":"云端预算上限","Individual Expense":"普通支出","Over limit":"超出上限","Available":"可用","Set a limit":"设置上限","Approaching limit":"接近上限","Within budget":"预算范围内","Budget Center":"预算中心","Open Budget →":"打开预算 →","FINANCIAL SIGNALS":"财务动态","This month at a glance":"本月财务概况","Open Analyze →":"打开分析 →","Spending trend":"支出趋势","Top individual expense":"最高普通支出分类","Largest spend":"最大单笔支出","Budget pace":"预算进度","CATEGORY JUMP":"分类支出突增","Review ›":"查看 ›","Data Adjustment, Loans, Transfers and linked investment movements are excluded from these signals.":"这些指标不包含数据调整、借贷、转账及关联投资变动。","No transactions yet.":"暂无交易记录。","Completed":"已完成","Search":"搜索","No matching pages, accounts or transactions.":"没有匹配的页面、账户或交易。","Estimated 7-day wealth path from recorded cash flow":"根据已记录现金流估算的近7天财富趋势","Estimated 12-month wealth path from recorded cash flow":"根据已记录现金流估算的近12个月财富趋势","Estimated wealth path across all recorded cash flow":"根据全部已记录现金流估算的财富趋势","Estimated six-month wealth path from recorded cash flow":"根据已记录现金流估算的近6个月财富趋势"});
 const myWorkspaceExtraV2=Object.freeze({"Theme":"အပြင်အဆင်","System":"စက်စနစ်အတိုင်း","Light":"အလင်း","Dark":"အမှောင်","Search":"ရှာဖွေရန်","MONTHLY BUDGET":"လစဉ် ဘတ်ဂျက်","Over budget":"ဘတ်ဂျက် ကျော်လွန်","Budget watch":"ဘတ်ဂျက် သတိပေးချက်","On track":"သတ်မှတ်ချက်အတွင်း","Not set":"မသတ်မှတ်ရသေး","Budget":"ဘတ်ဂျက်","Spent":"သုံးစွဲပြီး","Remaining":"ကျန်ရှိငွေ","Usage":"အသုံးပြုမှု","Cloud limit":"ဘတ်ဂျက် ကန့်သတ်ချက်","Individual Expense":"တစ်ဦးချင်း အသုံးစရိတ်","Over limit":"ကန့်သတ်ချက် ကျော်လွန်","Available":"ရရှိနိုင်","Set a limit":"ကန့်သတ်ချက် သတ်မှတ်ရန်","Approaching limit":"ကန့်သတ်ချက် နီးကပ်နေ","Within budget":"ဘတ်ဂျက်အတွင်း","Budget Center":"ဘတ်ဂျက် စင်တာ","Open Budget →":"ဘတ်ဂျက် ဖွင့်ရန် →","FINANCIAL SIGNALS":"ငွေကြေး အခြေအနေ","This month at a glance":"ယခုလ အကျဉ်းချုပ်","Open Analyze →":"သုံးသပ်ချက် ဖွင့်ရန် →","Spending trend":"အသုံးစရိတ် လမ်းကြောင်း","Top individual expense":"အများဆုံး အသုံးစရိတ် အမျိုးအစား","Largest spend":"အများဆုံး သုံးစွဲမှု","Budget pace":"ဘတ်ဂျက် အခြေအနေ","CATEGORY JUMP":"အမျိုးအစား အသုံးစရိတ် တိုးလာမှု","Review ›":"ကြည့်ရန် ›","Data Adjustment, Loans, Transfers and linked investment movements are excluded from these signals.":"ဒေတာ ပြင်ဆင်မှု၊ ချေးငွေ၊ လွှဲပြောင်းမှုနှင့် ဆက်စပ်ရင်းနှီးမြှုပ်နှံမှုများ မပါဝင်ပါ။","No transactions yet.":"ငွေလွှဲမှတ်တမ်း မရှိသေးပါ။","Completed":"ပြီးစီး","ALL":"အားလုံး"});
-const myWorkspaceV2=Object.freeze({"Overview":"ခြုံငုံသုံးသပ်ချက်","Your personal finances at a glance.":"သင့်ကိုယ်ပိုင်ငွေကြေးအခြေအနေ အကျဉ်းချုပ်။","Welcome back,":"ပြန်လည်ကြိုဆိုပါတယ်၊","You Age:":"အသက်:","Total Balance":"စုစုပေါင်းလက်ကျန်","Cash + investments + receivable":"ငွေသား + ရင်းနှီးမြှုပ်နှံမှု + ရရန်ငွေ","Cash Flow · This Month":"ယခုလ ငွေဝင်ငွေထွက်","vs. last month":"ယခင်လနှင့် နှိုင်းယှဉ်","Portfolio Value":"ရင်းနှီးမြှုပ်နှံမှုတန်ဖိုး","vs. investment cost":"ရင်းနှီးမြှုပ်နှံစရိတ်နှင့် နှိုင်းယှဉ်","Investment Profit / Loss":"ရင်းနှီးမြှုပ်နှံမှု အမြတ် / အရှုံး","unrealized":"မရရှိသေးသော အမြတ်/အရှုံး","LIVE":"တိုက်ရိုက်","Portfolio Trend":"ရင်းနှီးမြှုပ်နှံမှု လမ်းကြောင်း","Market Watch":"ဈေးကွက် စောင့်ကြည့်မှု","Live crypto & gold reference":"ခရစ်ပတိုနှင့် ရွှေ ရည်ညွှန်းဈေး","Crypto market snapshot":"ခရစ်ပတို ဈေးကွက်အကျဉ်း","Gold market reference":"ရွှေဈေးကွက် ရည်ညွှန်းဈေး","Live movers with available prices":"လက်ရှိဈေးနှုန်း ပြောင်းလဲမှု","Open Invest →":"ရင်းနှီးမြှုပ်နှံမှု →","Popular":"လူကြိုက်များ","Crypto":"ခရစ်ပတို","Gold":"ရွှေ","Live":"တိုက်ရိုက်","Asset":"ပိုင်ဆိုင်မှု","Price":"ဈေးနှုန်း","Trend":"လမ်းကြောင်း","Asset Allocation":"ပိုင်ဆိုင်မှု ခွဲဝေမှု","Current wealth composition":"လက်ရှိပိုင်ဆိုင်မှု ဖွဲ့စည်းပုံ","View details →":"အသေးစိတ်ကြည့်ရန် →","NET ASSETS":"အသားတင်ပိုင်ဆိုင်မှု","Total Value":"စုစုပေါင်းတန်ဖိုး","Investment-led":"ရင်းနှီးမြှုပ်နှံမှု အဓိက","Balanced liquidity":"ငွေဖြစ်လွယ်မှု မျှတ","Cash Assets":"ငွေသားပိုင်ဆိုင်မှု","Investments":"ရင်းနှီးမြှုပ်နှံမှုများ","Loan Receivable":"ပြန်ရရန် ချေးငွေ","Recent Transactions":"လတ်တလော ငွေလွှဲမှတ်တမ်းများ","Live flow · latest activity across recent months":"လတ်တလော လှုပ်ရှားမှုမှတ်တမ်းများ","View all →":"အားလုံးကြည့်ရန် →","Date":"ရက်စွဲ","Description":"ဖော်ပြချက်","Type":"အမျိုးအစား","Amount":"ပမာဏ","Status":"အခြေအနေ","Workspace":"လုပ်ငန်းခွင်","More":"နောက်ထပ်","Member workspace":"အဖွဲ့ဝင် လုပ်ငန်းခွင်","Language":"ဘာသာစကား","Choose the language used across MMHVAULT on this device.":"ဤစက်တွင် MMHVAULT အသုံးပြုမည့် ဘာသာစကားကို ရွေးပါ။","Search transactions, accounts, or pages…":"ငွေလွှဲမှတ်တမ်း၊ အကောင့် သို့မဟုတ် စာမျက်နှာ ရှာရန်…","Notifications":"အသိပေးချက်များ","Portfolio trend period":"ရင်းနှီးမြှုပ်နှံမှု ကာလ","Market watch filter":"ဈေးကွက် စစ်ထုတ်မှု","Switch to dark theme":"အမှောင်ပုံစံ ပြောင်းရန်","Switch to light theme":"အလင်းပုံစံ ပြောင်းရန်","Switch theme":"အပြင်အဆင် ပြောင်းရန်","Accounts":"အကောင့်များ","Transactions":"ငွေလွှဲမှတ်တမ်းများ","Invest":"ရင်းနှီးမြှုပ်နှံမှု","Cash Flow":"ငွေဝင်ငွေထွက်","Exchange":"ငွေလဲနှုန်း","Reports":"အစီရင်ခံစာများ","Budget":"ဘတ်ဂျက်","Goals":"ရည်မှန်းချက်များ","Recurring":"ပုံမှန်ငွေပေးချေမှု","Forecast":"ခန့်မှန်းချက်","Settings":"ဆက်တင်များ","Life Planner":"ဘဝအစီအစဉ်","Analyze":"သုံးသပ်ချက်","AI Assistant":"AI လက်ထောက်","English":"English","中文":"中文","မြန်မာ":"မြန်မာ","Finance Tools":"ငွေကြေး ကိရိယာများ","Financial Planning":"ငွေကြေး စီမံကိန်း","Settings & Admin":"ဆက်တင်နှင့် စီမံခန့်ခွဲမှု","Future Assets":"အနာဂတ် ပိုင်ဆိုင်မှု","Admin":"စီမံခန့်ခွဲသူ","Administrator":"စီမံခန့်ခွဲသူ","Estimated 7-day wealth path from recorded cash flow":"မှတ်တမ်းတင်ထားသော ငွေဝင်ငွေထွက်မှ ၇ ရက် ခန့်မှန်းတန်ဖိုး","Estimated 12-month wealth path from recorded cash flow":"မှတ်တမ်းတင်ထားသော ငွေဝင်ငွေထွက်မှ ၁၂ လ ခန့်မှန်းတန်ဖိုး","Estimated wealth path across all recorded cash flow":"မှတ်တမ်းအားလုံးမှ ပိုင်ဆိုင်မှု ခန့်မှန်းတန်ဖိုး","Estimated six-month wealth path from recorded cash flow":"မှတ်တမ်းတင်ထားသော ငွေဝင်ငွေထွက်မှ ၆ လ ခန့်မှန်းတန်ဖိုး"});
+const myWorkspaceV2=Object.freeze({"Overview":"ခြုံငုံသုံးသပ်ချက်","Your personal finances at a glance.":"သင့်ကိုယ်ပိုင်ငွေကြေးအခြေအနေ အကျဉ်းချုပ်။","Welcome back,":"ပြန်လည်ကြိုဆိုပါတယ်၊","You Age:":"အသက်:","Total Balance":"စုစုပေါင်းလက်ကျန်","Cash + investments + receivable":"ငွေသား + ရင်းနှီးမြှုပ်နှံမှု + ရရန်ငွေ","Cash Flow · This Month":"ယခုလ ငွေဝင်ငွေထွက်","vs. last month":"ယခင်လနှင့် နှိုင်းယှဉ်","Portfolio Value":"ရင်းနှီးမြှုပ်နှံမှုတန်ဖိုး","vs. investment cost":"ရင်းနှီးမြှုပ်နှံစရိတ်နှင့် နှိုင်းယှဉ်","Investment Profit / Loss":"ရင်းနှီးမြှုပ်နှံမှု အမြတ် / အရှုံး","unrealized":"မရရှိသေးသော အမြတ်/အရှုံး","LIVE":"တိုက်ရိုက်","Portfolio Trend":"ရင်းနှီးမြှုပ်နှံမှု လမ်းကြောင်း","Market Watch":"ဈေးကွက် စောင့်ကြည့်မှု","Live crypto & gold reference":"ခရစ်ပတိုနှင့် ရွှေ ရည်ညွှန်းဈေး","Crypto market snapshot":"ခရစ်ပတို ဈေးကွက်အကျဉ်း","Gold market reference":"ရွှေဈေးကွက် ရည်ညွှန်းဈေး","Live movers with available prices":"လက်ရှိဈေးနှုန်း ပြောင်းလဲမှု","Open Invest →":"ရင်းနှီးမြှုပ်နှံမှု →","Popular":"လူကြိုက်များ","Crypto":"ခရစ်ပတို","Gold":"ရွှေ","Live":"တိုက်ရိုက်","Asset":"ပိုင်ဆိုင်မှု","Price":"ဈေးနှုန်း","Trend":"လမ်းကြောင်း","Asset Allocation":"ပိုင်ဆိုင်မှု ခွဲဝေမှု","Current wealth composition":"လက်ရှိပိုင်ဆိုင်မှု ဖွဲ့စည်းပုံ","View details →":"အသေးစိတ်ကြည့်ရန် →","NET ASSETS":"အသားတင်ပိုင်ဆိုင်မှု","Total Value":"စုစုပေါင်းတန်ဖိုး","Investment-led":"ရင်းနှီးမြှုပ်နှံမှု အဓိက","Balanced liquidity":"ငွေဖြစ်လွယ်မှု မျှတ","Cash Assets":"ငွေသားပိုင်ဆိုင်မှု","Investments":"ရင်းနှီးမြှုပ်နှံမှုများ","Loan Receivable":"ပြန်ရရန် ချေးငွေ","Recent Transactions":"လတ်တလော ငွေလွှဲမှတ်တမ်းများ","Live flow · latest activity across recent months":"လတ်တလော လှုပ်ရှားမှုမှတ်တမ်းများ","View all →":"အားလုံးကြည့်ရန် →","Date":"ရက်စွဲ","Description":"ဖော်ပြချက်","Type":"အမျိုးအစား","Amount":"ပမာဏ","Status":"အခြေအနေ","Workspace":"လုပ်ငန်းခွင်","More":"နောက်ထပ်","Member workspace":"အဖွဲ့ဝင် လုပ်ငန်းခွင်","Language":"ဘာသာစကား","Choose the language used across MMHVAULT on this device.":"ဤစက်တွင် MMHVAULT အသုံးပြုမည့် ဘာသာစကားကို ရွေးပါ။","Search transactions, accounts, or pages…":"ငွေလွှဲမှတ်တမ်း၊ အကောင့် သို့မဟုတ် စာမျက်နှာ ရှာရန်…","Notifications":"အသိပေးချက်များ","Portfolio trend period":"ရင်းနှီးမြှုပ်နှံမှု ကာလ","Market watch filter":"ဈေးကွက် စစ်ထုတ်မှု","Switch to dark theme":"အမှောင်ပုံစံ ပြောင်းရန်","Switch to light theme":"အလင်းပုံစံ ပြောင်းရန်","Switch theme":"အပြင်အဆင် ပြောင်းရန်","Accounts":"အကောင့်များ","Transactions":"ငွေလွှဲမှတ်တမ်းများ","Invest":"ရင်းနှီးမြှုပ်နှံမှု","Cash Flow":"ငွေဝင်ငွေထွက်","Exchange":"ငွေလဲနှုန်း","Reports":"အစီရင်ခံစာများ","Budget":"ဘတ်ဂျက်","Goals":"ရည်မှန်းချက်များ","Recurring":"ပုံမှန်ငွေပေးချေမှု","Forecast":"ခန့်မှန်းချက်","Settings":"ဆက်တင်များ","Analyze":"သုံးသပ်ချက်","AI Assistant":"AI လက်ထောက်","English":"English","中文":"中文","မြန်မာ":"မြန်မာ","Finance Tools":"ငွေကြေး ကိရိယာများ","Financial Planning":"ငွေကြေး စီမံကိန်း","Settings & Admin":"ဆက်တင်နှင့် စီမံခန့်ခွဲမှု","Future Assets":"အနာဂတ် ပိုင်ဆိုင်မှု","Admin":"စီမံခန့်ခွဲသူ","Administrator":"စီမံခန့်ခွဲသူ","Estimated 7-day wealth path from recorded cash flow":"မှတ်တမ်းတင်ထားသော ငွေဝင်ငွေထွက်မှ ၇ ရက် ခန့်မှန်းတန်ဖိုး","Estimated 12-month wealth path from recorded cash flow":"မှတ်တမ်းတင်ထားသော ငွေဝင်ငွေထွက်မှ ၁၂ လ ခန့်မှန်းတန်ဖိုး","Estimated wealth path across all recorded cash flow":"မှတ်တမ်းအားလုံးမှ ပိုင်ဆိုင်မှု ခန့်မှန်းတန်ဖိုး","Estimated six-month wealth path from recorded cash flow":"မှတ်တမ်းတင်ထားသော ငွေဝင်ငွေထွက်မှ ၆ လ ခန့်မှန်းတန်ဖိုး"});
 function myWorkspaceUiV2(el){
   return !!el?.closest?.('#header .wv-crumb,#header .wv-theme-language,#header .mmh-global-search-v500,#header #mmhTopBellV500,#bottomNav>button,#bottomNav .mmh-sidebar-section-v500,#bottomNav .wv-member-hint,#wvRailMore summary,#wvRailMore .wv-rail-leaf,#settings .language-options-v3363,#settings #stPref_theme,#settings .st-nav-name,#settings .st-template-group>h3,#mmhPremiumDashboardV500 .pf-hero-copy-v500 h1,#mmhPremiumDashboardV500 .pf-hero-sub-v500,#mmhPremiumDashboardV500 .wv-personal-meta,#mmhPremiumDashboardV500 .pf-kpi-label-v500,#mmhPremiumDashboardV500 .pf-kpi-meta-v500,#mmhPremiumDashboardV500 .pf-card-head-v500,#mmhPremiumDashboardV500 .pf-range-v500,#mmhPremiumDashboardV500 .pf-market-tabs-v500,#mmhPremiumDashboardV500 .pf-market-head-v500,#mmhPremiumDashboardV500 .pf-tx-head-v500,#mmhPremiumDashboardV500 .pf-donut-center-v500,#mmhPremiumDashboardV500 .pf-legend-v500 em,#mmhPremiumDashboardV500 .pf-allocation-health-v630,#mmhPremiumDashboardV500 .pf-trend-summary-v500 span,#mmhPremiumDashboardV500 .pf-budget-v112,#mmhPremiumDashboardV500 .pf-insights-v150,#mmhPremiumDashboardV500 .pf-status-v500,#header #wvSearchToggleV2,#header .wvLiveClockV2')&&!el.closest('.pf-name-v500,.pf-hero-date-v500:not(.pf-hero-age-v670),.pf-kpi-value-v500,.pf-donut-center-v500 strong,#headerProfile');
 }
@@ -23315,16 +23341,49 @@ body.mmhvault-scroll-active #invest .panel{transition:none!important}
     if(duration>0)setTimeout(close,duration);return {close,element:el};
   };
   api.confirm=function({title,message,confirmText='Confirm',cancelText='Cancel',danger=false}={}){
+    // R30: one active V4 confirmation; never stack duplicate requests.
+    if(document.querySelector('.mmh-v4-modal-backdrop .mmh-notice-r30'))return Promise.resolve(false);
+    const opener=document.activeElement;
     return new Promise(resolve=>{
       const bg=document.createElement('div');bg.className='mmh-v4-modal-backdrop';
       const box=document.createElement('div');box.className='mmh-v4-modal';
-      box.innerHTML='<h3></h3><p></p><div class="mmh-v4-modal-actions"><button class="cancel"></button><button class="primary"></button></div>';
-      box.querySelector('h3').textContent=title||'';box.querySelector('p').textContent=message||'';
+      box.classList.add('mmh-notice-r30');box.dataset.r30Tone=danger?'warning':'info';
+      box.innerHTML='<header class="mmh-r30-head"><button type="button" class="mmh-r30-back"></button><h3></h3><button type="button" class="mmh-r30-close">×</button></header><p class="mmh-r30-message"></p><div class="mmh-v4-modal-actions"><button type="button" class="cancel"></button><button type="button" class="primary"></button></div>';
+      const lang=String(document.documentElement.lang||'en').toLowerCase();
+      const labels=lang.startsWith('zh')?['‹ 返回','关闭']:lang.startsWith('my')?['‹ နောက်သို့','ပိတ်ရန်']:['‹ Back','Close'];
+      box.querySelector('.mmh-r30-back').textContent=labels[0];box.querySelector('.mmh-r30-close').setAttribute('aria-label',labels[1]);
+      box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
+      const heading=box.querySelector('h3'),messageNode=box.querySelector('p');
+      heading.id='mmhV4NoticeTitleR30';messageNode.id='mmhV4NoticeMessageR30';
+      heading.textContent=title||'';messageNode.textContent=message||'';
+      if(title)box.setAttribute('aria-labelledby',heading.id);else box.setAttribute('aria-label','MMHVAULT');
+      if(message)box.setAttribute('aria-describedby',messageNode.id);
       const ok=box.querySelector('.primary');ok.textContent=confirmText; if(danger){ok.classList.remove('primary');ok.classList.add('danger')}
       const cancel=box.querySelector('.cancel');cancel.textContent=cancelText;
-      const done=v=>{bg.remove();resolve(v)};
+      let settled=false;
+      const onKey=e=>{
+        if(settled||!bg.isConnected||e.isComposing)return;
+        // A native top-layer dialog takes precedence over this DOM overlay.
+        if(document.querySelector('dialog[open]'))return;
+        if(e.key==='Escape'){
+          e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)done(false);return;
+        }
+        if(e.key!=='Tab')return;
+        const items=[...box.querySelectorAll('button:not(:disabled)')].filter(b=>b.getClientRects().length);
+        if(!items.length)return;
+        const index=items.indexOf(document.activeElement);
+        if(index<0||(e.shiftKey?index===0:index===items.length-1)){
+          e.preventDefault();e.stopImmediatePropagation();items[e.shiftKey?items.length-1:0].focus({preventScroll:true});
+        }
+      };
+      const done=v=>{
+        if(settled)return;settled=true;window.removeEventListener('keydown',onKey,true);
+        bg.remove();if(opener?.isConnected&&typeof opener.focus==='function'&&!document.querySelector('dialog[open]'))opener.focus({preventScroll:true});resolve(v);
+      };
+      for(const button of box.querySelectorAll('.mmh-r30-back,.mmh-r30-close'))button.addEventListener('click',()=>done(false),{once:true});
       ok.addEventListener('click',()=>done(true),{once:true});cancel.addEventListener('click',()=>done(false),{once:true});
-      bg.addEventListener('click',e=>{if(e.target===bg)done(false)});bg.appendChild(box);document.body.appendChild(bg);ok.focus();
+      bg.addEventListener('click',e=>{if(e.target===bg)done(false)});bg.appendChild(box);document.body.appendChild(bg);
+      window.addEventListener('keydown',onKey,true);cancel.focus({preventScroll:true});
     });
   };
   window.MMHV4=Object.assign(window.MMHV4||{},api);
@@ -23553,9 +23612,9 @@ body.mmhvault-scroll-active #invest .panel{transition:none!important}
     el=document.createElement('div');
     el.id=rootId;
     el.setAttribute('aria-hidden','true');
-    el.innerHTML='<div class="mmh-reset-card" role="dialog" aria-modal="true" aria-labelledby="mmhResetTitleV49">'+
+    el.innerHTML='<div class="mmh-reset-card mmh-notice-r30" data-r30-tone="warning" role="dialog" aria-modal="true" aria-labelledby="mmhResetTitleV49">'+
       '<div class="mmh-reset-head"><div class="mmh-reset-icon">!</div><div><div class="mmh-reset-eyebrow" id="mmhResetEyebrowV49"></div><h3 class="mmh-reset-title" id="mmhResetTitleV49"></h3></div></div>'+
-      '<div class="mmh-reset-copy"><p id="mmhResetCopyV49"></p><div class="mmh-reset-scope"><span class="mmh-reset-chip" id="mmhResetChip1V49"></span><span class="mmh-reset-chip" id="mmhResetChip2V49"></span><span class="mmh-reset-chip" id="mmhResetChip3V49"></span></div></div>'+
+      '<div class="mmh-reset-copy"><p id="mmhResetCopyV49" class="mmh-r30-message"></p><div class="mmh-reset-scope"><span class="mmh-reset-chip" id="mmhResetChip1V49"></span><span class="mmh-reset-chip" id="mmhResetChip2V49"></span><span class="mmh-reset-chip" id="mmhResetChip3V49"></span></div></div>'+
       '<div class="mmh-reset-form"><label class="mmh-reset-label" for="mmhResetInputV49" id="mmhResetLabelV49"></label><input class="mmh-reset-input" id="mmhResetInputV49" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="mmhResetNoteV49"><div class="mmh-reset-note" id="mmhResetNoteV49"></div></div>'+
       '<div class="mmh-reset-actions"><button class="mmh-reset-btn mmh-reset-cancel" type="button" id="mmhResetCancelV49"></button><button class="mmh-reset-btn mmh-reset-danger" type="button" id="mmhResetConfirmBtnV49" disabled></button></div>'+
       '</div>';
@@ -23564,6 +23623,8 @@ body.mmhvault-scroll-active #invest .panel{transition:none!important}
   }
   function openResetConfirm(){
     const el=ensureResetModal(),zh=isZh();
+    if(el.classList.contains('show'))return Promise.resolve(false);
+    const opener=document.activeElement;
     const input=el.querySelector('#mmhResetInputV49'),ok=el.querySelector('#mmhResetConfirmBtnV49'),cancel=el.querySelector('#mmhResetCancelV49');
     el.querySelector('#mmhResetEyebrowV49').textContent=zh?'危险操作 · 云端数据':'Danger Zone · Cloud Data';
     el.querySelector('#mmhResetTitleV49').textContent=zh?'确定要重置云端数据吗？':'Reset your cloud data?';
@@ -23577,20 +23638,31 @@ body.mmhvault-scroll-active #invest .panel{transition:none!important}
     ok.textContent=zh?'重置数据':'Reset Data';
     input.value='';input.classList.remove('valid','invalid');ok.disabled=true;
     let done=false;
-    const finish=(result)=>{if(done)return;done=true;el.classList.remove('show');el.setAttribute('aria-hidden','true');cleanup();resolvePromise(result);};
+    const finish=(result)=>{if(done)return;done=true;el.classList.remove('show');el.setAttribute('aria-hidden','true');cleanup();if(opener?.isConnected&&!document.querySelector('dialog[open]'))opener.focus({preventScroll:true});resolvePromise(result);};
     let resolvePromise=()=>{};
-    const cleanup=()=>{input.removeEventListener('input',onInput);cancel.removeEventListener('click',onCancel);ok.removeEventListener('click',onOk);el.removeEventListener('click',onBg);document.removeEventListener('keydown',onKey);};
+    const cleanup=()=>{input.removeEventListener('input',onInput);cancel.removeEventListener('click',onCancel);ok.removeEventListener('click',onOk);el.removeEventListener('click',onBg);window.removeEventListener('keydown',onKey,true);};
     const onInput=()=>{const valid=input.value==='RESET';ok.disabled=!valid;input.classList.toggle('valid',valid);input.classList.toggle('invalid',input.value.length>0&&!valid);};
-    const onCancel=()=>finish(false),onOk=()=>finish(true),onBg=(e)=>{if(e.target===el)finish(false)},onKey=(e)=>{if(e.key==='Escape')finish(false);if(e.key==='Enter'&&!ok.disabled)finish(true)};
+    const onCancel=()=>finish(false),onOk=()=>{if(!ok.disabled&&input.value==='RESET')finish(true);},onBg=(e)=>{if(e.target===el)finish(false)};
+    // R30: keep keyboard events inside this typed-confirmation dialog.
+    const onKey=e=>{
+      if(done||e.defaultPrevented||e.isComposing||document.querySelector('dialog[open],.mmh-v4-modal-backdrop .mmh-notice-r30'))return;
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)finish(false);return;}
+      if(e.key==='Enter'&&e.target===input){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)onOk();return;}
+      if(e.key!=='Tab')return;
+      const items=[input,cancel,ok].filter(b=>!b.disabled&&b.getClientRects().length);
+      if(!items.length)return;
+      const index=items.indexOf(document.activeElement);
+      if(index<0||(e.shiftKey?index===0:index===items.length-1)){e.preventDefault();e.stopImmediatePropagation();items[e.shiftKey?items.length-1:0].focus({preventScroll:true});}
+    };
     return new Promise(resolve=>{
       resolvePromise=resolve;
       input.addEventListener('input',onInput);
       cancel.addEventListener('click',onCancel);
       ok.addEventListener('click',onOk);
       el.addEventListener('click',onBg);
-      document.addEventListener('keydown',onKey);
+      window.addEventListener('keydown',onKey,true);
       el.classList.add('show');el.setAttribute('aria-hidden','false');
-      setTimeout(()=>input.focus(),30);
+      input.focus({preventScroll:true});
     });
   }
   window.resetMyCloudDataV380=async function(){
@@ -32274,8 +32346,8 @@ function addTopbar(){
  window.addEventListener('mmhvault:theme-mode-changed',()=>closePicker());
  window.addEventListener('resize',placePicker,{passive:true});window.visualViewport?.addEventListener('resize',placePicker,{passive:true});window.visualViewport?.addEventListener('scroll',placePicker,{passive:true});window.addEventListener('mmhvault:page-visible',()=>closePicker());document.addEventListener('visibilitychange',()=>{if(document.hidden)closePicker()});
 
- const pageLabels={dashboard:['Overview','概览'], 'accounts-page':['Accounts','账户'],transactions:['Transactions','交易'],invest:['Invest','投资'],'cashflow-analyze':['Cash Flow','现金流'],exchange:['Market','市场'],reports:['Reports','报告'],budget:['Budget','预算'],goals:['Goals','目标'],recurring:['Recurring','周期交易'],forecast:['Future Assets','未来资产'],settings:['Settings','设置'],'life-planner':['Life Planner','生活规划']};
- function syncWorkspaceVisual(){const code=localStorage.getItem('mmhvault_language_v3363')||'en',cn=code==='zh',current=document.querySelector('.page.active')?.id||'dashboard',label=current==='ledger-detail'&&document.querySelector('#ledger-detail.active #ldBody>.mmh-overview-card')?['Holding details','持仓详情']:(pageLabels[current]||[current,current]);const crumbLabel=$('wvWorkspaceLabel'),pageLabel=$('wvCurrentPage');const write=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value};write(crumbLabel,cn?'工作区 /':code==='my'?'လုပ်ငန်းခွင် /':'Workspace /');const myLabels={"Holding details":"ပိုင်ဆိုင်မှု အသေးစိတ်","Overview":"ခြုံငုံသုံးသပ်ချက်","Accounts":"အကောင့်များ","Transactions":"ငွေလွှဲမှတ်တမ်းများ","Invest":"ရင်းနှီးမြှုပ်နှံမှု","Cash Flow":"ငွေဝင်ငွေထွက်","Exchange":"ငွေလဲနှုန်း","Market":"ဈေးကွက်","Reports":"အစီရင်ခံစာများ","Budget":"ဘတ်ဂျက်","Goals":"ရည်မှန်းချက်များ","Recurring":"ပုံမှန်ငွေပေးချေမှု","Future Assets":"ခန့်မှန်းချက်","Settings":"ဆက်တင်များ","Life Planner":"ဘဝအစီအစဉ်"};write(pageLabel,code==='my'?(myLabels[label[0]]||label[0]):label[cn?1:0]);const nav=$('bottomNav');if(nav)nav.querySelectorAll('button[data-page]').forEach(b=>{const n=pageLabels[b.dataset.page],span=b.querySelector('span');if(n&&span){const value=code==='my'?(myLabels[n[0]]||n[0]):n[cn?1:0];if(span.textContent!==value)span.textContent=value}});const language=$('wvLanguageSelect');if(language&&language.value!==code)language.value=['en','zh','my'].includes(code)?code:'en';const flag=$('wvLanguageFlag');if(flag){const value=({en:'🇺🇸',zh:'🇨🇳',my:'🇲🇲'})[code]||'🇺🇸';if(flag.textContent!==value)flag.textContent=value;}const theme=$('wvThemeSelectV2'),icon=$('wvThemeIconV2'),mode=document.body.dataset.mmhThemeMode||'system';if(theme&&theme.value!==mode)theme.value=mode;if(icon&&icon.dataset.mode!==mode){icon.dataset.mode=mode;const paths={system:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',dark:'<path d="M20.8 14.2A9 9 0 0 1 9.8 3.2 9 9 0 1 0 20.8 14.2Z"/>'};icon.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[mode]||paths.system)+'</svg>';}}
+ const pageLabels={dashboard:['Overview','概览'], 'accounts-page':['Accounts','账户'],transactions:['Transactions','交易'],invest:['Invest','投资'],'cashflow-analyze':['Cash Flow','现金流'],exchange:['Market','市场'],reports:['Reports','报告'],budget:['Budget','预算'],goals:['Goals','目标'],recurring:['Recurring','周期交易'],forecast:['Future Assets','未来资产'],settings:['Settings','设置']};
+ function syncWorkspaceVisual(){const code=localStorage.getItem('mmhvault_language_v3363')||'en',cn=code==='zh',current=document.querySelector('.page.active')?.id||'dashboard',label=current==='ledger-detail'&&document.querySelector('#ledger-detail.active #ldBody>.mmh-overview-card')?['Holding details','持仓详情']:(pageLabels[current]||[current,current]);const crumbLabel=$('wvWorkspaceLabel'),pageLabel=$('wvCurrentPage');const write=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value};write(crumbLabel,cn?'工作区 /':code==='my'?'လုပ်ငန်းခွင် /':'Workspace /');const myLabels={"Holding details":"ပိုင်ဆိုင်မှု အသေးစိတ်","Overview":"ခြုံငုံသုံးသပ်ချက်","Accounts":"အကောင့်များ","Transactions":"ငွေလွှဲမှတ်တမ်းများ","Invest":"ရင်းနှီးမြှုပ်နှံမှု","Cash Flow":"ငွေဝင်ငွေထွက်","Exchange":"ငွေလဲနှုန်း","Market":"ဈေးကွက်","Reports":"အစီရင်ခံစာများ","Budget":"ဘတ်ဂျက်","Goals":"ရည်မှန်းချက်များ","Recurring":"ပုံမှန်ငွေပေးချေမှု","Future Assets":"ခန့်မှန်းချက်","Settings":"ဆက်တင်များ"};write(pageLabel,code==='my'?(myLabels[label[0]]||label[0]):label[cn?1:0]);const nav=$('bottomNav');if(nav)nav.querySelectorAll('button[data-page]').forEach(b=>{const n=pageLabels[b.dataset.page],span=b.querySelector('span');if(n&&span){const value=code==='my'?(myLabels[n[0]]||n[0]):n[cn?1:0];if(span.textContent!==value)span.textContent=value}});const language=$('wvLanguageSelect');if(language&&language.value!==code)language.value=['en','zh','my'].includes(code)?code:'en';const flag=$('wvLanguageFlag');if(flag){const value=({en:'🇺🇸',zh:'🇨🇳',my:'🇲🇲'})[code]||'🇺🇸';if(flag.textContent!==value)flag.textContent=value;}const theme=$('wvThemeSelectV2'),icon=$('wvThemeIconV2'),mode=document.body.dataset.mmhThemeMode||'system';if(theme&&theme.value!==mode)theme.value=mode;if(icon&&icon.dataset.mode!==mode){icon.dataset.mode=mode;const paths={system:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',dark:'<path d="M20.8 14.2A9 9 0 0 1 9.8 3.2 9 9 0 1 0 20.8 14.2Z"/>'};icon.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[mode]||paths.system)+'</svg>';}}
  controls.querySelector('#wvThemeSelectV2').addEventListener('change',e=>{const mode=e.target.value;if(typeof window.mmhSetWorkspaceThemeV2==='function')window.mmhSetWorkspaceThemeV2(mode);else applyTheme(mode);syncWorkspaceVisual()});window.addEventListener('mmhvault:theme-mode-changed',syncWorkspaceVisual);
  controls.querySelector('#wvLanguageSelect').addEventListener('change',e=>{window.setMMHVAULTLanguage?.(e.target.value)});
  window.addEventListener('mmhvault:page-visible',syncWorkspaceVisual);window.addEventListener('mmhvault-language-change',syncWorkspaceVisual);new MutationObserver(syncWorkspaceVisual).observe(document.body,{attributes:true,attributeFilter:['class']});syncWorkspaceVisual();
@@ -32943,7 +33015,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const b=iconButton(page,icon,label);
     b.onclick=e=>{
       e.preventDefault();e.stopPropagation();
-      if(page==='life-planner')window.dispatchEvent(new CustomEvent('mmhvault:life-planner-home'));
       if(typeof window.setPage==='function')window.setPage(page);
       close();syncActive();
     };
@@ -37048,12 +37119,6 @@ body.light .mmh-notify-metric-v125>strong{color:#18384f}
 @media(max-width:560px){#forecast #mmhForecastRootV1 .fc-head-actions{width:100%;justify-content:flex-end}}
 </style>
 <script src="js/mmhvault-forecast-v1.js?v=2.0.65.5-future-cloud-sync-r20"></script>
-<script defer src="js/mmhvault-life-planner-v1.js?v=9.49.0"></script>
-<script defer src="js/mmhvault-life-habits-v21.js?v=2.6.0"></script>
-<script defer src="js/mmhvault-life-spending-v31.js?v=9.49.0"></script>
-<script defer src="js/mmhvault-life-funds-v41.js?v=9.51.0"></script>
-<script defer src="js/mmhvault-life-goals-v51.js?v=9.49.0"></script>
-<script defer src="js/mmhvault-life-insights-v52.js?v=5.3.0"></script>
 <!-- V2.5: NAVIGATION + SETTINGS PRESENTATION ONLY. No finance formulas changed. -->
 <style id="mmhvault-v25-nav-settings-layout">
 /* Keep the More popover above every dashboard card, without cropping entries. */
@@ -37567,8 +37632,7 @@ html body.mmh-workspace-active #moreNavMenu .mmh-more-item-v153:hover,
 html body.mmh-workspace-active #moreNavMenu .mmh-more-item-v153:focus-visible{
   border-color:rgba(237,195,110,.5)!important;background:rgba(36,67,84,.74)!important;transform:translateX(2px)!important;
 }
-html body.mmh-workspace-active #moreNavMenu .mmh-more-item-v153.active,
-html body.mmh-workspace-active #moreNavMenu .mmh-more-item-v153[data-more-page="life-planner"]{
+html body.mmh-workspace-active #moreNavMenu .mmh-more-item-v153.active{
   border-color:rgba(226,184,94,.35)!important;background:linear-gradient(115deg,rgba(67,56,35,.51),rgba(18,48,68,.72))!important;
 }
 html body.mmh-workspace-active #moreNavMenu .mmh-more-item-v153 .mmh-more-icon-v570{
@@ -37627,10 +37691,10 @@ html body.mmh-workspace-active #moreNavMenu .mmh-more-list-v153:focus-visible{ou
 <script src="js/mmhvault-invest-risk-v14.js?v=2.0.14-r1" defer></script>
 <script src="js/mmhvault-invest-plans-v15.js?v=2.0.14-r3" defer></script>
 <script src="js/mmhvault-invest-drawdown-v16.js?v=2.0.1" defer></script>
-<script src="js/mmhvault-invest-snapshots-v18.js?v=1.8.0" defer></script>
-<script src="js/mmhvault-invest-auto-v19.js?v=1.9.1-r1" defer></script>
+<script src="js/mmhvault-invest-snapshots-v18.js?v=1.8.0-cleanup-r30" defer></script>
+<script src="js/mmhvault-invest-auto-v19.js?v=1.9.1-r1-cleanup-r30" defer></script>
 <script src="js/mmhvault-invest-auto-pnl-v110.js?v=1.10.1" defer></script>
-<script src="js/mmhvault-invest-auto-pnl-v111.js?v=1.11.0" defer></script>
+<script src="js/mmhvault-invest-auto-pnl-v111.js?v=1.11.0-cleanup-r30" defer></script>
 <script src="js/mmhvault-invest-workspace-v2.js?v=2.0.21-r1" defer></script>
 
 <!-- MMHVAULT Liquid Glass v2 · loaded AFTER legacy inline styles so the premium dashboard wins the cascade. -->
@@ -37650,9 +37714,7 @@ html body.mmh-workspace-active #moreNavMenu .mmh-more-list-v153:focus-visible{ou
 <link rel="stylesheet" href="css/mmhvault-liquid-invest-spacing-p33.css?v=3.3.0" data-mmh-invest-spacing="p3.3">
 <link rel="stylesheet" href="css/mmhvault-liquid-accounts-p40.css?v=4.0.0" data-mmh-liquid-accounts="p4.0">
 <link rel="stylesheet" href="css/mmhvault-liquid-accounts-compact-p41.css?v=4.1.0" data-mmh-accounts-compact="p4.1">
-<link rel="stylesheet" href="css/mmhvault-liquid-life-planner-p50.css?v=5.0.0" data-mmh-life-glass="p5.0">
-<link rel="stylesheet" href="css/mmhvault-liquid-life-planner-p51.css?v=5.1.0" data-mmh-life-glass="p5.1">
-<link rel="stylesheet" href="css/mmhvault-liquid-more-settings-p60.css?v=6.0.0" data-mmh-liquid-more-settings="p6.0">
+<link rel="stylesheet" href="css/mmhvault-liquid-more-settings-p60.css?v=6.0.0-cleanup-r30" data-mmh-liquid-more-settings="p6.0">
 <link rel="stylesheet" href="css/mmhvault-liquid-settings-p62.css?v=6.2.0" data-mmh-liquid-settings="p6.2">
 <link rel="stylesheet" href="css/mmhvault-liquid-settings-p63.css?v=6.3.0" data-mmh-liquid-settings="p6.3">
 <link rel="stylesheet" href="css/mmhvault-liquid-settings-p64.css?v=6.4.0" data-mmh-liquid-settings="p6.4">
@@ -37668,7 +37730,7 @@ html body.mmh-workspace-active #moreNavMenu .mmh-more-list-v153:focus-visible{ou
 <link rel="stylesheet" href="css/mmhvault-liquid-asia-reports-p94.css?v=9.4.0" data-mmh-liquid-refinement="p9.4">
 <!-- P9.15: retired legacy P9.4 Asia selector adapter (conflicted with P9.14 selector). -->
 <script defer src="js/mmhvault-liquid-invest-p32.js?v=2.0.30-native-scroll" data-mmh-liquid-invest="p3.2"></script>
-<script src="js/mmhvault-liquid-interactions-v2.js?v=2.1.0" defer></script>
+<script src="js/mmhvault-liquid-interactions-v2.js?v=2.1.0-cleanup-r30" defer></script>
 <!-- P9.8: Dashboard Daily Progress compact Liquid Glass; visual only, loaded after all legacy styles. -->
 <link rel="stylesheet" href="css/mmhvault-liquid-daily-p98.css?v=9.8.0" data-mmh-dashboard-daily="p9.8">
 <link rel="stylesheet" href="css/mmhvault-liquid-forecast-p99.css?v=9.9.0" data-mmh-forecast="p9.9">
@@ -37687,8 +37749,6 @@ html body.mmh-workspace-active #moreNavMenu .mmh-more-list-v153:focus-visible{ou
 <!-- P9.16: Future Asset Forecast liquid density, mobile cards, currency-menu stacking. -->
 <link rel="stylesheet" href="css/mmhvault-liquid-forecast-p916.css?v=2.0.65.3-future-layout-r6" data-mmh-forecast-refine="p9.16">
 
-<!-- P9.17: Life Planner warm Liquid Glass density & responsive polish; styles only. -->
-<link rel="stylesheet" href="css/mmhvault-liquid-life-planner-p917.css?v=9.17.0" data-mmh-life-glass="p9.17">
 
 <!-- P9.15: Route visibility guard. Earlier Goals CSS forced display:block on
      an inactive page. Only the active top-level page should occupy space. -->
@@ -37703,13 +37763,13 @@ html body.mmh-workspace-active main.wrap > #forecast.page:not(.active){
 html body #exAsiaV10 #asiaBaseV10.mmh-asia-native-select-p914{display:none!important;}
 </style>
 <!-- P9.24: Shared Premium Liquid Glass dialog geometry (CSS only; reversible). -->
-<link rel="stylesheet" href="css/mmhvault-premium-dialogs-p924.css?v=9.24.0" data-mmh-dialog-consistency="p9.24">
+<link rel="stylesheet" href="css/mmhvault-premium-dialogs-p924.css?v=9.24.0-cleanup-r30" data-mmh-dialog-consistency="p9.24">
 <!-- P9.25: Responsive nav, safe-area and last-action clearance; cumulative after P9.24. -->
 <link rel="stylesheet" href="css/mmhvault-responsive-p925.css?v=9.25.0" data-mmh-responsive="p9.25">
 <!-- P9.27: Report/FX scoped responsive polish and truthful unavailable states. -->
 <link rel="stylesheet" href="css/mmhvault-core-analytics-p927.css?v=9.27.0" data-mmh-finance-analytics="p9.27">
-<!-- P9.28: scoped Settings, Feedback Center and Life Planner interaction polish. -->
-<link rel="stylesheet" href="css/mmhvault-settings-life-p928.css?v=2.0.65.2" data-mmh-settings-life="p9.28">
+<!-- P9.28: scoped Settings and Feedback Center interaction polish. -->
+<link rel="stylesheet" href="css/mmhvault-settings-life-p928.css?v=2.0.65.2-cleanup-r30" data-mmh-settings-life="p9.28">
 
 <!-- P9.53: Password & devices — provider switch restore + owner-scoped reset cooldown. -->
 <style id="mmhvault-email-recovery-v952">
@@ -37852,7 +37912,7 @@ html body[data-mmh-username-only="true"] #settings.page.active .account-security
 <link rel="stylesheet" href="css/mmhvault-fluid-amounts-p954.css?v=9.56.0" data-mmh-fluid-values="p9.56">
 <script defer src="js/mmhvault-fluid-amounts-p954.js?v=9.56.0" data-mmh-fluid-values="p9.56"></script>
 <!-- P9.57: Mobile / tablet dialog viewport hardening (CSS only). -->
-<link rel="stylesheet" href="css/mmhvault-dialog-viewport-p957.css?v=9.57.0" data-mmh-mobile-dialogs="p9.57">
+<link rel="stylesheet" href="css/mmhvault-dialog-viewport-p957.css?v=9.57.0-cleanup-r30" data-mmh-mobile-dialogs="p9.57">
 
 <link rel="stylesheet" href="css/mmhvault-shared-dialog-mobile-p958.css?v=9.58.0" data-mmh-p958="1" />
 <!-- P9.59: short-screen onboarding / receipt / Business confirm viewport hardening -->
@@ -38270,7 +38330,7 @@ html body.mmh-workspace-active #budget.page.active[data-b28-build="candidate"] #
 #mmhBudgetB28Host .b28-actual-income{color:var(--uv-positive,#2bbfa8)}#mmhBudgetB28Host .b28-actual-expense{color:var(--uv-negative,#e46b91)}
 @media(max-width:520px){#mmhBudgetB28Host .b28-confirm-dialog .b28-actions .btn{flex:1 1 0}#mmhBudgetB28Host .b28-actual-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=b29-r58-cleanup-r29"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=b29-r58-cleanup-r30-budget"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -39083,13 +39143,6 @@ html body .mmh-v4-toast-stack .mmh-v4-toast.success{border-left:3px solid var(--
 html body .mmh-v4-toast-stack .mmh-v4-toast.warning{border-left:3px solid var(--mmh-notice-warn)!important}
 html body .mmh-v4-toast-stack .mmh-v4-toast.error{border-left:3px solid var(--mmh-notice-error)!important}
 html body #mmhEditDeleteInlineError#mmhEditDeleteInlineError{background:var(--mmh-notice-raised)!important;color:var(--mmh-notice-error)!important;border:1px solid var(--mmh-notice-error)!important;border-radius:8px!important}
-html body #lpOverlayV1 .lp-reminder-dialog{background:var(--mmh-notice-bg)!important;background-image:none!important;border:1px solid var(--mmh-notice-border)!important;border-radius:12px!important;color:var(--mmh-notice-text)!important;box-shadow:var(--mmh-notice-shadow)!important}
-html body #lpOverlayV1 .lp-reminder-dialog :is(h2,label){color:var(--mmh-notice-text)!important}
-html body #lpOverlayV1 .lp-reminder-dialog p{color:var(--mmh-notice-muted)!important}
-html body #lpOverlayV1 .lp-reminder-dialog :is(select,button){background:var(--mmh-notice-raised)!important;background-image:none!important;color:var(--mmh-notice-text)!important;border-color:var(--mmh-notice-border)!important;border-radius:8px!important}
-html body #lpOverlayV1 .lp-reminder-dialog .lp-primary{background:var(--mmh-notice-active)!important;color:var(--mmh-notice-accent)!important;border-color:var(--mmh-notice-accent)!important}
-html body #lpOverlayV1 .lp-reminder-dialog .lp-form-error{color:var(--mmh-notice-error)!important}
-html body #lpNoticeV1.lp-notice{background:var(--mmh-notice-raised)!important;background-image:none!important;color:var(--mmh-notice-text)!important;border:1px solid var(--mmh-notice-border)!important;border-radius:8px!important}
 @media(prefers-reduced-motion:reduce){html body :is(.mmh-v4-toast,.mmh-v4-modal,.mmh-v4-modal-backdrop,.mmh-toast-v760,.mmh-glass-toast-v2){animation:none!important;transition:none!important}}
 </style>
 
@@ -41703,7 +41756,7 @@ function handleEditEscape(e,doc,close){
  const edit=doc.getElementById('editModal');
  if(!edit?.classList.contains('open')||edit.inert)return;
  const form=edit.querySelector('#editInvForm,#editTxForm');
- if(!form||doc.querySelector('dialog[open],#mmhVaultDialogV449.show,#mmhCategoryPickerV2:not([hidden])'))return;
+ if(!form||doc.querySelector('dialog[open],#mmhVaultDialogV449.show,#mmhCategoryPickerV2:not([hidden]),.mmh-v4-modal-backdrop .mmh-notice-r30,#mmhResetConfirmV49.show'))return;
  e.preventDefault();e.stopImmediatePropagation();
  if(e.repeat||Number(form.dataset.mmhEscPending||0)>0||form.querySelector('button[type="submit"]:disabled,button:not([type]):disabled,input[type="submit"]:disabled'))return;
  close();
@@ -42608,5 +42661,107 @@ html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 #stInsta
 @media(max-height:480px){html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5{--mmh-guide-inset-r1:10px}}
 @media(pointer:coarse){html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 #stInstallCloseV265{flex-basis:44px!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}}
 </style>
+
+<style id="mmhNoticeR30">
+/* R30: shared V2 notice layout, scoped to text notices and explicit confirmation dialogs.
+   Form validation, authentication, destructive-action authorization, and persistence are unchanged. */
+html body :is(#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449>.mmh-notice-r30,.mmh-v4-modal-backdrop .mmh-v4-modal.mmh-notice-r30,#mmhBudgetB28Host .b28-confirm-dialog.mmh-notice-r30[open],dialog.mmh-history-edit.mmh-history-confirm.mmh-notice-r30[open]){
+ box-sizing:border-box!important;width:min(640px,calc(100vw - 28px))!important;max-width:calc(100vw - 28px)!important;height:auto!important;min-height:0!important;max-height:calc(100dvh - 28px)!important;overflow:auto!important;overscroll-behavior:contain!important;
+ border:1px solid var(--mmh-notice-border)!important;border-radius:10px!important;background:var(--mmh-notice-bg)!important;color:var(--mmh-notice-text)!important;box-shadow:var(--mmh-notice-shadow)!important;font-family:var(--mmh-notice-font,system-ui)!important;
+}
+html body :is(.mmh-notice-r30 .mmh-r30-head,#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-head){
+ display:grid!important;grid-template-columns:minmax(58px,1fr) minmax(0,4fr) minmax(58px,1fr)!important;align-items:center!important;gap:10px!important;
+ margin:0!important;padding:14px 0!important;border:0!important;border-bottom:1px solid var(--mmh-notice-border)!important;background:transparent!important;box-shadow:none!important;
+}
+html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head)>:is(h2,h3),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449>.mmh-notice-r30>.mmh-v449-dialog-head>:is(h2,h3){text-align:center!important;grid-column:2!important;margin:0!important;padding:0!important;font:650 16px/1.4 var(--mmh-notice-font,system-ui)!important;color:var(--mmh-notice-text)!important;overflow-wrap:anywhere}
+html body .mmh-notice-r30 :is(.mmh-r30-back,.mmh-r30-close){appearance:none!important;width:max-content!important;min-width:34px!important;min-height:34px!important;margin:0!important;padding:6px 10px!important;border:1px solid var(--mmh-notice-border)!important;border-radius:7px!important;background:var(--mmh-notice-raised)!important;color:var(--mmh-notice-text)!important;box-shadow:none!important;font:600 12px/1.2 var(--mmh-notice-font,system-ui)!important;cursor:pointer!important}
+html body .mmh-notice-r30 .mmh-r30-back{grid-column:1!important;justify-self:start!important}
+html body .mmh-notice-r30 .mmh-r30-close{grid-column:3!important;justify-self:end!important;font-size:20px!important;padding:4px 9px!important}
+html body .mmh-notice-r30 :is(.mmh-r30-message,#mmhVaultDialogMessageV449,.mmh-v449-dialog-note),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449>.mmh-notice-r30 .mmh-v449-dialog-note{box-sizing:border-box!important;margin:15px 0!important;padding:15px!important;border:1px solid var(--mmh-notice-border)!important;border-radius:10px!important;background:var(--mmh-notice-raised)!important;color:var(--mmh-notice-text)!important;font:500 15px/1.6 var(--mmh-notice-font,system-ui)!important;text-align:start!important;overflow-wrap:anywhere!important;white-space:pre-wrap!important}
+html body .mmh-notice-r30[data-r30-tone="warning"] :is(.mmh-r30-message,#mmhVaultDialogMessageV449,.mmh-v449-dialog-note),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449>.mmh-notice-r30[data-r30-tone="warning"] .mmh-v449-dialog-note{border-color:var(--mmh-notice-error)!important}
+html body .mmh-notice-r30[data-r30-tone="warning"] :is(.mmh-r30-message,#mmhVaultDialogMessageV449):not(:empty)::before{content:"!";color:var(--mmh-notice-error);font-weight:800;margin-inline-end:8px}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-head{margin:0 16px!important}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30 #mmhVaultDialogMessageV449{grid-column:1/-1!important;margin:4px 0 0!important}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30 #mmhVaultDialogMessageV449:empty,
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-body:empty{display:none!important}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-body{padding:0 16px!important;background:transparent!important;background-image:none!important}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30 .mmh-v449-dialog-note{margin:12px 0!important}
+html body :is(.mmh-v4-modal.mmh-notice-r30,#mmhBudgetB28Host .b28-confirm-dialog.mmh-notice-r30[open]){padding:14px 16px!important}
+html body dialog.mmh-history-edit.mmh-history-confirm.mmh-notice-r30[open] .mmh-history-confirm-body{padding:14px 16px!important}
+html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.b28-actions,.mmh-history-dialog-actions),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions{
+ display:flex!important;flex-wrap:wrap!important;justify-content:flex-end!important;gap:8px!important;margin:0!important;padding:10px 0 4px!important;border:0!important;border-top:1px solid var(--mmh-notice-border)!important;background:transparent!important;
+}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions{margin:0 16px 16px!important}
+html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.b28-actions,.mmh-history-dialog-actions)>button,html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button{
+ width:auto!important;min-height:34px!important;height:auto!important;flex:0 1 auto!important;margin:0!important;padding:7px 12px!important;border:1px solid var(--mmh-notice-border)!important;border-radius:7px!important;background:var(--mmh-notice-raised)!important;background-image:none!important;color:var(--mmh-notice-text)!important;font:600 12px/1.4 var(--mmh-notice-font,system-ui)!important;box-shadow:none!important;white-space:normal!important;
+}
+html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.b28-actions)>button.primary,html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button.primary{color:var(--mmh-notice-accent)!important}
+html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.mmh-history-dialog-actions)>button:is(.danger,[data-confirm]),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button.danger{color:var(--mmh-notice-error)!important}
+html body #mmhBudgetB28Host .b28-confirm-dialog.mmh-notice-r30::backdrop{background:var(--mmh-notice-scrim)!important}
+@media(max-width:480px){html body .mmh-notice-r30 :is(.mmh-r30-back,.mmh-r30-close,.mmh-v4-modal-actions>button,.b28-actions>button,.mmh-history-dialog-actions>button),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button{min-height:44px!important}html body .mmh-notice-r30 :is(.mmh-r30-message,#mmhVaultDialogMessageV449,.mmh-v449-dialog-note),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449>.mmh-notice-r30 .mmh-v449-dialog-note{font-size:14px!important;padding:12px!important}}
+/* R30: Reset is a typed-confirmation form, not a dismiss-only notice.
+   Keep its original input, Cancel, disabled Confirm, handlers and warning scope. */
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49{background:var(--mmh-notice-scrim)!important;padding:14px!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-reset-card.mmh-notice-r30{box-sizing:border-box!important;width:min(640px,100%)!important;max-width:calc(100vw - 28px)!important;max-height:calc(100dvh - 28px)!important;overflow:auto!important;overscroll-behavior:contain!important;border:1px solid var(--mmh-notice-border)!important;border-radius:10px!important;background:var(--mmh-notice-bg)!important;color:var(--mmh-notice-text)!important;box-shadow:var(--mmh-notice-shadow)!important;font-family:var(--mmh-notice-font,system-ui)!important;padding:14px 16px!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-reset-card.mmh-notice-r30::after{display:none!important;content:none!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-head{display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;gap:8px!important;padding:0 0 14px!important;border-bottom:1px solid var(--mmh-notice-border)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-title{font:650 16px/1.4 var(--mmh-notice-font,system-ui)!important;color:var(--mmh-notice-text)!important;overflow-wrap:anywhere}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 :is(.mmh-reset-icon,.mmh-reset-eyebrow){color:var(--mmh-notice-error)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 :is(.mmh-reset-copy,.mmh-reset-form){padding-inline:0!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 :is(.mmh-reset-chip,.mmh-reset-input,.mmh-reset-cancel){background:var(--mmh-notice-raised)!important;color:var(--mmh-notice-text)!important;border-color:var(--mmh-notice-border)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-input.valid{border-color:var(--mmh-notice-success)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-input.invalid{border-color:var(--mmh-notice-error)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-actions{display:flex!important;flex-wrap:wrap!important;gap:8px!important;justify-content:flex-end!important;margin-top:15px!important;padding:10px 0 4px!important;border-top:1px solid var(--mmh-notice-border)!important}
+html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-btn{min-height:34px!important;flex:0 1 auto!important;padding:7px 12px!important;border-radius:7px!important;font:600 12px/1.4 var(--mmh-notice-font,system-ui)!important;white-space:normal!important}
+@media(max-width:480px){html body.mmh-workspace-active:not(.auth-page-active) #mmhResetConfirmV49#mmhResetConfirmV49 .mmh-notice-r30 .mmh-reset-btn{min-height:44px!important}}
+/* Shared native confirmation backdrop (only the R30 Invest notice). */
+html body dialog#mmhCaptureConfirmV222.mmh-notice-r30::backdrop,html body dialog.mmh-history-edit.mmh-history-confirm.mmh-notice-r30::backdrop{background:var(--mmh-notice-scrim)!important}
+/* R30: eliminate the old V4 slide/scale animation on text confirmations only. */
+html body .mmh-v4-modal-backdrop:has(>.mmh-notice-r30),html body .mmh-v4-modal-backdrop>.mmh-notice-r30{animation:none!important}
+html body .mmh-notice-r30 button:focus-visible{outline:2px solid var(--mmh-notice-accent)!important;outline-offset:2px!important}
+/* Keep translated Back labels within their own header column, including Burmese. */
+html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head)>.mmh-r30-back{box-sizing:border-box!important;min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;text-align:center!important}
+html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head)>:is(h2,h3){min-width:0!important}
+html body .mmh-notice-r30 .mmh-r30-close{box-sizing:border-box!important}
+html body dialog#mmhCaptureConfirmV222.mmh-notice-r30[open]{max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);background-image:none!important;animation:none!important}
+@media(max-width:480px){html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head){grid-template-columns:minmax(0,1.15fr) minmax(0,2.7fr) minmax(0,1.15fr)!important;gap:6px!important}html body .mmh-notice-r30 .mmh-r30-back{padding-inline:5px!important}}
+</style>
+<script id="mmhNativeNoticeEscapeR30">
+(()=>{
+"use strict";
+// Keep native notice Escape inside its top-layer dialog. The browser still
+// delivers cancel; each existing confirm's cancel/busy guard remains authoritative.
+function isolateNativeNoticeEscape(e){
+ if(e.key!=='Escape'||e.defaultPrevented||e.isComposing)return;
+ const notice=e.target?.closest?.('dialog.mmh-notice-r30[open]');
+ if(!notice)return;
+ // A descendant dialog or another overlay is not part of this notice.
+ if(e.target.closest('dialog[open]')!==notice)return;
+ try{if(!notice.matches(':modal'))return;}catch{return;}
+ e.stopImmediatePropagation();
+ if(e.repeat)e.preventDefault();
+}
+window.addEventListener('keydown',isolateNativeNoticeEscape,true);
+// R30: a plain V449 notice owns its keyboard events, not the editor beneath it.
+function handleSharedNoticeKeys(e,doc,close){
+ if(e.defaultPrevented||e.isComposing||!['Escape','Tab'].includes(e.key))return;
+ const notice=doc.querySelector('#mmhVaultDialogV449.show > .mmh-notice-r30');
+ if(!notice||doc.querySelector('dialog[open],.mmh-v4-modal-backdrop .mmh-notice-r30,#mmhResetConfirmV49.show'))return;
+ if(e.key==='Escape'){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!e.repeat)close(false);
+  return;
+ }
+ const items=[...notice.querySelectorAll('button:not(:disabled)')].filter(b=>b.getClientRects().length);
+ if(!items.length)return;
+ const index=items.indexOf(doc.activeElement);
+ if(index<0||(e.shiftKey?index===0:index===items.length-1)){
+  e.preventDefault();e.stopImmediatePropagation();
+  items[e.shiftKey?items.length-1:0].focus({preventScroll:true});
+ }
+}
+window.addEventListener('keydown',e=>handleSharedNoticeKeys(e,document,mmhVaultResolveDialogV449),true);
+})();
+</script>
 </body>
 </html>
