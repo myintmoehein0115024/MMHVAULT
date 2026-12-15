@@ -87,6 +87,9 @@ function a783RenderLanguage(){
   document.querySelectorAll('[data-mmh-a783-dynamic-en]').forEach(el=>{
     el.textContent=a783Text(el.dataset.mmhA783DynamicEn);
   });
+  const activeTitle=root.querySelector('.mmh-a785-open > .mmh-a783-title b');
+  const overlay=document.querySelector('body > .mmh-n10-modal-overlay:not([hidden])');
+  if(activeTitle&&overlay){const heading=overlay.querySelector('.mmh-n10-modal-heading');if(heading)heading.textContent=activeTitle.textContent;const close=overlay.querySelector('.mmh-n10-modal-close');if(close)close.setAttribute('aria-label',a783IsZh()?'关闭':(localStorage.getItem('mmhvault_language_v3363')==='my'?'ပိတ်ရန်':'Close'));}
 }
 function a783Action(id,en){const el=$(id);if(el){el.dataset.mmhA783DynamicEn=en;el.textContent=a783Text(en);}}
 window.addEventListener('mmhvault-language-change',a783RenderLanguage);
@@ -106,7 +109,8 @@ const MFA_LOCK='mmhvault-native-mfa-mutation-r5';
 const lockSupported=()=>typeof navigator.locks?.request==='function';
 async function withMfaMutation(action){
  const expectedOwner=owner,expectedSession=ownerSession;
- if(!expectedOwner||!expectedSession||busy)return false;
+ if(!expectedOwner||busy)return false;
+ if(!expectedSession){status('Account session could not be verified. Please sign in again or refresh.');return false;}
  if(!lockSupported()){status('This browser cannot safely coordinate authenticator changes. Use a supported browser.');return false;}
  try{return await navigator.locks.request(MFA_LOCK,{mode:'exclusive',ifAvailable:true},async lock=>{
   if(!lock||busy){status('Another authenticator operation is in progress. Try again after it finishes.');return false;}
@@ -171,7 +175,7 @@ function displayTotpQr(totp){
  if(!src)throw Error('QR generation unavailable');
  const img=document.createElement('img');img.src=src;img.alt='Authenticator QR';img.width=188;img.height=188;holder.append(img);
 }
-function status(t){label('mmhA783Status',t);const open=document.querySelector('body > .mmh-n10-modal-overlay:not([hidden]) .mmh-n10-modal-status');if(open)open.textContent=a783Text(t);}
+function status(t){label('mmhA783Status',t);const open=document.querySelector('body > .mmh-n10-modal-overlay:not([hidden]) .mmh-n10-modal-status');if(open){open.dataset.mmhA783DynamicEn=t;open.textContent=a783Text(t);}}
 function resetSensitiveState(){
  usernameOnly=false;factorId='';verifiedTotps=[];renderFactorList();resetRemoval();inventoryEpoch++;
  $('mmhA783Recovery').hidden=true;$('mmhA783BindUsername').hidden=true;
@@ -200,7 +204,7 @@ async function refresh(){
  if(busy)return;
  const epoch=++inventoryEpoch;
  try{
-   const {user,jwt}=await verifiedUser();const sid=sessionCorrelation(jwt);
+   const {user,jwt}=await verifiedUser();let sid='';try{sid=sessionCorrelation(jwt)}catch(_){}
    if(epoch!==inventoryEpoch||busy)return;
    if(owner&&(owner!==user.id||ownerSession!==sid)){hideKey();clearMfa();resetSensitiveState();}
    owner=user.id;ownerSession=sid;
@@ -244,15 +248,15 @@ async function refresh(){
      verifiedTotps=sortedVerified(fr.data);const verified=verifiedTotps[0];resetRemoval();renderFactorList();
      label('mmhA783TotpStatus',verified?'Authenticator enabled':'Not enabled');
      const level=ar&&!ar.error?ar.data?.currentLevel:null;
-     const allowAdd=lockSupported()&&N10A790_TOTP_ENROLLMENT_RELEASED&&(verified?level==='aal2'&&verifiedTotps.length<2:level==='aal1'||level==='aal2');
+     const allowAdd=!!sid&&lockSupported()&&N10A790_TOTP_ENROLLMENT_RELEASED&&(verified?level==='aal2'&&verifiedTotps.length<2:level==='aal1'||level==='aal2');
      $('mmhA783TotpStart').hidden=verifiedTotps.length>=2;
      $('mmhA783TotpStart').disabled=!allowAdd;
      $('mmhA783TotpConsent').disabled=!allowAdd;
      a783Action('mmhA783TotpStart',verified?'Add backup authenticator':'Set up Authenticator');
      $('mmhA783TotpReleaseNotice').hidden=!!verified||N10A790_TOTP_ENROLLMENT_RELEASED;
      $('mmhA783TotpRemove').hidden=!verified;
-     $('mmhA783TotpRemove').disabled=!lockSupported()||(!!verified&&level!=='aal2');
-     label('mmhA783TotpHelp',!lockSupported()?'This browser cannot safely coordinate authenticator changes. Use a supported browser.':verified
+     $('mmhA783TotpRemove').disabled=!sid||!lockSupported()||(!!verified&&level!=='aal2');
+     label('mmhA783TotpHelp',!sid?'Account session could not be verified. Please sign in again or refresh.':!lockSupported()?'This browser cannot safely coordinate authenticator changes. Use a supported browser.':verified
        ?(level==='aal2'?'Two-step verification is active for this session.':'Verify your six-digit code at sign-in to manage this factor.')
        :(!N10A790_TOTP_ENROLLMENT_RELEASED?N10A790_HOLD:'Use Google Authenticator or another TOTP app. After binding, a six-digit code is required on new sign-ins.'));
      if(!ar||ar.error)incomplete=true;
@@ -573,8 +577,8 @@ sections.forEach(section=>{
   if(!opening)return;
   section.classList.add('mmh-a785-open');title.setAttribute('aria-expanded','true');
   info.heading.textContent=title.querySelector('b')?.textContent||'Account security';
-  info.close.setAttribute('aria-label',a783IsZh()?'关闭':'Close');
-  info.message.textContent=$('mmhA783Status')?.textContent||'';
+  info.close.setAttribute('aria-label',a783IsZh()?'关闭':(localStorage.getItem('mmhvault_language_v3363')==='my'?'ပိတ်ရန်':'Close'));
+  info.message.textContent=$('mmhA783Status')?.textContent||'';info.message.dataset.mmhA783DynamicEn=$('mmhA783Status')?.dataset.mmhA783DynamicEn||'';
   info.overlay.hidden=false;document.body.classList.add('mmh-n10-account-modal-open');
   info.close.focus({preventScroll:true});
  };
