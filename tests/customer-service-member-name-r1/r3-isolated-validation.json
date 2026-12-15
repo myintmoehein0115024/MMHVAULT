@@ -1,0 +1,47 @@
+{
+  "sourceCommit": "e2dc89154051261a2970db71522955fab2a5cd82",
+  "environment": "MMHVAULT-Auth-Staging",
+  "scope": "One approved transactional isolated function test using synthetic identities and messages",
+  "sourcePins": {
+    "list-feedback-candidate.sql": "b9f965bdf17dfa17d51931fc30ed2bc9f993f4f2",
+    "list-feedback-original.sql": "56fb0f2fb7ca736696a54a44d1d506ab6c051eee"
+  },
+  "execution": {
+    "attempts": 1,
+    "checks": 38,
+    "passed": 38,
+    "failed": [],
+    "schema": "cs_name_r2_qa_20261215",
+    "tables": 4,
+    "functions": 4,
+    "fixtureUsers": 7,
+    "fixtureMessages": 10,
+    "transactionRolledBack": true
+  },
+  "coverage": {
+    "legacyResponseAndFieldScope": 12,
+    "displayNameRetentionAndOwnership": 9,
+    "syntheticAuthorizationAndInvalidFilters": 7,
+    "rename": 1,
+    "fixtureAcl": 9
+  },
+  "independentReadback": {
+    "fixtureSchemaAbsent": true,
+    "fixtureRelations": 0,
+    "fixtureFunctions": 0,
+    "existingFeedbackFunctions": 0,
+    "customerServiceLoginRoles": 0
+  },
+  "limitations": [
+    "The original and candidate function copies used a private synthetic actor and administrator lookup instead of actual Auth and administrator helpers.",
+    "ACL checks inspected access to fixture objects for anon, authenticated and service_role; real production RPC and live JWT/MFA authentication were not tested.",
+    "Production install and browser acceptance remain pending."
+  ],
+  "changes": {
+    "productionDatabase": false,
+    "existingAuth": false,
+    "realMemberDataAccess": false,
+    "deploy": false,
+    "paidOperations": false
+  }
+}
