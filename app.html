@@ -14060,7 +14060,7 @@ function mmhVaultResolveDialogV449(result=false){
   const handoff=!!(m._editHandoffR28&&edit?.classList.contains('mmh-edit-handoff-r28')&&edit.classList.contains('open')&&!edit.hidden);
   m._editHandoffR28=false;
   if(handoff){const panel=edit.querySelector('.modal');if(panel){panel.tabIndex=-1;panel.focus({preventScroll:true});}}
-  else if(m._returnFocus?.isConnected){if(m.querySelector('.mmh-account-dialog-v148,.mmh-account-add-v2,.am-dialog-editor-v136'))m._returnFocus.focus({preventScroll:true});else m._returnFocus.focus();}
+  else if(m._returnFocus?.isConnected){if(m.querySelector('.mmh-notice-r30,.mmh-account-dialog-v148,.mmh-account-add-v2,.am-dialog-editor-v136'))m._returnFocus.focus({preventScroll:true});else m._returnFocus.focus();}
   else if($('mmhManageOverlayV1')?.classList.contains('open'))$('mmhManageCloseV1')?.focus();
   const returnScroll=handoff?null:m._returnScrollY;
   m._returnFocus=null;
@@ -14138,7 +14138,7 @@ function mmhVaultOpenDialogV449({title,message='',body='',actions=[],dialogClass
   m.style.display='';
   m.classList.add('show');m.setAttribute('aria-hidden','false');
   window.MMHTransactionDialogLayoutV2?.();
-  return new Promise(resolve=>{m._resolver=resolve;});
+  return new Promise(resolve=>{m._resolver=resolve;if(r30Simple&&dialog?.classList.contains('mmh-notice-r30'))dialog.querySelector('.mmh-r30-back')?.focus({preventScroll:true});});
 }
 window.mmhVaultCloseDialogV449=()=>mmhVaultResolveDialogV449(false);
 if(!window.__mmhStandaloneDialogLifecycleV1238){
@@ -42725,6 +42725,25 @@ function isolateNativeNoticeEscape(e){
  if(e.repeat)e.preventDefault();
 }
 window.addEventListener('keydown',isolateNativeNoticeEscape,true);
+// R30: a plain V449 notice owns its keyboard events, not the editor beneath it.
+function handleSharedNoticeKeys(e,doc,close){
+ if(e.defaultPrevented||e.isComposing||!['Escape','Tab'].includes(e.key))return;
+ const notice=doc.querySelector('#mmhVaultDialogV449.show > .mmh-notice-r30');
+ if(!notice||doc.querySelector('dialog[open],.mmh-v4-modal-backdrop .mmh-notice-r30,#mmhResetConfirmV49.show'))return;
+ if(e.key==='Escape'){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!e.repeat)close(false);
+  return;
+ }
+ const items=[...notice.querySelectorAll('button:not(:disabled)')].filter(b=>b.getClientRects().length);
+ if(!items.length)return;
+ const index=items.indexOf(doc.activeElement);
+ if(index<0||(e.shiftKey?index===0:index===items.length-1)){
+  e.preventDefault();e.stopImmediatePropagation();
+  items[e.shiftKey?items.length-1:0].focus({preventScroll:true});
+ }
+}
+window.addEventListener('keydown',e=>handleSharedNoticeKeys(e,document,mmhVaultResolveDialogV449),true);
 })();
 </script>
 </body>
