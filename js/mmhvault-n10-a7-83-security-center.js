@@ -98,7 +98,7 @@ document.addEventListener('click',event=>{
 });
 
 let owner='',busy=false,pendingFactor='',pendingSecret='',pendingOwner='',pendingTimer=null,pendingHiddenAt=0,pendingQrNodes=[],factorId='',verifiedPhrase='',clearTimer=null,usernameOnly=false;
-let verifiedTotps=[],removeSnapshot=null,pendingBackup=false,inventoryEpoch=0,pendingSession='',pendingFactorSet='',ownerSession='';
+let verifiedTotps=[],removeSnapshot=null,pendingBackup=false,inventoryEpoch=0,pendingSession='',pendingFactorSet='',ownerSession='',cancelledPending=null;
 const factorGroup=document.createElement('div');factorGroup.hidden=true;
 const factorLabel=document.createElement('label');factorLabel.className='mmh-a783-label';factorLabel.htmlFor='mmhA783FactorR4';factorLabel.dataset.mmhA783DynamicEn='Choose authenticator';factorLabel.textContent=a783Text('Choose authenticator');
 const factorSelect=document.createElement('select');factorSelect.id='mmhA783FactorR4';factorSelect.style.cssText='width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--uv-line,#344052);border-radius:10px;background:var(--uv-raised,#273242);color:var(--uv-text,#edf0f6);font:inherit;font-size:16px';
@@ -147,7 +147,7 @@ async function verifiedInventory(expected,expectedSession){
  await assertMfaSession(expected,sid);
  return {factors:sortedVerified(fr.data),all:fr.data.all,level:ar.data.currentLevel,next:ar.data.nextLevel,sid};
 }
-async function cleanupPending(id,expected,sid){if(!id||!expected||!sid)return false;try{const inv=await verifiedInventory(expected,sid);const match=inv.all.find(x=>x.id===id);if(!match)return true;if(match.status!=='unverified'||match.factor_type!=='totp')return false;await assertMfaSession(expected,sid);const r=await client().auth.mfa.unenroll({factorId:id});return !r.error}catch{return false}}
+async function cleanupPending(id,expected,sid){if(!id||!expected||!sid)return false;try{const inv=await verifiedInventory(expected,sid);const match=inv.all.find(x=>x.id===id);if(!match)return true;if(match.status!=='unverified'||match.factor_type!=='totp')return false;await assertMfaSession(expected,sid);const r=await client().auth.mfa.unenroll({factorId:id});if(r.error)return false;const after=await verifiedInventory(expected,sid);return !after.all.some(x=>x.id===id)}catch{return false}}
 function client(){return typeof db!=='undefined'?db:null;}
 function label(id,v){const el=$(id);if(el){el.dataset.mmhA783DynamicEn=v;el.textContent=a783Text(v);}}
 function hideKey(){verifiedPhrase='';$('mmhA783KeyDisplay').hidden=true;$('mmhA783KeyQr').replaceChildren();$('mmhA783KeyWords').replaceChildren();$('mmhA783Phrase').value='';$('mmhA783Phrase').type='password';$('mmhA783PhraseToggle').setAttribute('aria-pressed','false');a783Action('mmhA783PhraseToggle','Show words');if(clearTimer)clearTimeout(clearTimer);}
@@ -155,12 +155,15 @@ function clearMfa(){pendingSession='';pendingFactorSet='';pendingBackup=false;pe
 // R31: keep pending enrollment in memory only for a short background visit.
 const R31_BACKGROUND_LIMIT=300000;
 async function expirePendingMfa(){if(busy){clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{if(pendingFactor&&pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT)void expirePendingMfa();},1000);return;}const ok=await cancelPendingMfa();status(ok?'Authenticator setup cancelled.':'Unable to cancel setup; refresh before retrying.');}
-function maskPendingMfa(){if(!pendingFactor)return;$('mmhA783TotpSetup').classList.add('mmh-r31-masked');const qr=$('mmhA783TotpQr');if(qr.childNodes.length){pendingQrNodes=[...qr.childNodes];qr.replaceChildren();}$('mmhA783TotpSecret').textContent='';$('mmhA783TotpSecret').hidden=true;if(!pendingHiddenAt)pendingHiddenAt=Date.now();clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{if(document.hidden&&pendingFactor)void expirePendingMfa();},Math.max(0,R31_BACKGROUND_LIMIT-(Date.now()-pendingHiddenAt)));}
-async function resumePendingMfa(){if(!pendingFactor)return;clearTimeout(pendingTimer);pendingTimer=null;const id=pendingFactor,expected=pendingOwner;if(pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT){void expirePendingMfa();return;}try{await assertMfaSession(expected,pendingSession);if(id!==pendingFactor)return;if(pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT){void expirePendingMfa();return;}if(document.hidden){maskPendingMfa();return;}pendingHiddenAt=0;if(pendingQrNodes.length){$('mmhA783TotpQr').replaceChildren(...pendingQrNodes);pendingQrNodes=[];}$('mmhA783TotpSecret').textContent=pendingSecret;$('mmhA783TotpSecret').hidden=false;$('mmhA783TotpSetup').classList.remove('mmh-r31-masked');}catch{if(id===pendingFactor){clearMfa();status('Account session could not be verified. Please sign in again or refresh.');}}}
+function maskPendingMfa(){if(!pendingFactor)return;$('mmhA783TotpCode').value='';$('mmhA783TotpSetup').classList.add('mmh-r31-masked');const qr=$('mmhA783TotpQr');if(qr.childNodes.length){pendingQrNodes=[...qr.childNodes];qr.replaceChildren();}$('mmhA783TotpSecret').textContent='';$('mmhA783TotpSecret').hidden=true;if(!pendingHiddenAt)pendingHiddenAt=Date.now();clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{if(document.hidden&&pendingFactor)void expirePendingMfa();},Math.max(0,R31_BACKGROUND_LIMIT-(Date.now()-pendingHiddenAt)));}
+async function resumePendingMfa(){if(!pendingFactor)return;clearTimeout(pendingTimer);pendingTimer=null;const id=pendingFactor,expected=pendingOwner;if(pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT){void expirePendingMfa();return;}try{const sid=pendingSession,initial=pendingFactorSet;const inv=await verifiedInventory(expected,sid);if(id!==pendingFactor||sid!==pendingSession)return;if(factorSet(inv.factors)!==initial||!inv.all.some(x=>x.id===id&&x.status==='unverified'&&x.factor_type==='totp')||inv.all.filter(x=>x.factor_type==='totp'&&x.status==='unverified').length!==1||(pendingBackup&&inv.level!=='aal2'))throw Error('pending_inventory_changed');if(pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT){void expirePendingMfa();return;}if(document.hidden){maskPendingMfa();return;}pendingHiddenAt=0;if(pendingQrNodes.length){$('mmhA783TotpQr').replaceChildren(...pendingQrNodes);pendingQrNodes=[];}$('mmhA783TotpSecret').textContent=pendingSecret;$('mmhA783TotpSecret').hidden=false;$('mmhA783TotpSetup').classList.remove('mmh-r31-masked');}catch{if(id===pendingFactor){clearMfa();status('Account session could not be verified. Please sign in again or refresh.');}}}
 async function cancelPendingMfa(){
  if(busy)return false;
- const id=pendingFactor,expected=pendingOwner,sid=pendingSession;clearMfa();if(!id)return true;
+ const id=pendingFactor,expected=pendingOwner,sid=pendingSession;clearMfa();if(!id)return !cancelledPending;
+ // Preserve only the factor identifier in memory for an explicit same-session retry; never retain its secret.
+ const receipt={id,expected,sid};cancelledPending=receipt;
  const ok=await withMfaMutation(async()=>{busy=true;try{return await cleanupPending(id,expected,sid)}finally{busy=false;}});
+ if(ok===true&&cancelledPending===receipt)cancelledPending=null;
  void refresh();return ok===true;
 }
 function displayTotpQr(totp){
@@ -177,7 +180,7 @@ function displayTotpQr(totp){
 }
 function status(t){label('mmhA783Status',t);const open=document.querySelector('body > .mmh-n10-modal-overlay:not([hidden]) .mmh-n10-modal-status');if(open){open.dataset.mmhA783DynamicEn=t;open.textContent=a783Text(t);}}
 function resetSensitiveState(){
- usernameOnly=false;factorId='';verifiedTotps=[];renderFactorList();resetRemoval();inventoryEpoch++;
+ cancelledPending=null;usernameOnly=false;factorId='';verifiedTotps=[];renderFactorList();resetRemoval();inventoryEpoch++;
  $('mmhA783Recovery').hidden=true;$('mmhA783BindUsername').hidden=true;
  $('mmhA783TotpStart').hidden=true;$('mmhA783TotpRemove').hidden=true;
  $('mmhA783TotpRemoveConfirm').hidden=true;
@@ -340,6 +343,17 @@ $('mmhA783TotpStart').addEventListener('click',()=>void withMfaMutation(async()=
   const {user:enrollmentUser}=await verifiedUser();
   if(pendingFactor||!owner||enrollmentUser.id!==owner)return;
   const inv=await verifiedInventory(enrollmentUser.id);
+  // Reconcile uncertain cancellation before another enrollment; only an explicit click may retry.
+  if(cancelledPending){
+   const receipt=cancelledPending;
+   if(receipt.expected!==enrollmentUser.id||receipt.sid!==inv.sid){cancelledPending=null;return;}
+   const match=inv.all.find(x=>x.id===receipt.id);
+   if(!match||match.status==='verified'){cancelledPending=null;status('Authenticator selection changed. Refresh and try again.');setTimeout(()=>void refresh(),0);return;}
+   const ok=await cleanupPending(receipt.id,receipt.expected,receipt.sid);
+   if(ok&&cancelledPending===receipt)cancelledPending=null;
+   status(ok?'Authenticator setup cancelled.':'Unable to cancel setup; refresh before retrying.');
+   return;
+  }
   if(owner!==enrollmentUser.id)throw Error('identity_changed');
   if(inv.factors.length>=2){status('Two authenticators are configured.');return}
   if((inv.factors.length||inv.next==='aal2')&&inv.level!=='aal2'){status('Complete two-step verification before adding a backup authenticator.');return}
@@ -408,7 +422,8 @@ $('mmhA783TotpRemoveNow').addEventListener('click',()=>void withMfaMutation(asyn
  finally{busy=false;resetRemoval();void refresh();}
 }));
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hideKey();maskPendingMfa();}else if(pendingFactor)void resumePendingMfa();});
-window.addEventListener('pagehide',()=>{hideKey();if(pendingFactor)void cancelPendingMfa();else clearMfa();});
+window.addEventListener('pagehide',()=>{hideKey();resetRemoval();if(pendingFactor){maskPendingMfa();if(!busy)void cancelPendingMfa();}else clearMfa();});
+ window.addEventListener('pageshow',event=>{if(event.persisted){hideKey();resetRemoval();if(pendingFactor)void resumePendingMfa();else void refresh();}});
 // Modal-only interaction: keep the existing original controls in the same
 // owner-authenticated DOM subtree. Do not clone sensitive inputs or create a
 // second stateful form, and never render recovery words in the summary cards.
