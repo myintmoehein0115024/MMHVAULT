@@ -190,7 +190,7 @@ body.mmh-n10-modal-lock{overflow:hidden}
 /* V2 login MFA R2: independent page step, no modal; preserve existing authentication gate. */
 body.mmh-mfa-page-active>.shell,body.mmh-mfa-page-active #mmhN10RecoveryLoginOverlay,body.mmh-mfa-page-active #mmhN10RecoveryDialog{display:none!important}
 body.mmh-mfa-page-active{overflow-y:auto}
-#mmhMfaDialogV783{position:relative;z-index:5;display:none;min-height:100vh;min-height:100dvh;grid-template-rows:auto 1fr;box-sizing:border-box;padding:0 max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left))}
+#mmhMfaDialogV783{position:relative;z-index:5;display:none;min-height:100vh;min-height:100dvh;grid-template-rows:auto 1fr;align-items:stretch;justify-items:stretch;width:100%;box-sizing:border-box;padding:0 max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left))}
 #mmhMfaDialogV783 .n10-mfa-page-nav{display:flex;align-items:center;min-height:62px;padding:env(safe-area-inset-top) clamp(0px,2vw,28px) 0}
 #mmhMfaDialogV783 .n10-mfa-page-body{display:grid;place-items:center;padding:24px 0 64px;min-width:0}
 body.mmh-mfa-page-active #mmhMfaDialogV783[data-open="true"]:not([hidden]){display:grid!important}
