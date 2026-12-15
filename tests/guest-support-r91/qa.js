@@ -1,11 +1,12 @@
-/* R91 browser-only staging QA. No credentials in source, no persistence, no production fallback. */
+/* R93 browser-only staging QA. No credentials in source, no persistence, no production fallback. */
 (() => {
 "use strict";
 const BASE="https://ldivswlhtgmznzwhzsoi.supabase.co";
 const REF="ldivswlhtgmznzwhzsoi", EMAIL="r91-admin@example.invalid";
 const $=id=>document.getElementById(id);
-const buttons=["health","start","send","history","login","mfa","adminHistory","reply","finish","logout"];
+const buttons=["health","start","send","history","login","enroll","mfa","adminHistory","reply","finish","logout"];
 let key="",invite="",token="",network=false,started=false,sent=false,guestSeen=false,finished=false,aal2=false,busy=false;
+let canEnroll=false,enrolling=false,aal1Denied=false,preparation=false;
 const secure=window.isSecureContext&&location.protocol==="https:"&&location.hostname==="mmhvault-cs-admin-staging.netlify.app";
 const uuid=s=>typeof s==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const claims=s=>{try{const p=s.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(atob(p))}catch{return {}}};
@@ -14,13 +15,13 @@ const message=(id,s)=>{$(id).textContent=s};
 function render(){
  const validInvite=/^[a-f0-9]{64}$/.test(invite);
  const ready=secure&&network&&validInvite&&!finished;
- const available={health:secure&&!network,start:ready&&!started,send:ready&&started&&!sent,history:ready&&sent,login:ready&&sent&&!token,mfa:ready&&!!token&&!aal2&&uuid($("factor").value),adminHistory:ready&&aal2,reply:ready&&aal2&&guestSeen,finish:ready&&started,logout:!!token};
+ const available={health:secure&&!network,start:ready&&!started,send:ready&&started&&!sent,history:ready&&sent,login:secure&&network&&!finished&&!token,enroll:secure&&network&&!!token&&preparation&&canEnroll&&!aal2,mfa:secure&&network&&!!token&&!aal2&&uuid($("factor").value),adminHistory:ready&&sent&&aal2&&aal1Denied&&!preparation,reply:ready&&sent&&aal2&&aal1Denied&&!preparation&&guestSeen,finish:ready&&started,logout:!!token};
  for(const id of buttons)$(id).disabled=busy||!available[id];
  $("factor").disabled=busy||!token||aal2;
  $("key").disabled=busy||network;
  $("invite").disabled=busy||started;
 }
-function clearAuth(){token="";aal2=false;guestSeen=false;$("password").value="";$("code").value="";$("factor").replaceChildren()}
+function clearAuth(){token="";aal2=false;guestSeen=false;canEnroll=false;enrolling=false;aal1Denied=false;preparation=false;$("setup").textContent="";$("setup").hidden=true;$("password").value="";$("code").value="";$("factor").replaceChildren()}
 async function req(path,{method="POST",body,bearer=""}={}){
  if(!secure||!publicKey(key)||!/^\/(auth|rest)\/v1\//.test(path))throw Error("configuration");
  const headers={apikey:key,Accept:"application/json"};if(bearer)headers.Authorization="Bearer "+bearer;
@@ -52,16 +53,31 @@ bind("login","admin",async()=>{
   const r=await req("/auth/v1/token?grant_type=password",{body:{email:EMAIL,password}});
   if(!r.ok||typeof r.data?.access_token!=="string"||r.data?.user?.email!==EMAIL||claims(r.data.access_token).aal!=="aal1")throw Error("login");
   token=r.data.access_token;
-  const rejected=await rpc(true,"history",token);
-  if(![401,403].includes(rejected.status))throw Error("AAL1 not rejected");
+  preparation=!sent;
+  if(!preparation){
+   const rejected=await rpc(true,"history",token);
+   if(![401,403].includes(rejected.status))throw Error("AAL1 not rejected");
+   aal1Denied=true;
+  }
   const u=await req("/auth/v1/user",{method:"GET",bearer:token});
   if(!u.ok||u.data?.email!==EMAIL||!Array.isArray(u.data?.factors))throw Error("factor");
   for(const f of u.data.factors.filter(f=>f.factor_type==="totp"&&f.status==="verified"&&uuid(f.id))){
    const opt=document.createElement("option");opt.value=f.id;opt.textContent="Verified TOTP "+($("factor").options.length+1);$("factor").append(opt);
   }
-  if(!$("factor").options.length)throw Error("enrollment required");
-  message("admin","专用账号登录通过；AAL1 读取请求被拒绝。请选择已验证 TOTP。");
+  if(!$("factor").options.length){
+   if(!preparation||u.data.factors.length!==0)throw Error("enrollment requires clean fixture");
+   canEnroll=true;message("admin","专用账号已登录；可绑定测试 TOTP。此阶段不开放客服权限。");
+  }else message("admin",preparation?"专用账号登录通过；请验证 TOTP，之后退出。":"专用账号登录通过；AAL1 读取请求被拒绝。请选择已验证 TOTP。");
  }catch{if(token)try{await req("/auth/v1/logout?scope=local",{bearer:token})}catch{}clearAuth();throw Error("login or boundary failed")}
+});
+bind("enroll","admin",async()=>{
+ if(!preparation||!canEnroll||enrolling||!token||aal2)throw Error("not allowed");
+ canEnroll=false;
+ const r=await req("/auth/v1/factors",{body:{factor_type:"totp",friendly_name:"MMH R93 test only"},bearer:token});
+ if(!r.ok||!uuid(r.data?.id)||typeof r.data?.totp?.secret!=="string"||!/^[A-Z2-7]{16,128}$/.test(r.data.totp.secret))throw Error("enroll");
+ const opt=document.createElement("option");opt.value=r.data.id;opt.textContent="New test TOTP";$("factor").replaceChildren(opt);
+ enrolling=true;$("setup").textContent="仅在本机 Authenticator 中添加测试设置密钥："+r.data.totp.secret;$("setup").hidden=false;
+ message("admin","输入测试 Authenticator 当前验证码完成绑定。不要截图或发送设置密钥。");
 });
 bind("mfa","admin",async()=>{
  const code=$("code").value.trim();$("code").value="";
@@ -70,7 +86,7 @@ bind("mfa","admin",async()=>{
  if(!c.ok||!uuid(c.data?.id))throw Error("challenge");
  const v=await req("/auth/v1/factors/"+factor+"/verify",{body:{challenge_id:c.data.id,code},bearer:token});
  if(!v.ok||typeof v.data?.access_token!=="string"||claims(v.data.access_token).aal!=="aal2")throw Error("verify");
- token=v.data.access_token;aal2=true;message("admin","Supabase 已签发 AAL2 会话；管理员 RPC 仍需服务端验证。");
+ token=v.data.access_token;aal2=true;enrolling=false;canEnroll=false;$("setup").textContent="";$("setup").hidden=true;message("admin",preparation?"专用账号已获得原生 AAL2。请退出后再进行联合验收。":"Supabase 已签发 AAL2 会话；管理员 RPC 仍需服务端验证。");
 });
 bind("adminHistory","admin",async()=>{const r=verify(await rpc(true,"history",token),"guest_seen");guestSeen=true;message("admin",r.staff_seen===true?"固定访客消息及客服回复已读取。":"AAL2 管理员已读取固定访客消息。")});
 bind("reply","admin",async()=>{verify(await rpc(true,"reply",token),"replied");message("admin","固定客服回复已提交；请点击访客历史验证。")});
