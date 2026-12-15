@@ -14036,6 +14036,16 @@ function mmhVaultRenderManager(){
   window.MMHV11TxFieldPrefs?.refreshManage?.();
 }
 
+function mmhStartRecordEditHandoffR28(start){
+  const detail=$('mmhVaultDialogV449'),edit=$('editModal');
+  if(!detail?.classList.contains('show')||!edit||edit.classList.contains('open'))return false;
+  start();
+  if(!edit.classList.contains('open')||edit.hidden||!edit.querySelector('#editTxForm,#editInvForm'))return false;
+  edit.classList.add('mmh-edit-handoff-r28');
+  edit._returnFocusR28=detail._returnFocus;
+  detail._editHandoffR28=true;
+  return true;
+}
 function mmhVaultResolveDialogV449(result=false){
   const m=$('mmhVaultDialogV449'); if(!m)return;
   const accountClose=m.classList.contains('show')&&m.classList.contains('mmh-accounts-bounded-v2');
@@ -14044,9 +14054,13 @@ function mmhVaultResolveDialogV449(result=false){
   m.classList.remove('show');m.setAttribute('aria-hidden','true');
   const resolver=m._resolver; m._resolver=null; if(resolver)resolver(result);
   $('mmhManageOverlayV1')?.classList.remove('dialog-active');
-  if(m._returnFocus?.isConnected){if(m.querySelector('.mmh-account-dialog-v148,.mmh-account-add-v2,.am-dialog-editor-v136'))m._returnFocus.focus({preventScroll:true});else m._returnFocus.focus();}
+  const edit=$('editModal');
+  const handoff=!!(m._editHandoffR28&&edit?.classList.contains('mmh-edit-handoff-r28')&&edit.classList.contains('open')&&!edit.hidden);
+  m._editHandoffR28=false;
+  if(handoff){const panel=edit.querySelector('.modal');if(panel){panel.tabIndex=-1;panel.focus({preventScroll:true});}}
+  else if(m._returnFocus?.isConnected){if(m.querySelector('.mmh-account-dialog-v148,.mmh-account-add-v2,.am-dialog-editor-v136'))m._returnFocus.focus({preventScroll:true});else m._returnFocus.focus();}
   else if($('mmhManageOverlayV1')?.classList.contains('open'))$('mmhManageCloseV1')?.focus();
-  const returnScroll=m._returnScrollY;
+  const returnScroll=handoff?null:m._returnScrollY;
   m._returnFocus=null;
   m._returnScrollY=null;
   document.body.classList.remove('mmh-dialog-open-v449');
@@ -15654,13 +15668,18 @@ txList.innerHTML=`<table><tr><th>Date</th><th>Type</th><th>Category</th><th>From
 }
 function closeEditModal(){
   const edit=$('editModal');
-  // Hide the host before removing V2 state or form content.
+  // Hide synchronously, including against more specific legacy investment rules.
+  edit.style.setProperty('display','none','important');
   edit.hidden=true;
+  const returnFocus=edit._returnFocusR28;edit._returnFocusR28=null;
   edit.dispatchEvent(new Event('mmh:edit-closing'));
-  edit.classList.remove('open','mmh-invest-edit-modal-v225','mmh-tx-bounded-v2');
+  edit.classList.remove('open','mmh-invest-edit-modal-v225','mmh-tx-bounded-v2','mmh-edit-handoff-r28');
   $('editModalBody').innerHTML='';
+  if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
 }
 function openEditModal(title,body){
+  const edit=$('editModal');
+  edit.hidden=true;edit.style.setProperty('display','none','important');
   $('editModalTitle').textContent=title;
   $('editModalBody').innerHTML=body;
   $('editModal').classList.add('open');
@@ -15677,8 +15696,8 @@ function openEditModal(title,body){
     form.insertBefore(scroll,actions||null);
     form.classList.add('mmh-edit-form-p22');
   }
-  $('editModal').hidden=false;
   window.MMHTransactionDialogLayoutV2?.();
+  edit.hidden=false;edit.style.removeProperty('display');
 }
 function txCategoryOptions(type,group){
   if(type==='Transfer')return ['Transfer'];
@@ -16579,8 +16598,10 @@ async function editInvestment(id){
   const renderInvestmentReceiptManageV3309=async()=>{
     if(!receiptManageInvestmentV3309)return;
     const u=(await db.auth.getUser()).data.user;
+    if(!receiptManageInvestmentV3309.isConnected)return;
     if(!u){receiptManageInvestmentV3309.innerHTML='<div class="receipt-manage-empty-v3309">Sign in to manage receipt.</div>';return;}
     const path=await window.mmHVaultListUserReceiptV3309(u.id,`inv-${id}.`);
+    if(!receiptManageInvestmentV3309.isConnected)return;
     receiptManageInvestmentV3309.innerHTML=path
       ? `<div class="receipt-manage-state-v3309"><div class="receipt-manage-meta-v3309"><div class="receipt-manage-icon-v3309">✓</div><div class="receipt-manage-copy-v3309"><strong>Receipt attached</strong><span>${esc(path.split('/').pop())}</span></div></div><div class="receipt-manage-actions-v3309"><button type="button" class="btn" id="editInvestmentViewReceiptV3309">View</button><label class="btn" for="replaceInvestmentReceiptV3309">Replace<input hidden id="replaceInvestmentReceiptV3309" type="file" accept="image/*,.pdf"></label><button type="button" class="btn danger" id="removeInvestmentReceiptV3309">Remove</button></div></div>`
       : `<div class="receipt-manage-empty-v3309">No receipt attached · choose one below to add it.</div>`;
@@ -16594,7 +16615,6 @@ async function editInvestment(id){
       try{await window.mmHVaultReplaceReceiptV3309(u.id,id,file,'investment');await renderInvestmentReceiptManageV3309();await window.refreshInvestmentReceiptFlagsV3304?.();if(x.asset==='Gold')await window.mmhRefreshGoldReceiptsV1?.();window.mmhEditDeleteUI.toast('Investment receipt replaced.');}catch(e){window.mmhEditDeleteUI.inline(e?.message||'Unable to replace receipt.',$('editInvForm'));}
     });
   };
-  await renderInvestmentReceiptManageV3309();
   eiSource.replaceChildren(...MMHVAULT_CONFIG.accounts.filter(a=>a.active!==false).map(a=>{const o=document.createElement('option');o.value=a.name;o.textContent=a.name+' · '+mmhCurrencySymbolV194(a.currency)+' '+balance(a.name).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});if(a.name===defaultSource)o.selected=true;return o;}));
   if(!MMHVAULT_CONFIG.accounts.some(a=>a.name===defaultSource&&a.active!==false)){const o=document.createElement('option');o.value='';o.textContent=(defaultSource||'Unknown account')+' · archived; select an active account';o.disabled=true;o.selected=true;eiSource.prepend(o);}
   const picker=$("editInvestmentReceiptFile"),status=$("editInvestmentReceiptStatusV3304");
@@ -16645,6 +16665,8 @@ async function editInvestment(id){
       if(remaining>0)escForm.dataset.mmhEscPending=String(remaining);else delete escForm.dataset.mmhEscPending;
     }
   };
+  // The editor is fully wired before the optional receipt lookup resolves.
+  void renderInvestmentReceiptManageV3309().catch(err=>{if(receiptManageInvestmentV3309?.isConnected)console.warn('[MMHVAULT] receipt display failed',err);});
 }
 
 async function deleteInvestment(id){
@@ -25651,7 +25673,7 @@ button[data-mmh-busy="1"],.btn[data-mmh-busy="1"]{position:relative;cursor:wait!
     const actions=[{label:'Close',onClick:()=>true}];
     actions.push({label:'Use Again',onClick:()=>{setTimeout(()=>reuse(t),0);return true;}});
     if(hasReceipt(t))actions.push({label:'View Receipt',onClick:()=>{setTimeout(()=>window.openTransactionReceiptV396?.(t.id),0);return true;}});
-    actions.push({label:'Edit',className:'primary',onClick:()=>{setTimeout(()=>window.editTransaction?.(t.id),0);return true;}});
+    actions.push({label:'Edit',className:'primary',onClick:()=>mmhStartRecordEditHandoffR28(()=>window.editTransaction?.(t.id))});
     if(typeof window.mmhVaultOpenDialogV449==='function')return window.mmhVaultOpenDialogV449({title:'Transaction',message:(t.tx_date||'')+' · '+(t.category||t.type||''),body:body(t),actions,dialogClass:'mmh-detail-dialog-v148 mmh-tx-dialog-v148',bodyClass:'mmh-detail-dialog-body-v148',actionsClass:'mmh-detail-actions-v148 mmh-tx-detail-actions-v148'});
     return false;
   }
@@ -30670,7 +30692,15 @@ function init(){
  const fields=item(L('Date','日期','ရက်စွဲ'),read('time'))+rows.filter(x=>x.label!==noteLabel).map(x=>item(x.label,x.value)).join('');
  const note=rows.find(x=>x.label===noteLabel)?.value||'—';
  const actions=[{label:L('Close','关闭','ပိတ်ရန်'),value:false}],labels={receipt:L('View receipt','查看凭证','ပြေစာကြည့်ရန်'),edit:L('Edit','编辑','ပြင်ဆင်ရန်'),delete:L('Delete','删除','ဖျက်ရန်')};
- for(const action of ['receipt','edit','delete'])if(card.querySelector('[data-history-action="'+action+'"]'))actions.push({label:labels[action],value:action,className:action==='delete'?'danger':action==='edit'?'primary':''});
+ for(const action of ['receipt','edit','delete'])if(card.querySelector('[data-history-action="'+action+'"]')){
+    if(action==='edit'&&kind==='standard')actions.push({label:labels.edit,className:'primary',onClick:()=>{
+      if(currentSessionUser?.id!==uid)return false;
+      const fresh=[...document.querySelectorAll('#mmhHistoryRowsV1 .iw226-trade-record')].find(x=>x.dataset.investmentId===id&&x.dataset.investmentKind===kind);
+      const button=fresh?.querySelector('[data-history-action="edit"]');
+      return button&&mmhStartRecordEditHandoffR28(()=>button.click())?'edit-started':false;
+    }});
+    else actions.push({label:labels[action],value:action,className:action==='delete'?'danger':action==='edit'?'primary':''});
+  }
  const invalidate=()=>{if(document.querySelector('#mmhVaultDialogV449.show .iw224-trade-dialog'))window.mmhVaultCloseDialogV449?.();if(document.querySelector('#mmhVaultDialogV449 .iw224-trade-dialog')){document.getElementById('mmhVaultDialogBodyV449')?.replaceChildren();document.getElementById('mmhVaultDialogActionsV449')?.replaceChildren();}};
  window.addEventListener('mmhvault:config-owner-changed',invalidate,{once:true});let result;
  try{result=await window.mmhVaultOpenDialogV449({title:L('Investment details','投资详情','ရင်းနှီးမြှုပ်နှံမှု အသေးစိတ်'),message:'',body:'<div class="mmh-wallet-detail-v177 mmh-tx-detail-v800"><div class="mmh-tx-detail-hero-v800"><div><div class="mmh-tx-detail-eyebrow-v800">'+E(L('Investment detail','投资详情','ရင်းနှီးမြှုပ်နှံမှု အသေးစိတ်'))+'</div><div class="mmh-tx-detail-title-v800">'+E(read('.iw226-record-name'))+'</div><span class="mmh-tx-detail-chip-v800">'+E(read('.iw226-record-type'))+'</span></div><div class="mmh-tx-detail-amount-v800">'+E(read('.iw224-record-money'))+'</div></div><div class="mmh-tx-detail-grid-v800">'+fields+'</div><div class="mmh-tx-detail-note-v800"><strong>'+E(noteLabel)+'</strong><div class="mmh-tx-detail-value-v800" style="white-space:pre-wrap">'+E(note)+'</div></div><div class="mmh-tx-detail-receipt-v800"><span aria-hidden="true">▧</span><strong>'+E(L('Receipt','凭证','ပြေစာ'))+'</strong><span>'+E(actions.some(a=>a.value==='receipt')?L('Attached','已附加','ပူးတွဲထားသည်'):L('No receipt attached','未附加凭证','ပြေစာ မပူးတွဲထားပါ'))+'</span></div></div>',actions,dialogClass:'mmh-wallet-detail-dialog-v177 iw224-trade-dialog',bodyClass:'mmh-wallet-detail-body-v177'});}
@@ -39951,6 +39981,9 @@ html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDial
 html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-v449-dialog:has(:is(.mmh-tx-detail-v800[data-mmh-tx-direction],.iw224-trade-dialog .mmh-wallet-detail-v177)) .mmh-v449-dialog-actions button.primary{background:var(--mmh-notice-active)!important;color:var(--uv-accent)!important;border-color:var(--uv-accent)!important}
 /* Keep the shared edit shell hidden even when older modal rules still match. */
 html body #editModal#editModal#editModal#editModal:is([hidden],:not(.open)){display:none!important;visibility:hidden!important;pointer-events:none!important;transition:none!important;animation:none!important}
+/* Record editors switch without inherited entrance/exit transitions. */
+html body #editModal#editModal#editModal#editModal:has(:is(#editTxForm,#editInvForm)),html body #editModal#editModal#editModal#editModal:has(:is(#editTxForm,#editInvForm))>.modal{animation:none!important;transition:none!important}
+html body dialog.mmh-history-edit.iw226-custom-edit:not([open]){display:none!important;visibility:hidden!important;animation:none!important;transition:none!important}
 /* Only the transaction edit form, not other dialogs using #editModal. */
 html body #editModal#editModal#editModal#editModal.open:has(:is(#editTxForm,#editInvForm)){background:var(--mmh-notice-scrim)!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:12px!important}
 html body #editModal#editModal#editModal#editModal.open:has(:is(#editTxForm,#editInvForm))>.modal{width:min(760px,100%)!important;max-width:760px!important;max-height:calc(100dvh - 24px)!important;height:auto!important;min-height:0!important;padding:0!important;border-radius:10px!important;border:1px solid var(--uv-line)!important;background:var(--uv-card)!important;background-image:none!important;color:var(--uv-text)!important;box-shadow:0 12px 36px #0003!important;font-family:var(--mmh-notice-font,system-ui)!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
@@ -41419,9 +41452,9 @@ html body #invest#invest#invest#invest#invest#invest#invest#invest#invest#invest
 
 <style id="mmh-v449-dialog-scroll-lock">
 /* Keep the workspace position fixed while a V2 dialog owns the viewport. */
-html:has(body.mmh-dialog-open-v449){scrollbar-gutter:stable!important}
-body.mmh-dialog-open-v449{overflow:hidden!important}
-body.mmh-dialog-open-v449 main.wrap{
+html:has(body.mmh-dialog-open-v449,body #editModal.mmh-edit-handoff-r28.open:not([hidden])){scrollbar-gutter:stable!important}
+body.mmh-dialog-open-v449,body:has(#editModal.mmh-edit-handoff-r28.open:not([hidden])){overflow:hidden!important}
+body.mmh-dialog-open-v449 main.wrap,body:has(#editModal.mmh-edit-handoff-r28.open:not([hidden])) main.wrap{
   overflow:hidden!important;
   overscroll-behavior:none!important;
 }
