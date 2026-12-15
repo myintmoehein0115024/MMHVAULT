@@ -484,7 +484,7 @@ if(client()){
 }
 })();
 
-/* R53: standalone Active sessions without manual refresh; keep R44 RPC and R43 ownership checks. */
+/* R54: read-only session details; keep R53 automatic loading, R44 RPC and R43 ownership checks. */
 (()=>{'use strict';
 function init(){
 const settings=document.getElementById('settings'),page=document.getElementById('stPage_sessions'),root=document.getElementById('mmhR52SessionsBody');
@@ -496,6 +496,9 @@ const strings={
  zh:{title:'登录会话',password:'密码',passwordDesc:'密码、登录方式与账户恢复',desc:'查看已登录会话',back:'‹ 返回',thisDevice:'当前设备',others:'其他活跃会话',current:'当前会话',login:'登录时间',last:'最近会话刷新',unknown:'未知',loading:'正在加载登录会话…',empty:'没有其他活跃会话。',error:'登录会话列表暂不可用，请重新进入此页面。',unverified:'请先登录并完成所需的双重验证。',note:'每项代表一次登录会话，不一定对应独立的实体设备。'},
  my:{title:'ဝင်ရောက်ထားသော စက်များ',password:'စကားဝှက်',passwordDesc:'စကားဝှက်၊ ဝင်ရောက်နည်းနှင့် အကောင့်ပြန်လည်ရယူခြင်း',desc:'ဝင်ရောက်ထားသော စက်များကို ကြည့်ရန်',back:'‹ နောက်သို့',thisDevice:'လက်ရှိစက်',others:'အခြားဝင်ရောက်မှုများ',current:'လက်ရှိဝင်ရောက်မှု',login:'ဝင်ရောက်ချိန်',last:'နောက်ဆုံး session အသစ်ပြုလုပ်ချိန်',unknown:'မသိရှိပါ',loading:'ဝင်ရောက်မှုစာရင်းကို ရယူနေသည်…',empty:'အခြားဝင်ရောက်မှု မရှိပါ။',error:'ဝင်ရောက်မှုစာရင်းကို ယာယီမရနိုင်ပါ။ ဤစာမျက်နှာကို ပြန်ဖွင့်ကြည့်ပါ။',unverified:'အကောင့်ဝင်ပြီး လိုအပ်သော နှစ်ဆင့်အတည်ပြုမှုကို ပြီးစီးပါ။',note:'စာရင်းတစ်ခုစီသည် ဝင်ရောက်မှုတစ်ခုဖြစ်ပြီး သီးခြားစက်တစ်လုံးစီဖြစ်ရန် မလိုပါ။'}
 };
+Object.assign(strings.en,{details:'Session details',openDetails:'View session details',os:'Operating system',browser:'Browser',ip:'IP address',region:'Country / region',unavailable:'Not available',networkNote:'IP address and region are not provided by the current verified session interface.',sessionStatus:'Session status',otherSession:'Other active session',close:'Close',revokeNote:'Signing out an individual remote session is not available yet.'});
+Object.assign(strings.zh,{details:'登录会话详情',openDetails:'查看会话详情',os:'操作系统',browser:'浏览器',ip:'IP 地址',region:'国家 / 地区',unavailable:'暂不可用',networkNote:'当前已验证的会话接口未提供 IP 地址和地区。',sessionStatus:'会话状态',otherSession:'其他活跃会话',close:'关闭',revokeNote:'暂不支持单独退出远程会话。'});
+Object.assign(strings.my,{details:'ဝင်ရောက်မှု အသေးစိတ်',openDetails:'ဝင်ရောက်မှု အသေးစိတ်ကြည့်ရန်',os:'လည်ပတ်မှုစနစ်',browser:'ဘရောက်ဇာ',ip:'IP လိပ်စာ',region:'နိုင်ငံ / ဒေသ',unavailable:'မရရှိနိုင်သေးပါ',networkNote:'လက်ရှိ အတည်ပြုထားသော session interface မှ IP လိပ်စာနှင့် ဒေသကို မပေးထားပါ။',sessionStatus:'ဝင်ရောက်မှု အခြေအနေ',otherSession:'အခြား လက်ရှိဝင်ရောက်မှု',close:'ပိတ်ရန်',revokeNote:'အခြားစက်တစ်ခုကို သီးခြားထွက်ရန် မရနိုင်သေးပါ။'});
 function lang(){let l=document.documentElement.lang||'en';try{l=localStorage.getItem('mmhvault_language_v3363')||l}catch{}return l.startsWith('zh')?'zh':/^(my|mm)/.test(l)?'my':'en'}
 const t=k=>strings[lang()][k]||strings.en[k];
 function deviceIcon(os){
@@ -517,6 +520,8 @@ status.setAttribute('role','status');status.setAttribute('aria-live','polite');
 const currentGroup=el('section','mmh-r52-group'),currentHeading=el('h3'),currentList=el('div','mmh-r52-list mmh-r52-current');
 const otherGroup=el('section','mmh-r52-group'),otherHeading=el('h3'),otherList=el('div','mmh-r52-list');
 currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);root.append(status,currentGroup,otherGroup,note);
+const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailNetwork=el('p','mmh-r52-note'),detailRevoke=el('p','mmh-r52-note');
+detailTitle.id='mmhR54DetailTitle';dialog.setAttribute('aria-labelledby',detailTitle.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailNetwork,detailRevoke);root.append(dialog);
 const style=el('style');style.id='mmh-r52-sessions-style';style.textContent=`
 html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(74px,env(safe-area-inset-top,0px))!important;scroll-margin-top:84px}
 #mmhR52SessionsBody{display:grid;gap:20px;min-width:0;width:100%;box-sizing:border-box;color:var(--uv-text,inherit)}
@@ -535,8 +540,24 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r52-note{font-size:12px;line-height:1.6;color:var(--uv-muted,inherit);margin:0;overflow-wrap:anywhere}
 #mmhR52SessionsBody .mmh-r52-list>.mmh-r52-note{padding:14px}
 @media(max-width:650px){html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(76px,env(safe-area-inset-top,0px))!important}#mmhR52SessionsBody{gap:16px}#mmhR52SessionsBody .mmh-r52-row{padding:12px;grid-template-columns:36px minmax(0,1fr);gap:10px}#mmhR52SessionsBody .mmh-r52-icon{width:36px;height:36px}}
+#mmhR52SessionsBody button.mmh-r52-row{width:100%;border:0;border-radius:0;background:transparent;color:inherit;text-align:start;font:inherit;cursor:pointer;grid-template-columns:42px minmax(0,1fr) 20px;align-items:center}
+#mmhR52SessionsBody button.mmh-r52-row:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:-3px}
+#mmhR52SessionsBody .mmh-r54-arrow{font-size:22px;color:var(--uv-muted,inherit);text-align:center;line-height:1}
+#mmhR52SessionsBody .mmh-r54-dialog{position:fixed;inset:0;margin:auto;padding:20px;box-sizing:border-box;width:min(480px,calc(100% - 28px));max-height:min(84vh,calc(100% - 32px));max-height:min(84dvh,calc(100% - 32px));overflow:auto;overscroll-behavior:contain;border-radius:20px;border:1px solid var(--uv-line,#344052);background:var(--uv-card,Canvas);color:var(--uv-text,CanvasText);box-shadow:0 18px 60px #0005}
+#mmhR52SessionsBody .mmh-r54-dialog:not([open]){display:none!important}
+#mmhR52SessionsBody .mmh-r54-dialog::backdrop{background:rgba(0,0,0,.52)}
+#mmhR52SessionsBody .mmh-r54-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+#mmhR52SessionsBody .mmh-r54-head h3{font-size:18px;margin:0;overflow-wrap:anywhere}
+#mmhR52SessionsBody .mmh-r54-close{display:grid;place-items:center;min-width:36px;min-height:36px;border:1px solid var(--uv-line,#344052);border-radius:10px;background:var(--uv-raised,transparent);color:inherit;font-size:24px;line-height:1;cursor:pointer}
+#mmhR52SessionsBody .mmh-r54-device{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:650;overflow-wrap:anywhere;margin-bottom:14px}
+#mmhR52SessionsBody .mmh-r54-fields{display:grid;margin:0 0 14px}
+#mmhR52SessionsBody .mmh-r54-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px;padding:11px 0;border-top:1px solid var(--uv-line,#344052);align-items:start;overflow-wrap:anywhere}
+#mmhR52SessionsBody .mmh-r54-field dt{color:var(--uv-muted,inherit);font-size:13px}
+#mmhR52SessionsBody .mmh-r54-field dd{margin:0;text-align:end;font-size:13px;font-weight:550}
+#mmhR52SessionsBody .mmh-r54-dialog>.mmh-r52-note+.mmh-r52-note{margin-top:10px}
+@media(max-width:650px){#mmhR52SessionsBody button.mmh-r52-row{grid-template-columns:36px minmax(0,1fr) 16px}#mmhR52SessionsBody .mmh-r54-dialog{padding:16px}}
 `;document.head.append(style);
-let version=0,rows=[],owner='',state='',loaded=false,wasVisible=false,loading=false;
+let version=0,rows=[],owner='',state='',loaded=false,wasVisible=false,loading=false,selected=null;
 function visible(){return settings.classList.contains('active')&&!page.hidden&&!document.hidden}
 function fmt(s){if(!s)return '—';const d=new Date(s);if(!Number.isFinite(d.getTime()))return '—';try{return new Intl.DateTimeFormat(lang()==='zh'?'zh-CN':lang()==='my'?'my-MM':'en',{dateStyle:'medium',timeStyle:'short'}).format(d)}catch{return d.toLocaleString()}}
 function setText(node,value){if(node&&node.textContent!==value)node.textContent=value}
@@ -545,21 +566,40 @@ function navLabel(id,title,desc){
  setText(entry?.querySelector('.st-nav-name'),t(title));setText(entry?.querySelector('small'),t(desc));
  setText(sub?.querySelector('.st-page-head h2'),t(title));sub?.setAttribute('aria-label',t(title));
 }
+function safeName(value){return value&&value!=='Unknown'?value:t('unknown')}
+function sessionName(row){return safeName(row.device_os)+' · '+safeName(row.browser)}
+function scrubDetails(){selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailRevoke.textContent='';detailRevoke.hidden=true}
+function closeDetails(){if(dialog.open)dialog.close();scrubDetails()}
+function renderDetails(){
+ if(!selected||!loaded||!visible()||!rows.includes(selected)){closeDetails();return}
+ const row=selected;
+ setText(detailTitle,t('details'));detailClose.setAttribute('aria-label',t('close'));detailClose.title=t('close');
+ const glyph=el('span','mmh-r52-icon'),name=el('strong');glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);detailDevice.replaceChildren(glyph,name);detailFields.replaceChildren();
+ const fields=[['sessionStatus',t(row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',t('unavailable')],['region',t('unavailable')],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
+ for(const [key,value] of fields){const field=el('div','mmh-r54-field'),label=el('dt'),data=el('dd');label.textContent=t(key);data.textContent=value;field.append(label,data);detailFields.append(field)}
+ setText(detailNetwork,t('networkNote'));setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=row.current_device;
+}
+function openDetails(row){if(!loaded||!visible()||!rows.includes(row)||typeof dialog.showModal!=='function')return;selected=row;renderDetails();try{dialog.showModal();detailClose.focus()}catch{closeDetails()}}
+detailClose.addEventListener('click',closeDetails);
+dialog.addEventListener('cancel',event=>{event.preventDefault();closeDetails()});
+dialog.addEventListener('close',()=>{if(!dialog.open)scrubDetails()});
 function render(){
  navLabel('sessions','title','desc');navLabel('security','password','passwordDesc');setText(page.querySelector('.st-back'),t('back'));
  setText(currentHeading,t('thisDevice'));setText(otherHeading,t('others'));setText(note,t('note'));setText(status,state?t(state):'');status.hidden=!state;
  currentList.replaceChildren();otherList.replaceChildren();currentGroup.hidden=!loaded;otherGroup.hidden=!loaded;
- if(!visible()||!loaded)return;
+ if(!visible()||!loaded){closeDetails();return}
  for(const row of rows){
-  const item=el('div','mmh-r52-row'),glyph=el('div','mmh-r52-icon'),copy=el('div','mmh-r52-copy'),nameLine=el('div','mmh-r52-name-line'),name=el('strong'),login=el('div','mmh-r52-note'),last=el('div','mmh-r52-note');
-  glyph.append(deviceIcon(row.device_os));name.textContent=(row.device_os==='Unknown'?t('unknown'):row.device_os)+' · '+(row.browser==='Unknown'?t('unknown'):row.browser);nameLine.append(name);
+  const item=el('button','mmh-r52-row'),glyph=el('span','mmh-r52-icon'),copy=el('span','mmh-r52-copy'),nameLine=el('span','mmh-r52-name-line'),name=el('strong'),login=el('span','mmh-r52-note'),last=el('span','mmh-r52-note'),arrow=el('span','mmh-r54-arrow');
+  item.type='button';item.setAttribute('aria-haspopup','dialog');item.setAttribute('aria-label',t('openDetails')+': '+sessionName(row)+' · '+fmt(row.signed_in_at));arrow.textContent='›';arrow.setAttribute('aria-hidden','true');item.addEventListener('click',()=>openDetails(row));
+  glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);nameLine.append(name);
   if(row.current_device){const current=el('span','mmh-r52-badge');current.textContent=t('current');nameLine.append(current)}
   login.textContent=t('login')+': '+fmt(row.signed_in_at);last.textContent=t('last')+': '+fmt(row.last_refresh_at);
-  copy.append(nameLine,login,last);item.append(glyph,copy);(row.current_device?currentList:otherList).append(item);
+  copy.append(nameLine,login,last);item.append(glyph,copy,arrow);(row.current_device?currentList:otherList).append(item);
  }
  if(!otherList.childElementCount){const empty=el('p','mmh-r52-note');empty.textContent=t('empty');otherList.append(empty)}
+ if(dialog.open)renderDetails();
 }
-function clear(next=''){version++;owner='';rows=[];state=next;loaded=false;loading=false;render()}
+function clear(next=''){closeDetails();version++;owner='';rows=[];state=next;loaded=false;loading=false;render()}
 async function load(){if(!visible()||loading)return;const seq=++version;rows=[];state='loading';loaded=false;loading=true;render();
  try{const user=await c.auth.getUser();if(seq!==version)return;if(user.error||!user.data?.user?.id||user.data.user.is_anonymous){state='unverified';return}
  const expected=user.data.user.id;owner=expected;
