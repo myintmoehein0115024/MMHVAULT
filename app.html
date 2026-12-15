@@ -12575,6 +12575,16 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position
     document.body.append(modal);
     let busy=false;const close=()=>{if(busy)return;modal.close();};
     modal.querySelector('[data-cancel]').onclick=close;
+    // R30 notice presentation: retain the existing busy-guarded close and delete handlers.
+    modal.classList.add('mmh-notice-r30');modal.dataset.r30Tone='warning';
+    const header=document.createElement('header');header.className='mmh-r30-head';
+    const back=document.createElement('button'),dismiss=document.createElement('button');
+    back.type=dismiss.type='button';back.className='mmh-r30-back';dismiss.className='mmh-r30-close';
+    const lang=String(document.documentElement.lang||'en').toLowerCase();
+    const labels=lang.startsWith('zh')?['‹ 返回','关闭']:lang.startsWith('my')?['‹ နောက်သို့','ပိတ်ရန်']:['‹ Back','Close'];
+    back.textContent=labels[0];dismiss.textContent='×';dismiss.setAttribute('aria-label',labels[1]);
+    const heading=modal.querySelector('h2');heading.before(header);header.append(back,heading,dismiss);
+    modal.querySelector('p').classList.add('mmh-r30-message');back.onclick=dismiss.onclick=close;
     modal.addEventListener('click',e=>{if(e.target===modal)close();});
     modal.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
     modal.addEventListener('close',()=>{modal.remove();deleting.delete(key);},{once:true});
@@ -14083,6 +14093,26 @@ function mmhVaultOpenDialogV449({title,message='',body='',actions=[],dialogClass
   $('mmhVaultDialogTitleV449').textContent=title||'MMHVAULT';
   $('mmhVaultDialogMessageV449').textContent=message||'';
   bodyHost.innerHTML=body||'';
+  // R30: apply notice layout only to plain notices and text-only confirmations.
+  const r30Head=dialog?.querySelector('.mmh-v449-dialog-head');
+  r30Head?.querySelectorAll('.mmh-r30-back,.mmh-r30-close').forEach(n=>n.remove());
+  const r30Simple=!dialogClass&&!bodyClass&&!actionsClass&&(!body||(
+    bodyHost.children.length===1&&bodyHost.firstElementChild.matches('.mmh-v449-dialog-note')&&
+    !bodyHost.firstElementChild.children.length&&!bodyHost.querySelector('input,select,textarea,button,a')
+  ));
+  if(r30Simple&&dialog&&r30Head){
+    dialog.classList.add('mmh-notice-r30');
+    const r30Warning=actions.some(x=>String(x.className||'').split(/\s+/).includes('danger'))||
+      /cannot be deleted|deletion eligibility cannot|无法删除|不能删除|无法确认删除资格|ဖျက်၍မရ|ဖျက်ခွင့်ကို အတည်မပြု/i.test(String(message||''));
+    dialog.dataset.r30Tone=r30Warning?'warning':'info';
+    const lang=String(document.documentElement.lang||'en').toLowerCase();
+    const labels=lang.startsWith('zh')?['‹ 返回','关闭']:lang.startsWith('my')?['‹ နောက်သို့','ပိတ်ရန်']:['‹ Back','Close'];
+    const back=document.createElement('button'),dismiss=document.createElement('button');
+    back.type=dismiss.type='button';back.className='mmh-r30-back';dismiss.className='mmh-r30-close';
+    back.textContent=labels[0];dismiss.textContent='×';dismiss.setAttribute('aria-label',labels[1]);
+    back.onclick=dismiss.onclick=()=>mmhVaultResolveDialogV449(false);
+    const h=$('mmhVaultDialogTitleV449');h.before(back);h.after(dismiss);
+  }else if(dialog){delete dialog.dataset.r30Tone;}
   a.innerHTML='';
   actions.forEach(x=>{
     const b=document.createElement('button');
@@ -23318,11 +23348,16 @@ body.mmhvault-scroll-active #invest .panel{transition:none!important}
     return new Promise(resolve=>{
       const bg=document.createElement('div');bg.className='mmh-v4-modal-backdrop';
       const box=document.createElement('div');box.className='mmh-v4-modal';
-      box.innerHTML='<h3></h3><p></p><div class="mmh-v4-modal-actions"><button class="cancel"></button><button class="primary"></button></div>';
+      box.classList.add('mmh-notice-r30');box.dataset.r30Tone=danger?'warning':'info';
+      box.innerHTML='<header class="mmh-r30-head"><button type="button" class="mmh-r30-back"></button><h3></h3><button type="button" class="mmh-r30-close">×</button></header><p class="mmh-r30-message"></p><div class="mmh-v4-modal-actions"><button type="button" class="cancel"></button><button type="button" class="primary"></button></div>';
+      const lang=String(document.documentElement.lang||'en').toLowerCase();
+      const labels=lang.startsWith('zh')?['‹ 返回','关闭']:lang.startsWith('my')?['‹ နောက်သို့','ပိတ်ရန်']:['‹ Back','Close'];
+      box.querySelector('.mmh-r30-back').textContent=labels[0];box.querySelector('.mmh-r30-close').setAttribute('aria-label',labels[1]);
       box.querySelector('h3').textContent=title||'';box.querySelector('p').textContent=message||'';
       const ok=box.querySelector('.primary');ok.textContent=confirmText; if(danger){ok.classList.remove('primary');ok.classList.add('danger')}
       const cancel=box.querySelector('.cancel');cancel.textContent=cancelText;
       const done=v=>{bg.remove();resolve(v)};
+      for(const button of box.querySelectorAll('.mmh-r30-back,.mmh-r30-close'))button.addEventListener('click',()=>done(false),{once:true});
       ok.addEventListener('click',()=>done(true),{once:true});cancel.addEventListener('click',()=>done(false),{once:true});
       bg.addEventListener('click',e=>{if(e.target===bg)done(false)});bg.appendChild(box);document.body.appendChild(bg);ok.focus();
     });
@@ -38270,7 +38305,7 @@ html body.mmh-workspace-active #budget.page.active[data-b28-build="candidate"] #
 #mmhBudgetB28Host .b28-actual-income{color:var(--uv-positive,#2bbfa8)}#mmhBudgetB28Host .b28-actual-expense{color:var(--uv-negative,#e46b91)}
 @media(max-width:520px){#mmhBudgetB28Host .b28-confirm-dialog .b28-actions .btn{flex:1 1 0}#mmhBudgetB28Host .b28-actual-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=b29-r58-cleanup-r29"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=b29-r58-cleanup-r30"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -42607,6 +42642,45 @@ html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 #stInsta
 @media(max-width:800px){html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5{--mmh-guide-inset-r1:14px}}
 @media(max-height:480px){html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5{--mmh-guide-inset-r1:10px}}
 @media(pointer:coarse){html body #settings :is(#stPage_general,#stPage_icon) #stInstallGuideV5 #stInstallCloseV265{flex-basis:44px!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}}
+</style>
+
+<style id="mmhNoticeR30">
+/* R30: shared V2 notice layout, scoped to text notices and explicit confirmation dialogs.
+   Form validation, authentication, destructive-action authorization, and persistence are unchanged. */
+html body :is(#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449>.mmh-notice-r30,.mmh-v4-modal-backdrop .mmh-v4-modal.mmh-notice-r30,#mmhBudgetB28Host .b28-confirm-dialog.mmh-notice-r30[open],dialog.mmh-history-edit.mmh-history-confirm.mmh-notice-r30[open]){
+ box-sizing:border-box!important;width:min(640px,calc(100vw - 28px))!important;max-width:calc(100vw - 28px)!important;height:auto!important;min-height:0!important;max-height:calc(100dvh - 28px)!important;overflow:auto!important;overscroll-behavior:contain!important;
+ border:1px solid var(--mmh-notice-border)!important;border-radius:10px!important;background:var(--mmh-notice-bg)!important;color:var(--mmh-notice-text)!important;box-shadow:var(--mmh-notice-shadow)!important;font-family:var(--mmh-notice-font,system-ui)!important;
+}
+html body :is(.mmh-notice-r30 .mmh-r30-head,#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-head){
+ display:grid!important;grid-template-columns:minmax(58px,1fr) minmax(0,4fr) minmax(58px,1fr)!important;align-items:center!important;gap:10px!important;
+ margin:0!important;padding:14px 0!important;border:0!important;border-bottom:1px solid var(--mmh-notice-border)!important;background:transparent!important;box-shadow:none!important;
+}
+html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head)>:is(h2,h3){text-align:center!important;grid-column:2!important;margin:0!important;padding:0!important;font:650 16px/1.4 var(--mmh-notice-font,system-ui)!important;color:var(--mmh-notice-text)!important;overflow-wrap:anywhere}
+html body .mmh-notice-r30 :is(.mmh-r30-back,.mmh-r30-close){appearance:none!important;width:max-content!important;min-width:34px!important;min-height:34px!important;margin:0!important;padding:6px 10px!important;border:1px solid var(--mmh-notice-border)!important;border-radius:7px!important;background:var(--mmh-notice-raised)!important;color:var(--mmh-notice-text)!important;box-shadow:none!important;font:600 12px/1.2 var(--mmh-notice-font,system-ui)!important;cursor:pointer!important}
+html body .mmh-notice-r30 .mmh-r30-back{grid-column:1!important;justify-self:start!important}
+html body .mmh-notice-r30 .mmh-r30-close{grid-column:3!important;justify-self:end!important;font-size:20px!important;padding:4px 9px!important}
+html body .mmh-notice-r30 :is(.mmh-r30-message,#mmhVaultDialogMessageV449,.mmh-v449-dialog-note){box-sizing:border-box!important;margin:15px 0!important;padding:15px!important;border:1px solid var(--mmh-notice-border)!important;border-radius:10px!important;background:var(--mmh-notice-raised)!important;color:var(--mmh-notice-text)!important;font:500 15px/1.6 var(--mmh-notice-font,system-ui)!important;text-align:start!important;overflow-wrap:anywhere!important;white-space:pre-wrap!important}
+html body .mmh-notice-r30[data-r30-tone="warning"] :is(.mmh-r30-message,#mmhVaultDialogMessageV449,.mmh-v449-dialog-note){border-color:var(--mmh-notice-error)!important}
+html body .mmh-notice-r30[data-r30-tone="warning"] :is(.mmh-r30-message,#mmhVaultDialogMessageV449):not(:empty)::before{content:"!";color:var(--mmh-notice-error);font-weight:800;margin-inline-end:8px}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-head{margin:0 16px!important}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30 #mmhVaultDialogMessageV449{grid-column:1/-1!important;margin:4px 0 0!important}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30 #mmhVaultDialogMessageV449:empty,
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-body:empty{display:none!important}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-body{padding:0 16px!important}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30 .mmh-v449-dialog-note{margin:12px 0!important}
+html body :is(.mmh-v4-modal.mmh-notice-r30,#mmhBudgetB28Host .b28-confirm-dialog.mmh-notice-r30[open]){padding:14px 16px!important}
+html body dialog.mmh-history-edit.mmh-history-confirm.mmh-notice-r30[open] .mmh-history-confirm-body{padding:14px 16px!important}
+html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.b28-actions,.mmh-history-dialog-actions),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions{
+ display:flex!important;flex-wrap:wrap!important;justify-content:flex-end!important;gap:8px!important;margin:0!important;padding:10px 0 4px!important;border:0!important;border-top:1px solid var(--mmh-notice-border)!important;background:transparent!important;
+}
+html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions{margin:0 16px 16px!important}
+html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.b28-actions,.mmh-history-dialog-actions)>button,html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button{
+ width:auto!important;min-height:34px!important;height:auto!important;flex:0 1 auto!important;margin:0!important;padding:7px 12px!important;border:1px solid var(--mmh-notice-border)!important;border-radius:7px!important;background:var(--mmh-notice-raised)!important;background-image:none!important;color:var(--mmh-notice-text)!important;font:600 12px/1.4 var(--mmh-notice-font,system-ui)!important;box-shadow:none!important;white-space:normal!important;
+}
+html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.b28-actions)>button.primary,html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button.primary{color:var(--mmh-notice-accent)!important}
+html body .mmh-notice-r30 :is(.mmh-v4-modal-actions,.mmh-history-dialog-actions)>button:is(.danger,[data-confirm]),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button.danger{color:var(--mmh-notice-error)!important}
+html body #mmhBudgetB28Host .b28-confirm-dialog.mmh-notice-r30::backdrop{background:var(--mmh-notice-scrim)!important}
+@media(max-width:480px){html body .mmh-notice-r30 :is(.mmh-r30-back,.mmh-r30-close,.mmh-v4-modal-actions>button,.b28-actions>button,.mmh-history-dialog-actions>button),html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-notice-r30>.mmh-v449-dialog-actions>button{min-height:44px!important}html body .mmh-notice-r30 :is(.mmh-r30-message,#mmhVaultDialogMessageV449,.mmh-v449-dialog-note){font-size:14px!important;padding:12px!important}}
 </style>
 </body>
 </html>
