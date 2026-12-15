@@ -13332,7 +13332,7 @@ window.MMHPersonalDisplayCurrenciesV265=Object.freeze(["USD","THB","MMK","CNY","
   </div>
 </section>
 </main>
-<div class="modal-backdrop" id="editModal" onclick="if(event.target===this)closeEditModal()"><div class="modal"><div class="toolbar"><div class="modal-title" id="editModalTitle">Edit</div><button class="btn" onclick="closeEditModal()">Close</button></div><div id="editModalBody"></div></div></div>
+<div class="modal-backdrop" id="editModal" hidden onclick="if(event.target===this)closeEditModal()"><div class="modal"><div class="toolbar"><div class="modal-title" id="editModalTitle">Edit</div><button class="btn" onclick="closeEditModal()">Close</button></div><div id="editModalBody"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
 <script>if(!window.supabase){console.error("[MMHVAULT] Supabase SDK failed to load from the primary CDN; authentication will remain unavailable until reload.");}</script>
@@ -15652,7 +15652,14 @@ function renderTransactions(){
 if(!transactions.length){txList.innerHTML='<div class="empty">No transactions.</div>';return}
 txList.innerHTML=`<table><tr><th>Date</th><th>Type</th><th>Category</th><th>From</th><th>From Amount</th><th>To</th><th>To Amount</th><th>Note</th><th></th></tr>${transactions.filter(t=>!isLinkedInvestmentTx(t)).map(t=>`<tr><td>${t.tx_date}</td><td>${t.type}</td><td>${esc(t.category)}</td><td>${esc(t.from_account||"—")}</td><td>${t.from_amount?fmt(t.from_amount):"—"}</td><td>${esc(t.to_account||"—")}</td><td>${t.to_amount?fmt(t.to_amount):"—"}</td><td>${esc(t.note)}</td><td class="icon-actions"><button class="btn" onclick="editTx(${t.id})">Edit</button><button class="btn danger" type="button" onclick="deleteTx(${t.id})">×</button></td></tr>`).join("")}</table>`;
 }
-function closeEditModal(){$('editModal').classList.remove('open','mmh-invest-edit-modal-v225');$('editModalBody').innerHTML='';}
+function closeEditModal(){
+  const edit=$('editModal');
+  // Hide the host before removing V2 state or form content.
+  edit.hidden=true;
+  edit.dispatchEvent(new Event('mmh:edit-closing'));
+  edit.classList.remove('open','mmh-invest-edit-modal-v225','mmh-tx-bounded-v2');
+  $('editModalBody').innerHTML='';
+}
 function openEditModal(title,body){
   $('editModalTitle').textContent=title;
   $('editModalBody').innerHTML=body;
@@ -15670,6 +15677,7 @@ function openEditModal(title,body){
     form.insertBefore(scroll,actions||null);
     form.classList.add('mmh-edit-form-p22');
   }
+  $('editModal').hidden=false;
   window.MMHTransactionDialogLayoutV2?.();
 }
 function txCategoryOptions(type,group){
@@ -39941,6 +39949,8 @@ html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDial
 html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 :is(.mmh-tx-detail-v800[data-mmh-tx-direction],.iw224-trade-dialog .mmh-wallet-detail-v177) :is(.mmh-tx-detail-grid-v800,.mmh-wallet-detail-grid-v177){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
 html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-v449-dialog:has(:is(.mmh-tx-detail-v800[data-mmh-tx-direction],.iw224-trade-dialog .mmh-wallet-detail-v177)) .mmh-v449-dialog-actions button{min-height:36px!important;padding:7px 12px!important;font:550 13px/1.4 var(--mmh-notice-font,system-ui)!important;border-radius:7px!important}
 html body #mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449#mmhVaultDialogV449 .mmh-v449-dialog:has(:is(.mmh-tx-detail-v800[data-mmh-tx-direction],.iw224-trade-dialog .mmh-wallet-detail-v177)) .mmh-v449-dialog-actions button.primary{background:var(--mmh-notice-active)!important;color:var(--uv-accent)!important;border-color:var(--uv-accent)!important}
+/* Keep the shared edit shell hidden even when older modal rules still match. */
+html body #editModal#editModal#editModal#editModal:is([hidden],:not(.open)){display:none!important;visibility:hidden!important;pointer-events:none!important;transition:none!important;animation:none!important}
 /* Only the transaction edit form, not other dialogs using #editModal. */
 html body #editModal#editModal#editModal#editModal.open:has(:is(#editTxForm,#editInvForm)){background:var(--mmh-notice-scrim)!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:12px!important}
 html body #editModal#editModal#editModal#editModal.open:has(:is(#editTxForm,#editInvForm))>.modal{width:min(760px,100%)!important;max-width:760px!important;max-height:calc(100dvh - 24px)!important;height:auto!important;min-height:0!important;padding:0!important;border-radius:10px!important;border:1px solid var(--uv-line)!important;background:var(--uv-card)!important;background-image:none!important;color:var(--uv-text)!important;box-shadow:0 12px 36px #0003!important;font-family:var(--mmh-notice-font,system-ui)!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
@@ -40233,6 +40243,7 @@ function refresh(){raf=0;for(const [s,t] of pairs){const shared=t.classList.cont
 function schedule(){if(placeRaf){cancelAnimationFrame(placeRaf);placeRaf=0}if(!raf)raf=requestAnimationFrame(refresh)}
 function schedulePlace(){if(!active||raf||placeRaf)return;placeRaf=requestAnimationFrame(()=>{placeRaf=0;if(active&&!raf)place()})}
 const edit=get('editModal'),tx=get('transactions');
+edit?.addEventListener('mmh:edit-closing',()=>{if(active&&edit.contains(active.source))close()});
 for(const root of [edit,tx])if(root){new MutationObserver(schedule).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled','hidden','class','style','selected']});root.addEventListener('change',schedule,true)}
 new MutationObserver(records=>{if(records.some(r=>r.target.closest?.('.mmh-hier-dialog')||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&n.matches?.('.mmh-hier-overlay'))))schedule()}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled','hidden','selected']});
 document.body.addEventListener('change',e=>{if(e.target.closest?.('.mmh-hier-form')||sharedIdSet.has(e.target.id))schedule()},true);
