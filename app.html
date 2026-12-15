@@ -42729,6 +42729,30 @@ html body dialog#mmhCaptureConfirmV222.mmh-notice-r30::backdrop,html body dialog
 /* R30: eliminate the old V4 slide/scale animation on text confirmations only. */
 html body .mmh-v4-modal-backdrop:has(>.mmh-notice-r30),html body .mmh-v4-modal-backdrop>.mmh-notice-r30{animation:none!important}
 html body .mmh-notice-r30 button:focus-visible{outline:2px solid var(--mmh-notice-accent)!important;outline-offset:2px!important}
+/* Keep translated Back labels within their own header column, including Burmese. */
+html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head)>.mmh-r30-back{box-sizing:border-box!important;min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;text-align:center!important}
+html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head)>:is(h2,h3){min-width:0!important}
+html body .mmh-notice-r30 .mmh-r30-close{box-sizing:border-box!important}
+html body dialog#mmhCaptureConfirmV222.mmh-notice-r30[open]{max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);background-image:none!important;animation:none!important}
+@media(max-width:480px){html body .mmh-notice-r30 :is(.mmh-r30-head,.mmh-v449-dialog-head){grid-template-columns:minmax(0,1.15fr) minmax(0,2.7fr) minmax(0,1.15fr)!important;gap:6px!important}html body .mmh-notice-r30 .mmh-r30-back{padding-inline:5px!important}}
 </style>
+<script id="mmhNativeNoticeEscapeR30">
+(()=>{
+"use strict";
+// Keep native notice Escape inside its top-layer dialog. The browser still
+// delivers cancel; each existing confirm's cancel/busy guard remains authoritative.
+function isolateNativeNoticeEscape(e){
+ if(e.key!=='Escape'||e.defaultPrevented||e.isComposing)return;
+ const notice=e.target?.closest?.('dialog.mmh-notice-r30[open]');
+ if(!notice)return;
+ // A descendant dialog or another overlay is not part of this notice.
+ if(e.target.closest('dialog[open]')!==notice)return;
+ try{if(!notice.matches(':modal'))return;}catch{return;}
+ e.stopImmediatePropagation();
+ if(e.repeat)e.preventDefault();
+}
+window.addEventListener('keydown',isolateNativeNoticeEscape,true);
+})();
+</script>
 </body>
 </html>
