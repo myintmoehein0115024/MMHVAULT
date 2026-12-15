@@ -27,13 +27,17 @@ function gate(e,now=Date.now()){
  requireOk(fixtures[0].id!==fixtures[1].id&&fixtures[0].password!==fixtures[1].password,'fixtures_not_distinct');
  return {until,fixtures,key:e.MMH_R11_PUBLIC_KEY};
 }
-function checkIdentity(user,t,f,aal){
+function checkIdentity(user,t,f,aal,allowFreshOmission=false){
  const c=claims(t);
  requireOk(c.iss===BASE&&c.sub===f.id&&c.role==='authenticated'&&UUID.test(c.session_id||'')&&c.aal===aal&&c.exp>Date.now()/1000,'session_assertion_failed');
  requireOk(user.id===f.id&&user.email===f.email&&user.email_confirmed_at&&!user.is_anonymous&&user.app_metadata?.mmh_r11_run===f.run&&user.app_metadata?.mmh_r11_fixture===f.label,'fixture_assertion_failed');
  // Only Auth-verified identity + server-controlled metadata, never user_metadata.
- requireOk(Array.isArray(user.factors),'factor_inventory_unavailable');
- return {sid:c.session_id,factors:user.factors};
+ // Fresh fixtures must first be independently checked by exact UID in staging.
+ // GoTrue may omit an empty factors property. Never normalize a missing
+ // inventory after a mutation, or normalize null / a malformed array.
+ const omitted=!Object.prototype.hasOwnProperty.call(user,'factors');
+ requireOk(Array.isArray(user.factors)||(allowFreshOmission&&f.emptyInventoryPrechecked===true&&aal==='aal1'&&omitted),'factor_inventory_unavailable');
+ return {sid:c.session_id,factors:omitted?[]:user.factors,inventoryOmitted:omitted};
 }
 async function codeFor(secret,now=Date.now()){
  let bits=0,value=0;const bytes=[];
@@ -67,8 +71,8 @@ function client(cfg,transport=fetch){
  };
 }
 async function run(cfg,request=client(cfg)){
- const [a,b]=cfg.fixtures;const sessions=[];let failed=false;
- const info=async(s,aal)=>{const r=await request('GET','/user',s.token);requireOk(r.ok&&r.data,'user_read_failed');return checkIdentity(r.data,s.token,s.fixture,aal);};
+ const [a,b]=cfg.fixtures;const sessions=[];let failed=false;let beforeMutation=true;
+ const info=async(s,aal)=>{const r=await request('GET','/user',s.token);requireOk(r.ok&&r.data,'user_read_failed');return checkIdentity(r.data,s.token,s.fixture,aal,beforeMutation);};
  const login=async(f)=>{
   const r=await request('POST','/token?grant_type=password',null,{email:f.email,password:f.password});
   requireOk(r.ok&&typeof r.data?.access_token==='string','login_failed');
@@ -93,7 +97,12 @@ async function run(cfg,request=client(cfg)){
   const [i1,i2,ib]=await Promise.all([info(s1,'aal1'),info(s2,'aal1'),info(other,'aal1')]);
   requireOk(i1.sid!==i2.sid&&[i1,i2,ib].every(i=>i.factors.length===0),'fixture_not_fresh');
   event('two independent sessions and clean fixtures','pass');
-  const race=await Promise.allSettled([enroll(s1,SLOT_A),enroll(s2,SLOT_A)]);
+  // Enrollment's immediate identity read may omit empty inventory too, but only
+  // for these initial two reads. Close the allowance before either write.
+  const ready=await Promise.all([info(s1,'aal1'),info(s2,'aal1')]);
+  requireOk(ready[0].sid===s1.sid&&ready[1].sid===s2.sid&&ready.every(i=>i.factors.length===0),'fixture_changed_before_enroll');
+  beforeMutation=false;
+  const race=await Promise.allSettled([request('POST','/factors',s1.token,{factor_type:'totp',friendly_name:SLOT_A}),request('POST','/factors',s2.token,{factor_type:'totp',friendly_name:SLOT_A})]);
   requireOk(race.every(x=>x.status==='fulfilled'),'race_transport_ambiguous');
   const rr=race.map(x=>x.value),win=rr.findIndex(x=>x.ok);
   requireOk(rr.filter(x=>x.ok).length===1&&expectedDenial(rr[1-win],'mfa_factor_name_conflict'),'same_slot_race_not_exclusive');
@@ -154,6 +163,8 @@ function approvedConfig(manifest,passA,passB,now=Date.now()){
  requireOk(manifest&&manifest.project==='ldivswlhtgmznzwhzsoi'&&manifest.approval==='STAGING_SYNTHETIC_ONLY','release_gate_closed');
  requireOk(manifest.cleanupOwnerConfirmed===true&&manifest.freeQuotaConfirmed===true,'cleanup_or_quota_unconfirmed');
  const cfg=gate({MMH_R11_APPROVED:manifest.approval,MMH_R11_RUN_ID:manifest.run,MMH_R11_APPROVED_UNTIL:manifest.until,MMH_R11_PUBLIC_KEY:manifest.publicKey,MMH_R11_A_UID:manifest.uidA,MMH_R11_B_UID:manifest.uidB,MMH_R11_A_PASSWORD:passA,MMH_R11_B_PASSWORD:passB},now);
+ requireOk(Array.isArray(manifest.emptyInventoryPrecheckedUids)&&manifest.emptyInventoryPrecheckedUids.length===2&&new Set(manifest.emptyInventoryPrecheckedUids).size===2&&cfg.fixtures.every(f=>manifest.emptyInventoryPrecheckedUids.includes(f.id)),'fresh_inventory_precheck_required');
+ for(const f of cfg.fixtures)f.emptyInventoryPrechecked=true;
  cfg.started=performance.now();return cfg;
 }
 const $=id=>document.getElementById(id);
