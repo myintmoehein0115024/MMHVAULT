@@ -1,0 +1,77 @@
+{
+  "sourceCommit": "ff37f17a16e1fb836508cbfbd1a4eacc29cf83ec",
+  "productionBaseline": "53e9960bb616ecd82efb85935bd617ddcb849c43",
+  "scope": "Release preflight only. Require separate explicit approval for production DB update and admin.html publication.",
+  "runtimeFile": {
+    "path": "admin.html",
+    "oldBlob": "aea88c621dfaa202a39c8139d5b8917689d168de",
+    "newBlob": "23c07c540c6d85c673e19302edd4995e57a2ac45"
+  },
+  "database": {
+    "projectRef": "vrypucmyrztxgiqhjspd",
+    "target": "mmh_admin.list_feedback(boolean,text,integer)",
+    "originalDefinitionMd5": "e4bcca5e2279e06cdfa53952d460fe47",
+    "owner": "postgres",
+    "securityDefiner": true,
+    "searchPath": "",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+    "candidatePath": "tests/customer-service-member-name-r1/list-feedback-candidate.sql",
+    "candidateBlob": "b9f965bdf17dfa17d51931fc30ed2bc9f993f4f2",
+    "rollbackPath": "tests/customer-service-member-name-r1/list-feedback-original.sql",
+    "rollbackBlob": "56fb0f2fb7ca736696a54a44d1d506ab6c051eee",
+    "unchangedDependencies": [
+      {
+        "signature": "mmh_admin.is_admin()",
+        "definitionMd5": "d00f03f343a8fde679a06605c53f9d13"
+      },
+      {
+        "signature": "public.mmh_list_feedback(boolean,text,integer)",
+        "definitionMd5": "05c415113ed56caa8204a7415593d9a9"
+      }
+    ],
+    "scopeOfChange": "Only display_name from member-specified full_name on already-authorized administrator support rows. No new schema, table, grant, auth helper change or real member data write."
+  },
+  "preflight": {
+    "productionDefinitionMatches": true,
+    "productionAclRead": true,
+    "anonExecute": false,
+    "mainMatches": true,
+    "changedRuntimeFiles": 1,
+    "changedScriptBlocks": 1,
+    "rpcCallSequenceUnchanged": true,
+    "networkCallCountsUnchanged": true,
+    "sendChatReplySourceUnchanged": true,
+    "uidMatchRequired": true,
+    "textContentRendering": true,
+    "renameInSignature": true,
+    "legacyFallback": true
+  },
+  "evidence": {
+    "previousReadOnlyPostgresChecks": 24,
+    "previousIsolatedFunctionChecks": 38,
+    "fixtureRollbackVerified": true,
+    "newRuntimeTests": false,
+    "liveAdminAuthenticationVerified": false,
+    "browserAcceptanceVerified": false
+  },
+  "executionOrder": [
+    "Recheck current main, pinned blobs, function definition and authorization metadata; stop if any drift.",
+    "Only after exact approval, replace the existing internal function within a transaction and verify its body, owner, ACL, search_path and unchanged dependency hashes before committing; rollback transaction on any mismatch.",
+    "After successful database readback, integrate only the pinned admin.html onto current compatible main. Do not merge unrelated files. Confirm normal deployment and file identity.",
+    "Owner verifies real admin display name, UID, search, rename, old messages, send and receive, language, theme and mobile. Do not use real member data in automated testing."
+  ],
+  "rollback": [
+    "If deployment is blocked, stop and report database/UI state; do not claim release.",
+    "If DB replacement fails, do not publish UI.",
+    "If post-release defects occur, obtain approval for targeted rollback of admin.html and original function only, after confirming latest definitions and preserving unrelated changes."
+  ],
+  "changes": {
+    "productionDatabase": false,
+    "productionMain": false,
+    "realMemberDataRead": false,
+    "authPermissions": false,
+    "deployment": false,
+    "paidOperations": false
+  },
+  "pausedIndependentStaffSite": true
+}
