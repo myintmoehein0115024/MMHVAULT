@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src https://ldivswlhtgmznzwhzsoi.supabase.co;script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none';object-src 'none'"><title>MMHVAULT R15 · MFA QA</title><style>
+:root{color-scheme:light dark;font:15px/1.65 system-ui,sans-serif}body{margin:0;background:Canvas;color:CanvasText}main{max-width:680px;padding:24px 18px;margin:auto}section{border:1px solid #8693a466;border-radius:15px;padding:18px;margin:14px 0}h1{font-size:24px}h2{font-size:16px}label{display:block;margin:12px 0}input,button{font:inherit;box-sizing:border-box;padding:12px;border:1px solid #8693a488;border-radius:9px;width:100%;background:Canvas;color:CanvasText}button{margin-top:10px}button:disabled,input:disabled{opacity:.5}small{opacity:.8}li{padding:7px 0;overflow-wrap:anywhere}
+</style></head><body><main><small>MMHVAULT / Auth-Staging / R15</small><h1>独立 MFA 验收</h1><p>仅限经单独批准的两个模拟账号。不得使用真实会员凭证。</p><section><h2>安全状态</h2><p id="status" role="status">初始化</p><p>最多20分钟、60次 REST 请求；不访问财务接口，不使用管理密钥。页面锁定不是服务器权限控制。</p></section><section><h2>模拟账号（预留）</h2><label>模拟账号 A 密码<input id="passA" type="password" autocomplete="off" disabled></label><label>模拟账号 B 密码<input id="passB" type="password" autocomplete="off" disabled></label><button type="button" id="start" disabled>开始限时验收</button><button type="button" id="stop">停止后续请求</button></section><section><h2>验收结果</h2><ul id="results"></ul><p>同名绑定竞争、主验证器 AAL2、备用绑定和解绑、账号隔离。原生过期清理、不同因子全局并发、实体设备以及 RLS 实际数据隔离另行验收。</p></section><section><h2>清理要求</h2><p>测试结束后需要管理员独立核查两个模拟账号的会话、验证器、业务依赖并清理账号；本页仅尝试已验证会话的本地注销，不执行管理员删除。</p></section></main><script>
+'use strict';
+(()=>{
+const BASE='https://ldivswlhtgmznzwhzsoi.supabase.co/auth/v1';
+const SLOT_A='MMHVAULT Authenticator Slot A', SLOT_B='MMHVAULT Authenticator Slot B';
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const requireOk=(v,code)=>{if(!v)throw Error(code);};
+const claims=t=>{const p=String(t).split('.');requireOk(p.length===3&&p[1].length<8192,'jwt_invalid');const b=p[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b.padEnd(Math.ceil(b.length/4)*4,'=')),c=>c.charCodeAt(0))));};
+function safeKey(k){
+ if(/^sb_publishable_[A-Za-z0-9_-]+$/.test(k))return true;
+ try{const c=claims(k);return c.role==='anon'&&c.ref==='ldivswlhtgmznzwhzsoi';}catch{return false}
+}
+function gate(e,now=Date.now()){
+ const run=e.MMH_R11_RUN_ID||'', until=Date.parse(e.MMH_R11_APPROVED_UNTIL||'');
+ requireOk(e.MMH_R11_APPROVED==='STAGING_SYNTHETIC_ONLY'&&/^[a-z0-9]{12,32}$/.test(run),'approval_missing');
+ requireOk(Number.isFinite(until)&&until>now&&until-now<=20*60*1000,'approval_window_invalid');
+ requireOk(safeKey(e.MMH_R11_PUBLIC_KEY||''),'public_key_required');
+ const fixtures=['a','b'].map(label=>{
+  const p='MMH_R11_'+label.toUpperCase()+'_';
+  const id=e[p+'UID'],password=e[p+'PASSWORD'],email='mmh-mfa-r11-'+run+'-'+label+'@example.com';
+  requireOk(UUID.test(id||'')&&typeof password==='string'&&password.length>=16,'fixture_invalid');
+  return {label,id,email,password,run};
+ });
+ requireOk(fixtures[0].id!==fixtures[1].id&&fixtures[0].password!==fixtures[1].password,'fixtures_not_distinct');
+ return {until,fixtures,key:e.MMH_R11_PUBLIC_KEY};
+}
+function checkIdentity(user,t,f,aal){
+ const c=claims(t);
+ requireOk(c.iss===BASE&&c.sub===f.id&&c.role==='authenticated'&&UUID.test(c.session_id||'')&&c.aal===aal&&c.exp>Date.now()/1000,'session_assertion_failed');
+ requireOk(user.id===f.id&&user.email===f.email&&user.email_confirmed_at&&!user.is_anonymous&&user.app_metadata?.mmh_r11_run===f.run&&user.app_metadata?.mmh_r11_fixture===f.label,'fixture_assertion_failed');
+ // Only Auth-verified identity + server-controlled metadata, never user_metadata.
+ requireOk(Array.isArray(user.factors),'factor_inventory_unavailable');
+ return {sid:c.session_id,factors:user.factors};
+}
+async function codeFor(secret,now=Date.now()){
+ let bits=0,value=0;const bytes=[];
+ for(const ch of secret.toUpperCase().replace(/=+$/,'')){
+  const n='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(ch);requireOk(n>=0,'invalid_totp_secret');value=(value<<5)|n;bits+=5;
+  if(bits>=8){bytes.push((value>>>(bits-8))&255);bits-=8;}
+ }
+ requireOk(bytes.length>=16,'invalid_totp_secret');
+ const counter=new Uint8Array(8);new DataView(counter.buffer).setBigUint64(0,BigInt(Math.floor(now/30000)));
+ const raw=new Uint8Array(bytes);bytes.fill(0);
+ try{const key=await crypto.subtle.importKey('raw',raw,{name:'HMAC',hash:'SHA-1'},false,['sign']);
+  const mac=new Uint8Array(await crypto.subtle.sign('HMAC',key,counter));const p=mac[mac.length-1]&15;
+  return String((new DataView(mac.buffer).getUint32(p)&0x7fffffff)%1000000).padStart(6,'0');
+ }finally{raw.fill(0);}
+}
+// Match the documented Auth error code, not an arbitrary failed HTTP request.
+function expectedDenial(r,code){
+ return r?.ok===false&&[400,401,403,409,422].includes(r.status)&&(r.data?.error_code===code||r.data?.code===code);
+}
+const event=(test,status)=>{const li=document.createElement('li');li.textContent=test+' · '+status;document.getElementById('results').append(li);};
+function client(cfg,transport=fetch){
+ let count=0;
+ return async function request(method,path,token,body){
+  requireOk(!stopped&&Date.now()<cfg.until&&performance.now()-cfg.started<1200000,'window_expired');
+  requireOk(++count<=60,'request_budget_exhausted');
+  requireOk((method==='GET'&&path==='/user')||(method==='POST'&&['/token?grant_type=password','/logout?scope=local','/factors'].includes(path))||(method==='POST'&&/^\/factors\/[0-9a-f-]{36}\/(?:challenge|verify)$/.test(path))||(method==='DELETE'&&/^\/factors\/[0-9a-f-]{36}$/.test(path)),'route_denied');
+  const r=await transport(BASE+path,{method,mode:'cors',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(10000),
+    headers:{apikey:cfg.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const data=await r.json().catch(()=>null);
+  return {ok:r.ok,status:r.status,data};
+ };
+}
+async function run(cfg,request=client(cfg)){
+ const [a,b]=cfg.fixtures;const sessions=[];let failed=false;
+ const info=async(s,aal)=>{const r=await request('GET','/user',s.token);requireOk(r.ok&&r.data,'user_read_failed');return checkIdentity(r.data,s.token,s.fixture,aal);};
+ const login=async(f)=>{
+  const r=await request('POST','/token?grant_type=password',null,{email:f.email,password:f.password});
+  requireOk(r.ok&&typeof r.data?.access_token==='string','login_failed');
+  const s={fixture:f,token:r.data.access_token,aal:'aal1'};
+  // Never log out an unconfirmed identity during cleanup.
+  const checked=await info(s,'aal1');s.sid=checked.sid;sessions.push(s);return s;
+ };
+ const enroll=async(s,name)=>{const i=await info(s,s.aal);requireOk(i.sid===s.sid,'session_changed');return request('POST','/factors',s.token,{factor_type:'totp',friendly_name:name});};
+ const verify=async(s,f)=>{
+  requireOk(UUID.test(f.id||'')&&typeof f.totp?.secret==='string','enrollment_response_invalid');
+  const c=await request('POST','/factors/'+f.id+'/challenge',s.token);
+  requireOk(c.ok&&UUID.test(c.data?.id||''),'challenge_failed');
+  const v=await request('POST','/factors/'+f.id+'/verify',s.token,{challenge_id:c.data.id,code:await codeFor(f.totp.secret)});
+  requireOk(v.ok&&typeof v.data?.access_token==='string','verify_failed');
+  const candidate={...s,token:v.data.access_token,aal:'aal2'};
+  const i=await info(candidate,'aal2');requireOk(i.sid===s.sid,'session_changed');
+  s.token=candidate.token;s.aal=candidate.aal;
+  requireOk(i.factors.some(x=>x.id===f.id&&x.status==='verified'),'factor_verify_readback_failed');
+ };
+ try{
+  const s1=await login(a),s2=await login(a),other=await login(b);
+  const [i1,i2,ib]=await Promise.all([info(s1,'aal1'),info(s2,'aal1'),info(other,'aal1')]);
+  requireOk(i1.sid!==i2.sid&&[i1,i2,ib].every(i=>i.factors.length===0),'fixture_not_fresh');
+  event('two independent sessions and clean fixtures','pass');
+  const race=await Promise.allSettled([enroll(s1,SLOT_A),enroll(s2,SLOT_A)]);
+  requireOk(race.every(x=>x.status==='fulfilled'),'race_transport_ambiguous');
+  const rr=race.map(x=>x.value),win=rr.findIndex(x=>x.ok);
+  requireOk(rr.filter(x=>x.ok).length===1&&expectedDenial(rr[1-win],'mfa_factor_name_conflict'),'same_slot_race_not_exclusive');
+  const primary=rr[win].data,owner=win===0?s1:s2;
+  requireOk(UUID.test(primary?.id||''),'enrollment_response_invalid');
+  const pending=await info(owner,'aal1');
+  requireOk(pending.factors.length===1&&pending.factors[0].id===primary.id&&pending.factors[0].status==='unverified','race_inventory_mismatch');
+  event('same-name native enroll race','pass');
+  await verify(owner,primary);
+  event('primary verification AAL2','pass');
+  // Fresh AAL1 session, because enrollment may revoke the earlier session.
+  const low=await login(a);
+  const before=await info(owner,'aal2');
+  requireOk(before.factors.length===1&&before.factors[0].id===primary.id&&before.factors[0].status==='verified','unexpected_inventory');
+  // Synthetic-only negative test. If native Auth unexpectedly permits it, stop.
+  const lowInfo=await info(low,'aal1');requireOk(lowInfo.sid===low.sid,'session_changed');
+  const lowRemove=await request('DELETE','/factors/'+primary.id,low.token);
+  requireOk(expectedDenial(lowRemove,'insufficient_aal'),'aal1_verified_removal_not_denied');
+  const cross=await request('GET','/user',other.token);
+  requireOk(cross.ok&&checkIdentity(cross.data,other.token,b,'aal1').factors.length===0,'fixture_isolation_failed');
+  requireOk((await info(owner,'aal2')).factors.some(x=>x.id===primary.id&&x.status==='verified'),'primary_missing');
+  event('AAL1 removal denied and own inventory isolated','pass');
+  const add=await enroll(owner,SLOT_B);
+  requireOk(add.ok&&add.data?.id!==primary.id,'backup_enroll_failed');
+  await verify(owner,add.data);
+  const both=await info(owner,'aal2');
+  requireOk(both.factors.length===2&&[primary.id,add.data.id].every(id=>both.factors.some(x=>x.id===id&&x.status==='verified')),'backup_readback_failed');
+  event('backup enrollment and verification','pass');
+  requireOk(both.sid===owner.sid&&owner.aal==='aal2','session_changed');
+  const removed=await request('DELETE','/factors/'+add.data.id,owner.token);
+  requireOk(removed.ok,'backup_remove_failed');
+  const remaining=await info(owner,'aal2');
+  requireOk(remaining.factors.length===1&&remaining.factors[0].id===primary.id&&remaining.factors[0].status==='verified','backup_remove_readback_failed');
+  event('backup removal preserves primary','pass');
+  event('native expiry and concurrent distinct-factor mutation','not-tested');
+ }catch(e){failed=true;event('suite','blocked');}
+ finally{
+  // Do not guess ownership of ambiguous factors or remove a last verified factor.
+  // Only local session logout here; owner must remove the two preapproved
+  // synthetic users via admin UI and independently verify zero fixture remnants.
+  let logoutOk=true;
+  for(const s of sessions){
+   try{const i=await info(s,s.aal);requireOk(i.sid===s.sid,'session_changed');const r=await request('POST','/logout?scope=local',s.token);if(!r.ok)logoutOk=false;}catch{logoutOk=false;}
+   s.token='';
+  }
+  event('local session logout',logoutOk?'pass':'requires-admin-cleanup');
+  event('fixture account deletion and independent readback','required-not-performed');
+ }
+ return failed?2:3; // never returns all-clear until external cleanup is verified.
+}
+
+
+// No live fixture or key is embedded. A separate reviewed staging-only
+// approval commit must pin the exact two freshly created identities first.
+const APPROVED_MANIFEST=null;
+let stopped=false,used=false;
+function approvedConfig(manifest,passA,passB,now=Date.now()){
+ requireOk(manifest&&manifest.project==='ldivswlhtgmznzwhzsoi'&&manifest.approval==='STAGING_SYNTHETIC_ONLY','release_gate_closed');
+ requireOk(manifest.cleanupOwnerConfirmed===true&&manifest.freeQuotaConfirmed===true,'cleanup_or_quota_unconfirmed');
+ const cfg=gate({MMH_R11_APPROVED:manifest.approval,MMH_R11_RUN_ID:manifest.run,MMH_R11_APPROVED_UNTIL:manifest.until,MMH_R11_PUBLIC_KEY:manifest.publicKey,MMH_R11_A_UID:manifest.uidA,MMH_R11_B_UID:manifest.uidB,MMH_R11_A_PASSWORD:passA,MMH_R11_B_PASSWORD:passB},now);
+ cfg.started=performance.now();return cfg;
+}
+const $=id=>document.getElementById(id);
+const clearInputs=()=>{$('passA').value='';$('passB').value='';};
+const lock=()=>{$('start').disabled=true;$('passA').disabled=true;$('passB').disabled=true;clearInputs();};
+const usable=()=>{try{return !!APPROVED_MANIFEST&&Date.parse(APPROVED_MANIFEST.until)>Date.now()&&Date.parse(APPROVED_MANIFEST.until)-Date.now()<=1200000&&!!globalThis.crypto?.subtle&&!used&&!stopped;}catch{return false;}};
+$('start').disabled=!usable();$('passA').disabled=!usable();$('passB').disabled=!usable();
+$('status').textContent=usable()?'已配置限时测试授权；仅允许两个指定模拟账号。':'安全锁定：尚未配置真实测试授权。';
+$('start').addEventListener('click',async()=>{
+ if(!usable())return;
+ let cfg;try{cfg=approvedConfig(APPROVED_MANIFEST,$('passA').value,$('passB').value);}catch{clearInputs();$('status').textContent='配置不符合安全要求，未发送请求。';return;}
+ used=true;lock();$('status').textContent='测试运行中；请勿刷新或关闭。';
+ try{await run(cfg);$('status').textContent='测试已停止；仍须管理员独立清理与回读。';}catch{$('status').textContent='测试中断；仍须管理员独立清理与回读。';}
+ finally{for(const f of cfg.fixtures)f.password='';cfg.key='';lock();}
+});
+$('stop').addEventListener('click',()=>{stopped=true;lock();$('status').textContent='已阻止后续请求；已发送的请求可能仍完成，必须独立清理。';});
+window.addEventListener('pagehide',()=>{stopped=true;lock();});
+window.addEventListener('pageshow',e=>{if(e.persisted){stopped=true;lock();$('status').textContent='缓存恢复后保持锁定；不得重试未确认操作。';}});
+
+})();
+</script></body></html>
