@@ -174,7 +174,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
  // R48: guest integration remains hard-closed until the existing admin's server-side
  // authorization and isolated guest transport are reviewed. Never reuse member feedback RPCs.
  const GUEST_INBOX_ENABLED=false;
- let guestInbox=null,guestGroups=[],guestPreviewUrl=null,guestSyncFailed=false;
+ let guestInbox=null,guestGroups=[],guestPreviewUrl=null,guestSyncFailed=false,guestPhotoSeq=0;
  let chatRenderGeneration=0,chatReadyKey=null,chatReadyRow=null;
  const isGuest=g=>g?.kind==='Guest';
  const contactLabel=g=>isGuest(g)?g.email:memberId(g.customer_no);
@@ -203,7 +203,31 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
   try{return await job}finally{if(guestInit===job)guestInit=null}
  }
  function clearGuestState(){guestInitEpoch++;guestInit=null;guestInbox?.clear();guestInbox=null;guestGroups=[];guestSyncFailed=false;clearGuestPreview()}
- function clearGuestPreview(){if(guestPreviewUrl){$('av32ImagePreview')?.close();URL.revokeObjectURL(guestPreviewUrl);guestPreviewUrl=null}}
+ function clearGuestPreview(){
+  guestPhotoSeq++;
+  const url=guestPreviewUrl;guestPreviewUrl=null;
+  if(url){const d=$('av32ImagePreview');if(d?.open)d.close();URL.revokeObjectURL(url)}
+ }
+ function guestAccessLost(){
+  clearGuestState();guestSyncFailed=true;
+  if(selectedMember?.startsWith('guest:')){
+   selectedMember=null;$('acReplyV1517').value='';clearAdminFiles();$('acThreadV1517').replaceChildren();$('acThreadV1517').removeAttribute('aria-busy');
+   cs001CloseDetails();cs003CloseHistory();cs002CloseQuick();invalidateChatRender();
+   $('acPersonEmailV1517').textContent='—';$('acConversationV1517').hidden=true;$('acEmptyV1517').hidden=false;
+  }
+  lastChatSignature='';renderMembers();$('acMessageV1517').textContent='访客客服权限已失效，请检查管理员登录。';
+ }
+ async function showGuestPhoto(api,g,photo,b,visible){
+  if(!visible()||!b.isConnected||api!==guestInbox||guestSyncFailed)return;
+  clearGuestPreview();const ticket=guestPhotoSeq;
+  const current=()=>ticket===guestPhotoSeq&&visible()&&b.isConnected&&api===guestInbox&&!guestSyncFailed;
+  try{
+   const blob=await api.photo(g,photo.id);if(!current())return;
+   if(!(blob instanceof Blob)||!['image/png','image/jpeg','image/webp'].includes(blob.type)||blob.size<1||blob.size>3145728)throw Error('invalid_photo');
+   guestPreviewUrl=URL.createObjectURL(blob);openAdminImagePreview(guestPreviewUrl,'访客图片',b);
+   if(!$('av32ImagePreview')?.open)clearGuestPreview();
+  }catch(e){if(!current())return;if(e?.code==='denied')guestAccessLost();else $('acReplyResultV1517').textContent='图片暂时无法打开。'}
+ }
  async function loadGuestGroups(token){
   const api=await getGuestInbox();if(token!==inboxEpoch||$('dashboard').hidden||$('adminChatView').hidden)return;
   if(!api){guestGroups=[];guestSyncFailed=false;return}
@@ -215,8 +239,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
    // A transient failure must not silently select a member and discard a guest draft.
    guestSyncFailed=true;
    if(e?.code==='denied'){
-    if(selectedMember?.startsWith('guest:')){$('acReplyV1517').value='';clearAdminFiles();$('acThreadV1517').replaceChildren();cs001CloseDetails();cs003CloseHistory();cs002CloseQuick();invalidateChatRender()}
-    clearGuestState();guestSyncFailed=true;
+    guestAccessLost();
    }else if(selectedMember?.startsWith('guest:')){
     // Stale data is hidden; retain only the draft and selection until the next successful poll.
     $('acThreadV1517').replaceChildren();cs001CloseDetails();cs003CloseHistory();cs002CloseQuick();invalidateChatRender();
@@ -224,7 +247,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
   }
  }
  function guestSignature(){return JSON.stringify([guestSyncFailed,guestGroups.map(g=>[g.key,g.email,g.closed,g.lastMessageAt])])}
- async function renderGuestConversation(g,valid,thread){
+ async function renderGuestConversation(g,valid,thread,visible){
   const api=await getGuestInbox();if(!api||!valid())throw Error('guest_unavailable');
   const messages=await api.history(g);if(!valid())return null;
   const fragment=document.createDocumentFragment();
@@ -232,7 +255,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
    const wrap=document.createElement('div'),bubble=document.createElement('div');
    wrap.className='admin-chat-row-v1517 '+(m.side==='staff'?'admin':'member');bubble.className='admin-chat-bubble-v1517';wrap.append(bubble);
    if(m.text){const p=document.createElement('p');p.textContent=m.text;bubble.append(p)}
-   for(const photo of m.photos){const b=document.createElement('button');b.type='button';b.className='admin-chat-file-chip-v1518';b.textContent='📷 图片';b.onclick=async()=>{try{const blob=await api.photo(g,photo.id);if(!valid()||!b.isConnected)return;clearGuestPreview();guestPreviewUrl=URL.createObjectURL(blob);openAdminImagePreview(guestPreviewUrl,'访客图片',b)}catch{if(valid())$('acReplyResultV1517').textContent='图片暂时无法打开。'}};bubble.append(b)}
+   for(const photo of m.photos){const b=document.createElement('button');b.type='button';b.className='admin-chat-file-chip-v1518';b.textContent='📷 图片';b.onclick=()=>showGuestPhoto(api,g,photo,b,visible);bubble.append(b)}
    bubble.append(cs001MessageMeta(m.createdAt,m.side==='staff'));fragment.append(wrap);
   }
   if(!valid())return null;thread.replaceChildren(fragment);return messages.at(-1)||null;
@@ -267,7 +290,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
    const status=document.createElement('p');status.className='av32-preview-status';status.setAttribute('role','status');status.hidden=true;
    dialog.append(head,img,status);document.body.append(dialog);
    let activeView=null,returnTo=null;
-   const clear=()=>{img.removeAttribute('src');img.hidden=false;status.hidden=true;activeView=null;const t=returnTo;returnTo=null;if(t?.isConnected&&!dash.hidden&&!t.closest('[hidden]'))t.focus({preventScroll:true})};
+   const clear=()=>{if(guestPreviewUrl&&img.getAttribute('src')===guestPreviewUrl){const url=guestPreviewUrl;guestPreviewUrl=null;guestPhotoSeq++;URL.revokeObjectURL(url)}img.removeAttribute('src');img.hidden=false;status.hidden=true;activeView=null;const t=returnTo;returnTo=null;if(t?.isConnected&&!dash.hidden&&!t.closest('[hidden]'))t.focus({preventScroll:true})};
    const dismiss=()=>{if(dialog.open)dialog.close();clear()};
    close.addEventListener('click',dismiss);dialog.addEventListener('click',e=>{if(e.target===dialog)dismiss()});dialog.addEventListener('close',()=>{if(!dialog.open)clear()});
    img.addEventListener('error',()=>{if(!dialog.open||!img.hasAttribute('src'))return;img.hidden=true;status.textContent='图片暂时无法打开，请刷新列表后重试。';status.hidden=false});
@@ -336,7 +359,8 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
   try{
    if(isGuest(g)){
     if(guestSyncFailed){thread.replaceChildren();$('acReplyResultV1517').textContent='访客会话暂不可同步，回复草稿已保留。';return}
-    const latest=await renderGuestConversation(g,valid,thread);if(!valid())return;
+    const visible=()=>generation===chatRenderGeneration&&key===selectedMember&&guestAdminVisible();
+    const latest=await renderGuestConversation(g,valid,thread,visible);if(!valid())return;
     thread.scrollTop=wasSame&&!nearBottom?oldTop:thread.scrollHeight;
     if(latest){chatReadyKey=key;chatReadyRow=latest.id;$('acReplyV1517').dataset.rowId=latest.id}
     $('acReplySendV1517').disabled=chatSending||!latest||g.closed;$('acReplyResultV1517').textContent=g.closed?'访客会话已关闭，等待访客重新发送。':'';renderAttachPreview();if(!$('cs003History').hidden)cs003RefreshSearch();return;
@@ -347,7 +371,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
    thread.replaceChildren(fragment);thread.scrollTop=wasSame&&!nearBottom?oldTop:thread.scrollHeight;
    const latest=g.rows.at(-1);if(latest){chatReadyKey=key;chatReadyRow=String(latest.id);$('acReplyV1517').dataset.rowId=chatReadyRow}
    $('acReplySendV1517').disabled=chatSending||!chatCanSend(key,latest);$('acReplyResultV1517').textContent='';renderAttachPreview();if(!$('cs003History').hidden)cs003RefreshSearch()
-  }catch(_){if(valid())$('acReplyResultV1517').textContent='会话加载失败，请重新选择联系人。'}
+  }catch(e){if(valid()){if(isGuest(g)&&e?.code==='denied')guestAccessLost();else $('acReplyResultV1517').textContent='会话加载失败，请重新选择联系人。'}}
   finally{if(generation===chatRenderGeneration){thread.removeAttribute('aria-busy');if(valid())cs015ClearVisibleNew()}}
  }
  function chatSignature(rows){return JSON.stringify(rows.map(r=>[r.id,r.created_at,r.updated_at,r.revision,r.body,r.reply,Array.isArray(r.photos)?r.photos.join('|'):'']))}
@@ -384,8 +408,8 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
    const api=await getGuestInbox();if(!api||selectedMember!==g.key||chatSending)return;
    chatSending=true;btn.disabled=true;stopPoll();const at=inboxEpoch;
    try{await api.reply(g,text,selectedAdminFiles.slice());if(at!==inboxEpoch||selectedMember!==g.key||$('dashboard').hidden)return;$('acReplyV1517').value='';clearAdminFiles();$('acEmojiPanelV1518').hidden=true;await renderConversation(g.key);out.textContent='回复已保存，等待访客同步。'}
-   catch(err){if(at===inboxEpoch&&!$('dashboard').hidden)out.textContent=err?.code==='uncertain_previous_reply'?'上次回复结果未知，请保留原内容重试。':'访客回复未确认，请保留原内容重试。'}
-   finally{chatSending=false;if(at===inboxEpoch&&!$('dashboard').hidden&&selectedMember===g.key){btn.disabled=g.closed||!chatReadyRow||chatReadyKey!==g.key;schedulePoll(900)}}
+   catch(err){if(at===inboxEpoch&&guestAdminVisible()&&selectedMember===g.key){if(err?.code==='denied')guestAccessLost();else out.textContent=err?.code==='uncertain_previous_reply'?'上次回复结果未知，请保留原内容重试。':'访客回复未确认，请保留原内容重试。'}}
+   finally{chatSending=false;if(at===inboxEpoch&&guestAdminVisible()){if(selectedMember===g.key)btn.disabled=guestSyncFailed||g.closed||!chatReadyRow||chatReadyKey!==g.key;schedulePoll(900)}}
    return;
   }
   const latest=g?.rows?.at(-1);
@@ -425,7 +449,7 @@ body{background:radial-gradient(ellipse at 80% 0,rgba(37,72,105,.2),transparent 
  $('acReplyFormV1517').onsubmit=sendChatReply;$('acReplyV1517').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('acReplyFormV1517').requestSubmit()}});$('acEmojiToggleV1518').onclick=()=>{cs002CloseQuick();$('acEmojiPanelV1518').toggleAttribute('hidden')};$('acPhotoBtnV1518').onclick=()=>$('acImageInputV1518').click();$('acFileBtnV1518').onclick=()=>$('acFileInputV1518').click();$('acClearAttachV1518').onclick=clearAdminFiles;$('acImageInputV1518').onchange=e=>mergeAdminFiles(e.currentTarget.files||[]);$('acFileInputV1518').onchange=e=>mergeAdminFiles(e.currentTarget.files||[]);
  for(const emoji of ['😀','😊','🙏','👍','❤️','✨','🎉','😅','😢','😕','🤔','👌','✅','👋','🙌','💬','📷','📎']){const b=document.createElement('button');b.type='button';b.textContent=emoji;b.onclick=()=>insertEmoji(emoji);$('acEmojiPanelV1518').append(b)}
  document.addEventListener('click',e=>{const b=e.target?.closest?.('#adminNoticeTab');if(b)sessionStorage.setItem(VIEW_KEY,'notice')},true);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPoll();cs001CloseDetails();cs002CloseQuick();return}if(!$('dashboard')?.hidden){const view=sessionStorage.getItem(VIEW_KEY)||'usage';if(view==='chat'&&!$('adminChatView').hidden){void loadChat({silent:true}).then(()=>{cs015ClearVisibleNew();schedulePoll(600)})}}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPoll();clearGuestPreview();cs001CloseDetails();cs002CloseQuick();return}if(!$('dashboard')?.hidden){const view=sessionStorage.getItem(VIEW_KEY)||'usage';if(view==='chat'&&!$('adminChatView').hidden){void loadChat({silent:true}).then(()=>{cs015ClearVisibleNew();schedulePoll(600)})}}});
  window.addEventListener('offline',()=>{stopPoll();if(!$('adminChatView')?.hidden)$('acMessageV1517').textContent='当前网络已断开，恢复网络后会自动同步。'});
  window.addEventListener('online',()=>{if(!$('dashboard')?.hidden&&!$('adminChatView')?.hidden){lastChatSignature='';loadChat({silent:true});schedulePoll(500)}});
  window.addEventListener('pagehide',()=>{stopPoll();clearGuestState()});
