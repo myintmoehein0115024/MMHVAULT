@@ -64,7 +64,7 @@ export function createNetlifyGuestHandler({siteDomain,pageOrigin,apiOrigin,trans
   }catch(e){return fail([400,413,415,503].includes(e?.status)?e.status:500,[400,413,415,503].includes(e?.status)?e.code:'internal_error')}
  }});
  return async(req,context)=>{
-  const u=new URLClass(req.url);const route=u.pathname.match(ROUTE)?.[1];
+  const u=new URLClass(req.url);const route=u.search||u.hash?undefined:u.pathname.match(ROUTE)?.[1];
   const headers=req.headers;
   return encode(await boundary({route,targetOrigin:u.origin,origin:headers.get('origin'),fetchSite:headers.get('sec-fetch-site'),method:req.method,requestMethod:headers.get('access-control-request-method'),requestHeaders:headers.get('access-control-request-headers'),cookie:headers.get('cookie'),rawRequest:req,platformIP:context?.ip}));
  };
