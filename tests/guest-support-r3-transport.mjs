@@ -54,11 +54,13 @@ export function createGuestTransport({core,origin,normalizePhoto,enabled=false})
    await core.assertSession(token);
    const files=body.photos??[];
    if(!Array.isArray(files)||files.length>3)return fail(400,'invalid_photos');
-   const photos=[];
+   const photos=[];let inputTotal=0,outputTotal=0;
    for(const f of files){
     if(!f||!['image/jpeg','image/png','image/webp'].includes(f.type)||!(f.bytes instanceof Uint8Array)||!f.bytes.length||f.bytes.length>3145728)return fail(400,'invalid_image');
+    inputTotal+=f.bytes.length;if(inputTotal>3900000)return fail(400,'invalid_image');
     const clean=await normalizePhoto(f);
     if(!clean||!['image/jpeg','image/png','image/webp'].includes(clean.type)||!(clean.bytes instanceof Uint8Array)||!clean.bytes.length||clean.bytes.length>3145728)return fail(400,'invalid_image');
+    outputTotal+=clean.bytes.length;if(outputTotal>3900000)return fail(400,'invalid_image');
     photos.push(clean);
    }
    return reply(200,{ok:true,...await core.send(token,{requestId:body.requestId,text:body.text??'',photos})});
