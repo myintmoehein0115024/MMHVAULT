@@ -543,7 +543,7 @@ function r13OpenNested(ids,nodeId,ticket,mode,onBack=null){
   const goBack=typeof onBack==='function'?()=>{if(ready()&&!cloudConflict&&owner()===currentOwner&&configOwner()===currentOwner&&epoch===(Number(window.__mmhSessionEpochV1239)||0)&&m004R4Tab==='category')onBack()}:null;
   close(); // The native dialog opens above the unchanged classification tree.
   if(m004Live.focusManage?.(ids,nodeId,ticket,mode,goBack)===true)return true;
-  notify('Refresh categories before making a change.');return false;
+  notify(tr('Refresh categories before making a change.','请刷新分类后再进行修改。','ပြင်ဆင်မှု မလုပ်မီ အမျိုးအစားများကို ပြန်လည်ဖွင့်ပါ။'));return false;
 }
 // R13: one archive entry, preserving existing per-level restore and deletion safeguards.
 function openR13Archive(){
