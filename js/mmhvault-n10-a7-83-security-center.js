@@ -132,6 +132,22 @@ const factorSet=factors=>JSON.stringify(factors.map(x=>x.id).sort());
   const used=new Set(all.map(x=>String(x.friendly_name||'')));
   return ['MMHVAULT Authenticator Slot A','MMHVAULT Authenticator Slot B'].find(name=>!used.has(name))||'';
  }
+// R8 candidate: keep disabled until hosted Auth REST behavior is verified.
+const R8_NATIVE_EXPIRY_RETRY_VERIFIED=false;
+const R8_RETRY_LABEL='Retry expired setup';
+const R8_RETRY_HELP='Retry only after the original setup has expired. Active setups and verified authenticators must remain protected.';
+Object.assign(A783_DYNAMIC_ZH,{[R8_RETRY_LABEL]:'重试已过期的设置',[R8_RETRY_HELP]:'仅在原设置过期后重试。正在设置及已验证的验证器必须保持安全。'});
+Object.assign(A783_R4_MY,{[R8_RETRY_LABEL]:'သက်တမ်းကုန် ဆက်တင်ကို ထပ်လုပ်ရန်',[R8_RETRY_HELP]:'မူလဆက်တင် သက်တမ်းကုန်မှသာ ထပ်လုပ်ပါ။ လက်ရှိဆက်တင်နှင့် အတည်ပြုပြီးကိရိယာများကို ကာကွယ်ထားရမည်။'});
+function nativeExpiryRetrySlot(all){
+ if(!Array.isArray(all))return null;
+ const pending=all.filter(x=>x.factor_type==='totp'&&x.status==='unverified');
+ if(pending.length!==1)return null;
+ const f=pending[0];
+ if(typeof f.id!=='string'||!f.id||!['MMHVAULT Authenticator Slot A','MMHVAULT Authenticator Slot B'].includes(f.friendly_name))return null;
+ if(all.filter(x=>x.friendly_name===f.friendly_name).length!==1)return null;
+ if(all.filter(x=>x.factor_type==='totp'&&x.status==='verified').length>=2)return null;
+ return {id:f.id,name:f.friendly_name};
+}
 async function assertMfaSession(expected,sid){
  const v=await verifiedUser();if(v.user.id!==expected||owner!==expected||ownerSession!==sid||sessionCorrelation(v.jwt)!==sid)throw Error('session_changed');return v;
 }
@@ -259,15 +275,16 @@ async function refresh(){
      const level=ar&&!ar.error?ar.data?.currentLevel:null;
      const remotePending=fr.data.all.some(x=>x.factor_type==='totp'&&x.status==='unverified');
      const ownRetry=cancelledPending?.expected===user.id&&cancelledPending?.sid===sid;
-     const allowAdd=!!sid&&lockSupported()&&N10A790_TOTP_ENROLLMENT_RELEASED&&(!remotePending||ownRetry)&&(verified?level==='aal2'&&verifiedTotps.length<2:level==='aal1'||level==='aal2');
+     const nativeRetry=R8_NATIVE_EXPIRY_RETRY_VERIFIED&&!ownRetry&&nativeExpiryRetrySlot(fr.data.all);
+     const allowAdd=!!sid&&lockSupported()&&N10A790_TOTP_ENROLLMENT_RELEASED&&(!remotePending||ownRetry||!!nativeRetry)&&(verified?level==='aal2'&&verifiedTotps.length<2:level==='aal1'||level==='aal2');
      $('mmhA783TotpStart').hidden=verifiedTotps.length>=2;
      $('mmhA783TotpStart').disabled=!allowAdd;
      $('mmhA783TotpConsent').disabled=!allowAdd;
-     a783Action('mmhA783TotpStart',verified?'Add backup authenticator':'Set up Authenticator');
+     a783Action('mmhA783TotpStart',nativeRetry?R8_RETRY_LABEL:verified?'Add backup authenticator':'Set up Authenticator');
      $('mmhA783TotpReleaseNotice').hidden=!!verified||N10A790_TOTP_ENROLLMENT_RELEASED;
      $('mmhA783TotpRemove').hidden=!verified;
      $('mmhA783TotpRemove').disabled=!sid||!lockSupported()||(!!verified&&level!=='aal2');
-     label('mmhA783TotpHelp',remotePending&&!ownRetry?'A pending authenticator setup already exists. Complete or cancel it on the original device.':!sid?'Account session could not be verified. Please sign in again or refresh.':!lockSupported()?'This browser cannot safely coordinate authenticator changes. Use a supported browser.':verified
+     label('mmhA783TotpHelp',nativeRetry?R8_RETRY_HELP:remotePending&&!ownRetry?'A pending authenticator setup already exists. Complete or cancel it on the original device.':!sid?'Account session could not be verified. Please sign in again or refresh.':!lockSupported()?'This browser cannot safely coordinate authenticator changes. Use a supported browser.':verified
        ?(level==='aal2'?'Two-step verification is active for this session.':'Verify your six-digit code at sign-in to manage this factor.')
        :(!N10A790_TOTP_ENROLLMENT_RELEASED?N10A790_HOLD:'Use Google Authenticator or another TOTP app. After binding, a six-digit code is required on new sign-ins.'));
      if(!ar||ar.error)incomplete=true;
@@ -365,9 +382,13 @@ $('mmhA783TotpStart').addEventListener('click',()=>void withMfaMutation(async()=
   if(owner!==enrollmentUser.id)throw Error('identity_changed');
   if(inv.factors.length>=2){status('Two authenticators are configured.');return}
   if((inv.factors.length||inv.next==='aal2')&&inv.level!=='aal2'){status('Complete two-step verification before adding a backup authenticator.');return}
-  if(inv.all.some(x=>x.factor_type==='totp'&&x.status==='unverified')){status('A pending authenticator setup already exists. Complete or cancel it on the original device.');return}
+  const remotePending=inv.all.some(x=>x.factor_type==='totp'&&x.status==='unverified');
+  const nativeRetry=R8_NATIVE_EXPIRY_RETRY_VERIFIED?nativeExpiryRetrySlot(inv.all):null;
+  if(remotePending&&!nativeRetry){status('A pending authenticator setup already exists. Complete or cancel it on the original device.');return}
   const isBackup=inv.factors.length>0;
-  const friendlyName=enrollmentSlot(inv.all);
+  // Reuse exactly the existing reserved name. Never delete an unknown factor or
+  // use another free slot while a pending setup exists. Native Auth decides expiry.
+  const friendlyName=nativeRetry?nativeRetry.name:enrollmentSlot(inv.all);
   if(!friendlyName){status('Authenticator selection changed. Refresh and try again.');return;}
   await assertMfaSession(enrollmentUser.id,inv.sid);
   const {data,error}=await client().auth.mfa.enroll({factorType:'totp',friendlyName});
@@ -376,7 +397,7 @@ $('mmhA783TotpStart').addEventListener('click',()=>void withMfaMutation(async()=
    setTimeout(()=>void refresh(),0);throw error||Error('Enrollment unavailable');
   }
   pendingFactor=data.id;pendingSecret=data.totp.secret||'';pendingOwner=enrollmentUser.id;pendingBackup=isBackup;pendingSession=inv.sid;pendingFactorSet=factorSet(inv.factors);
-  try{const after=await verifiedInventory(enrollmentUser.id,inv.sid);if(factorSet(after.factors)!==pendingFactorSet||after.all.filter(x=>x.factor_type==='totp'&&x.status==='unverified').length!==1||!after.all.some(x=>x.id===data.id&&x.status==='unverified'))throw Error('inventory_changed');}catch(e){clearMfa();await cleanupPending(data.id,enrollmentUser.id,inv.sid);throw e;}
+  try{const after=await verifiedInventory(enrollmentUser.id,inv.sid);if(factorSet(after.factors)!==pendingFactorSet||after.all.filter(x=>x.factor_type==='totp'&&x.status==='unverified').length!==1||!after.all.some(x=>x.id===data.id&&x.status==='unverified')||(nativeRetry&&(data.id===nativeRetry.id||after.all.some(x=>x.id===nativeRetry.id))))throw Error('inventory_changed');}catch(e){clearMfa();await cleanupPending(data.id,enrollmentUser.id,inv.sid);throw e;}
   if(!$('mmhA783TotpSetup').closest('.mmh-n10-modal-overlay:not([hidden])')){const id=pendingFactor,expected=pendingOwner,sid=pendingSession;clearMfa();await cleanupPending(id,expected,sid);return;}
   displayTotpQr(data.totp);
   $('mmhA783TotpSecret').textContent=document.hidden?'':pendingSecret;
