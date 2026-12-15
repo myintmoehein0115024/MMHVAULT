@@ -913,15 +913,24 @@ function manager(){
         const fresh=safe(()=>controller.read()),freshItem=fresh?.[kind==='transaction'?'transactions':'categories']?.find(x=>x.id===item.id);
         if(!freshItem||freshItem.archived!==item.archived||freshItem.label!==item.label||freshItem.parentId!==item.parentId)return;
         if(mode==='archive'){open(kind,'editor');if(overlay)drawR15Archive(freshItem);return}
-        if(controller.status(kind,freshItem.id)!=='unused')return;
-        if(mode==='delete'&&kind==='transaction'&&fresh.categories.some(x=>x.parentId===item.id))return;
+        const usage=safe(()=>controller.status(kind,freshItem.id),'unknown'),children=kind==='transaction'&&fresh.categories.some(x=>x.parentId===item.id);
+        if(mode==='delete'&&(usage!=='unused'||children)){
+          if(usage==='used')notify(tr('This item cannot be deleted because it has linked records. To delete it, first remove the linked records. You can also archive it.','此项目已有关联记录，暂时不能删除。如需删除，请先清除关联记录，也可以选择归档。','ဆက်စပ်မှတ်တမ်းများရှိသဖြင့် ဤအရာကို ဖျက်၍မရပါ။ ဖျက်လိုပါက ဆက်စပ်မှတ်တမ်းများကို ဦးစွာ ဖယ်ရှားပါ။ သိမ်းဆည်းထားနိုင်သည်။'));
+          else if(children)notify(tr('This item cannot be deleted while it has child categories. Remove the child categories first or archive this item.','此项目仍有下级分类，暂时不能删除。请先处理下级分类，或选择归档。','အောက်ဆင့်အမျိုးအစားများ ရှိနေသဖြင့် ဖျက်၍မရပါ။ အောက်ဆင့်အမျိုးအစားများကို ဦးစွာ ရှင်းလင်းပါ သို့မဟုတ် သိမ်းဆည်းပါ။'));
+          else notify(tr('Deletion eligibility cannot be verified. Reload the records and try again.','暂时无法确认删除资格，请重新加载记录后再试。','ဖျက်ခွင့်ကို အတည်မပြုနိုင်သေးပါ။ မှတ်တမ်းများကို ပြန်ဖွင့်ပြီး ထပ်ကြိုးစားပါ။'));
+          return;
+        }
+        if(usage!=='unused')return;
         open(kind,'editor');if(!overlay)return;mode==='edit'?drawEditor(freshItem,null,false,true):drawDelete(freshItem,true);
       };
       const used=safe(()=>controller.status(kind,item.id),'unknown'),hasChildren=kind==='transaction'&&graph.categories.some(x=>x.parentId===item.id);
       if(!item.archived&&used==='unused')actions.append(btn('Edit',()=>act('edit'),'mmh-hier-btn'));
       actions.append(btn(item.archived?'Restore':'Archive',()=>act('archive'),'mmh-hier-btn'));
-      if(used==='unused'&&!hasChildren)actions.append(btn('Delete',()=>act('delete'),'mmh-hier-btn mmh-hier-danger'));
-      for(const b of actions.children){b.disabled=!current();const action=({Edit:'edit',Archive:'archive',Restore:'restore',Delete:'delete'})[b.textContent];if(action){b.dataset.m004Action=action;b.classList.add('m004-r4-icon-action');b.setAttribute('aria-label',b.textContent+' '+item.label);b.title=b.textContent}}
+      const canDelete=used==='unused'&&!hasChildren;
+      const trash=btn('Delete',()=>act('delete'),canDelete?'mmh-hier-btn mmh-hier-danger':'mmh-hier-btn');
+      if(!canDelete){trash.dataset.mmhDeleteBlockedR29='true';trash.style.opacity='.55';}
+      actions.append(trash);
+      for(const b of actions.children){b.disabled=!current();const action=({Edit:'edit',Archive:'archive',Restore:'restore',Delete:'delete'})[b.textContent];if(action){b.dataset.m004Action=action;b.classList.add('m004-r4-icon-action');b.setAttribute('aria-label',b.textContent+' '+item.label);b.title=b.textContent;if(b===trash&&!canDelete){b.title=tr('Cannot delete — view reason','暂不可删除 — 查看原因','ဖျက်၍မရပါ — အကြောင်းရင်းကြည့်ရန်');b.setAttribute('aria-label',b.title+' '+item.label)}}}
     }
     if(field==='category'&&graph){
       const referenced=new Set(items.filter(x=>!x.archived).map(x=>x.parentId));
