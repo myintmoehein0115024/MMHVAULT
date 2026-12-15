@@ -602,7 +602,7 @@ async function mmhShowMfaChallengeV783(uid){
    if(logoutError)throw logoutError;
    const {data:afterLogout,error:sessionError}=await db.auth.getSession();
    if(sessionError||afterLogout?.session)throw sessionError||Error('logout_not_confirmed');
-   assertActive();layer.dataset.owner='';layer.dataset.open='false';layer.hidden=true;
+   assertActive();code.value='';layer.dataset.owner='';layer.dataset.open='false';layer.hidden=true;
    document.body.classList.remove('mmh-mfa-page-active');
    location.replace('login.html');
   }catch(_){
@@ -633,7 +633,7 @@ async function mmhShowMfaChallengeV783(uid){
    // A redirect failure must never leave an AAL2 session on an unlocked sign-in page.
    await assertSession();
    const redirected=await verifiedRedirectV946(uid);
-   if(redirected!==true)throw Error('verified_redirect_failed');assertActive();
+   if(redirected!==true)throw Error('verified_redirect_failed');assertActive();code.value='';
    layer.dataset.owner='';layer.dataset.open='false';layer.hidden=true;
    document.body.classList.remove('mmh-mfa-page-active');
   }catch(_){setStatus('验证失败，请输入验证器中的新验证码。','Verification failed. Try a fresh code from your authenticator.');}
