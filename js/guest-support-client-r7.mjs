@@ -28,10 +28,10 @@ export function createBrowserPost({fetcher=globalThis.fetch,base='/api/guest-sup
 }
 export function createGuestClient({post,newId=()=>globalThis.crypto.randomUUID(),onState=()=>{}}){
  if(typeof post!=='function'||typeof newId!=='function')throw Error('missing_client_adapter');
- let epoch=0,open=false,verified=false,guest=null,messages=[],draft=null,sending=false,loading=false,revision=0,readSeq=0;
- const state=()=>({open,verified,guest,messages:messages.slice(),sending,loading});
+ let epoch=0,open=false,verified=false,guest=null,messages=[],draft=null,sending=false,loading=false,blocked=false,revision=0,readSeq=0;
+ const state=()=>({open,verified,guest,messages:messages.slice(),sending,loading,blocked});
  const emit=()=>onState(state());
- function invalidate(){epoch++;revision++;readSeq++;verified=false;guest=null;messages=[];draft=null;sending=false;loading=false}
+ function invalidate(){epoch++;revision++;readSeq++;verified=false;guest=null;messages=[];draft=null;sending=false;loading=false;blocked=false}
  function requireVerified(){if(!open||!verified)throw err('verification_required')}
  function acceptGuest(result){if(!ID.test(result?.guest?.id||''))throw err('invalid_response');guest={id:result.guest.id,emailVerified:false};verified=true;emit()}
  function authFailure(e,at){if(at===epoch&&e?.code==='verification_required'){invalidate();emit()}}
@@ -48,13 +48,13 @@ export function createGuestClient({post,newId=()=>globalThis.crypto.randomUUID()
  async function show(){
   if(open)return state();invalidate();open=true;loading=true;emit();const at=epoch;
   try{const r=await post('resume',{});if(at!==epoch)return state();acceptGuest(r);await refresh()}
-  catch(e){if(at===epoch&&e.code!=='verification_required')throw e}
+  catch(e){if(at===epoch&&e.code!=='verification_required'){blocked=true;throw e}}
   finally{if(at===epoch){loading=false;emit()}}
   return state();
  }
  function close(){open=false;invalidate();emit()}
  async function verify({email,name='',captcha}){
-  if(!open||verified||loading)throw err('invalid_state');
+  if(!open||verified||loading||blocked)throw err('invalid_state');
   const at=epoch;loading=true;emit();
   try{const r=await post('start',{email,name,captcha});if(at!==epoch)return false;acceptGuest(r);await refresh();return true}
   catch(e){authFailure(e,at);throw e}finally{if(at===epoch){loading=false;emit()}}
