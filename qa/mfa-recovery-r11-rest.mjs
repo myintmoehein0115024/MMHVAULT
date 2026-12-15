@@ -46,6 +46,10 @@ function codeFor(secret,now=Date.now()){
  const mac=createHmac('sha1',Buffer.from(bytes)).update(counter).digest();const p=mac[mac.length-1]&15;
  return String((mac.readUInt32BE(p)&0x7fffffff)%1000000).padStart(6,'0');
 }
+// Match the documented Auth error code, not an arbitrary failed HTTP request.
+function expectedDenial(r,code){
+ return r?.ok===false&&[400,401,403,409,422].includes(r.status)&&(r.data?.error_code===code||r.data?.code===code);
+}
 const event=(test,status)=>console.log(JSON.stringify({test,status})); // no raw bodies, passwords, JWTs, secrets or IDs.
 function client(cfg,transport=fetch){
  let count=0;
@@ -65,8 +69,9 @@ async function run(cfg,request=client(cfg)){
  const login=async(f)=>{
   const r=await request('POST','/token?grant_type=password',null,{email:f.email,password:f.password});
   requireOk(r.ok&&typeof r.data?.access_token==='string','login_failed');
-  const s={fixture:f,token:r.data.access_token,aal:'aal1'};sessions.push(s);
-  await info(s,'aal1');return s;
+  const s={fixture:f,token:r.data.access_token,aal:'aal1'};
+  // Never log out an unconfirmed identity during cleanup.
+  await info(s,'aal1');sessions.push(s);return s;
  };
  const enroll=(s,name)=>request('POST','/factors',s.token,{factor_type:'totp',friendly_name:name});
  const verify=async(s,f)=>{
@@ -75,11 +80,11 @@ async function run(cfg,request=client(cfg)){
   requireOk(c.ok&&UUID.test(c.data?.id||''),'challenge_failed');
   const v=await request('POST','/factors/'+f.id+'/verify',s.token,{challenge_id:c.data.id,code:codeFor(f.totp.secret)});
   requireOk(v.ok&&typeof v.data?.access_token==='string','verify_failed');
-  s.token=v.data.access_token;s.aal='aal2';
-  const i=await info(s,'aal2');
+  const candidate={...s,token:v.data.access_token,aal:'aal2'};
+  const i=await info(candidate,'aal2');
+  s.token=candidate.token;s.aal=candidate.aal;
   requireOk(i.factors.some(x=>x.id===f.id&&x.status==='verified'),'factor_verify_readback_failed');
  };
- const denied=r=>!r.ok&&[400,401,403,404,409,422].includes(r.status);
  try{
   const s1=await login(a),s2=await login(a),other=await login(b);
   const [i1,i2,ib]=await Promise.all([info(s1,'aal1'),info(s2,'aal1'),info(other,'aal1')]);
@@ -88,7 +93,7 @@ async function run(cfg,request=client(cfg)){
   const race=await Promise.allSettled([enroll(s1,SLOT_A),enroll(s2,SLOT_A)]);
   requireOk(race.every(x=>x.status==='fulfilled'),'race_transport_ambiguous');
   const rr=race.map(x=>x.value),win=rr.findIndex(x=>x.ok);
-  requireOk(rr.filter(x=>x.ok).length===1&&denied(rr[1-win]),'same_slot_race_not_exclusive');
+  requireOk(rr.filter(x=>x.ok).length===1&&expectedDenial(rr[1-win],'mfa_factor_name_conflict'),'same_slot_race_not_exclusive');
   const primary=rr[win].data,owner=win===0?s1:s2;
   requireOk(UUID.test(primary?.id||''),'enrollment_response_invalid');
   const pending=await info(owner,'aal1');
@@ -101,7 +106,7 @@ async function run(cfg,request=client(cfg)){
   const before=await info(owner,'aal2');
   requireOk(before.factors.length===1&&before.factors[0].id===primary.id&&before.factors[0].status==='verified','unexpected_inventory');
   const lowRemove=await request('DELETE','/factors/'+primary.id,low.token);
-  requireOk(denied(lowRemove),'aal1_verified_removal_not_denied');
+  requireOk(expectedDenial(lowRemove,'insufficient_aal'),'aal1_verified_removal_not_denied');
   const cross=await request('GET','/user',other.token);
   requireOk(cross.ok&&checkIdentity(cross.data,other.token,b,'aal1').factors.length===0,'fixture_isolation_failed');
   requireOk((await info(owner,'aal2')).factors.some(x=>x.id===primary.id&&x.status==='verified'),'primary_missing');
@@ -143,7 +148,13 @@ function selfTest(){
  assert.throws(()=>gate({...fake,MMH_R11_B_UID:fake.MMH_R11_A_UID}));
  assert.throws(()=>gate({...fake,MMH_R11_B_PASSWORD:fake.MMH_R11_A_PASSWORD}));
  assert.equal(codeFor('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',59000),'287082');
- console.log('8 offline assertions passed; no network requests');
+ assert.equal(expectedDenial({ok:false,status:422,data:{error_code:'mfa_factor_name_conflict'}},'mfa_factor_name_conflict'),true);
+ assert.equal(expectedDenial({ok:false,status:403,data:{code:'insufficient_aal'}},'insufficient_aal'),true);
+ assert.equal(expectedDenial({ok:false,status:401,data:{code:'session_not_found'}},'insufficient_aal'),false);
+ assert.equal(expectedDenial({ok:false,status:404,data:{code:'mfa_factor_not_found'}},'insufficient_aal'),false);
+ assert.equal(expectedDenial({ok:false,status:429,data:{code:'insufficient_aal'}},'insufficient_aal'),false);
+ assert.equal(expectedDenial({ok:true,status:200,data:{code:'insufficient_aal'}},'insufficient_aal'),false);
+ console.log('14 offline assertions passed; no network requests');
 }
 const mode=process.argv[2]||'--self-test';
 if(mode==='--self-test')selfTest();
