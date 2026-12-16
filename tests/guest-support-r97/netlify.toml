@@ -1,10 +1,16 @@
-# R98 candidate: set Netlify base to tests/guest-support-r97 only after approval.
-# No build command, secrets, redirects, scheduled functions, or paid resources.
+# R100 candidate: set Netlify base to tests/guest-support-r97 only after approval.
+# No secrets, redirects, scheduled functions, or paid resources.
+# Build requires the reviewed lock; currently absent, therefore not deployable.
 [build]
   publish = "public"
   functions = "netlify/functions"
+  command = "npm ci --include=optional && npm run test:entry && npm run test:native"
 [build.environment]
   NODE_VERSION = "22"
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["sharp"]
+
 [[headers]]
   for = "/*"
   [headers.values]
