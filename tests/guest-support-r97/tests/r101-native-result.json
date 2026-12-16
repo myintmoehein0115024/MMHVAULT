@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "scope": "synthetic native build only",
+  "commit": "e18b6e0663775506a85cf0af5d35bc47e4a650af",
+  "node": "22.24.0",
+  "platform": "linux",
+  "arch": "x64",
+  "versions": {
+    "sharp": "0.35.6",
+    "vips": "8.18.8"
+  },
+  "auditVulnerabilities": 0,
+  "lockSha256": "491baf7354ebceafb8e29418b0dca16d6b549e4d3e83a107bb94b30299d00271"
+}
