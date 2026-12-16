@@ -484,7 +484,7 @@ if(client()){
 }
 })();
 
-/* R76: integrate read-only session details; country lookup remains disabled pending hosted acceptance. */
+/* R77: enforce the country lookup release guard; keep read-only IP and legacy fallback. */
 (()=>{'use strict';
 function init(){
 const settings=document.getElementById('settings'),page=document.getElementById('stPage_sessions'),root=document.getElementById('mmhR52SessionsBody');
@@ -509,7 +509,8 @@ Object.assign(strings.en,{countryNote:'Approximate country based on the recorded
 Object.assign(strings.zh,{countryNote:'根据会话记录 IP 估算国家，并非实时位置。VPN 或代理可能影响结果。',countrySource:'IP 地区数据由 DB-IP 提供'});
 Object.assign(strings.my,{countryNote:'မှတ်တမ်းတင်ထားသော IP အရ ခန့်မှန်းထားသော နိုင်ငံဖြစ်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ VPN သို့မဟုတ် proxy ကြောင့် ရလဒ် ပြောင်းလဲနိုင်ပါသည်။',countrySource:'IP တည်နေရာဒေတာ — DB-IP'});
 const countryCodes=new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' '));
-function countryCode(row,hasIp){return hasIp&&typeof row.session_ip==='string'&&row.session_ip.length>0&&row.country_source==='db-ip-country-lite'&&typeof row.country_code==='string'&&countryCodes.has(row.country_code)?row.country_code:null}
+const countryLookupReleaseVerified=false; // R77: do not enable before hosted MMDB and owner-scoped API acceptance.
+function countryCode(row,hasIp){return countryLookupReleaseVerified&&hasIp&&typeof row.session_ip==='string'&&row.session_ip.length>0&&row.country_source==='db-ip-country-lite'&&typeof row.country_code==='string'&&countryCodes.has(row.country_code)?row.country_code:null}
 const countryNamesMy=Object.freeze({MM:'မြန်မာ',TH:'ထိုင်း',SG:'စင်ကာပူ',MY:'မလေးရှား',CN:'တရုတ်',JP:'ဂျပန်',KR:'တောင်ကိုရီးယား',KP:'မြောက်ကိုရီးယား',IN:'အိန္ဒိယ',ID:'အင်ဒိုနီးရှား',VN:'ဗီယက်နမ်',PH:'ဖိလစ်ပိုင်',LA:'လာအို',KH:'ကမ္ဘောဒီးယား',BD:'ဘင်္ဂလားဒေ့ရှ်',US:'အမေရိကန် ပြည်ထောင်စု',GB:'ယူနိုက်တက်ကင်းဒမ်း',AU:'ဩစတြေးလျ',CA:'ကနေဒါ',NZ:'နယူးဇီလန်',HK:'ဟောင်ကောင်',TW:'ထိုင်ဝမ်',AE:'အာရပ်စော်ဘွားများ ပြည်ထောင်စု',DE:'ဂျာမနီ',FR:'ပြင်သစ်',IT:'အီတလီ',RU:'ရုရှား'});
 function countryLabel(code,locale,unavailable){
  if(!countryCodes.has(code))return unavailable;
