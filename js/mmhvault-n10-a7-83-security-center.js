@@ -15,7 +15,49 @@ Object.assign(A783_STATIC_ZH,{"Show setup key":"显示设置密钥","Hide setup 
 Object.assign(A783_STATIC_ZH,{"Show words":"显示恢复词","Hide words":"隐藏恢复词","Recovery words stay hidden while typing. Show only in private.":"输入时默认隐藏恢复词，仅在私人环境中显示。"});
 Object.assign(A783_STATIC_ZH,{"Authenticator setup is temporarily paused until recovery and finance protection checks are complete.":"账户恢复及财务数据安全验收期间，暂缓开放新的身份验证器绑定。"});
 function a783IsZh(){return (localStorage.getItem('mmhvault_language_v3363')||document.documentElement.lang||'').toLowerCase().startsWith('zh');}
-function a783Text(en){return a783IsZh()?(A783_DYNAMIC_ZH[en]||A783_STATIC_ZH[en]||en):en;}
+Object.assign(A783_DYNAMIC_ZH,{
+ 'Add backup authenticator':'添加备用验证器','Choose authenticator':'选择验证器','Primary authenticator':'主验证器','Backup authenticator':'备用验证器',
+ 'Two authenticators are configured.':'已配置两个验证器。','Complete two-step verification before adding a backup authenticator.':'添加备用验证器前请先完成双重验证。',
+ 'Remove the selected authenticator. Other verified authenticators will remain active. Type REMOVE to confirm.':'解绑所选验证器，其他已验证设备保持有效。请输入 REMOVE 确认。',
+ 'Authenticator selection changed. Refresh and try again.':'验证器选择已变更，请刷新重试。',
+ 'A pending authenticator setup already exists. Complete or cancel it on the original device.':'已有未完成的验证器设置，请在原设备完成或取消。',
+ 'Backup authenticator enabled.':'备用验证器已启用。'
+});
+const A783_R4_MY={'Add backup authenticator':'အရန် အတည်ပြုကိရိယာ ထည့်ရန်','Choose authenticator':'အတည်ပြုကိရိယာ ရွေးပါ','Primary authenticator':'အဓိက အတည်ပြုကိရိယာ','Backup authenticator':'အရန် အတည်ပြုကိရိယာ','Two authenticators are configured.':'အတည်ပြုကိရိယာ နှစ်ခု သတ်မှတ်ထားပါသည်။','Complete two-step verification before adding a backup authenticator.':'အရန်ကိရိယာ မထည့်မီ အဆင့်နှစ်ဆင့် အတည်ပြုပါ။','Remove the selected authenticator. Other verified authenticators will remain active. Type REMOVE to confirm.':'ရွေးထားသော ကိရိယာကို ဖယ်ရှားပါ။ အခြား အတည်ပြုပြီး ကိရိယာများ ဆက်လက် အသုံးပြုနိုင်ပါသည်။ REMOVE ဟု ရိုက်ပါ။','Authenticator selection changed. Refresh and try again.':'အတည်ပြုကိရိယာ ရွေးချယ်မှု ပြောင်းလဲသွားပါသည်။ ပြန်ဖွင့်ပြီး ထပ်ကြိုးစားပါ။','A pending authenticator setup already exists. Complete or cancel it on the original device.':'မပြီးသေးသော ကိရိယာတစ်ခု ရှိပါသည်။ မူလစက်တွင် အပြီးသတ်ပါ သို့မဟုတ် ပယ်ဖျက်ပါ။','Backup authenticator enabled.':'အရန် အတည်ပြုကိရိယာ ဖွင့်ထားပါပြီ။'};
+Object.assign(A783_DYNAMIC_ZH,{
+ 'Another authenticator operation is in progress. Try again after it finishes.':'另一个验证器操作正在进行，请完成后重试。',
+ 'This browser cannot safely coordinate authenticator changes. Use a supported browser.':'此浏览器无法安全协调验证器操作，请使用受支持的浏览器。',
+ 'Unable to cancel setup; refresh before retrying.':'无法确认取消设置，请刷新后重试。',
+ 'Authenticator changes may sign out other devices.':'验证器变更可能使其他设备退出登录。',
+ 'Verify your six-digit code at sign-in to manage this factor.':'请在登录时完成六位验证码验证后再管理此验证器。'
+});
+Object.assign(A783_R4_MY,{
+ 'Authenticator · Two-step verification':'အတည်ပြုကိရိယာ · အဆင့်နှစ်ဆင့် အတည်ပြုခြင်း',
+ 'Use a time-based six-digit code for additional protection during sign-in.':'ဝင်ရောက်ရာတွင် ထပ်ဆောင်း ကာကွယ်မှုအတွက် ဂဏန်းခြောက်လုံးကုဒ်ကို သုံးပါ။',
+ 'Before enabling: save a backup of your authenticator codes or setup on a second trusted device. If you lose your authenticator, the permanent 10-word key alone does not bypass the second step. Do not enable until you have a recovery plan.':'မဖွင့်မီ အတည်ပြုကိရိယာကို အရန်သိမ်းပါ သို့မဟုတ် ယုံကြည်ရသော ဒုတိယစက်တွင် သတ်မှတ်ပါ။ ကိရိယာ ပျောက်ဆုံးလျှင် စကားလုံး ၁၀ လုံးသော့ဖြင့်သာ ဒုတိယအဆင့်ကို ကျော်၍ မရပါ။ ပြန်လည်ရယူရန် အစီအစဉ်ရှိမှ ဖွင့်ပါ။',
+ 'I understand this second-step recovery limitation.':'ဒုတိယအဆင့် ပြန်လည်ရယူမှု ကန့်သတ်ချက်ကို နားလည်ပါသည်။',
+ 'Set up Authenticator':'အတည်ပြုကိရိယာ သတ်မှတ်ရန်',
+ 'Scan the QR with Google Authenticator or a compatible app. Do not share this QR or setup secret.':'Google Authenticator သို့မဟုတ် သင့်လျော်သောအက်ပ်ဖြင့် QR ဖတ်ပါ။ QR နှင့် လျှို့ဝှက်သော့ကို မမျှဝေပါနှင့်။',
+ 'Manual setup key':'ကိုယ်တိုင်သတ်မှတ်ရန် သော့','Six-digit code':'ဂဏန်းခြောက်လုံးကုဒ်','Verify & enable':'အတည်ပြုပြီး ဖွင့်ရန်','Cancel':'ပယ်ဖျက်ရန်',
+ 'Remove authenticator':'အတည်ပြုကိရိယာ ဖယ်ရှားရန်','Removing the last factor reduces account protection. Type REMOVE to confirm.':'နောက်ဆုံးကိရိယာကို ဖယ်ရှားလျှင် အကောင့်ကာကွယ်မှု လျော့နည်းပါမည်။ အတည်ပြုရန် REMOVE ဟု ရိုက်ပါ။','Confirm removal':'ဖယ်ရှားမှု အတည်ပြုရန်',
+ 'I have backed up this authenticator secret securely or configured it on a second trusted device. I understand that losing it may lock me out of my account.':'အတည်ပြုကိရိယာ၏ လျှို့ဝှက်သော့ကို လုံခြုံစွာ အရန်သိမ်းထားပြီး သို့မဟုတ် ယုံကြည်ရသော ဒုတိယစက်တွင် သတ်မှတ်ထားပါသည်။ ပျောက်ဆုံးလျှင် အကောင့်ဝင်မရနိုင်ကြောင်း နားလည်ပါသည်။',
+ 'Authenticator enabled':'အတည်ပြုကိရိယာ ဖွင့်ထားပါသည်။','Not enabled':'မဖွင့်ရသေးပါ။','Two-step verification is active for this session.':'ဤဝင်ရောက်မှုတွင် အဆင့်နှစ်ဆင့် အတည်ပြုပြီးပါပြီ။','Verify your six-digit code at sign-in to manage this factor.':'ကိရိယာကို စီမံရန် ဝင်ရောက်စဉ် ဂဏန်းခြောက်လုံးကုဒ်ကို အတည်ပြုပါ။',
+ 'Use Google Authenticator or another TOTP app. After binding, a six-digit code is required on new sign-ins.':'Google Authenticator သို့မဟုတ် အခြား TOTP အက်ပ်ကို သုံးပါ။ သတ်မှတ်ပြီးနောက် ဝင်ရောက်မှုအသစ်တွင် ဂဏန်းခြောက်လုံးကုဒ် လိုအပ်ပါသည်။',
+ 'Temporarily unavailable':'ယာယီ အသုံးမပြုနိုင်ပါ။','Save the authenticator secret or configure a second trusted device before enabling two-step verification.':'အဆင့်နှစ်ဆင့် အတည်ပြုခြင်း မဖွင့်မီ လျှို့ဝှက်သော့ကို သိမ်းပါ သို့မဟုတ် ယုံကြည်ရသော ဒုတိယစက်တွင် သတ်မှတ်ပါ။',
+ 'Account session could not be verified. Please sign in again or refresh.':'ဝင်ရောက်မှုကို အတည်မပြုနိုင်ပါ။ ပြန်ဝင်ပါ သို့မဟုတ် ပြန်ဖွင့်ပါ။',
+ 'Please confirm that you understand the backup requirements before enabling two-step verification.':'အဆင့်နှစ်ဆင့် အတည်ပြုခြင်း မဖွင့်မီ အရန်သိမ်းရန် လိုအပ်ချက်ကို နားလည်ကြောင်း အတည်ပြုပါ။',
+ 'Could not start authenticator setup. Please check the account and try again.':'အတည်ပြုကိရိယာ မသတ်မှတ်နိုင်ပါ။ အကောင့်စစ်ပြီး ထပ်ကြိုးစားပါ။','Scan this QR with Google Authenticator, then enter its six-digit code. Do not share this secret.':'Google Authenticator ဖြင့် QR ဖတ်ပြီး ဂဏန်းခြောက်လုံးကုဒ် ထည့်ပါ။ လျှို့ဝှက်သော့ မမျှဝေပါနှင့်။',
+ 'Enter a six-digit authenticator code.':'ဂဏန်းခြောက်လုံးကုဒ် ထည့်ပါ။','Authenticator enabled. New sign-ins will require a six-digit code.':'အတည်ပြုကိရိယာ ဖွင့်ပြီးပါပြီ။ ဝင်ရောက်မှုအသစ်တွင် ဂဏန်းခြောက်လုံးကုဒ် လိုအပ်ပါမည်။','Could not verify this code. Check your device time and try a new code.':'ကုဒ်ကို အတည်မပြုနိုင်ပါ။ စက်၏အချိန် စစ်ပြီး ကုဒ်အသစ် ထည့်ပါ။',
+ 'Authenticator setup cancelled.':'အတည်ပြုကိရိယာ သတ်မှတ်မှု ပယ်ဖျက်ပြီးပါပြီ။','Unable to cancel setup; refresh before retrying.':'ပယ်ဖျက်မှု မအောင်မြင်ပါ။ ပြန်ဖွင့်ပြီး ထပ်ကြိုးစားပါ။',
+ 'To remove your authenticator, enter REMOVE below. Only the verified owner can continue.':'အတည်ပြုကိရိယာ ဖယ်ရှားရန် REMOVE ဟု ရိုက်ပါ။ အတည်ပြုပြီး ပိုင်ရှင်သာ ဆက်လုပ်နိုင်ပါသည်။',
+ 'Complete two-step verification before removing an authenticator.':'ကိရိယာ မဖယ်ရှားမီ အဆင့်နှစ်ဆင့် အတည်ပြုပါ။','Unable to remove the authenticator.':'အတည်ပြုကိရိယာ မဖယ်ရှားနိုင်ပါ။','Authenticator removed.':'အတည်ပြုကိရိယာ ဖယ်ရှားပြီးပါပြီ။',
+ 'Authenticator setup is temporarily paused until recovery and finance protection checks are complete.':'ပြန်လည်ရယူမှုနှင့် ဘဏ္ဍာရေးကာကွယ်မှု စစ်ဆေးပြီးသည်အထိ ကိရိယာသတ်မှတ်မှု ယာယီရပ်ထားပါသည်။',
+ 'Another authenticator operation is in progress. Try again after it finishes.':'အခြားအတည်ပြုကိရိယာ လုပ်ဆောင်မှု ဆောင်ရွက်နေပါသည်။ ပြီးမှ ထပ်ကြိုးစားပါ။',
+ 'This browser cannot safely coordinate authenticator changes. Use a supported browser.':'ဤဘရောက်ဇာသည် ကိရိယာပြောင်းလဲမှုကို လုံခြုံစွာ မထိန်းချုပ်နိုင်ပါ။ ထောက်ပံ့သော ဘရောက်ဇာကို သုံးပါ။',
+ 'Authenticator changes may sign out other devices.':'အတည်ပြုကိရိယာ ပြောင်းလဲလျှင် အခြားစက်များမှ ထွက်သွားနိုင်ပါသည်။',
+ 'Security details updated.':'လုံခြုံရေး အချက်အလက် အသစ်ပြောင်းပြီးပါပြီ။','Some security details are temporarily unavailable. Other verified controls remain usable.':'လုံခြုံရေး အချက်အလက်အချို့ ယာယီမရနိုင်ပါ။ အခြား အတည်ပြုပြီး လုပ်ဆောင်ချက်များကို ဆက်သုံးနိုင်ပါသည်။'
+});
+function a783Text(en){return a783IsZh()?(A783_DYNAMIC_ZH[en]||A783_STATIC_ZH[en]||en):((localStorage.getItem('mmhvault_language_v3363')||document.documentElement.lang||'').toLowerCase().startsWith('my')?(A783_R4_MY[en]||en):en);}
 const totpSetup=$('mmhA783TotpSetup');
 if(totpSetup&&!$('mmhA783TotpBackupConfirmed')){
  const backupLabel=document.createElement('label');backupLabel.className='mmh-a783-label mmh-n10-backup-confirm';
@@ -45,6 +87,9 @@ function a783RenderLanguage(){
   document.querySelectorAll('[data-mmh-a783-dynamic-en]').forEach(el=>{
     el.textContent=a783Text(el.dataset.mmhA783DynamicEn);
   });
+  const activeTitle=root.querySelector('.mmh-a785-open > .mmh-a783-title b');
+  const overlay=document.querySelector('body > .mmh-n10-modal-overlay:not([hidden])');
+  if(activeTitle&&overlay){const heading=overlay.querySelector('.mmh-n10-modal-heading');if(heading)heading.textContent=activeTitle.textContent;const close=overlay.querySelector('.mmh-n10-modal-close');if(close)close.setAttribute('aria-label',a783IsZh()?'关闭':(localStorage.getItem('mmhvault_language_v3363')==='my'?'ပိတ်ရန်':'Close'));}
 }
 function a783Action(id,en){const el=$(id);if(el){el.dataset.mmhA783DynamicEn=en;el.textContent=a783Text(en);}}
 window.addEventListener('mmhvault-language-change',a783RenderLanguage);
@@ -53,16 +98,96 @@ document.addEventListener('click',event=>{
 });
 
 let owner='',busy=false,pendingFactor='',pendingSecret='',pendingOwner='',pendingTimer=null,pendingHiddenAt=0,pendingQrNodes=[],factorId='',verifiedPhrase='',clearTimer=null,usernameOnly=false;
+let verifiedTotps=[],removeSnapshot=null,pendingBackup=false,inventoryEpoch=0,pendingSession='',pendingFactorSet='',ownerSession='',cancelledPending=null;
+const factorGroup=document.createElement('div');factorGroup.hidden=true;
+const factorLabel=document.createElement('label');factorLabel.className='mmh-a783-label';factorLabel.htmlFor='mmhA783FactorR4';factorLabel.dataset.mmhA783DynamicEn='Choose authenticator';factorLabel.textContent=a783Text('Choose authenticator');
+const factorSelect=document.createElement('select');factorSelect.id='mmhA783FactorR4';factorSelect.style.cssText='width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--uv-line,#344052);border-radius:10px;background:var(--uv-raised,#273242);color:var(--uv-text,#edf0f6);font:inherit;font-size:16px';
+factorGroup.append(factorLabel,factorSelect);$('mmhA783TotpStart').before(factorGroup);
+const removeNote=$('mmhA783TotpRemoveConfirm').querySelector('p');
+const changeNotice=document.createElement('p');changeNotice.className='mmh-a783-note';changeNotice.dataset.mmhA783DynamicEn='Authenticator changes may sign out other devices.';changeNotice.textContent=a783Text(changeNotice.dataset.mmhA783DynamicEn);factorGroup.after(changeNotice);
+const MFA_LOCK='mmhvault-native-mfa-mutation-r5';
+const lockSupported=()=>typeof navigator.locks?.request==='function';
+async function withMfaMutation(action){
+ const expectedOwner=owner,expectedSession=ownerSession;
+ if(!expectedOwner||busy)return false;
+ if(!expectedSession){status('Account session could not be verified. Please sign in again or refresh.');return false;}
+ if(!lockSupported()){status('This browser cannot safely coordinate authenticator changes. Use a supported browser.');return false;}
+ try{return await navigator.locks.request(MFA_LOCK,{mode:'exclusive',ifAvailable:true},async lock=>{
+  if(!lock||busy){status('Another authenticator operation is in progress. Try again after it finishes.');return false;}
+  if(owner!==expectedOwner||ownerSession!==expectedSession)return false;
+  await assertMfaSession(expectedOwner,expectedSession);
+  return await action();
+ });}catch(_){status('Account session could not be verified. Please sign in again or refresh.');return false;}
+}
+function sessionCorrelation(jwt){
+ const part=String(jwt||'').split('.')[1];if(!part)throw Error('session_id_missing');
+ const payload=JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(part.length/4)*4,'=')));
+ if(typeof payload.session_id!=='string'||!payload.session_id)throw Error('session_id_missing');
+ return payload.session_id;
+}
+const factorSet=factors=>JSON.stringify(factors.map(x=>x.id).sort());
+ // R7: identical snapshots choose the same reserved name. The native per-user
+ // unique constraint rejects duplicate names; this is not a global MFA lock.
+ function enrollmentSlot(all){
+  const used=new Set(all.map(x=>String(x.friendly_name||'')));
+  return ['MMHVAULT Authenticator Slot A','MMHVAULT Authenticator Slot B'].find(name=>!used.has(name))||'';
+ }
+// R8 candidate: keep disabled until hosted Auth REST behavior is verified.
+const R8_NATIVE_EXPIRY_RETRY_VERIFIED=false;
+const R8_RETRY_LABEL='Retry expired setup';
+const R8_RETRY_HELP='Retry only after the original setup has expired. Active setups and verified authenticators must remain protected.';
+Object.assign(A783_DYNAMIC_ZH,{[R8_RETRY_LABEL]:'重试已过期的设置',[R8_RETRY_HELP]:'仅在原设置过期后重试。正在设置及已验证的验证器必须保持安全。'});
+Object.assign(A783_R4_MY,{[R8_RETRY_LABEL]:'သက်တမ်းကုန် ဆက်တင်ကို ထပ်လုပ်ရန်',[R8_RETRY_HELP]:'မူလဆက်တင် သက်တမ်းကုန်မှသာ ထပ်လုပ်ပါ။ လက်ရှိဆက်တင်နှင့် အတည်ပြုပြီးကိရိယာများကို ကာကွယ်ထားရမည်။'});
+function nativeExpiryRetrySlot(all){
+ if(!Array.isArray(all))return null;
+ const pending=all.filter(x=>x.factor_type==='totp'&&x.status==='unverified');
+ if(pending.length!==1)return null;
+ const f=pending[0];
+ if(typeof f.id!=='string'||!f.id||!['MMHVAULT Authenticator Slot A','MMHVAULT Authenticator Slot B'].includes(f.friendly_name))return null;
+ if(all.filter(x=>x.friendly_name===f.friendly_name).length!==1)return null;
+ if(all.filter(x=>x.factor_type==='totp'&&x.status==='verified').length>=2)return null;
+ return {id:f.id,name:f.friendly_name};
+}
+async function assertMfaSession(expected,sid){
+ const v=await verifiedUser();if(v.user.id!==expected||owner!==expected||ownerSession!==sid||sessionCorrelation(v.jwt)!==sid)throw Error('session_changed');return v;
+}
+function sortedVerified(list){return (Array.isArray(list?.totp)?list.totp:[]).filter(x=>x.status==='verified'&&typeof x.id==='string'&&x.id).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))||a.id.localeCompare(b.id))}
+function resetRemoval(){removeSnapshot=null;$('mmhA783TotpRemoveConfirm').hidden=true;$('mmhA783TotpRemoveText').value='';}
+function renderFactorList(){
+ const previous=factorId;factorSelect.replaceChildren();
+ verifiedTotps.forEach((factor,i)=>{const option=document.createElement('option');option.value=factor.id;option.textContent=(i===0?a783Text('Primary authenticator'):a783Text('Backup authenticator')+(i>1?' '+i:''));if(factor.friendly_name)option.textContent+=' · '+String(factor.friendly_name).slice(0,80);factorSelect.append(option);});
+ if(verifiedTotps.some(x=>x.id===previous))factorSelect.value=previous;
+ factorId=factorSelect.value||'';factorGroup.hidden=!verifiedTotps.length;factorSelect.disabled=verifiedTotps.length<2||busy||!!pendingFactor;
+}
+factorSelect.addEventListener('change',()=>{factorId=factorSelect.value;resetRemoval();});
+window.addEventListener('mmhvault-language-change',renderFactorList);
+document.addEventListener('click',event=>{if(event.target.closest('.language-choice-v3363'))setTimeout(renderFactorList,0);});
+async function verifiedInventory(expected,expectedSession){
+ const v=await verifiedUser(),sid=sessionCorrelation(v.jwt);if(v.user.id!==expected||owner!==expected||(expectedSession&&sid!==expectedSession))throw Error('session_changed');
+ const [fr,ar]=await Promise.all([client().auth.mfa.listFactors(),client().auth.mfa.getAuthenticatorAssuranceLevel()]);
+ if(fr.error||!Array.isArray(fr.data?.totp)||!Array.isArray(fr.data?.all)||ar.error||!['aal1','aal2'].includes(ar.data?.currentLevel)||!['aal1','aal2'].includes(ar.data?.nextLevel))throw Error('inventory_unavailable');
+ await assertMfaSession(expected,sid);
+ return {factors:sortedVerified(fr.data),all:fr.data.all,level:ar.data.currentLevel,next:ar.data.nextLevel,sid};
+}
+async function cleanupPending(id,expected,sid){if(!id||!expected||!sid)return false;try{const inv=await verifiedInventory(expected,sid);const match=inv.all.find(x=>x.id===id);if(!match)return true;if(match.status!=='unverified'||match.factor_type!=='totp')return false;await assertMfaSession(expected,sid);const r=await client().auth.mfa.unenroll({factorId:id});if(r.error)return false;const after=await verifiedInventory(expected,sid);return !after.all.some(x=>x.id===id)}catch{return false}}
 function client(){return typeof db!=='undefined'?db:null;}
 function label(id,v){const el=$(id);if(el){el.dataset.mmhA783DynamicEn=v;el.textContent=a783Text(v);}}
 function hideKey(){verifiedPhrase='';$('mmhA783KeyDisplay').hidden=true;$('mmhA783KeyQr').replaceChildren();$('mmhA783KeyWords').replaceChildren();$('mmhA783Phrase').value='';$('mmhA783Phrase').type='password';$('mmhA783PhraseToggle').setAttribute('aria-pressed','false');a783Action('mmhA783PhraseToggle','Show words');if(clearTimer)clearTimeout(clearTimer);}
-function clearMfa(){pendingSecret='';pendingFactor='';pendingOwner='';pendingHiddenAt=0;pendingQrNodes=[];clearTimeout(pendingTimer);pendingTimer=null;if($('mmhA783TotpBackupConfirmed'))$('mmhA783TotpBackupConfirmed').checked=false;$('mmhA783TotpSetup').hidden=true;$('mmhA783TotpSetup').classList.remove('mmh-r31-masked');$('mmhA783TotpQr').replaceChildren();$('mmhA783TotpSecret').textContent='';$('mmhA783TotpSecret').hidden=true;$('mmhA783TotpCode').value='';}
+function clearMfa(){pendingSession='';pendingFactorSet='';pendingBackup=false;pendingSecret='';pendingFactor='';pendingOwner='';pendingHiddenAt=0;pendingQrNodes=[];clearTimeout(pendingTimer);pendingTimer=null;if($('mmhA783TotpBackupConfirmed'))$('mmhA783TotpBackupConfirmed').checked=false;$('mmhA783TotpSetup').hidden=true;$('mmhA783TotpSetup').classList.remove('mmh-r31-masked');$('mmhA783TotpQr').replaceChildren();$('mmhA783TotpSecret').textContent='';$('mmhA783TotpSecret').hidden=true;$('mmhA783TotpCode').value='';}
 // R31: keep pending enrollment in memory only for a short background visit.
 const R31_BACKGROUND_LIMIT=300000;
-async function expirePendingMfa(){if(busy){clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{if(pendingFactor&&pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT)void expirePendingMfa();},1000);return;}const id=pendingFactor,expected=pendingOwner;clearMfa();if(!id||!expected)return;status('Authenticator setup cancelled.');try{const {user}=await verifiedUser();if(user.id===expected)await client().auth.mfa.unenroll({factorId:id});}catch(_){}}
-function maskPendingMfa(){if(!pendingFactor)return;$('mmhA783TotpSetup').classList.add('mmh-r31-masked');const qr=$('mmhA783TotpQr');if(qr.childNodes.length){pendingQrNodes=[...qr.childNodes];qr.replaceChildren();}$('mmhA783TotpSecret').textContent='';$('mmhA783TotpSecret').hidden=true;if(!pendingHiddenAt)pendingHiddenAt=Date.now();clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{if(document.hidden&&pendingFactor)void expirePendingMfa();},Math.max(0,R31_BACKGROUND_LIMIT-(Date.now()-pendingHiddenAt)));}
-async function resumePendingMfa(){if(!pendingFactor)return;clearTimeout(pendingTimer);pendingTimer=null;const id=pendingFactor,expected=pendingOwner;if(pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT){void expirePendingMfa();return;}try{const {user}=await verifiedUser();if(id!==pendingFactor)return;if(user.id!==expected){clearMfa();return;}if(pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT){void expirePendingMfa();return;}if(document.hidden){maskPendingMfa();return;}pendingHiddenAt=0;if(pendingQrNodes.length){$('mmhA783TotpQr').replaceChildren(...pendingQrNodes);pendingQrNodes=[];}$('mmhA783TotpSecret').textContent=pendingSecret;$('mmhA783TotpSecret').hidden=false;$('mmhA783TotpSetup').classList.remove('mmh-r31-masked');}catch{if(id===pendingFactor){clearMfa();status('Account session could not be verified. Please sign in again or refresh.');}}}
-async function cancelPendingMfa(){const id=pendingFactor;clearMfa();if(!id)return true;try{const r=await client().auth.mfa.unenroll({factorId:id});return !r.error}catch(_){return false}}
+async function expirePendingMfa(){if(busy){clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{if(pendingFactor&&pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT)void expirePendingMfa();},1000);return;}const ok=await cancelPendingMfa();status(ok?'Authenticator setup cancelled.':'Unable to cancel setup; refresh before retrying.');}
+function maskPendingMfa(){if(!pendingFactor)return;$('mmhA783TotpCode').value='';$('mmhA783TotpSetup').classList.add('mmh-r31-masked');const qr=$('mmhA783TotpQr');if(qr.childNodes.length){pendingQrNodes=[...qr.childNodes];qr.replaceChildren();}$('mmhA783TotpSecret').textContent='';$('mmhA783TotpSecret').hidden=true;if(!pendingHiddenAt)pendingHiddenAt=Date.now();clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{if(document.hidden&&pendingFactor)void expirePendingMfa();},Math.max(0,R31_BACKGROUND_LIMIT-(Date.now()-pendingHiddenAt)));}
+async function resumePendingMfa(){if(!pendingFactor)return;clearTimeout(pendingTimer);pendingTimer=null;const id=pendingFactor,expected=pendingOwner;if(pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT){void expirePendingMfa();return;}try{const sid=pendingSession,initial=pendingFactorSet;const inv=await verifiedInventory(expected,sid);if(id!==pendingFactor||sid!==pendingSession)return;if(factorSet(inv.factors)!==initial||!inv.all.some(x=>x.id===id&&x.status==='unverified'&&x.factor_type==='totp')||inv.all.filter(x=>x.factor_type==='totp'&&x.status==='unverified').length!==1||(pendingBackup&&inv.level!=='aal2'))throw Error('pending_inventory_changed');if(pendingHiddenAt&&Date.now()-pendingHiddenAt>=R31_BACKGROUND_LIMIT){void expirePendingMfa();return;}if(document.hidden){maskPendingMfa();return;}pendingHiddenAt=0;if(pendingQrNodes.length){$('mmhA783TotpQr').replaceChildren(...pendingQrNodes);pendingQrNodes=[];}$('mmhA783TotpSecret').textContent=pendingSecret;$('mmhA783TotpSecret').hidden=false;$('mmhA783TotpSetup').classList.remove('mmh-r31-masked');}catch{if(id===pendingFactor){clearMfa();status('Account session could not be verified. Please sign in again or refresh.');}}}
+async function cancelPendingMfa(){
+ if(busy)return false;
+ const id=pendingFactor,expected=pendingOwner,sid=pendingSession;clearMfa();if(!id)return !cancelledPending;
+ // Preserve only the factor identifier in memory for an explicit same-session retry; never retain its secret.
+ const receipt={id,expected,sid};cancelledPending=receipt;
+ const ok=await withMfaMutation(async()=>{busy=true;try{return await cleanupPending(id,expected,sid)}finally{busy=false;}});
+ if(ok===true&&cancelledPending===receipt)cancelledPending=null;
+ void refresh();return ok===true;
+}
 function displayTotpQr(totp){
  const holder=$('mmhA783TotpQr');holder.replaceChildren();
  if(typeof QRCode==='function' && String(totp.uri||'').startsWith('otpauth://')){
@@ -75,9 +200,9 @@ function displayTotpQr(totp){
  if(!src)throw Error('QR generation unavailable');
  const img=document.createElement('img');img.src=src;img.alt='Authenticator QR';img.width=188;img.height=188;holder.append(img);
 }
-function status(t){label('mmhA783Status',t);const open=document.querySelector('body > .mmh-n10-modal-overlay:not([hidden]) .mmh-n10-modal-status');if(open)open.textContent=a783Text(t);}
+function status(t){label('mmhA783Status',t);const open=document.querySelector('body > .mmh-n10-modal-overlay:not([hidden]) .mmh-n10-modal-status');if(open){open.dataset.mmhA783DynamicEn=t;open.textContent=a783Text(t);}}
 function resetSensitiveState(){
- usernameOnly=false;factorId='';
+ cancelledPending=null;usernameOnly=false;factorId='';verifiedTotps=[];renderFactorList();resetRemoval();inventoryEpoch++;
  $('mmhA783Recovery').hidden=true;$('mmhA783BindUsername').hidden=true;
  $('mmhA783TotpStart').hidden=true;$('mmhA783TotpRemove').hidden=true;
  $('mmhA783TotpRemoveConfirm').hidden=true;
@@ -102,17 +227,21 @@ async function api(action,extra={}){
 }
 async function refresh(){
  if(busy)return;
+ const epoch=++inventoryEpoch;
  try{
-   const {user}=await verifiedUser();
-   if(owner&&owner!==user.id){hideKey();clearMfa();}
-   owner=user.id;
+   const {user,jwt}=await verifiedUser();let sid='';try{sid=sessionCorrelation(jwt)}catch(_){}
+   if(epoch!==inventoryEpoch||busy)return;
+   if(owner&&(owner!==user.id||ownerSession!==sid)){hideKey();clearMfa();resetSensitiveState();}
+   owner=user.id;ownerSession=sid;
+   if(pendingFactor)return;
+   const refreshEpoch=inventoryEpoch;
    // Do not let a temporary failure in one service disable independent,
    // Auth-verified Google and MFA controls, or claim the user signed out.
    const results=await Promise.allSettled([
      api('status'),client().auth.getUserIdentities(),
      client().auth.mfa.listFactors(),client().auth.mfa.getAuthenticatorAssuranceLevel()
    ]);
-   if(owner!==user.id)return;
+   if(owner!==user.id||ownerSession!==sid||refreshEpoch!==inventoryEpoch||busy||pendingFactor)return;
    const [sr,ir,fr,ar]=results.map(x=>x.status==='fulfilled'?x.value:null);
    let incomplete=false;
    if(sr?.ok&&sr.body?.code==='account_status'&&typeof sr.body.username_only==='boolean'){
@@ -140,23 +269,27 @@ async function refresh(){
      label('mmhA783GoogleStatus','Temporarily unavailable');
    }
    // Failed factor inventory is never interpreted as no enrollment.
-   if(fr&&!fr.error&&Array.isArray(fr.data?.totp)){
-     const verified=fr.data.totp.find(f=>f.status==='verified');
-     factorId=verified?.id||'';
+   if(fr&&!fr.error&&Array.isArray(fr.data?.totp)&&Array.isArray(fr.data?.all)){
+     verifiedTotps=sortedVerified(fr.data);const verified=verifiedTotps[0];resetRemoval();renderFactorList();
      label('mmhA783TotpStatus',verified?'Authenticator enabled':'Not enabled');
-     $('mmhA783TotpStart').hidden=!!verified;
-     $('mmhA783TotpStart').disabled=!verified&&!N10A790_TOTP_ENROLLMENT_RELEASED;
-     $('mmhA783TotpConsent').disabled=!verified&&!N10A790_TOTP_ENROLLMENT_RELEASED;
+     const level=ar&&!ar.error?ar.data?.currentLevel:null;
+     const remotePending=fr.data.all.some(x=>x.factor_type==='totp'&&x.status==='unverified');
+     const ownRetry=cancelledPending?.expected===user.id&&cancelledPending?.sid===sid;
+     const nativeRetry=R8_NATIVE_EXPIRY_RETRY_VERIFIED&&!ownRetry&&nativeExpiryRetrySlot(fr.data.all);
+     const allowAdd=!!sid&&lockSupported()&&N10A790_TOTP_ENROLLMENT_RELEASED&&(!remotePending||ownRetry||!!nativeRetry)&&(verified?level==='aal2'&&verifiedTotps.length<2:level==='aal1'||level==='aal2');
+     $('mmhA783TotpStart').hidden=verifiedTotps.length>=2;
+     $('mmhA783TotpStart').disabled=!allowAdd;
+     $('mmhA783TotpConsent').disabled=!allowAdd;
+     a783Action('mmhA783TotpStart',nativeRetry?R8_RETRY_LABEL:verified?'Add backup authenticator':'Set up Authenticator');
      $('mmhA783TotpReleaseNotice').hidden=!!verified||N10A790_TOTP_ENROLLMENT_RELEASED;
      $('mmhA783TotpRemove').hidden=!verified;
-     const level=ar&&!ar.error?ar.data?.currentLevel:null;
-     $('mmhA783TotpRemove').disabled=!!verified&&level!=='aal2';
-     label('mmhA783TotpHelp',verified
+     $('mmhA783TotpRemove').disabled=!sid||!lockSupported()||(!!verified&&level!=='aal2');
+     label('mmhA783TotpHelp',nativeRetry?R8_RETRY_HELP:remotePending&&!ownRetry?'A pending authenticator setup already exists. Complete or cancel it on the original device.':!sid?'Account session could not be verified. Please sign in again or refresh.':!lockSupported()?'This browser cannot safely coordinate authenticator changes. Use a supported browser.':verified
        ?(level==='aal2'?'Two-step verification is active for this session.':'Verify your six-digit code at sign-in to manage this factor.')
        :(!N10A790_TOTP_ENROLLMENT_RELEASED?N10A790_HOLD:'Use Google Authenticator or another TOTP app. After binding, a six-digit code is required on new sign-ins.'));
      if(!ar||ar.error)incomplete=true;
    }else{
-     incomplete=true;factorId='';
+     incomplete=true;factorId='';verifiedTotps=[];renderFactorList();resetRemoval();
      $('mmhA783TotpStart').hidden=true;$('mmhA783TotpStart').disabled=true;
      $('mmhA783TotpRemove').hidden=true;$('mmhA783TotpRemove').disabled=true;
      $('mmhA783TotpConsent').disabled=true;
@@ -164,6 +297,7 @@ async function refresh(){
    }
    status(incomplete?'Some security details are temporarily unavailable. Other verified controls remain usable.':'Security details updated.');
  }catch(_){
+   if(epoch!==inventoryEpoch)return;
    hideKey();clearMfa();resetSensitiveState();
    status('Account session could not be verified. Please sign in again or refresh.');
  }
@@ -225,20 +359,46 @@ $('mmhA783KeySaveQr').addEventListener('click',()=>{
  const src=canvas?.toDataURL('image/png')||img?.src;if(!src)return;
  const a=document.createElement('a');a.href=src;a.download='MMHVAULT-Private-Recovery-QR.png';document.body.append(a);a.click();a.remove();
 });
-$('mmhA783TotpStart').addEventListener('click',async()=>{
+$('mmhA783TotpStart').addEventListener('click',()=>void withMfaMutation(async()=>{
  if(!N10A790_TOTP_ENROLLMENT_RELEASED){status(N10A790_HOLD);return;}
  if(busy)return;
  if(!$('mmhA783TotpConsent')?.checked){status('Please confirm that you understand the backup requirements before enabling two-step verification.');return}
  busy=true;
  try{
   const {user:enrollmentUser}=await verifiedUser();
-  if(pendingFactor)return;
-  const existing=await client().auth.mfa.listFactors();
-  if(existing.error||existing.data?.totp?.some(x=>x.status==='verified'))throw Error('Already enrolled');
-  for(const factor of (existing.data?.totp||[]).filter(x=>x.status==='unverified')){const r=await client().auth.mfa.unenroll({factorId:factor.id});if(r.error)throw Error('Pending factor cleanup failed');}
-  const {data,error}=await client().auth.mfa.enroll({factorType:'totp',friendlyName:'MMHVAULT Authenticator'});
-  if(error||!data?.id||!data?.totp?.qr_code)throw error||Error('Enrollment unavailable');
-  pendingFactor=data.id;pendingSecret=data.totp.secret||'';pendingOwner=enrollmentUser.id;
+  if(pendingFactor||!owner||enrollmentUser.id!==owner)return;
+  const inv=await verifiedInventory(enrollmentUser.id);
+  // Reconcile uncertain cancellation before another enrollment; only an explicit click may retry.
+  if(cancelledPending){
+   const receipt=cancelledPending;
+   if(receipt.expected!==enrollmentUser.id||receipt.sid!==inv.sid){cancelledPending=null;return;}
+   const match=inv.all.find(x=>x.id===receipt.id);
+   if(!match||match.status==='verified'){cancelledPending=null;status('Authenticator selection changed. Refresh and try again.');setTimeout(()=>void refresh(),0);return;}
+   const ok=await cleanupPending(receipt.id,receipt.expected,receipt.sid);
+   if(ok&&cancelledPending===receipt)cancelledPending=null;
+   status(ok?'Authenticator setup cancelled.':'Unable to cancel setup; refresh before retrying.');
+   return;
+  }
+  if(owner!==enrollmentUser.id)throw Error('identity_changed');
+  if(inv.factors.length>=2){status('Two authenticators are configured.');return}
+  if((inv.factors.length||inv.next==='aal2')&&inv.level!=='aal2'){status('Complete two-step verification before adding a backup authenticator.');return}
+  const remotePending=inv.all.some(x=>x.factor_type==='totp'&&x.status==='unverified');
+  const nativeRetry=R8_NATIVE_EXPIRY_RETRY_VERIFIED?nativeExpiryRetrySlot(inv.all):null;
+  if(remotePending&&!nativeRetry){status('A pending authenticator setup already exists. Complete or cancel it on the original device.');return}
+  const isBackup=inv.factors.length>0;
+  // Reuse exactly the existing reserved name. Never delete an unknown factor or
+  // use another free slot while a pending setup exists. Native Auth decides expiry.
+  const friendlyName=nativeRetry?nativeRetry.name:enrollmentSlot(inv.all);
+  if(!friendlyName){status('Authenticator selection changed. Refresh and try again.');return;}
+  await assertMfaSession(enrollmentUser.id,inv.sid);
+  const {data,error}=await client().auth.mfa.enroll({factorType:'totp',friendlyName});
+  if(error||!data?.id||!data?.totp?.qr_code){
+   // A conflict or lost response is ambiguous. Never delete a factor by name.
+   setTimeout(()=>void refresh(),0);throw error||Error('Enrollment unavailable');
+  }
+  pendingFactor=data.id;pendingSecret=data.totp.secret||'';pendingOwner=enrollmentUser.id;pendingBackup=isBackup;pendingSession=inv.sid;pendingFactorSet=factorSet(inv.factors);
+  try{const after=await verifiedInventory(enrollmentUser.id,inv.sid);if(factorSet(after.factors)!==pendingFactorSet||after.all.filter(x=>x.factor_type==='totp'&&x.status==='unverified').length!==1||!after.all.some(x=>x.id===data.id&&x.status==='unverified')||(nativeRetry&&(data.id===nativeRetry.id||after.all.some(x=>x.id===nativeRetry.id))))throw Error('inventory_changed');}catch(e){clearMfa();await cleanupPending(data.id,enrollmentUser.id,inv.sid);throw e;}
+  if(!$('mmhA783TotpSetup').closest('.mmh-n10-modal-overlay:not([hidden])')){const id=pendingFactor,expected=pendingOwner,sid=pendingSession;clearMfa();await cleanupPending(id,expected,sid);return;}
   displayTotpQr(data.totp);
   $('mmhA783TotpSecret').textContent=document.hidden?'':pendingSecret;
   $('mmhA783TotpSecret').hidden=document.hidden;
@@ -247,39 +407,56 @@ $('mmhA783TotpStart').addEventListener('click',async()=>{
   else {const scroll=$('mmhA783TotpSetup').closest('.mmh-n10-modal-scroll');if(scroll)scroll.scrollTop=0;}
   status('Scan this QR with Google Authenticator, then enter its six-digit code. Do not share this secret.');
  }catch(_){status('Could not start authenticator setup. Please check the account and try again.');}
- finally{busy=false;}
-});
-$('mmhA783TotpConfirm').addEventListener('click',async()=>{
+ finally{busy=false;if(pendingFactor&&!$('mmhA783TotpSetup').closest('.mmh-n10-modal-overlay:not([hidden])'))setTimeout(()=>void cancelPendingMfa(),0);}
+}));
+$('mmhA783TotpConfirm').addEventListener('click',()=>void withMfaMutation(async()=>{
  if(busy||!pendingFactor||document.hidden||$('mmhA783TotpSetup').classList.contains('mmh-r31-masked'))return;
  if(!$('mmhA783TotpBackupConfirmed')?.checked){status('Save the authenticator secret or configure a second trusted device before enabling two-step verification.');return}
  const code=$('mmhA783TotpCode').value.trim();if(!/^\d{6}$/.test(code)){status('Enter a six-digit authenticator code.');return}
  busy=true;
  try{
-  const {data:challenge,error:challengeError}=await client().auth.mfa.challenge({factorId:pendingFactor});
+  const id=pendingFactor,expected=pendingOwner,wasBackup=pendingBackup,sid=pendingSession,initialSet=pendingFactorSet;
+  const inv=await verifiedInventory(expected,sid);if(id!==pendingFactor||owner!==expected||factorSet(inv.factors)!==initialSet||inv.factors.length>=2||inv.all.filter(x=>x.factor_type==='totp'&&x.status==='unverified').length!==1||!inv.all.some(x=>x.id===id&&x.status==='unverified'&&x.factor_type==='totp')||((wasBackup||inv.next==='aal2')&&inv.level!=='aal2'))throw Error('identity_or_factor_changed');
+  const {data:challenge,error:challengeError}=await client().auth.mfa.challenge({factorId:id});
   if(challengeError||!challenge?.id)throw challengeError||Error('challenge_failed');
-  const {error}=await client().auth.mfa.verify({factorId:pendingFactor,challengeId:challenge.id,code});
+  await assertMfaSession(expected,sid);if(id!==pendingFactor||document.hidden||!$('mmhA783TotpSetup').closest('.mmh-n10-modal-overlay:not([hidden])'))throw Error('setup_closed');
+  const {error}=await client().auth.mfa.verify({factorId:id,challengeId:challenge.id,code});
   if(error)throw error;
-  clearMfa();status('Authenticator enabled. New sign-ins will require a six-digit code.');
+  let after;try{after=await verifiedInventory(expected,sid);if(after.level!=='aal2'||!after.factors.some(x=>x.id===id)||after.factors.length>2||factorSet(after.factors.filter(x=>x.id!==id))!==initialSet)throw Error('verification_not_confirmed');}catch(e){clearMfa();setTimeout(()=>void refresh(),0);throw e;}
+  clearMfa();status(wasBackup?'Backup authenticator enabled.':'Authenticator enabled. New sign-ins will require a six-digit code.');
   setTimeout(()=>void refresh(),0);
  }catch(_){status('Could not verify this code. Check your device time and try a new code.');}
- finally{busy=false;$('mmhA783TotpCode').value='';}
-});
+ finally{busy=false;$('mmhA783TotpCode').value='';if(pendingFactor&&!$('mmhA783TotpSetup').closest('.mmh-n10-modal-overlay:not([hidden])'))setTimeout(()=>void cancelPendingMfa(),0);}
+}));
 $('mmhA783TotpCancel').addEventListener('click',async()=>{
  const ok=await cancelPendingMfa();status(ok?'Authenticator setup cancelled.':'Unable to cancel setup; refresh before retrying.');
 });
 $('mmhA783TotpRemove').addEventListener('click',()=>{
+ if(busy||pendingFactor||!owner||!verifiedTotps.some(x=>x.id===factorId))return;
+ resetRemoval();removeSnapshot={id:factorId,owner,sid:ownerSession,set:factorSet(verifiedTotps)};
+ const message=verifiedTotps.length===1?'Removing the last factor reduces account protection. Type REMOVE to confirm.':'Remove the selected authenticator. Other verified authenticators will remain active. Type REMOVE to confirm.';
+ removeNote.dataset.mmhA783DynamicEn=message;removeNote.textContent=a783Text(message);
  $('mmhA783TotpRemoveConfirm').hidden=false;
  status('To remove your authenticator, enter REMOVE below. Only the verified owner can continue.');
 });
-$('mmhA783TotpRemoveNow').addEventListener('click',async()=>{
- if($('mmhA783TotpRemoveText').value!=='REMOVE'||!factorId)return;
- const aal=await client().auth.mfa.getAuthenticatorAssuranceLevel();
- if(aal.error||aal.data?.currentLevel!=='aal2'){status('Complete two-step verification before removing an authenticator.');return}
- const {error}=await client().auth.mfa.unenroll({factorId});if(error){status('Unable to remove the authenticator.');return}
- $('mmhA783TotpRemoveText').value='';$('mmhA783TotpRemoveConfirm').hidden=true;status('Authenticator removed.');void refresh();
-});
+$('mmhA783TotpRemoveNow').addEventListener('click',()=>void withMfaMutation(async()=>{
+ if(busy||pendingFactor||$('mmhA783TotpRemoveText').value!=='REMOVE'||!removeSnapshot)return;
+ const target={...removeSnapshot};if(target.id!==factorId||target.owner!==owner||target.sid!==ownerSession)return;
+ busy=true;factorSelect.disabled=true;
+ try{
+  const inv=await verifiedInventory(target.owner,target.sid);
+  if(inv.level!=='aal2'){status('Complete two-step verification before removing an authenticator.');return}
+  if(factorSet(inv.factors)!==target.set||!inv.factors.some(x=>x.id===target.id)||target.owner!==owner||removeSnapshot?.id!==target.id){status('Authenticator selection changed. Refresh and try again.');return}
+  await assertMfaSession(target.owner,inv.sid);if(removeSnapshot?.id!==target.id||factorId!==target.id)throw Error('selection_changed');
+  const {error}=await client().auth.mfa.unenroll({factorId:target.id});if(error)throw error;
+  const {data:remaining,error:readError}=await client().auth.mfa.listFactors();await assertMfaSession(target.owner,target.sid);if(readError||!Array.isArray(remaining?.all)||remaining.all.some(x=>x.id===target.id))throw Error('removal_not_confirmed');
+  resetRemoval();status('Authenticator removed.');
+ }catch(_){status('Unable to remove the authenticator.');}
+ finally{busy=false;resetRemoval();void refresh();}
+}));
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hideKey();maskPendingMfa();}else if(pendingFactor)void resumePendingMfa();});
-window.addEventListener('pagehide',()=>{hideKey();if(pendingFactor)void cancelPendingMfa();else clearMfa();});
+window.addEventListener('pagehide',()=>{hideKey();resetRemoval();if(pendingFactor){maskPendingMfa();if(!busy)void cancelPendingMfa();}else clearMfa();});
+ window.addEventListener('pageshow',event=>{if(event.persisted){hideKey();resetRemoval();if(pendingFactor)void resumePendingMfa();else void refresh();}});
 // Modal-only interaction: keep the existing original controls in the same
 // owner-authenticated DOM subtree. Do not clone sensitive inputs or create a
 // second stateful form, and never render recovery words in the summary cards.
@@ -435,7 +612,7 @@ function collapse(section){
  if(info)info.overlay.hidden=true;
  if(!sections.some(s=>s.classList.contains('mmh-a785-open')))document.body.classList.remove('mmh-n10-account-modal-open');
  if(section.id==='mmhA783Recovery')hideKey();
- if(info?.overlay.querySelector('#mmhA783TotpSetup')&&pendingFactor)void cancelPendingMfa();
+ if(info?.overlay.querySelector('#mmhA783TotpSetup')){resetRemoval();if(pendingFactor&&!busy)void cancelPendingMfa();}
  if(wasOpen&&info?.overlay.contains(document.activeElement))section.querySelector(':scope > .mmh-a783-title')?.focus({preventScroll:true});
 }
 sections.forEach(section=>{
@@ -448,8 +625,8 @@ sections.forEach(section=>{
   if(!opening)return;
   section.classList.add('mmh-a785-open');title.setAttribute('aria-expanded','true');
   info.heading.textContent=title.querySelector('b')?.textContent||'Account security';
-  info.close.setAttribute('aria-label',a783IsZh()?'关闭':'Close');
-  info.message.textContent=$('mmhA783Status')?.textContent||'';
+  info.close.setAttribute('aria-label',a783IsZh()?'关闭':(localStorage.getItem('mmhvault_language_v3363')==='my'?'ပိတ်ရန်':'Close'));
+  info.message.textContent=$('mmhA783Status')?.textContent||'';info.message.dataset.mmhA783DynamicEn=$('mmhA783Status')?.dataset.mmhA783DynamicEn||'';
   info.overlay.hidden=false;document.body.classList.add('mmh-n10-account-modal-open');
   info.close.focus({preventScroll:true});
  };
@@ -479,7 +656,11 @@ function onPageChange(){
 if(settingsPage){new MutationObserver(onPageChange).observe(settingsPage,{attributes:true,subtree:true,attributeFilter:['class','hidden']});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',onPageChange,{once:true});else onPageChange();}
 a783RenderLanguage();
 if(client()){
- client().auth.onAuthStateChange((event)=>{if(['SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))setTimeout(()=>{if(event==='SIGNED_OUT'){owner='';hideKey();clearMfa();resetSensitiveState();status('Sign in to manage account security.');}else void refresh()},0)});
+ client().auth.onAuthStateChange((event,session)=>{
+  let sid='';if(session?.access_token)try{sid=sessionCorrelation(session.access_token)}catch(_){}
+  if(event==='SIGNED_OUT'||(owner&&session&&(session.user?.id!==owner||sid!==ownerSession))){owner='';ownerSession='';hideKey();clearMfa();resetSensitiveState();}
+  if(['SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))setTimeout(()=>{if(event==='SIGNED_OUT'){status('Sign in to manage account security.');}else void refresh()},0)
+ });
  setTimeout(refresh,400);
 }
 })();
