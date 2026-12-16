@@ -48,10 +48,15 @@
 
 # R101: only the existing isolated preview branch runs native dependency QA.
 [context."guest-support-r94-browser-preview"]
-  command = "node r101-native/build.mjs"
+  command = "node r102-network/build.mjs"
   environment = { NODE_VERSION = "22" }
 
 [[headers]]
   for = "/r101-native/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; sandbox; frame-ancestors 'none'"
+
+[[headers]]
+  for = "/r102-network/*"
   [headers.values]
     Content-Security-Policy = "default-src 'none'; sandbox; frame-ancestors 'none'"
