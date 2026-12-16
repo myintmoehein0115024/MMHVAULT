@@ -484,7 +484,7 @@ if(client()){
 }
 })();
 
-/* R64: optional country display for a future verified server response; no location lookup or new RPC. */
+/* R76: integrate read-only session details; country lookup remains disabled pending hosted acceptance. */
 (()=>{'use strict';
 function init(){
 const settings=document.getElementById('settings'),page=document.getElementById('stPage_sessions'),root=document.getElementById('mmhR52SessionsBody');
@@ -501,6 +501,10 @@ Object.assign(strings.zh,{details:'登录会话详情',openDetails:'查看会话
 Object.assign(strings.my,{details:'ဝင်ရောက်မှု အသေးစိတ်',openDetails:'ဝင်ရောက်မှု အသေးစိတ်ကြည့်ရန်',os:'လည်ပတ်မှုစနစ်',browser:'ဘရောက်ဇာ',ip:'မှတ်တမ်းတင်ထားသော session IP',region:'နိုင်ငံ / ဒေသ',unavailable:'မရရှိနိုင်သေးပါ',networkNote:'မှတ်တမ်းတင်ထားသော session IP သည် refresh လုပ်စဉ် ပြောင်းလဲနိုင်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ နိုင်ငံ / ဒေသကို မရရှိနိုင်သေးပါ။',sessionStatus:'ဝင်ရောက်မှု အခြေအနေ',otherSession:'အခြား လက်ရှိဝင်ရောက်မှု',close:'ပိတ်ရန်',revokeNote:'အခြားစက်တစ်ခုကို သီးခြားထွက်ရန် မရနိုင်သေးပါ။'});
 function lang(){let l=document.documentElement.lang||'en';try{l=localStorage.getItem('mmhvault_language_v3363')||l}catch{}return l.startsWith('zh')?'zh':/^(my|mm)/.test(l)?'my':'en'}
 const t=k=>strings[lang()][k]||strings.en[k];
+Object.assign(strings.en,{noIpNote:'Recorded IP and estimated country are not available for this session.',ipOnlyNote:'Recorded session IP may change during refresh. Country estimation is temporarily unavailable.'});
+Object.assign(strings.zh,{noIpNote:'此会话的记录 IP 和估算国家暂不可用。',ipOnlyNote:'会话记录 IP 可能随刷新更新，国家估算暂不可用。'});
+Object.assign(strings.my,{noIpNote:'ဤ session ၏ မှတ်တမ်း IP နှင့် ခန့်မှန်းနိုင်ငံကို မရရှိနိုင်သေးပါ။',ipOnlyNote:'မှတ်တမ်းတင်ထားသော IP သည် refresh လုပ်စဉ် ပြောင်းလဲနိုင်ပါသည်။ နိုင်ငံခန့်မှန်းချက်ကို ယာယီမရနိုင်ပါ။'});
+function networkNoteKey(row){return row.country_code?'countryNote':row.session_ip?'ipOnlyNote':'noIpNote'}
 Object.assign(strings.en,{countryNote:'Approximate country based on the recorded session IP, not a live location. VPNs and proxies may affect the result.',countrySource:'IP Geolocation by DB-IP'});
 Object.assign(strings.zh,{countryNote:'根据会话记录 IP 估算国家，并非实时位置。VPN 或代理可能影响结果。',countrySource:'IP 地区数据由 DB-IP 提供'});
 Object.assign(strings.my,{countryNote:'မှတ်တမ်းတင်ထားသော IP အရ ခန့်မှန်းထားသော နိုင်ငံဖြစ်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ VPN သို့မဟုတ် proxy ကြောင့် ရလဒ် ပြောင်းလဲနိုင်ပါသည်။',countrySource:'IP တည်နေရာဒေတာ — DB-IP'});
@@ -569,6 +573,8 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r54-dialog>.mmh-r52-note+.mmh-r52-note{margin-top:10px}
 #mmhR52SessionsBody .mmh-r54-dialog{max-height:min(84dvh,calc(100dvh - max(16px,env(safe-area-inset-top,0px)) - max(16px,env(safe-area-inset-bottom,0px))));scrollbar-gutter:stable}
 #mmhR52SessionsBody .mmh-r54-close{flex:none;min-width:44px;min-height:44px}
+#mmhR52SessionsBody .mmh-r54-device{min-width:0}
+#mmhR52SessionsBody .mmh-r54-device .mmh-r52-icon{flex:none}
 #mmhR52SessionsBody .mmh-r54-close:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:2px}
 #mmhR52SessionsBody .mmh-r54-device strong{min-width:0;overflow-wrap:anywhere}
 #mmhR52SessionsBody .mmh-r54-field dt,#mmhR52SessionsBody .mmh-r54-field dd{min-width:0;overflow-wrap:anywhere;line-height:1.55}
@@ -598,7 +604,7 @@ function renderDetails(){
  const glyph=el('span','mmh-r52-icon'),name=el('strong');glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);detailDevice.replaceChildren(glyph,name);detailFields.replaceChildren();
  const fields=[['sessionStatus',t(row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',countryLabel(row.country_code,lang(),t('unavailable'))],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
  for(const [key,value] of fields){const field=el('div','mmh-r54-field'+(key==='ip'?' mmh-r58-ip':'')),label=el('dt'),data=el('dd');label.textContent=t(key);data.textContent=value;field.append(label,data);detailFields.append(field)}
- setText(detailNetwork,t(row.country_code?'countryNote':'networkNote'));detailSource.hidden=!row.country_code;setText(detailSource,row.country_code?t('countrySource'):'');setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=row.current_device;
+ setText(detailNetwork,t(networkNoteKey(row)));detailSource.hidden=!row.country_code;setText(detailSource,row.country_code?t('countrySource'):'');setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=row.current_device;
 }
 function openDetails(row){if(!loaded||!visible()||!rows.includes(row)||typeof dialog.showModal!=='function')return;selected=row;renderDetails();try{dialog.showModal();detailClose.focus()}catch{closeDetails()}}
 detailClose.addEventListener('click',closeDetails);
@@ -615,7 +621,8 @@ function render(){
   glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);nameLine.append(name);
   if(row.current_device){const current=el('span','mmh-r52-badge');current.textContent=t('current');nameLine.append(current)}
   login.textContent=t('login')+': '+fmt(row.signed_in_at);last.textContent=t('last')+': '+fmt(row.last_refresh_at);
-  copy.append(nameLine,login,last);item.append(glyph,copy,arrow);(row.current_device?currentList:otherList).append(item);
+  copy.append(nameLine,login,last);
+  if(row.country_code){const region=el('span','mmh-r52-note');region.textContent=t('region')+': '+countryLabel(row.country_code,lang(),t('unavailable'));copy.append(region)}item.append(glyph,copy,arrow);(row.current_device?currentList:otherList).append(item);
  }
  if(!otherList.childElementCount){const empty=el('p','mmh-r52-note');empty.textContent=t('empty');otherList.append(empty)}
  if(dialog.open)renderDetails();
