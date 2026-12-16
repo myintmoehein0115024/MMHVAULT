@@ -623,7 +623,7 @@ dialog.addEventListener('close',()=>{if(!dialog.open)scrubDetails()});
 function render(){
  navLabel('sessions','title','desc');navLabel('security','password','passwordDesc');setText(page.querySelector('.st-back'),t('back'));
  setText(currentHeading,t('thisDevice'));setText(otherHeading,t('others'));setText(historyHeading,t('history'));setText(note,t('note'));setText(status,state?t(state):'');status.hidden=!state;
- currentList.replaceChildren();otherList.replaceChildren();historyList.replaceChildren();currentGroup.hidden=!loaded;otherGroup.hidden=!loaded;historyGroup.hidden=!loaded||!visible();
+ currentList.replaceChildren();otherList.replaceChildren();historyList.replaceChildren();currentGroup.hidden=!loaded;otherGroup.hidden=!loaded;historyGroup.hidden=!historySourceVerified||!loaded||!visible();
  if(!visible()||!loaded){closeDetails();return}
  for(const row of [...rows,...(historySourceVerified&&historyLoaded?historyRows:[])]){
   const historical=isHistoryRow(row);
