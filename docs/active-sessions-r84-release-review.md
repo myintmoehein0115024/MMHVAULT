@@ -1,0 +1,11 @@
+# R84 — Active sessions UI-only release review
+
+Baseline R83 88318c1; production main at inspection 0e4e847. No release performed.
+- Production catalog-only SELECT: public.mmh_r36_list_login_devices() exists; anon EXECUTE false, authenticated EXECUTE true, security invoker, empty search_path. Existing mmh_m004_r3_security.session_access_ok() exists; anon EXECUTE false, authenticated EXECUTE true, security definer, empty search_path. No public R55 or R79 RPC found. No member rows queried, no function invoked and no database modification.
+- Candidate R84 runtime changes relative to R83: hide the history section while historySourceVerified is false; advance the app script cache version. R79–R83 history candidates and documents remain on the development branch. No history data source or remote revoke enabled.
+- Candidate runtime delta vs main: app.html and js/mmhvault-n10-a7-83-security-center.js only. Do not wholesale merge branch; select only these two runtime deltas against the latest main with independent conflict review and explicit release approval.
+- Current list and details use the existing owner-scoped RPC; try R55 first, fallback only for missing-function errors PGRST202/42883, never on 42501. Existing account recheck, visibility/auth invalidation, and detail scrubbing retained. Production R36 fallback is expected, not live REST-verified; IP unavailable until separate R55 installation/acceptance. No IP inference from browser or third party.
+- Country lookup remains false pending hosted MMDB plus owner-scoped API acceptance. Region is unavailable, not a live location. Existing R75 staging diagnostic is not a production country endpoint.
+- History remains hidden and disabled. Individual remote revoke stays blocked. Existing core authentication, MFA/RLS and financial logic unchanged.
+- Static review only, no repeated browser, live REST, physical-device, PWA, translation, light/dark or CDN-cache tests. Actual runtime and production fallback behavior remain unverified. Do not describe these as passed. Separate explicit approval needed for any production RPC installation and any UI-only release.
+- No new resource provisioning, billing changes, production database writes or deployment.
