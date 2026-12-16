@@ -45,3 +45,13 @@
   for = "/guest-qa/qa.js"
   [headers.values]
     Content-Security-Policy = "default-src 'none'; script-src 'self'; connect-src https://ldivswlhtgmznzwhzsoi.supabase.co; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'"
+
+# R101: only the existing isolated preview branch runs native dependency QA.
+[context."guest-support-r94-browser-preview"]
+  command = "node r101-native/build.mjs"
+  environment = { NODE_VERSION = "22" }
+
+[[headers]]
+  for = "/r101-native/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; sandbox; frame-ancestors 'none'"
