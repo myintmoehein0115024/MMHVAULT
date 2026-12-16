@@ -484,7 +484,7 @@ if(client()){
 }
 })();
 
-/* R58: responsive session detail layout; preserve R57 read-only IP and R43 ownership checks. */
+/* R64: optional country display for a future verified server response; no location lookup or new RPC. */
 (()=>{'use strict';
 function init(){
 const settings=document.getElementById('settings'),page=document.getElementById('stPage_sessions'),root=document.getElementById('mmhR52SessionsBody');
@@ -501,6 +501,15 @@ Object.assign(strings.zh,{details:'登录会话详情',openDetails:'查看会话
 Object.assign(strings.my,{details:'ဝင်ရောက်မှု အသေးစိတ်',openDetails:'ဝင်ရောက်မှု အသေးစိတ်ကြည့်ရန်',os:'လည်ပတ်မှုစနစ်',browser:'ဘရောက်ဇာ',ip:'မှတ်တမ်းတင်ထားသော session IP',region:'နိုင်ငံ / ဒေသ',unavailable:'မရရှိနိုင်သေးပါ',networkNote:'မှတ်တမ်းတင်ထားသော session IP သည် refresh လုပ်စဉ် ပြောင်းလဲနိုင်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ နိုင်ငံ / ဒေသကို မရရှိနိုင်သေးပါ။',sessionStatus:'ဝင်ရောက်မှု အခြေအနေ',otherSession:'အခြား လက်ရှိဝင်ရောက်မှု',close:'ပိတ်ရန်',revokeNote:'အခြားစက်တစ်ခုကို သီးခြားထွက်ရန် မရနိုင်သေးပါ။'});
 function lang(){let l=document.documentElement.lang||'en';try{l=localStorage.getItem('mmhvault_language_v3363')||l}catch{}return l.startsWith('zh')?'zh':/^(my|mm)/.test(l)?'my':'en'}
 const t=k=>strings[lang()][k]||strings.en[k];
+Object.assign(strings.en,{countryNote:'Approximate country based on the recorded session IP, not a live location. VPNs and proxies may affect the result.',countrySource:'IP Geolocation by DB-IP'});
+Object.assign(strings.zh,{countryNote:'根据会话记录 IP 估算国家，并非实时位置。VPN 或代理可能影响结果。',countrySource:'IP 地区数据由 DB-IP 提供'});
+Object.assign(strings.my,{countryNote:'မှတ်တမ်းတင်ထားသော IP အရ ခန့်မှန်းထားသော နိုင်ငံဖြစ်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ VPN သို့မဟုတ် proxy ကြောင့် ရလဒ် ပြောင်းလဲနိုင်ပါသည်။',countrySource:'IP တည်နေရာဒေတာ — DB-IP'});
+const countryCodes=new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' '));
+function countryCode(row,hasIp){return hasIp&&typeof row.session_ip==='string'&&row.session_ip.length>0&&row.country_source==='db-ip-country-lite'&&typeof row.country_code==='string'&&countryCodes.has(row.country_code)?row.country_code:null}
+function countryLabel(code,locale,unavailable){
+ if(!countryCodes.has(code))return unavailable;
+ try{const name=new Intl.DisplayNames([locale],{type:'region',fallback:'none'}).of(code);return name||code}catch{return code}
+}
 function deviceIcon(os){
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
  for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:'24',height:'24',fill:'none',stroke:'currentColor','stroke-width':'1.6','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',class:'mmh-r37-device-icon'}))svg.setAttribute(k,v);
@@ -520,8 +529,9 @@ status.setAttribute('role','status');status.setAttribute('aria-live','polite');
 const currentGroup=el('section','mmh-r52-group'),currentHeading=el('h3'),currentList=el('div','mmh-r52-list mmh-r52-current');
 const otherGroup=el('section','mmh-r52-group'),otherHeading=el('h3'),otherList=el('div','mmh-r52-list');
 currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);root.append(status,currentGroup,otherGroup,note);
-const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailNetwork=el('p','mmh-r52-note'),detailRevoke=el('p','mmh-r52-note');
-detailTitle.id='mmhR54DetailTitle';detailNetwork.id='mmhR58NetworkNote';dialog.setAttribute('aria-labelledby',detailTitle.id);dialog.setAttribute('aria-describedby',detailNetwork.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailNetwork,detailRevoke);root.append(dialog);
+const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailNetwork=el('p','mmh-r52-note'),detailRevoke=el('p','mmh-r52-note'),detailSource=el('a','mmh-r52-note mmh-r64-source');
+detailSource.href='https://db-ip.com';detailSource.target='_blank';detailSource.rel='noopener noreferrer';detailSource.referrerPolicy='no-referrer';detailSource.hidden=true;
+detailTitle.id='mmhR54DetailTitle';detailNetwork.id='mmhR58NetworkNote';dialog.setAttribute('aria-labelledby',detailTitle.id);dialog.setAttribute('aria-describedby',detailNetwork.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailNetwork,detailSource,detailRevoke);root.append(dialog);
 const style=el('style');style.id='mmh-r52-sessions-style';style.textContent=`
 html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(74px,env(safe-area-inset-top,0px))!important;scroll-margin-top:84px}
 #mmhR52SessionsBody{display:grid;gap:20px;min-width:0;width:100%;box-sizing:border-box;color:var(--uv-text,inherit)}
@@ -560,6 +570,7 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r54-close:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:2px}
 #mmhR52SessionsBody .mmh-r54-device strong{min-width:0;overflow-wrap:anywhere}
 #mmhR52SessionsBody .mmh-r54-field dt,#mmhR52SessionsBody .mmh-r54-field dd{min-width:0;overflow-wrap:anywhere;line-height:1.55}
+#mmhR52SessionsBody .mmh-r64-source{display:block;margin:8px 0 10px;text-decoration:underline;text-underline-offset:2px;color:var(--uv-muted,inherit)}
 #mmhR52SessionsBody .mmh-r58-ip dd{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
 @media(max-width:400px){#mmhR52SessionsBody .mmh-r54-dialog{width:calc(100% - 20px);padding:14px}#mmhR52SessionsBody .mmh-r54-field{grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 0}#mmhR52SessionsBody .mmh-r54-field dd{text-align:start}#mmhR52SessionsBody .mmh-r54-head{margin-bottom:12px}}
 @media(max-width:650px){#mmhR52SessionsBody button.mmh-r52-row{grid-template-columns:36px minmax(0,1fr) 16px}#mmhR52SessionsBody .mmh-r54-dialog{padding:16px}}
@@ -576,16 +587,16 @@ function navLabel(id,title,desc){
 }
 function safeName(value){return value&&value!=='Unknown'?value:t('unknown')}
 function sessionName(row){return safeName(row.device_os)+' · '+safeName(row.browser)}
-function scrubDetails(){selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailRevoke.textContent='';detailRevoke.hidden=true}
+function scrubDetails(){selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailSource.textContent='';detailSource.hidden=true;detailRevoke.textContent='';detailRevoke.hidden=true}
 function closeDetails(){if(dialog.open)dialog.close();scrubDetails()}
 function renderDetails(){
  if(!selected||!loaded||!visible()||!rows.includes(selected)){closeDetails();return}
  const row=selected;
  setText(detailTitle,t('details'));detailClose.setAttribute('aria-label',t('close'));detailClose.title=t('close');
  const glyph=el('span','mmh-r52-icon'),name=el('strong');glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);detailDevice.replaceChildren(glyph,name);detailFields.replaceChildren();
- const fields=[['sessionStatus',t(row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',t('unavailable')],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
+ const fields=[['sessionStatus',t(row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',countryLabel(row.country_code,lang(),t('unavailable'))],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
  for(const [key,value] of fields){const field=el('div','mmh-r54-field'+(key==='ip'?' mmh-r58-ip':'')),label=el('dt'),data=el('dd');label.textContent=t(key);data.textContent=value;field.append(label,data);detailFields.append(field)}
- setText(detailNetwork,t('networkNote'));setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=row.current_device;
+ setText(detailNetwork,t(row.country_code?'countryNote':'networkNote'));detailSource.hidden=!row.country_code;setText(detailSource,row.country_code?t('countrySource'):'');setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=row.current_device;
 }
 function openDetails(row){if(!loaded||!visible()||!rows.includes(row)||typeof dialog.showModal!=='function')return;selected=row;renderDetails();try{dialog.showModal();detailClose.focus()}catch{closeDetails()}}
 detailClose.addEventListener('click',closeDetails);
@@ -621,7 +632,7 @@ async function load(){if(!visible()||loading)return;const seq=++version;rows=[];
  const after=await c.auth.getUser();if(seq!==version||!visible())return;if(after.error||after.data?.user?.id!==expected){clear('unverified');return}
  if(result.error){state=result.error.code==='42501'?'unverified':'error';return}
  if(!Array.isArray(result.data)||!result.data.every(r=>r&&typeof r.device_os==='string'&&typeof r.browser==='string'&&typeof r.current_device==='boolean'&&(!hasIp||r.session_ip===null||(typeof r.session_ip==='string'&&r.session_ip.length<=45&&/^[0-9a-fA-F:.]+$/.test(r.session_ip))))||result.data.filter(r=>r.current_device===true).length!==1){state='error';return}
- rows=result.data.map(r=>({device_os:r.device_os,browser:r.browser,current_device:r.current_device,signed_in_at:r.signed_in_at,last_refresh_at:r.last_refresh_at,session_ip:hasIp?r.session_ip:null}));state='';loaded=true;
+ rows=result.data.map(r=>({device_os:r.device_os,browser:r.browser,current_device:r.current_device,signed_in_at:r.signed_in_at,last_refresh_at:r.last_refresh_at,session_ip:hasIp?r.session_ip:null,country_code:countryCode(r,hasIp)}));state='';loaded=true;
  }catch{if(seq===version)state='error'}finally{if(seq===version){loading=false;render()}}
 }
 
