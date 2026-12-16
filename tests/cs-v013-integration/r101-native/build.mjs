@@ -12,7 +12,8 @@ if(process.versions.node.split('.')[0]!=='22')throw Error('R101 expected Node 22
 const source=dirname(fileURLToPath(import.meta.url));
 const temp=mkdtempSync(join(tmpdir(),'mmh-r101-'));
 const home=join(temp,'home'),work=join(temp,'work');mkdirSync(home);mkdirSync(work);
-const env={PATH:process.env.PATH||'/usr/local/bin:/usr/bin:/bin',HOME:home,TMPDIR:temp,CI:'true',npm_config_registry:'https://registry.npmjs.org/',npm_config_userconfig:'/dev/null',npm_config_globalconfig:'/dev/null',npm_config_cache:join(temp,'cache'),npm_config_fetch_retries:'0',npm_config_fetch_timeout:'30000',SHARP_IGNORE_GLOBAL_LIBVIPS:'1'};
+const userConfig=join(home,'user.npmrc'),globalConfig=join(home,'global.npmrc');writeFileSync(userConfig,'');writeFileSync(globalConfig,'');
+const env={PATH:process.env.PATH||'/usr/local/bin:/usr/bin:/bin',HOME:home,TMPDIR:temp,CI:'true',npm_config_registry:'https://registry.npmjs.org/',npm_config_userconfig:userConfig,npm_config_globalconfig:globalConfig,npm_config_cache:join(temp,'cache'),npm_config_fetch_retries:'0',npm_config_fetch_timeout:'30000',SHARP_IGNORE_GLOBAL_LIBVIPS:'1'};
 function run(cmd,args,label){const r=spawnSync(cmd,args,{cwd:work,env,stdio:['ignore','pipe','pipe'],encoding:'utf8',timeout:120000,maxBuffer:4*1024*1024});if(r.status!==0)throw Error('R101 '+label+' failed');console.log('R101 '+label+' passed');return r.stdout}
 try{
  for(const p of ['package.json','runtime','tests'])cpSync(join(source,p),join(work,p),{recursive:true});
