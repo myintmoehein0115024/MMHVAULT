@@ -484,7 +484,7 @@ if(client()){
 }
 })();
 
-/* R77: enforce the country lookup release guard; keep read-only IP and legacy fallback. */
+/* R78: history section and detail presentation; authoritative history source remains disabled. */
 (()=>{'use strict';
 function init(){
 const settings=document.getElementById('settings'),page=document.getElementById('stPage_sessions'),root=document.getElementById('mmhR52SessionsBody');
@@ -501,6 +501,9 @@ Object.assign(strings.zh,{details:'登录会话详情',openDetails:'查看会话
 Object.assign(strings.my,{details:'ဝင်ရောက်မှု အသေးစိတ်',openDetails:'ဝင်ရောက်မှု အသေးစိတ်ကြည့်ရန်',os:'လည်ပတ်မှုစနစ်',browser:'ဘရောက်ဇာ',ip:'မှတ်တမ်းတင်ထားသော session IP',region:'နိုင်ငံ / ဒေသ',unavailable:'မရရှိနိုင်သေးပါ',networkNote:'မှတ်တမ်းတင်ထားသော session IP သည် refresh လုပ်စဉ် ပြောင်းလဲနိုင်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ နိုင်ငံ / ဒေသကို မရရှိနိုင်သေးပါ။',sessionStatus:'ဝင်ရောက်မှု အခြေအနေ',otherSession:'အခြား လက်ရှိဝင်ရောက်မှု',close:'ပိတ်ရန်',revokeNote:'အခြားစက်တစ်ခုကို သီးခြားထွက်ရန် မရနိုင်သေးပါ။'});
 function lang(){let l=document.documentElement.lang||'en';try{l=localStorage.getItem('mmhvault_language_v3363')||l}catch{}return l.startsWith('zh')?'zh':/^(my|mm)/.test(l)?'my':'en'}
 const t=k=>strings[lang()][k]||strings.en[k];
+Object.assign(strings.en,{history:'Signed-out sessions',historyUnavailable:'Session history is not available yet.',historyEmpty:'No recorded signed-out sessions.',signedOut:'Signed out',endedAt:'Signed-out time'});
+Object.assign(strings.zh,{history:'已退出会话',historyUnavailable:'历史会话记录暂不可用。',historyEmpty:'暂无已退出会话记录。',signedOut:'已退出',endedAt:'退出时间'});
+Object.assign(strings.my,{history:'ထွက်ထားသော session များ',historyUnavailable:'ယခင် session မှတ်တမ်းကို မရရှိနိုင်သေးပါ။',historyEmpty:'ထွက်ထားသော session မှတ်တမ်း မရှိပါ။',signedOut:'ထွက်ပြီး',endedAt:'ထွက်ခဲ့သည့်အချိန်'});
 Object.assign(strings.en,{noIpNote:'Recorded IP and estimated country are not available for this session.',ipOnlyNote:'Recorded session IP may change during refresh. Country estimation is temporarily unavailable.'});
 Object.assign(strings.zh,{noIpNote:'此会话的记录 IP 和估算国家暂不可用。',ipOnlyNote:'会话记录 IP 可能随刷新更新，国家估算暂不可用。'});
 Object.assign(strings.my,{noIpNote:'ဤ session ၏ မှတ်တမ်း IP နှင့် ခန့်မှန်းနိုင်ငံကို မရရှိနိုင်သေးပါ။',ipOnlyNote:'မှတ်တမ်းတင်ထားသော IP သည် refresh လုပ်စဉ် ပြောင်းလဲနိုင်ပါသည်။ နိုင်ငံခန့်မှန်းချက်ကို ယာယီမရနိုင်ပါ။'});
@@ -535,7 +538,10 @@ const status=el('p','mmh-r52-note'),note=el('p','mmh-r52-note');
 status.setAttribute('role','status');status.setAttribute('aria-live','polite');
 const currentGroup=el('section','mmh-r52-group'),currentHeading=el('h3'),currentList=el('div','mmh-r52-list mmh-r52-current');
 const otherGroup=el('section','mmh-r52-group'),otherHeading=el('h3'),otherList=el('div','mmh-r52-list');
-currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);root.append(status,currentGroup,otherGroup,note);
+const historyGroup=el('section','mmh-r52-group'),historyHeading=el('h3'),historyList=el('div','mmh-r52-list');
+// No authorized historical source exists yet. Never synthesize rows from active sessions or browser storage.
+const historySourceVerified=false;
+currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);historyGroup.append(historyHeading,historyList);root.append(status,currentGroup,otherGroup,historyGroup,note);
 const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailNetwork=el('p','mmh-r52-note'),detailRevoke=el('p','mmh-r52-note'),detailSource=el('a','mmh-r52-note mmh-r64-source');
 detailSource.href='https://db-ip.com';detailSource.target='_blank';detailSource.rel='noopener noreferrer';detailSource.referrerPolicy='no-referrer';detailSource.hidden=true;
 detailTitle.id='mmhR54DetailTitle';detailNetwork.id='mmhR58NetworkNote';dialog.setAttribute('aria-labelledby',detailTitle.id);dialog.setAttribute('aria-describedby',detailNetwork.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailNetwork,detailSource,detailRevoke);root.append(dialog);
@@ -585,7 +591,9 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 @media(max-width:650px){#mmhR52SessionsBody button.mmh-r52-row{grid-template-columns:36px minmax(0,1fr) 16px}#mmhR52SessionsBody .mmh-r54-dialog{padding:16px}}
 @media(max-width:400px){#mmhR52SessionsBody .mmh-r54-dialog{padding:14px}}
 `;document.head.append(style);
-let version=0,rows=[],owner='',state='',loaded=false,wasVisible=false,loading=false,selected=null;
+let version=0,rows=[],historyRows=[],historyLoaded=false,owner='',state='',loaded=false,wasVisible=false,loading=false,selected=null;
+function isHistoryRow(row){return historySourceVerified&&historyLoaded&&historyRows.includes(row)}
+function isDisplayedRow(row){return rows.includes(row)||isHistoryRow(row)}
 function visible(){return settings.classList.contains('active')&&!page.hidden&&!document.hidden}
 function fmt(s){if(!s)return '—';const d=new Date(s);if(!Number.isFinite(d.getTime()))return '—';try{return new Intl.DateTimeFormat(lang()==='zh'?'zh-CN':lang()==='my'?'my-MM':'en',{dateStyle:'medium',timeStyle:'short'}).format(d)}catch{return d.toLocaleString()}}
 function setText(node,value){if(node&&node.textContent!==value)node.textContent=value}
@@ -599,37 +607,40 @@ function sessionName(row){return safeName(row.device_os)+' · '+safeName(row.bro
 function scrubDetails(){selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailSource.textContent='';detailSource.hidden=true;detailRevoke.textContent='';detailRevoke.hidden=true}
 function closeDetails(){if(dialog.open)dialog.close();scrubDetails()}
 function renderDetails(){
- if(!selected||!loaded||!visible()||!rows.includes(selected)){closeDetails();return}
- const row=selected;
+ if(!selected||!loaded||!visible()||!isDisplayedRow(selected)){closeDetails();return}
+ const row=selected,historical=isHistoryRow(row);
  setText(detailTitle,t('details'));detailClose.setAttribute('aria-label',t('close'));detailClose.title=t('close');
  const glyph=el('span','mmh-r52-icon'),name=el('strong');glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);detailDevice.replaceChildren(glyph,name);detailFields.replaceChildren();
- const fields=[['sessionStatus',t(row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',countryLabel(row.country_code,lang(),t('unavailable'))],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
+ const fields=[['sessionStatus',t(historical?'signedOut':row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',countryLabel(row.country_code,lang(),t('unavailable'))],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
+ if(historical)fields.push(['endedAt',fmt(row.signed_out_at)]);
  for(const [key,value] of fields){const field=el('div','mmh-r54-field'+(key==='ip'?' mmh-r58-ip':'')),label=el('dt'),data=el('dd');label.textContent=t(key);data.textContent=value;field.append(label,data);detailFields.append(field)}
- setText(detailNetwork,t(networkNoteKey(row)));detailSource.hidden=!row.country_code;setText(detailSource,row.country_code?t('countrySource'):'');setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=row.current_device;
+ setText(detailNetwork,t(networkNoteKey(row)));detailSource.hidden=!row.country_code;setText(detailSource,row.country_code?t('countrySource'):'');setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=historical||row.current_device;
 }
-function openDetails(row){if(!loaded||!visible()||!rows.includes(row)||typeof dialog.showModal!=='function')return;selected=row;renderDetails();try{dialog.showModal();detailClose.focus()}catch{closeDetails()}}
+function openDetails(row){if(!loaded||!visible()||!isDisplayedRow(row)||typeof dialog.showModal!=='function')return;selected=row;renderDetails();try{dialog.showModal();detailClose.focus()}catch{closeDetails()}}
 detailClose.addEventListener('click',closeDetails);
 dialog.addEventListener('cancel',event=>{event.preventDefault();closeDetails()});
 dialog.addEventListener('close',()=>{if(!dialog.open)scrubDetails()});
 function render(){
  navLabel('sessions','title','desc');navLabel('security','password','passwordDesc');setText(page.querySelector('.st-back'),t('back'));
- setText(currentHeading,t('thisDevice'));setText(otherHeading,t('others'));setText(note,t('note'));setText(status,state?t(state):'');status.hidden=!state;
- currentList.replaceChildren();otherList.replaceChildren();currentGroup.hidden=!loaded;otherGroup.hidden=!loaded;
+ setText(currentHeading,t('thisDevice'));setText(otherHeading,t('others'));setText(historyHeading,t('history'));setText(note,t('note'));setText(status,state?t(state):'');status.hidden=!state;
+ currentList.replaceChildren();otherList.replaceChildren();historyList.replaceChildren();currentGroup.hidden=!loaded;otherGroup.hidden=!loaded;historyGroup.hidden=!loaded||!visible();
  if(!visible()||!loaded){closeDetails();return}
- for(const row of rows){
+ for(const row of [...rows,...(historySourceVerified&&historyLoaded?historyRows:[])]){
+  const historical=isHistoryRow(row);
   const item=el('button','mmh-r52-row'),glyph=el('span','mmh-r52-icon'),copy=el('span','mmh-r52-copy'),nameLine=el('span','mmh-r52-name-line'),name=el('strong'),login=el('span','mmh-r52-note'),last=el('span','mmh-r52-note'),arrow=el('span','mmh-r54-arrow');
   item.type='button';item.setAttribute('aria-haspopup','dialog');item.setAttribute('aria-label',t('openDetails')+': '+sessionName(row)+' · '+fmt(row.signed_in_at));arrow.textContent='›';arrow.setAttribute('aria-hidden','true');item.addEventListener('click',()=>openDetails(row));
   glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);nameLine.append(name);
-  if(row.current_device){const current=el('span','mmh-r52-badge');current.textContent=t('current');nameLine.append(current)}
-  login.textContent=t('login')+': '+fmt(row.signed_in_at);last.textContent=t('last')+': '+fmt(row.last_refresh_at);
+  if(historical||row.current_device){const current=el('span','mmh-r52-badge');current.textContent=t(historical?'signedOut':'current');nameLine.append(current)}
+  login.textContent=t('login')+': '+fmt(row.signed_in_at);last.textContent=t(historical?'endedAt':'last')+': '+fmt(historical?row.signed_out_at:row.last_refresh_at);
   copy.append(nameLine,login,last);
-  if(row.country_code){const region=el('span','mmh-r52-note');region.textContent=t('region')+': '+countryLabel(row.country_code,lang(),t('unavailable'));copy.append(region)}item.append(glyph,copy,arrow);(row.current_device?currentList:otherList).append(item);
+  if(row.country_code){const region=el('span','mmh-r52-note');region.textContent=t('region')+': '+countryLabel(row.country_code,lang(),t('unavailable'));copy.append(region)}item.append(glyph,copy,arrow);(historical?historyList:row.current_device?currentList:otherList).append(item);
  }
  if(!otherList.childElementCount){const empty=el('p','mmh-r52-note');empty.textContent=t('empty');otherList.append(empty)}
+ if(!historyList.childElementCount){const empty=el('p','mmh-r52-note');empty.textContent=t(historySourceVerified&&historyLoaded?'historyEmpty':'historyUnavailable');historyList.append(empty)}
  if(dialog.open)renderDetails();
 }
-function clear(next=''){closeDetails();version++;owner='';rows=[];state=next;loaded=false;loading=false;render()}
-async function load(){if(!visible()||loading)return;const seq=++version;rows=[];state='loading';loaded=false;loading=true;render();
+function clear(next=''){closeDetails();version++;owner='';rows=[];historyRows=[];historyLoaded=false;state=next;loaded=false;loading=false;render()}
+async function load(){if(!visible()||loading)return;const seq=++version;rows=[];historyRows=[];historyLoaded=false;state='loading';loaded=false;loading=true;render();
  try{const user=await c.auth.getUser();if(seq!==version)return;if(user.error||!user.data?.user?.id||user.data.user.is_anonymous){state='unverified';return}
  const expected=user.data.user.id;owner=expected;
  let result=await c.rpc('mmh_r55_list_login_devices');if(seq!==version||!visible())return;
