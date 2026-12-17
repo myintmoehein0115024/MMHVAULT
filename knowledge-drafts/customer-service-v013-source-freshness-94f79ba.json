@@ -1,0 +1,611 @@
+{
+  "schema": 1,
+  "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+  "articleCount": 24,
+  "languageCount": 72,
+  "counts": {
+    "same-blob": 7,
+    "exact-excerpt": 15,
+    "ambiguous-excerpt": 0,
+    "changed-excerpt": 2
+  },
+  "reviewRequired": true,
+  "publicationAllowed": false,
+  "semanticVerified": false,
+  "articles": [
+    {
+      "id": "personal-transactions",
+      "category": "Transactions",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          11403,
+          11423
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          11510,
+          11530
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "personal-history",
+      "category": "Transactions",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          11448,
+          11455
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          11555,
+          11562
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "personal-budget",
+      "category": "Budget",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          11082,
+          11140
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": null
+      },
+      "status": "changed-excerpt",
+      "exactMatches": 0,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "personal-investment",
+      "category": "Investment",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          11695,
+          11710
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          11802,
+          11817
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "personal-analyze",
+      "category": "Analyze",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          11460,
+          11469
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          11567,
+          11576
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "personal-report",
+      "category": "Report",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          33728,
+          33728
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          34454,
+          34454
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "personal-future",
+      "category": "Future Assets",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          11048,
+          11048
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          11070,
+          11070
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "business-routing",
+      "category": "Business Management",
+      "source": {
+        "path": "business.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "dc0cab8d122b4ce68ef56e49bfb2e4ad54437b0c",
+        "historicalRange": [
+          1,
+          2
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dc0cab8d122b4ce68ef56e49bfb2e4ad54437b0c",
+        "currentRange": [
+          1,
+          2
+        ]
+      },
+      "status": "same-blob",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "business-orders",
+      "category": "Business Management",
+      "source": {
+        "path": "business-legacy.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "eb1ff3646f3bc67beba9495db9934866be8c27a6",
+        "historicalRange": [
+          143,
+          154
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "eb1ff3646f3bc67beba9495db9934866be8c27a6",
+        "currentRange": [
+          143,
+          154
+        ]
+      },
+      "status": "same-blob",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "business-stock",
+      "category": "Business Management",
+      "source": {
+        "path": "business-legacy.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "eb1ff3646f3bc67beba9495db9934866be8c27a6",
+        "historicalRange": [
+          138,
+          158
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "eb1ff3646f3bc67beba9495db9934866be8c27a6",
+        "currentRange": [
+          138,
+          158
+        ]
+      },
+      "status": "same-blob",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "business-money",
+      "category": "Business Management",
+      "source": {
+        "path": "business-legacy.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "eb1ff3646f3bc67beba9495db9934866be8c27a6",
+        "historicalRange": [
+          165,
+          174
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "eb1ff3646f3bc67beba9495db9934866be8c27a6",
+        "currentRange": [
+          165,
+          174
+        ]
+      },
+      "status": "same-blob",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "business-v2-concept",
+      "category": "Business Management",
+      "source": {
+        "path": "business-v2/index.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "83e94423df2035604582c9f2bb0f3ae98974f62c",
+        "historicalRange": [
+          9,
+          11
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "7d2442cc26f8d77b7b4d6b6ed6db09b7ca21da00",
+        "currentRange": [
+          9,
+          11
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "personal-accounts",
+      "category": "Accounts & Security",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          13005,
+          13028
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          13130,
+          13153
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "access-registration",
+      "category": "Accounts & Security",
+      "source": {
+        "path": "register/index.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "c500207084e3dad6a880866a56f5f1f61a48423f",
+        "historicalRange": [
+          133,
+          137
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "c500207084e3dad6a880866a56f5f1f61a48423f",
+        "currentRange": [
+          133,
+          137
+        ]
+      },
+      "status": "same-blob",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "access-email-recovery",
+      "category": "Accounts & Security",
+      "source": {
+        "path": "login.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "ded86fd85675b6e5fd8d75b286b58e3a505ad3b8",
+        "historicalRange": [
+          306,
+          312
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "225e283d9806f7126e0a686cbe60098319b13612",
+        "currentRange": [
+          315,
+          321
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "access-two-step",
+      "category": "Accounts & Security",
+      "source": {
+        "path": "login.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "ded86fd85675b6e5fd8d75b286b58e3a505ad3b8",
+        "historicalRange": [
+          747,
+          753
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "225e283d9806f7126e0a686cbe60098319b13612",
+        "currentRange": null
+      },
+      "status": "changed-excerpt",
+      "exactMatches": 0,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "security-boundary",
+      "category": "Accounts & Security",
+      "source": {
+        "path": "security.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "40d185fdfa2fe760e19512eebb99d79a877831fe",
+        "historicalRange": [
+          126,
+          126
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "40d185fdfa2fe760e19512eebb99d79a877831fe",
+        "currentRange": [
+          126,
+          126
+        ]
+      },
+      "status": "same-blob",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "settings-profile",
+      "category": "Settings",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          12847,
+          12883
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          12964,
+          13000
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "cashflow-period",
+      "category": "Cash Flow",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          13181,
+          13218
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          13306,
+          13343
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "market-reference",
+      "category": "Exchange & Market",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          11603,
+          11603
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          11710,
+          11710
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "notifications-background",
+      "category": "Email & Notifications",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          24429,
+          24436
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          24747,
+          24754
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "notifications-privacy",
+      "category": "Email & Notifications",
+      "source": {
+        "path": "privacy.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "8098d5471abbedd9db4639584c4abd6279b635ca",
+        "historicalRange": [
+          126,
+          126
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "8098d5471abbedd9db4639584c4abd6279b635ca",
+        "currentRange": [
+          126,
+          126
+        ]
+      },
+      "status": "same-blob",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "install-ios",
+      "category": "Installation",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          30544,
+          30549
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          31192,
+          31197
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    },
+    {
+      "id": "install-android",
+      "category": "Installation",
+      "source": {
+        "path": "app.html",
+        "historicalCommit": "50febe9d891888988039a30d3260ee438db84b0f",
+        "historicalBlob": "a9278b3e7815f0fae9c799d7a4a3834e642123d8",
+        "historicalRange": [
+          30550,
+          30557
+        ],
+        "currentCommit": "94f79bac145e5df152ccaa16144003d1ea270f3d",
+        "currentBlob": "dd6accbe086f85ae1fe0d626642c4114516d9306",
+        "currentRange": [
+          31198,
+          31205
+        ]
+      },
+      "status": "exact-excerpt",
+      "exactMatches": 1,
+      "missingAnchors": [],
+      "reviewRequired": true,
+      "publicationAllowed": false,
+      "semanticVerified": false
+    }
+  ]
+}
