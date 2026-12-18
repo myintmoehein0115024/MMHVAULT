@@ -540,13 +540,17 @@ function deviceIcon(os){
 
 function el(tag,cls){const n=document.createElement(tag);if(cls)n.className=cls;return n}
 const status=el('p','mmh-r52-note'),note=el('p','mmh-r52-note');
+// R100: use the very same 48px brand mark and 62px rotating ring as the private workspace loader.
+const sessionsLoader=el('div','mmh-r100-session-loader'),sessionsLoadRing=el('div','mmh-r100-session-ring'),sessionsLoadLogo=el('img','mmh-r100-session-logo');
+sessionsLoadLogo.src='images/mmhvault-v2-auth-mark.webp';sessionsLoadLogo.width=48;sessionsLoadLogo.height=48;sessionsLoadLogo.alt='';
+sessionsLoader.hidden=true;sessionsLoader.setAttribute('aria-hidden','true');sessionsLoadRing.append(sessionsLoadLogo);sessionsLoader.append(sessionsLoadRing);
 status.setAttribute('role','status');status.setAttribute('aria-live','polite');
 const currentGroup=el('section','mmh-r52-group'),currentHeading=el('h3'),currentList=el('div','mmh-r52-list mmh-r52-current');
 const otherGroup=el('section','mmh-r52-group'),otherHeading=el('h3'),otherList=el('div','mmh-r52-list');
 const historyGroup=el('section','mmh-r52-group'),historyHeading=el('h3'),historyList=el('div','mmh-r52-list');
 // No authorized historical source exists yet. Never synthesize rows from active sessions or browser storage.
 const historySourceVerified=false;
-currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);historyGroup.append(historyHeading,historyList);root.append(status,currentGroup,otherGroup,historyGroup,note);
+currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);historyGroup.append(historyHeading,historyList);root.append(status,sessionsLoader,currentGroup,otherGroup,historyGroup,note);
 const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailNetwork=el('p','mmh-r52-note'),detailRevoke=el('p','mmh-r52-note'),detailSource=el('a','mmh-r52-note mmh-r64-source');
 const detailCityNote=el('p','mmh-r52-note mmh-r94-city-note');
 detailCityNote.hidden=true;detailCityNote.id='mmhR94CityNote';detailCityNote.setAttribute('role','status');detailCityNote.setAttribute('aria-live','polite');
@@ -569,6 +573,12 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r52-badge{font-size:12px;color:var(--uv-accent,#9bb7fb);font-weight:650}
 #mmhR52SessionsBody .mmh-r52-note{font-size:12px;line-height:1.6;color:var(--uv-muted,inherit);margin:0;overflow-wrap:anywhere}
 #mmhR52SessionsBody .mmh-r52-list>.mmh-r52-note{padding:14px}
+#mmhR52SessionsBody .mmh-r100-session-loader{display:grid;place-items:center;min-height:clamp(180px,54vh,560px);min-height:clamp(180px,54dvh,560px);padding:12px;box-sizing:border-box;width:100%;min-width:0}
+#mmhR52SessionsBody .mmh-r100-session-ring{position:relative;display:grid;place-items:center;width:62px;height:62px;box-sizing:border-box;border-radius:50%}
+#mmhR52SessionsBody .mmh-r100-session-logo{display:block;width:48px;height:48px;object-fit:contain;margin:0}
+#mmhR52SessionsBody .mmh-r100-session-ring::after{content:"";position:absolute;inset:0;box-sizing:border-box;border:2px solid var(--uv-line,#344052);border-top-color:var(--uv-accent,#a9c0f1);border-right-color:var(--uv-accent,#a9c0f1);border-radius:50%;animation:mmhR5LogoSpin .95s linear infinite;pointer-events:none}
+#mmhR52SessionsBody .mmh-r100-session-status-sr{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){#mmhR52SessionsBody .mmh-r100-session-ring::after{animation:none!important}}
 @media(max-width:650px){html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(76px,env(safe-area-inset-top,0px))!important}#mmhR52SessionsBody{gap:16px}#mmhR52SessionsBody .mmh-r52-row{padding:12px;grid-template-columns:36px minmax(0,1fr);gap:10px}#mmhR52SessionsBody .mmh-r52-icon{width:36px;height:36px}}
 #mmhR52SessionsBody button.mmh-r52-row{width:100%;border:0;border-radius:0;background:transparent;color:inherit;text-align:start;font:inherit;cursor:pointer;grid-template-columns:42px minmax(0,1fr) 20px;align-items:center}
 #mmhR52SessionsBody button.mmh-r52-row:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:-3px}
@@ -671,6 +681,11 @@ detailClose.addEventListener('click',closeDetails);
 dialog.addEventListener('cancel',event=>{event.preventDefault();closeDetails()});
 dialog.addEventListener('close',()=>{if(!dialog.open)scrubDetails()});
 function render(){
+ const isLoading=visible()&&state==='loading';
+ sessionsLoader.hidden=!isLoading;
+ status.classList.toggle('mmh-r100-session-status-sr',isLoading);
+ // Keep translated status available to assistive technology; only the logo is visible while loading.
+ note.hidden=!loaded;
  navLabel('sessions','title','desc');navLabel('security','password','passwordDesc');setText(page.querySelector('.st-back'),t('back'));
  setText(currentHeading,t('thisDevice'));setText(otherHeading,t('others'));setText(historyHeading,t('history'));setText(note,t('note'));setText(status,state?t(state):'');status.hidden=!state;
  currentList.replaceChildren();otherList.replaceChildren();historyList.replaceChildren();currentGroup.hidden=!loaded;otherGroup.hidden=!loaded;historyGroup.hidden=!historySourceVerified||!loaded||!visible();
