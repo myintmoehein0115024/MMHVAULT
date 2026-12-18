@@ -32,6 +32,9 @@ function publicAddress(ip){
  return !blocks.some(b=>{if(b.family!==x.family)return false;const shift=BigInt((x.family===4?32:128)-b.prefix);return x.n>>shift===b.n>>shift;});
 }
 
+// R94 shares the already verified public-address filter; no change to the R90 parser.
+export function publicAddressKey(ip){return publicAddress(ip)?parse(ip):null}
+
 const MANIFEST=Object.freeze({
   relative:'../assets/geo/dbip-country-lite-2026-12.bin',
   compressedSize:2200893, size:7690419,
@@ -41,7 +44,7 @@ const MANIFEST=Object.freeze({
 });
 function fresh(){const t=Date.now();return t>=Date.parse('2026-12-01T00:00:00Z')&&t<MANIFEST.until}
 async function digest(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')}
-async function readExact(stream,size){
+export async function readExact(stream,size){
  if(!stream)throw Error('NO_DATA');
  const reader=stream.getReader(),data=new Uint8Array(size);let offset=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;if(!value||offset+value.byteLength>size)throw Error('DATA_SIZE');data.set(value,offset);offset+=value.byteLength;}}
