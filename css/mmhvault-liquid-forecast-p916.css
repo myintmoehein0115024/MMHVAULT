@@ -916,3 +916,24 @@ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1
  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3{grid-auto-rows:auto!important;align-items:stretch!important}
  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-stats-r3 > .fc-stat{grid-row:span 3;grid-template-rows:subgrid!important}
 }
+
+/* Month-end assets in the selected month and all-months dialog. */
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview {
+  container-type:inline-size;
+  container-name:fcMonths;
+}
+html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table tr>:first-child{width:16%!important}
+#mmhForecastRootV1 .fc-month-overview [data-fc-overview-assets]{font-weight:700;color:var(--uv-text)}
+@container fcMonths (max-width: 640px){
+  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table{display:block}
+  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table tbody{display:block}
+  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:6px 10px 10px;gap:4px 8px;border-bottom:1px solid var(--uv-line)}
+  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table tbody tr:last-child{border-bottom:0}
+  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table tbody tr>:is(th,td){width:auto!important;padding:2px 0!important;border:0!important;font-size:12px!important}
+  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table tbody tr>td:last-child{grid-column:2;grid-row:1}
+  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table td[data-label]{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px;align-items:center}
+  html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table td[data-label]::before{content:attr(data-label);text-align:left;color:var(--uv-muted);font-weight:400}
+}
+
+#mmhForecastRootV1 .fc-month-detail-summary > .fc-month-total{grid-column:span 2}
