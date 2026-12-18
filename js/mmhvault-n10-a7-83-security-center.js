@@ -511,6 +511,10 @@ function networkNoteKey(row){return row.country_code?'countryNote':row.session_i
 Object.assign(strings.en,{countryChecking:'Estimating country…',countryNote:'Approximate country based on the recorded session IP, not a live location. VPNs and proxies may affect the result.',countrySource:'IP Geolocation by DB-IP'});
 Object.assign(strings.zh,{countryChecking:'正在估算国家…',countryNote:'根据会话记录 IP 估算国家，并非实时位置。VPN 或代理可能影响结果。',countrySource:'IP 地区数据由 DB-IP 提供'});
 Object.assign(strings.my,{countryChecking:'နိုင်ငံကို ခန့်မှန်းနေသည်…',countryNote:'မှတ်တမ်းတင်ထားသော IP အရ ခန့်မှန်းထားသော နိုင်ငံဖြစ်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ VPN သို့မဟုတ် proxy ကြောင့် ရလဒ် ပြောင်းလဲနိုင်ပါသည်။',countrySource:'IP တည်နေရာဒေတာ — DB-IP'});
+Object.assign(strings.en,{province:'Estimated province / state',city:'Estimated city',cityIdle:'Not estimated',cityEstimate:'Estimate city',cityRetry:'Try city estimate again',cityChecking:'Estimating city…',cityScope:'City estimates cover 11 Southeast Asian countries. First lookup downloads about 1.11 MiB. Names may be in English.',cityOutside:'City estimates currently cover 11 Southeast Asian countries only.',cityUnavailable:'City estimate unavailable. Country and recorded IP are still shown.'});
+Object.assign(strings.zh,{province:'估算省 / 州',city:'估算城市',cityIdle:'尚未估算',cityEstimate:'估算城市',cityRetry:'重新估算城市',cityChecking:'正在估算城市…',cityScope:'城市估算覆盖东南亚 11 国；首次查询下载约 1.11 MiB 数据。地名可能为英文。',cityOutside:'目前仅支持东南亚 11 国的城市估算。',cityUnavailable:'城市暂不可估算，国家及会话记录 IP 仍可查看。'});
+Object.assign(strings.my,{province:'ခန့်မှန်း ပြည်နယ် / ဒေသ',city:'ခန့်မှန်း မြို့',cityIdle:'မခန့်မှန်းရသေးပါ',cityEstimate:'မြို့ကို ခန့်မှန်းရန်',cityRetry:'မြို့ကို ထပ်မံခန့်မှန်းရန်',cityChecking:'မြို့ကို ခန့်မှန်းနေသည်…',cityScope:'အရှေ့တောင်အာရှ ၁၁ နိုင်ငံအတွက် မြို့ကို ခန့်မှန်းနိုင်သည်။ ပထမဆုံး ခန့်မှန်းရာတွင် 1.11 MiB ခန့် ဒေတာကို ရယူမည်။ နေရာအမည်များသည် အင်္ဂလိပ်လို ဖြစ်နိုင်သည်။',cityOutside:'လက်ရှိတွင် အရှေ့တောင်အာရှ ၁၁ နိုင်ငံအတွက်သာ မြို့ကို ခန့်မှန်းနိုင်သည်။',cityUnavailable:'မြို့ကို ယာယီ မခန့်မှန်းနိုင်ပါ။ နိုင်ငံနှင့် မှတ်တမ်းတင်ထားသော IP ကို ကြည့်နိုင်သေးသည်။'});
+const cityPilotCountries=new Set('BN KH ID LA MY MM PH SG TH TL VN'.split(' '));
 const countryCodes=new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' '));
 const countryLookupReleaseVerified=false; // R77: do not enable before hosted MMDB and owner-scoped API acceptance.
 const localCountryCandidate=true; // R90 isolated branch: local public data only; no country API enabled.
@@ -544,8 +548,10 @@ const historyGroup=el('section','mmh-r52-group'),historyHeading=el('h3'),history
 const historySourceVerified=false;
 currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);historyGroup.append(historyHeading,historyList);root.append(status,currentGroup,otherGroup,historyGroup,note);
 const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailNetwork=el('p','mmh-r52-note'),detailRevoke=el('p','mmh-r52-note'),detailSource=el('a','mmh-r52-note mmh-r64-source');
+const detailCityAction=el('button','mmh-r94-city-action'),detailCityNote=el('p','mmh-r52-note mmh-r94-city-note');
+detailCityAction.type='button';detailCityAction.hidden=true;detailCityNote.hidden=true;detailCityNote.id='mmhR94CityNote';detailCityNote.tabIndex=-1;detailCityNote.setAttribute('role','status');detailCityNote.setAttribute('aria-live','polite');detailCityAction.setAttribute('aria-describedby',detailCityNote.id);
 detailSource.href='https://db-ip.com';detailSource.target='_blank';detailSource.rel='noopener noreferrer';detailSource.referrerPolicy='no-referrer';detailSource.hidden=true;
-detailTitle.id='mmhR54DetailTitle';detailNetwork.id='mmhR58NetworkNote';dialog.setAttribute('aria-labelledby',detailTitle.id);dialog.setAttribute('aria-describedby',detailNetwork.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailNetwork,detailSource,detailRevoke);root.append(dialog);
+detailTitle.id='mmhR54DetailTitle';detailNetwork.id='mmhR58NetworkNote';dialog.setAttribute('aria-labelledby',detailTitle.id);dialog.setAttribute('aria-describedby',detailNetwork.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailCityAction,detailNetwork,detailCityNote,detailSource,detailRevoke);root.append(dialog);
 const style=el('style');style.id='mmh-r52-sessions-style';style.textContent=`
 html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(74px,env(safe-area-inset-top,0px))!important;scroll-margin-top:84px}
 #mmhR52SessionsBody{display:grid;gap:20px;min-width:0;width:100%;box-sizing:border-box;color:var(--uv-text,inherit)}
@@ -587,6 +593,10 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r54-device strong{min-width:0;overflow-wrap:anywhere}
 #mmhR52SessionsBody .mmh-r54-field dt,#mmhR52SessionsBody .mmh-r54-field dd{min-width:0;overflow-wrap:anywhere;line-height:1.55}
 #mmhR52SessionsBody .mmh-r64-source{display:block;margin:8px 0 10px;text-decoration:underline;text-underline-offset:2px;color:var(--uv-muted,inherit)}
+#mmhR52SessionsBody .mmh-r94-city-action{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:10px 14px;margin:0 0 12px;border:1px solid var(--uv-accent,#9bb7fb);border-radius:12px;background:var(--uv-raised,transparent);color:inherit;font:inherit;font-size:13px;font-weight:600;line-height:1.5;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+#mmhR52SessionsBody .mmh-r94-city-action[aria-disabled="true"]{opacity:.65;cursor:default}
+#mmhR52SessionsBody .mmh-r94-city-action:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:2px}
+#mmhR52SessionsBody .mmh-r94-city-note{margin-top:8px}
 #mmhR52SessionsBody .mmh-r58-ip dd{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
 @media(max-width:400px){#mmhR52SessionsBody .mmh-r54-dialog{width:calc(100% - 20px);padding:14px}#mmhR52SessionsBody .mmh-r54-field{grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 0}#mmhR52SessionsBody .mmh-r54-field dd{text-align:start}#mmhR52SessionsBody .mmh-r54-head{margin-bottom:12px}}
 @media(max-width:650px){#mmhR52SessionsBody button.mmh-r52-row{grid-template-columns:36px minmax(0,1fr) 16px}#mmhR52SessionsBody .mmh-r54-dialog{padding:16px}}
@@ -594,6 +604,7 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 `;document.head.append(style);
 let version=0,rows=[],historyRows=[],historyLoaded=false,owner='',state='',loaded=false,wasVisible=false,loading=false,selected=null;
 let detailCountryTicket=0,detailCountryPending=false,detailLocalCountry=null;
+let detailCityState='idle',detailCityLocation=null;
 function isHistoryRow(row){return historySourceVerified&&historyLoaded&&historyRows.includes(row)}
 function isDisplayedRow(row){return rows.includes(row)||isHistoryRow(row)}
 function visible(){return settings.classList.contains('active')&&!page.hidden&&!document.hidden}
@@ -606,28 +617,59 @@ function navLabel(id,title,desc){
 }
 function safeName(value){return value&&value!=='Unknown'?value:t('unknown')}
 function sessionName(row){return safeName(row.device_os)+' · '+safeName(row.browser)}
-function scrubDetails(){detailCountryTicket++;detailCountryPending=false;detailLocalCountry=null;selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailSource.textContent='';detailSource.hidden=true;detailRevoke.textContent='';detailRevoke.hidden=true}
+function resetCity(){detailCityState='idle';detailCityLocation=null;detailCityAction.hidden=true;detailCityAction.textContent='';detailCityAction.setAttribute('aria-disabled','true');detailCityNote.hidden=true;detailCityNote.textContent=''}
+function scrubDetails(){detailCountryTicket++;detailCountryPending=false;detailLocalCountry=null;resetCity();selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailSource.textContent='';detailSource.hidden=true;detailRevoke.textContent='';detailRevoke.hidden=true}
+function detailIsCurrent(row,ticket,expectedVersion,expectedOwner){
+ return ticket===detailCountryTicket&&expectedVersion===version&&!!expectedOwner&&expectedOwner===owner&&selected===row&&loaded&&visible()&&dialog.open&&rows.includes(row);
+}
+function cityEligible(row){return !!owner&&rows.includes(row)&&!detailCountryPending&&cityPilotCountries.has(detailLocalCountry)&&typeof row.session_ip==='string'&&!!row.session_ip}
 function closeDetails(){if(dialog.open)dialog.close();scrubDetails()}
 function renderDetails(){
  if(!selected||!loaded||!visible()||!isDisplayedRow(selected)){closeDetails();return}
  const row=selected,historical=isHistoryRow(row),regionCode=row.country_code||detailLocalCountry;
  setText(detailTitle,t('details'));detailClose.setAttribute('aria-label',t('close'));detailClose.title=t('close');
  const glyph=el('span','mmh-r52-icon'),name=el('strong');glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);detailDevice.replaceChildren(glyph,name);detailFields.replaceChildren();
- const fields=[['sessionStatus',t(historical?'signedOut':row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',detailCountryPending?t('countryChecking'):countryLabel(regionCode,lang(),t('unavailable'))],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
+ const eligible=!historical&&cityEligible(row);
+ const location=eligible&&detailCityLocation?.country===detailLocalCountry?detailCityLocation:null;
+ const cityValue=detailCountryPending?t('countryChecking'):eligible&&detailCityState==='pending'?t('cityChecking'):eligible&&detailCityState==='idle'?t('cityIdle'):t('unavailable');
+ const fields=[['sessionStatus',t(historical?'signedOut':row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',detailCountryPending?t('countryChecking'):countryLabel(regionCode,lang(),t('unavailable'))]];
+ if(!historical)fields.push(['province',location?.region||cityValue],['city',location?.city||cityValue]);
+ fields.push(['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]);
  if(historical)fields.push(['endedAt',fmt(row.signed_out_at)]);
  for(const [key,value] of fields){const field=el('div','mmh-r54-field'+(key==='ip'?' mmh-r58-ip':'')),label=el('dt'),data=el('dd');label.textContent=t(key);data.textContent=value;field.append(label,data);detailFields.append(field)}
+ const actionFocused=document.activeElement===detailCityAction;
+ detailCityAction.hidden=!eligible||!!location;
+ detailCityAction.setAttribute('aria-disabled',String(!eligible||detailCityState==='pending'||!!location));
+ setText(detailCityAction,t(detailCityState==='pending'?'cityChecking':detailCityState==='unavailable'?'cityRetry':'cityEstimate'));
+ detailCityNote.hidden=historical||!regionCode||detailCountryPending;
+ setText(detailCityNote,detailCityNote.hidden?'':t(!eligible?'cityOutside':detailCityState==='unavailable'?'cityUnavailable':detailCityState==='pending'?'cityChecking':'cityScope'));
+ if(actionFocused&&detailCityAction.hidden&&!detailCityNote.hidden)detailCityNote.focus({preventScroll:true});
  setText(detailNetwork,t(detailCountryPending?'countryNote':networkNoteKey({...row,country_code:regionCode})));detailSource.hidden=!regionCode;setText(detailSource,regionCode?t('countrySource'):'');setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=historical||row.current_device;
 }
 async function resolveLocalDetailCountry(row,ticket,expectedVersion,expectedOwner){
  let code=null;
- try{const mod=await import('./mmhvault-session-country-r90.mjs');code=await mod.lookupCountry(row.session_ip)}catch{}
+ try{const mod=await import('./mmhvault-session-country-r90.mjs?v=10.790.7');if(detailIsCurrent(row,ticket,expectedVersion,expectedOwner))code=await mod.lookupCountry(row.session_ip)}catch{}
  // A late completion from another dialog/session must never render.
- if(ticket!==detailCountryTicket||expectedVersion!==version||!expectedOwner||expectedOwner!==owner||
-    selected!==row||!loaded||!visible()||!dialog.open||!rows.includes(row))return;
+ if(!detailIsCurrent(row,ticket,expectedVersion,expectedOwner))return;
  detailCountryPending=false;detailLocalCountry=countryCodes.has(code)?code:null;renderDetails();
 }
+async function estimateDetailCity(){
+ const row=selected,ticket=detailCountryTicket,expectedVersion=version,expectedOwner=owner,expectedCountry=detailLocalCountry;
+ if(!row||!detailIsCurrent(row,ticket,expectedVersion,expectedOwner)||!cityEligible(row)||detailCityState==='pending'||detailCityLocation)return;
+ detailCityState='pending';renderDetails();
+ let result=null;
+ try{
+  const mod=await import('./mmhvault-session-city-r94.mjs?v=10.790.7');
+  if(!detailIsCurrent(row,ticket,expectedVersion,expectedOwner)||!cityEligible(row)||detailLocalCountry!==expectedCountry)return;
+  result=await mod.lookupCity(row.session_ip,expectedCountry);
+ }catch{}
+ if(!detailIsCurrent(row,ticket,expectedVersion,expectedOwner)||!cityEligible(row)||detailLocalCountry!==expectedCountry)return;
+ detailCityLocation=result?.country===expectedCountry&&typeof result.region==='string'&&typeof result.city==='string'&&!!result.city?result:null;
+ detailCityState=detailCityLocation?'ready':'unavailable';renderDetails();
+}
+detailCityAction.addEventListener('click',()=>void estimateDetailCity());
 function openDetails(row){if(!loaded||!visible()||!isDisplayedRow(row)||typeof dialog.showModal!=='function')return;
- const ticket=++detailCountryTicket;detailLocalCountry=null;
+ const ticket=++detailCountryTicket;detailLocalCountry=null;resetCity();
  detailCountryPending=localCountryCandidate&&!!owner&&rows.includes(row)&&!row.country_code&&typeof row.session_ip==='string'&&!!row.session_ip;
  selected=row;renderDetails();try{dialog.showModal();detailClose.focus();if(detailCountryPending)void resolveLocalDetailCountry(row,ticket,version,owner)}catch{closeDetails()}}
 detailClose.addEventListener('click',closeDetails);

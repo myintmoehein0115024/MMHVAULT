@@ -1,0 +1,21 @@
+{
+  "loader": [
+    "real public assets; IPv4, mapped IPv4, IPv6; wrong country/private/unsupported no city request; single flight/cache; expiry",
+    "http rejected; cooldown; verified retry",
+    "corrupt rejected; cooldown; verified retry",
+    "truncated rejected; cooldown; verified retry",
+    "oversize rejected; cooldown; verified retry",
+    "throw rejected; cooldown; verified retry",
+    "same-origin fail closed"
+  ],
+  "detail": [
+    "explicit click only, language EN/ZH/MY, pending/double-click, real province/city, focus, outside-scope/private fallback, history remains hidden",
+    "close/open another device during delayed fetch; no stale city",
+    "signout clears sensitive detail before/after delayed fetch",
+    "switchOwner clears sensitive detail before/after delayed fetch",
+    "hidden clears sensitive detail before/after delayed fetch",
+    "close before dynamic import resolves: no city download",
+    "existing R36 fallback: no city/country requests or IP",
+    "city asset failure leaves country/IP and retry"
+  ]
+}
