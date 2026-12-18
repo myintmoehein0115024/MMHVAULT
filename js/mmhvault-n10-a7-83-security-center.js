@@ -508,11 +508,12 @@ Object.assign(strings.en,{noIpNote:'Recorded IP and estimated country are not av
 Object.assign(strings.zh,{noIpNote:'此会话的记录 IP 和估算国家暂不可用。',ipOnlyNote:'会话记录 IP 可能随刷新更新，国家估算暂不可用。'});
 Object.assign(strings.my,{noIpNote:'ဤ session ၏ မှတ်တမ်း IP နှင့် ခန့်မှန်းနိုင်ငံကို မရရှိနိုင်သေးပါ။',ipOnlyNote:'မှတ်တမ်းတင်ထားသော IP သည် refresh လုပ်စဉ် ပြောင်းလဲနိုင်ပါသည်။ နိုင်ငံခန့်မှန်းချက်ကို ယာယီမရနိုင်ပါ။'});
 function networkNoteKey(row){return row.country_code?'countryNote':row.session_ip?'ipOnlyNote':'noIpNote'}
-Object.assign(strings.en,{countryNote:'Approximate country based on the recorded session IP, not a live location. VPNs and proxies may affect the result.',countrySource:'IP Geolocation by DB-IP'});
-Object.assign(strings.zh,{countryNote:'根据会话记录 IP 估算国家，并非实时位置。VPN 或代理可能影响结果。',countrySource:'IP 地区数据由 DB-IP 提供'});
-Object.assign(strings.my,{countryNote:'မှတ်တမ်းတင်ထားသော IP အရ ခန့်မှန်းထားသော နိုင်ငံဖြစ်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ VPN သို့မဟုတ် proxy ကြောင့် ရလဒ် ပြောင်းလဲနိုင်ပါသည်။',countrySource:'IP တည်နေရာဒေတာ — DB-IP'});
+Object.assign(strings.en,{countryChecking:'Estimating country…',countryNote:'Approximate country based on the recorded session IP, not a live location. VPNs and proxies may affect the result.',countrySource:'IP Geolocation by DB-IP'});
+Object.assign(strings.zh,{countryChecking:'正在估算国家…',countryNote:'根据会话记录 IP 估算国家，并非实时位置。VPN 或代理可能影响结果。',countrySource:'IP 地区数据由 DB-IP 提供'});
+Object.assign(strings.my,{countryChecking:'နိုင်ငံကို ခန့်မှန်းနေသည်…',countryNote:'မှတ်တမ်းတင်ထားသော IP အရ ခန့်မှန်းထားသော နိုင်ငံဖြစ်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ VPN သို့မဟုတ် proxy ကြောင့် ရလဒ် ပြောင်းလဲနိုင်ပါသည်။',countrySource:'IP တည်နေရာဒေတာ — DB-IP'});
 const countryCodes=new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' '));
 const countryLookupReleaseVerified=false; // R77: do not enable before hosted MMDB and owner-scoped API acceptance.
+const localCountryCandidate=true; // R90 isolated branch: local public data only; no country API enabled.
 function countryCode(row,hasIp){return countryLookupReleaseVerified&&hasIp&&typeof row.session_ip==='string'&&row.session_ip.length>0&&row.country_source==='db-ip-country-lite'&&typeof row.country_code==='string'&&countryCodes.has(row.country_code)?row.country_code:null}
 const countryNamesMy=Object.freeze({MM:'မြန်မာ',TH:'ထိုင်း',SG:'စင်ကာပူ',MY:'မလေးရှား',CN:'တရုတ်',JP:'ဂျပန်',KR:'တောင်ကိုရီးယား',KP:'မြောက်ကိုရီးယား',IN:'အိန္ဒိယ',ID:'အင်ဒိုနီးရှား',VN:'ဗီယက်နမ်',PH:'ဖိလစ်ပိုင်',LA:'လာအို',KH:'ကမ္ဘောဒီးယား',BD:'ဘင်္ဂလားဒေ့ရှ်',US:'အမေရိကန် ပြည်ထောင်စု',GB:'ယူနိုက်တက်ကင်းဒမ်း',AU:'ဩစတြေးလျ',CA:'ကနေဒါ',NZ:'နယူးဇီလန်',HK:'ဟောင်ကောင်',TW:'ထိုင်ဝမ်',AE:'အာရပ်စော်ဘွားများ ပြည်ထောင်စု',DE:'ဂျာမနီ',FR:'ပြင်သစ်',IT:'အီတလီ',RU:'ရုရှား'});
 function countryLabel(code,locale,unavailable){
@@ -592,6 +593,7 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 @media(max-width:400px){#mmhR52SessionsBody .mmh-r54-dialog{padding:14px}}
 `;document.head.append(style);
 let version=0,rows=[],historyRows=[],historyLoaded=false,owner='',state='',loaded=false,wasVisible=false,loading=false,selected=null;
+let detailCountryTicket=0,detailCountryPending=false,detailLocalCountry=null;
 function isHistoryRow(row){return historySourceVerified&&historyLoaded&&historyRows.includes(row)}
 function isDisplayedRow(row){return rows.includes(row)||isHistoryRow(row)}
 function visible(){return settings.classList.contains('active')&&!page.hidden&&!document.hidden}
@@ -604,19 +606,30 @@ function navLabel(id,title,desc){
 }
 function safeName(value){return value&&value!=='Unknown'?value:t('unknown')}
 function sessionName(row){return safeName(row.device_os)+' · '+safeName(row.browser)}
-function scrubDetails(){selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailSource.textContent='';detailSource.hidden=true;detailRevoke.textContent='';detailRevoke.hidden=true}
+function scrubDetails(){detailCountryTicket++;detailCountryPending=false;detailLocalCountry=null;selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailSource.textContent='';detailSource.hidden=true;detailRevoke.textContent='';detailRevoke.hidden=true}
 function closeDetails(){if(dialog.open)dialog.close();scrubDetails()}
 function renderDetails(){
  if(!selected||!loaded||!visible()||!isDisplayedRow(selected)){closeDetails();return}
- const row=selected,historical=isHistoryRow(row);
+ const row=selected,historical=isHistoryRow(row),regionCode=row.country_code||detailLocalCountry;
  setText(detailTitle,t('details'));detailClose.setAttribute('aria-label',t('close'));detailClose.title=t('close');
  const glyph=el('span','mmh-r52-icon'),name=el('strong');glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);detailDevice.replaceChildren(glyph,name);detailFields.replaceChildren();
- const fields=[['sessionStatus',t(historical?'signedOut':row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',countryLabel(row.country_code,lang(),t('unavailable'))],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
+ const fields=[['sessionStatus',t(historical?'signedOut':row.current_device?'current':'otherSession')],['os',safeName(row.device_os)],['browser',safeName(row.browser)],['ip',row.session_ip||t('unavailable')],['region',detailCountryPending?t('countryChecking'):countryLabel(regionCode,lang(),t('unavailable'))],['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]];
  if(historical)fields.push(['endedAt',fmt(row.signed_out_at)]);
  for(const [key,value] of fields){const field=el('div','mmh-r54-field'+(key==='ip'?' mmh-r58-ip':'')),label=el('dt'),data=el('dd');label.textContent=t(key);data.textContent=value;field.append(label,data);detailFields.append(field)}
- setText(detailNetwork,t(networkNoteKey(row)));detailSource.hidden=!row.country_code;setText(detailSource,row.country_code?t('countrySource'):'');setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=historical||row.current_device;
+ setText(detailNetwork,t(detailCountryPending?'countryNote':networkNoteKey({...row,country_code:regionCode})));detailSource.hidden=!regionCode;setText(detailSource,regionCode?t('countrySource'):'');setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=historical||row.current_device;
 }
-function openDetails(row){if(!loaded||!visible()||!isDisplayedRow(row)||typeof dialog.showModal!=='function')return;selected=row;renderDetails();try{dialog.showModal();detailClose.focus()}catch{closeDetails()}}
+async function resolveLocalDetailCountry(row,ticket,expectedVersion,expectedOwner){
+ let code=null;
+ try{const mod=await import('./mmhvault-session-country-r90.mjs');code=await mod.lookupCountry(row.session_ip)}catch{}
+ // A late completion from another dialog/session must never render.
+ if(ticket!==detailCountryTicket||expectedVersion!==version||!expectedOwner||expectedOwner!==owner||
+    selected!==row||!loaded||!visible()||!dialog.open||!rows.includes(row))return;
+ detailCountryPending=false;detailLocalCountry=countryCodes.has(code)?code:null;renderDetails();
+}
+function openDetails(row){if(!loaded||!visible()||!isDisplayedRow(row)||typeof dialog.showModal!=='function')return;
+ const ticket=++detailCountryTicket;detailLocalCountry=null;
+ detailCountryPending=localCountryCandidate&&!!owner&&rows.includes(row)&&!row.country_code&&typeof row.session_ip==='string'&&!!row.session_ip;
+ selected=row;renderDetails();try{dialog.showModal();detailClose.focus();if(detailCountryPending)void resolveLocalDetailCountry(row,ticket,version,owner)}catch{closeDetails()}}
 detailClose.addEventListener('click',closeDetails);
 dialog.addEventListener('cancel',event=>{event.preventDefault();closeDetails()});
 dialog.addEventListener('close',()=>{if(!dialog.open)scrubDetails()});

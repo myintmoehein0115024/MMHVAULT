@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const source=fs.readFileSync(process.argv[2]||'js/mmhvault-session-country-r90.mjs','utf8');
+const packed=fs.readFileSync(process.argv[3]||'assets/geo/dbip-country-lite-2026-12.bin');
+const moduleURL='https://mmhvault.com/js/mmhvault-session-country-r90.mjs';
+const asset='https://mmhvault.com/assets/geo/dbip-country-lite-2026-12.bin';
+globalThis.location={origin:'https://mmhvault.com'};
+let calls=0,corrupt=false;
+globalThis.fetch=async(url,options)=>{
+ calls++;assert.equal(url,asset);assert.equal(options.credentials,'omit');assert.equal(options.referrerPolicy,'no-referrer');assert.equal(options.redirect,'error');
+ const body=Buffer.from(packed);if(corrupt)body[body.length-1]^=1;
+ return new Response(body,{status:200});
+};
+const instantiate=async n=>import('data:text/javascript;base64,'+Buffer.from(source.replace('import.meta.url',JSON.stringify(moduleURL))+'\n// instance '+n).toString('base64'));
+const good=await instantiate(1);
+assert.equal(await good.lookupCountry('127.0.0.1'),null);
+assert.equal(calls,0);
+assert.deepEqual(await Promise.all(['8.8.8.8','1.1.1.1','2001:4860:4860::8888'].map(ip=>good.lookupCountry(ip))),['US','AU','CA']);
+assert.equal(calls,1);
+assert.equal(await good.lookupCountry('8.8.8.8'),'US');
+assert.equal(calls,1);
+corrupt=true;const bad=await instantiate(2);
+assert.equal(await bad.lookupCountry('8.8.8.8'),null);
+assert.equal(await bad.lookupCountry('1.1.1.1'),null);
+assert.equal(calls,2);
+console.log('PASS bounded fetch, one shared static load, integrity gate, private IP prefilter, fallback and retry cooldown');
