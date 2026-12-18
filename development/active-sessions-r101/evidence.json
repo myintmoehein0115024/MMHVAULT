@@ -1,0 +1,283 @@
+{
+  "environment": "existing isolated Auth-Staging; synthetic fixture users only",
+  "release": {
+    "main": "4dfba3099d9c80a0ed4886652c5ed5b03bc3fae7",
+    "scope": "Logo loader UI only; remote termination remains disabled",
+    "pages": "build, deploy, report-build-status success",
+    "other_check": "isolated Cloudflare Workers build failed (separate from Pages)"
+  },
+  "checks": {
+    "aal1": [
+      {
+        "check_name": "login caller",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "login target",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "login foreign",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "session IDs unique",
+        "http_status": null,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "caller sees only own two sessions",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "target reads own fixture before revoke",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "self revoke blocked",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "foreign revoke blocked",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "target revoke succeeds",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "target absent from real inventory",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "old JWT exact health rejection",
+        "http_status": 401,
+        "passed": true,
+        "detail": "PT401"
+      },
+      {
+        "check_name": "old JWT transaction read denied",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "old JWT transaction update denied",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "old JWT transaction delete denied",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "old JWT transaction insert denied",
+        "http_status": 403,
+        "passed": true,
+        "detail": "42501"
+      },
+      {
+        "check_name": "same owner caller retains real data",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "foreign account remains authorized",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "revoked refresh token rejected",
+        "http_status": 400,
+        "passed": true,
+        "detail": "refresh_token_not_found"
+      },
+      {
+        "check_name": "caller refresh remains valid",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "foreign refresh remains valid",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      }
+    ],
+    "aal2": [
+      {
+        "check_name": "MFA fixture password login",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "enroll synthetic TOTP factor",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "caller TOTP challenge",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "caller authentic AAL2",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "MFA target password login AAL1",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "AAL1 cannot revoke an MFA-protected session",
+        "http_status": 403,
+        "passed": true,
+        "detail": "42501"
+      },
+      {
+        "check_name": "target TOTP challenge",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "target authentic AAL2",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "AAL2 caller sees target",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "AAL2 caller revokes target AAL2",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "revoked AAL2 JWT receives exact 401",
+        "http_status": 401,
+        "passed": true,
+        "detail": "PT401"
+      },
+      {
+        "check_name": "revoked AAL2 refresh rejected",
+        "http_status": 400,
+        "passed": true,
+        "detail": "refresh_token_not_found"
+      },
+      {
+        "check_name": "caller AAL2 refresh remains valid",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      }
+    ],
+    "preRequest": [
+      {
+        "check_name": "hook caller login",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "hook target login",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "hook active target reads actual fixture",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "hook revoke target",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "pre-request blocks revoked real JWT before REST row access",
+        "http_status": 401,
+        "passed": true,
+        "detail": "PT401"
+      },
+      {
+        "check_name": "pre-request blocks revoked JWT before list RPC",
+        "http_status": 401,
+        "passed": true,
+        "detail": "PT401"
+      },
+      {
+        "check_name": "current active session retains REST",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "anon cannot read fixture and no false revocation error",
+        "http_status": 401,
+        "passed": true,
+        "detail": "42501"
+      }
+    ]
+  },
+  "cleanup": [
+    {
+      "qa_users": 0,
+      "qa_identities": 0,
+      "qa_sessions": 0,
+      "qa_refresh_tokens": 0,
+      "qa_mfa_factors": 0,
+      "qa_transactions": 0,
+      "qa_schemas": 0,
+      "qa_wrappers": 0,
+      "qa_policy": 0,
+      "pre_request_settings": 0,
+      "http_extension": 0
+    }
+  ],
+  "total": 41,
+  "passed": 41,
+  "production_database_changed": false,
+  "live_member_data_read": false,
+  "production_remote_revocation_enabled": false
+}
