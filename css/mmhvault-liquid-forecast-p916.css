@@ -935,3 +935,5 @@ html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1
   html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table td[data-label]{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px;align-items:center}
   html body.mmh-workspace-active #forecast#forecast.page.active #mmhForecastRootV1 .fc-month-overview table td[data-label]::before{content:attr(data-label);text-align:left;color:var(--uv-muted);font-weight:400}
 }
+
+#mmhForecastRootV1 .fc-month-detail-summary > .fc-month-total{grid-column:span 2}
