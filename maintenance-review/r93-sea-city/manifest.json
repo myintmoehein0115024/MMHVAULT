@@ -1,0 +1,44 @@
+{
+  "approvedRows": {
+    "BN": 310,
+    "ID": 33097,
+    "KH": 1298,
+    "LA": 384,
+    "MM": 1125,
+    "MY": 18636,
+    "PH": 33658,
+    "SG": 31764,
+    "TH": 17808,
+    "TL": 153,
+    "VN": 30342
+  },
+  "compressedSha256": "d559996f4710665380e3d5f11a0293cc822fcc62d47839f882d4fd2e871eb9f7",
+  "compressedSize": 1162094,
+  "locations": 8125,
+  "omittedRows": {},
+  "rawSha256": "3c3c50a3c9163a5deabf2a4a5c28754accfa9af5360d981d0cdff96756aeb6ef",
+  "rawSize": 3765771,
+  "records": 7524275,
+  "release": "2026-12",
+  "scope": [
+    "BN",
+    "ID",
+    "KH",
+    "LA",
+    "MM",
+    "MY",
+    "PH",
+    "SG",
+    "TH",
+    "TL",
+    "VN"
+  ],
+  "sourceDigest": {
+    "md5": "2bfb788865910b9b14f1e9e3cbcd164f",
+    "sha1": "34c215775b442c5e292d0fcf30444ba6aa3b9046",
+    "sha256": "905cb824a50390d88452a491027597fb48e070a7049a69927196f15a6b0dcf21"
+  },
+  "sourceSize": 666128049,
+  "v4Ranges": 97664,
+  "v6Ranges": 64141
+}
