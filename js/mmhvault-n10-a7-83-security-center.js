@@ -517,6 +517,58 @@ Object.assign(strings.my,{province:'ခန့်မှန်း ပြည်န�
 // R99: remains false until every protected route rejects stale credentials and HTTPS acceptance passes.
 const remoteTerminationReleaseVerified=false;
 const r99SessionIdValid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+// R100: JWT decoding here is only a correlation key for the local account/session, never authorization.
+function r100SessionKey(session){
+ try{
+  if(!session?.user?.id||typeof session.access_token!=='string')return null;
+  const parts=session.access_token.split('.');if(parts.length!==3)return null;
+  const payload=parts[1].replace(/-/g,'+').replace(/_/g,'/');
+  const claim=JSON.parse(atob(payload.padEnd(Math.ceil(payload.length/4)*4,'=')));
+  if(claim.sub!==session.user.id||!r99SessionIdValid(claim.session_id))return null;
+  return session.user.id+':'+claim.session_id.toLowerCase();
+ }catch{return null}
+}
+function r100Revoked(result){return result?.error?.code==='PT401'&&result.error.message==='MMH_SESSION_REVOKED'}
+function r100StartSessionMonitor(client){
+ // The monitor and R99 controls stay off until the shared backend release is explicitly accepted.
+ if(!remoteTerminationReleaseVerified||!client)return;
+ let timer=null,busy=false,active=true,lastCheck=0;
+ const canCheck=()=>active&&!document.hidden&&navigator.onLine!==false;
+ const clearTimer=()=>{if(timer!==null)clearTimeout(timer);timer=null};
+ const schedule=(delay=45000)=>{clearTimer();if(canCheck())timer=setTimeout(()=>{timer=null;void check()},delay)};
+ async function check(){
+  if(busy||!canCheck())return;
+  busy=true;lastCheck=Date.now();
+  try{
+   const before=await client.auth.getSession();
+   if(before.error||!canCheck())return;
+   const original=r100SessionKey(before.data?.session);if(!original)return;
+   // Only a definitive server revocation code triggers local sign-out.
+   // A timeout, general 401/403, missing endpoint, or offline state must not log out a valid device.
+   const result=await client.rpc('mmh_r100_session_alive');
+   if(!r100Revoked(result))return;
+   const after=await client.auth.getSession();
+   if(after.error||r100SessionKey(after.data?.session)!==original||!canCheck())return;
+   // Existing account guard hides private DOM; do not perform global/others sign-out.
+   if(typeof mmhP947GuardV947==='function')mmhP947GuardV947('switch');
+   await client.auth.signOut({scope:'local'});
+   const local=await client.auth.getSession();
+   if(!local.error&&!local.data?.session&&typeof window.mmhVaultSignOutCleanupV1239==='function')
+     window.mmhVaultSignOutCleanupV1239('remote-session-revoked');
+  }catch{/* Existing auth lifecycle handles transient failures; retry only while foreground and online. */}
+  finally{busy=false;schedule()}
+ }
+ function wake(){if(!canCheck()){clearTimer();return}if(!busy)schedule(Math.max(0,3000-(Date.now()-lastCheck)))}
+ document.addEventListener('visibilitychange',wake);
+ window.addEventListener('focus',wake);window.addEventListener('online',wake);
+ window.addEventListener('offline',clearTimer);
+ window.addEventListener('pagehide',()=>{active=false;clearTimer()});
+ window.addEventListener('pageshow',()=>{active=true;wake()});
+ // Defer auth calls outside the Supabase auth-state callback.
+ client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_IN'||event==='TOKEN_REFRESHED')setTimeout(wake,0);else if(event==='SIGNED_OUT')clearTimer()});
+ wake();
+}
+r100StartSessionMonitor(c);
 Object.assign(strings.en,{terminate:'Terminate session',terminateConfirm:'Confirm sign out',terminatePrompt:'This device will need to sign in again. Your other sessions stay signed in.',terminateCancel:'Cancel',terminating:'Signing out…',terminated:'Device signed out.',terminateFailed:'Sign-out could not be confirmed. Reopen Active sessions to check the device.'});
 Object.assign(strings.zh,{terminate:'退出此设备',terminateConfirm:'确认退出',terminatePrompt:'此设备需要重新登录，其他设备不受影响。',terminateCancel:'取消',terminating:'正在退出…',terminated:'设备已退出。',terminateFailed:'无法确认退出结果，请重新打开登录会话检查设备。'});
 Object.assign(strings.my,{terminate:'ဤစက်မှ ထွက်ရန်',terminateConfirm:'ထွက်ရန် အတည်ပြုပါ',terminatePrompt:'ဤစက်တွင် ပြန်လည်ဝင်ရောက်ရပါမည်။ အခြားစက်များ မထိခိုက်ပါ။',terminateCancel:'မလုပ်တော့ပါ',terminating:'ထွက်နေသည်…',terminated:'စက်မှ ထွက်ပြီးပါပြီ။',terminateFailed:'ထွက်ခြင်းကို အတည်မပြုနိုင်ပါ။ ဝင်ရောက်ထားသော စက်များကို ပြန်ဖွင့်၍ စစ်ဆေးပါ။'});
@@ -546,13 +598,17 @@ function deviceIcon(os){
 
 function el(tag,cls){const n=document.createElement(tag);if(cls)n.className=cls;return n}
 const status=el('p','mmh-r52-note'),note=el('p','mmh-r52-note');
+// R100: use the very same 48px brand mark and 62px rotating ring as the private workspace loader.
+const sessionsLoader=el('div','mmh-r100-session-loader'),sessionsLoadRing=el('div','mmh-r100-session-ring'),sessionsLoadLogo=el('img','mmh-r100-session-logo');
+sessionsLoadLogo.src='images/mmhvault-v2-auth-mark.webp';sessionsLoadLogo.width=48;sessionsLoadLogo.height=48;sessionsLoadLogo.alt='';
+sessionsLoader.hidden=true;sessionsLoader.setAttribute('aria-hidden','true');sessionsLoadRing.append(sessionsLoadLogo);sessionsLoader.append(sessionsLoadRing);
 status.setAttribute('role','status');status.setAttribute('aria-live','polite');
 const currentGroup=el('section','mmh-r52-group'),currentHeading=el('h3'),currentList=el('div','mmh-r52-list mmh-r52-current');
 const otherGroup=el('section','mmh-r52-group'),otherHeading=el('h3'),otherList=el('div','mmh-r52-list');
 const historyGroup=el('section','mmh-r52-group'),historyHeading=el('h3'),historyList=el('div','mmh-r52-list');
 // No authorized historical source exists yet. Never synthesize rows from active sessions or browser storage.
 const historySourceVerified=false;
-currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);historyGroup.append(historyHeading,historyList);root.append(status,currentGroup,otherGroup,historyGroup,note);
+currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);historyGroup.append(historyHeading,historyList);root.append(status,sessionsLoader,currentGroup,otherGroup,historyGroup,note);
 const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailNetwork=el('p','mmh-r52-note'),detailRevoke=el('p','mmh-r52-note'),detailSource=el('a','mmh-r52-note mmh-r64-source');
 const terminationPanel=el('div','mmh-r99-termination'),terminationPrompt=el('p','mmh-r99-prompt'),terminationStatus=el('p','mmh-r99-status'),terminationButton=el('button','mmh-r99-danger'),terminationCancel=el('button','mmh-r99-cancel');
 terminationPanel.hidden=true;terminationButton.type='button';terminationCancel.type='button';terminationStatus.setAttribute('role','status');terminationStatus.setAttribute('aria-live','polite');terminationPanel.append(terminationPrompt,terminationStatus,terminationButton,terminationCancel);
@@ -577,6 +633,12 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r52-badge{font-size:12px;color:var(--uv-accent,#9bb7fb);font-weight:650}
 #mmhR52SessionsBody .mmh-r52-note{font-size:12px;line-height:1.6;color:var(--uv-muted,inherit);margin:0;overflow-wrap:anywhere}
 #mmhR52SessionsBody .mmh-r52-list>.mmh-r52-note{padding:14px}
+#mmhR52SessionsBody .mmh-r100-session-loader{display:grid;place-items:center;min-height:clamp(180px,54vh,560px);min-height:clamp(180px,54dvh,560px);padding:12px;box-sizing:border-box;width:100%;min-width:0}
+#mmhR52SessionsBody .mmh-r100-session-ring{position:relative;display:grid;place-items:center;width:62px;height:62px;box-sizing:border-box;border-radius:50%}
+#mmhR52SessionsBody .mmh-r100-session-logo{display:block;width:48px;height:48px;object-fit:contain;margin:0}
+#mmhR52SessionsBody .mmh-r100-session-ring::after{content:"";position:absolute;inset:0;box-sizing:border-box;border:2px solid var(--uv-line,#344052);border-top-color:var(--uv-accent,#a9c0f1);border-right-color:var(--uv-accent,#a9c0f1);border-radius:50%;animation:mmhR5LogoSpin .95s linear infinite;pointer-events:none}
+#mmhR52SessionsBody .mmh-r100-session-status-sr{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){#mmhR52SessionsBody .mmh-r100-session-ring::after{animation:none!important}}
 @media(max-width:650px){html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(76px,env(safe-area-inset-top,0px))!important}#mmhR52SessionsBody{gap:16px}#mmhR52SessionsBody .mmh-r52-row{padding:12px;grid-template-columns:36px minmax(0,1fr);gap:10px}#mmhR52SessionsBody .mmh-r52-icon{width:36px;height:36px}}
 #mmhR52SessionsBody button.mmh-r52-row{width:100%;border:0;border-radius:0;background:transparent;color:inherit;text-align:start;font:inherit;cursor:pointer;grid-template-columns:42px minmax(0,1fr) 20px;align-items:center}
 #mmhR52SessionsBody button.mmh-r52-row:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:-3px}
@@ -718,6 +780,11 @@ detailClose.addEventListener('click',()=>{if(!r99Attempt)closeDetails()});
 dialog.addEventListener('cancel',event=>{event.preventDefault();if(!r99Attempt)closeDetails()});
 dialog.addEventListener('close',()=>{if(!dialog.open)scrubDetails()});
 function render(){
+ const isLoading=visible()&&state==='loading';
+ sessionsLoader.hidden=!isLoading;
+ status.classList.toggle('mmh-r100-session-status-sr',isLoading);
+ // Keep translated status available to assistive technology; only the logo is visible while loading.
+ note.hidden=!loaded;
  navLabel('sessions','title','desc');navLabel('security','password','passwordDesc');setText(page.querySelector('.st-back'),t('back'));
  setText(currentHeading,t('thisDevice'));setText(otherHeading,t('others'));setText(historyHeading,t('history'));setText(note,t('note'));setText(status,state?t(state):'');status.hidden=!state;
  currentList.replaceChildren();otherList.replaceChildren();historyList.replaceChildren();currentGroup.hidden=!loaded;otherGroup.hidden=!loaded;historyGroup.hidden=!historySourceVerified||!loaded||!visible();
