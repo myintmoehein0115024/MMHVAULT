@@ -1,0 +1,392 @@
+{
+  "production_main": "4dfba3099d9c80a0ed4886652c5ed5b03bc3fae7",
+  "parent_r101": "983aa2ae741cc4b0bf32ab2f80dbff1be019286b",
+  "production_catalog_only": true,
+  "production_database_changed": false,
+  "production_member_records_read": false,
+  "production_remote_termination_enabled": false,
+  "production": {
+    "private_buckets": [
+      {
+        "id": "mmh-business-assets",
+        "public": false,
+        "file_size_limit": 4194304
+      },
+      {
+        "id": "mmh-feedback",
+        "public": false,
+        "file_size_limit": 5242880
+      },
+      {
+        "id": "receipts",
+        "public": false,
+        "file_size_limit": 10485760
+      }
+    ],
+    "storage_policy_count": 12,
+    "publications": [
+      {
+        "table": "exchange_rates",
+        "schema": "public",
+        "publication": "supabase_realtime"
+      },
+      {
+        "table": "investments",
+        "schema": "public",
+        "publication": "supabase_realtime"
+      },
+      {
+        "table": "transactions",
+        "schema": "public",
+        "publication": "supabase_realtime"
+      },
+      {
+        "table": "messages",
+        "schema": "realtime",
+        "publication": "supabase_realtime_messages_publication"
+      }
+    ],
+    "auth_accessible_relation_count": 71,
+    "realtime_policy_count": 0,
+    "edge_source_indicators": [
+      {
+        "slug": "mmh-n10a783-phrase-verify",
+        "verify_jwt": false,
+        "source_available": true,
+        "source_length": 11107,
+        "checks": {
+          "getUser": true,
+          "getClaims": false,
+          "sessionId": false,
+          "mfa": true,
+          "serviceRole": true,
+          "storage": false,
+          "signedURL": false,
+          "customAuth": true,
+          "secretGuard": false
+        }
+      },
+      {
+        "slug": "mmh-n10-a740-username",
+        "verify_jwt": true,
+        "source_available": true,
+        "source_length": 16684,
+        "checks": {
+          "getUser": false,
+          "getClaims": false,
+          "sessionId": false,
+          "mfa": false,
+          "serviceRole": true,
+          "storage": false,
+          "signedURL": false,
+          "customAuth": true,
+          "secretGuard": false
+        }
+      },
+      {
+        "slug": "mmh-n10a769-username",
+        "verify_jwt": false,
+        "source_available": true,
+        "source_length": 11954,
+        "checks": {
+          "getUser": true,
+          "getClaims": false,
+          "sessionId": false,
+          "mfa": false,
+          "serviceRole": true,
+          "storage": false,
+          "signedURL": false,
+          "customAuth": true,
+          "secretGuard": false
+        }
+      },
+      {
+        "slug": "mmh-n10a781-bind",
+        "verify_jwt": false,
+        "source_available": true,
+        "source_length": 11266,
+        "checks": {
+          "getUser": true,
+          "getClaims": false,
+          "sessionId": false,
+          "mfa": true,
+          "serviceRole": true,
+          "storage": false,
+          "signedURL": false,
+          "customAuth": true,
+          "secretGuard": false
+        }
+      },
+      {
+        "slug": "mmhvault-support-cleanup",
+        "verify_jwt": false,
+        "source_available": true,
+        "source_length": 2715,
+        "checks": {
+          "getUser": false,
+          "getClaims": false,
+          "sessionId": false,
+          "mfa": false,
+          "serviceRole": true,
+          "storage": false,
+          "signedURL": false,
+          "customAuth": false,
+          "secretGuard": false
+        }
+      },
+      {
+        "slug": "mmh-push-test",
+        "verify_jwt": true,
+        "source_available": true,
+        "source_length": 9050,
+        "checks": {
+          "getUser": false,
+          "getClaims": false,
+          "sessionId": false,
+          "mfa": true,
+          "serviceRole": false,
+          "storage": false,
+          "signedURL": false,
+          "customAuth": true,
+          "secretGuard": false
+        }
+      },
+      {
+        "slug": "mmh-invest-auto-capture",
+        "verify_jwt": false,
+        "source_available": true,
+        "source_length": 5828,
+        "checks": {
+          "getUser": false,
+          "getClaims": false,
+          "sessionId": false,
+          "mfa": false,
+          "serviceRole": true,
+          "storage": false,
+          "signedURL": false,
+          "customAuth": false,
+          "secretGuard": false
+        }
+      },
+      {
+        "slug": "mmh-financial-assistant",
+        "verify_jwt": true,
+        "source_available": true,
+        "source_length": 13927,
+        "checks": {
+          "getUser": false,
+          "getClaims": false,
+          "sessionId": false,
+          "mfa": true,
+          "serviceRole": false,
+          "storage": false,
+          "signedURL": false,
+          "customAuth": true,
+          "secretGuard": false
+        }
+      },
+      {
+        "slug": "mmh-push-dispatch",
+        "verify_jwt": false,
+        "source_available": true,
+        "source_length": 12303,
+        "checks": {
+          "getUser": false,
+          "getClaims": false,
+          "sessionId": false,
+          "mfa": false,
+          "serviceRole": false,
+          "storage": false,
+          "signedURL": false,
+          "customAuth": false,
+          "secretGuard": false
+        }
+      }
+    ],
+    "app_signed_url_call_sites": 8,
+    "admin_signed_url_call_sites": 1,
+    "business_legacy_signed_url_call_sites": 2,
+    "business_legacy_signed_expiry_seconds": 604800
+  },
+  "staging": {
+    "private_buckets": [
+      {
+        "id": "mmh-n10-qa-private",
+        "public": false,
+        "file_size_limit": 65536
+      },
+      {
+        "id": "mmh-r72-geo-qa",
+        "public": false,
+        "file_size_limit": 6291456
+      }
+    ],
+    "actual_https": [
+      {
+        "check_name": "active upload",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "active target authenticated download",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "active overwrite",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "active target sees new content",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "foreign account denied",
+        "http_status": 400,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "anonymous download denied",
+        "http_status": 400,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "active signed download creation denied",
+        "http_status": 400,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "active batch signing denied",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "active signed upload creation denied",
+        "http_status": 400,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "target active listing",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "revoke target prerequisite",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "revoked authenticated download denied",
+        "http_status": 200,
+        "passed": false,
+        "detail": null
+      },
+      {
+        "check_name": "revoked listing excludes fixture",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "revoked upload denied",
+        "http_status": 400,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "revoked overwrite denied",
+        "http_status": 400,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "revoked delete denied or empty",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "caller still downloads unchanged content",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      }
+    ],
+    "cache_probe": [
+      {
+        "check_name": "active target new cache key",
+        "http_status": 200,
+        "passed": true,
+        "detail": "HIT;private, no-cache"
+      },
+      {
+        "check_name": "revoke target",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      },
+      {
+        "check_name": "revoked target unchanged cache key",
+        "http_status": 200,
+        "passed": false,
+        "detail": "HIT;private, no-cache"
+      },
+      {
+        "check_name": "revoked target unique cache key",
+        "http_status": 400,
+        "passed": true,
+        "detail": "DYNAMIC"
+      },
+      {
+        "check_name": "active caller unique cache key",
+        "http_status": 200,
+        "passed": true,
+        "detail": "HIT;private, no-cache"
+      },
+      {
+        "check_name": "cleanup exact fixture object via Storage API",
+        "http_status": 200,
+        "passed": true,
+        "detail": null
+      }
+    ],
+    "cleanup": [
+      {
+        "qa_users": 0,
+        "qa_identities": 0,
+        "qa_sessions": 0,
+        "qa_tokens": 0,
+        "qa_objects": 0,
+        "qa_schemas": 0,
+        "qa_policy": 0,
+        "qa_rpc": 0,
+        "http_extension": 0
+      }
+    ]
+  },
+  "proxy_unit_tests": {
+    "passed": 6,
+    "total": 6,
+    "real_edge_deployment": false
+  },
+  "release_blockers": [
+    "Previously cached authenticated Storage responses can still serve bytes to revoked JWT; provider cache purge and proof of expiration required.",
+    "Previously issued signed downloads/uploads outlive session; disallow signing, inventory clients and separately authorize key migration or safe expiry.",
+    "Replace the three sensitive Postgres Changes publication paths with verified low-frequency foreground refresh before publication change.",
+    "Audit each Edge Function's real session validation; pattern scan is not full proof.",
+    "Run live proxy and replacement client integration in isolated staging; no production changes yet."
+  ]
+}
