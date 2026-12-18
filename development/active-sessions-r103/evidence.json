@@ -1,0 +1,71 @@
+{
+  "parent": "a47e2c26c15fa1f231df3eab4f5bb0a97ad31e5e",
+  "production_main": "4dfba3099d9c80a0ed4886652c5ed5b03bc3fae7",
+  "local_client_contract": {
+    "passed": 8,
+    "total": 8
+  },
+  "actual_staging_sql": [
+    {
+      "check_name": "A update/delete does not bump B",
+      "passed": true
+    },
+    {
+      "check_name": "account cascade removes revision without bumping deleted owner",
+      "passed": true
+    },
+    {
+      "check_name": "all three delete triggers bump revision",
+      "passed": true
+    },
+    {
+      "check_name": "all three update triggers bump revision",
+      "passed": true
+    },
+    {
+      "check_name": "anonymous RPC denied",
+      "passed": true
+    },
+    {
+      "check_name": "direct counter table read denied",
+      "passed": true
+    },
+    {
+      "check_name": "new active owner revision starts at zero",
+      "passed": true
+    },
+    {
+      "check_name": "owner B has separate revision",
+      "passed": true
+    },
+    {
+      "check_name": "revoked session exact rejection",
+      "passed": true
+    },
+    {
+      "check_name": "three actual source tables bump owner A only",
+      "passed": true
+    },
+    {
+      "check_name": "unrelated session remains active",
+      "passed": true
+    }
+  ],
+  "cleanup_readback": [
+    {
+      "qa_users": 0,
+      "qa_sessions": 0,
+      "qa_transactions": 0,
+      "qa_investments": 0,
+      "qa_rates": 0,
+      "qa_schemas": 0,
+      "qa_triggers": 0,
+      "qa_rpc": 0
+    }
+  ],
+  "real_https_proxy": "not deployed: connector cannot delete Edge Function; explicit approval requested for isolated retained locked endpoint",
+  "production_database_changed": false,
+  "production_published": false,
+  "production_member_data_read": false,
+  "physical_browser_verified": false
+}
