@@ -59,6 +59,7 @@
   "Projected total expenses":"ခန့်မှန်း စုစုပေါင်းအသုံးစရိတ်",
   "Projected monthly change":"ခန့်မှန်း လစဉ်အသားတင်ပြောင်းလဲမှု",
   "Projected net change":"ခန့်မှန်း အသားတင်ပြောင်းလဲမှု",
+  "Projected month-end assets":"ခန့်မှန်း လကုန် စုစုပေါင်းပိုင်ဆိုင်မှု",
   "Projected cumulative net":"ခန့်မှန်း စုစုပေါင်းအသားတင်ငွေ",
   "Projected cumulative income":"ခန့်မှန်း စုစုပေါင်းဝင်ငွေ",
   "Projected cumulative expenses":"ခန့်မှန်း စုစုပေါင်းအသုံးစရိတ်",
@@ -768,7 +769,7 @@
   const regularInputs=monthGroup('income')+monthGroup('expense');
   const extraInputs=FIELDS.filter(f=>!f.base).map(f=>rowField(date,f,overrides,ccys)).join('');
   const hasExtraChanges=FIELDS.some(f=>!f.base&&(Object.prototype.hasOwnProperty.call(overrides,f.key)||Object.prototype.hasOwnProperty.call(ccys,f.key)));
-  return `<div class="fc-month" data-fc-card="${date}"><div class="fc-month-detail-summary"><div class="fc-month-name">${esc(monthLabel(date))}<small>${tr('Month ','第')}${i+1}${tr('','个月')}</small></div><div class="fc-month-data"><small>${tr('Projected total income','预计总收入')}</small><strong data-fc-income="${date}">—</strong></div><div class="fc-month-data"><small>${tr('Projected total expenses','预计总支出')}</small><strong class="fc-cost" data-fc-spending="${date}">—</strong></div><div class="fc-month-net"><small>${tr('Projected monthly change','预计当月净变化')}</small><strong data-fc-net="${date}">—</strong><em class="fc-native" data-fc-month-rate="${date}">—</em></div><div class="fc-month-total"><small>${tr('Projected cumulative net','预计累计净额')}</small><strong data-fc-total="${date}">—</strong></div></div>${editable?'':`<div class="fc-period-r2" data-fc-period="${date}"></div>`}${editable?`<div class="fc-month-fields"><div class="fc-month-hint">${tr('Changes here apply to this month only. Leave a value blank to use the regular amount.','这里的调整仅用于本月，留空将沿用常规金额。')}</div>
+  return `<div class="fc-month" data-fc-card="${date}"><div class="fc-month-detail-summary"><div class="fc-month-name">${esc(monthLabel(date))}<small>${tr('Month ','第')}${i+1}${tr('','个月')}</small></div><div class="fc-month-data"><small>${tr('Projected total income','预计总收入')}</small><strong data-fc-income="${date}">—</strong></div><div class="fc-month-data"><small>${tr('Projected total expenses','预计总支出')}</small><strong class="fc-cost" data-fc-spending="${date}">—</strong></div><div class="fc-month-net"><small>${tr('Projected monthly change','预计当月净变化')}</small><strong data-fc-net="${date}">—</strong><em class="fc-native" data-fc-month-rate="${date}">—</em></div><div class="fc-month-total"><small>${tr('Projected cumulative net','预计累计净额')}</small><strong data-fc-total="${date}">—</strong></div><div class="fc-month-total"><small>${tr('Projected month-end assets','预计月末总资产')}</small><strong data-fc-ending="${date}">—</strong></div></div>${editable?'':`<div class="fc-period-r2" data-fc-period="${date}"></div>`}${editable?`<div class="fc-month-fields"><div class="fc-month-hint">${tr('Changes here apply to this month only. Leave a value blank to use the regular amount.','这里的调整仅用于本月，留空将沿用常规金额。')}</div>
      <div class="fc-month-category-grid">${regularInputs}</div>
      <details class="fc-month-additional"${hasExtraChanges?' open':''}><summary><span class="fc-additional-icon" aria-hidden="true">＋</span><span class="fc-additional-title">${tr('Bonuses & extra spending','奖金与额外支出')}</span><span class="fc-additional-hint">${tr('Optional','可选')}</span><span class="fc-additional-chevron" aria-hidden="true">⌄</span></summary><div class="fc-month-additional-fields">${extraInputs}</div></details>
      <div class="fc-month-extra" data-fc-extra-note="${date}">—</div><div class="fc-month-actions"><button type="button" class="fc-btn alt" data-fc-clear-month="${date}">${tr('Clear month changes','清除本月调整')}</button></div></div>`:`<p class="fc-month-extra" data-fc-extra-note="${date}">—</p>`}</div>`;
@@ -867,7 +868,9 @@
   return `<div class="fc-date-controls-r3">${iconButton('back',tr('Previous month','上个月'),'data-fc-month-step="-1"'+(i===0?' disabled':''))}${datePartChoice(yearDates,'year',year,tr('Year','年份'),yearLabel)}${datePartChoice(months,'month',month,tr('Month of year','月份'),monthText)}${iconButton('next',tr('Next month','下个月'),'data-fc-month-step="1"'+(i===dates.length-1?' disabled':''))}</div>`;
  }
  function summaryHTML(dates){return `<div class="fc-summary-controls-r3">${forecastDateControls(dates)}<div class="fc-plan-tabs-r3" role="group" aria-label="${esc(tr('Projected income and expense summary','预计收支汇总'))}">${['income','expense'].map(g=>`<button type="button" class="fc-plan-tab-r3" data-fc-summary-group="${g}" aria-pressed="${g===summaryGroup}"><span>${g==='income'?tr('Income','收入'):tr('Expenses','支出')}</span></button>`).join('')}</div></div><div class="fc-period-r2 fc-summary-period-r3" data-fc-period="${esc(selectedMonth)}"></div>`}
- function monthTable(dates){return `<div class="fc-month-overview" tabindex="0"><table><thead><tr><th scope="col">${tr('Month','月份')}</th><th scope="col">${tr('Projected net change','预计净变化')}</th><th scope="col">${tr('Projected cumulative net','预计累计净额')}</th><th scope="col">${tr('Actions','操作')}</th></tr></thead><tbody>${dates.map(date=>`<tr data-fc-overview="${date}"><th scope="row">${esc(monthLabel(date))}</th><td data-fc-overview-net>—</td><td data-fc-overview-total>—</td><td><div class="fc-row-actions">${iconButton('eye',tr('View month','查看月份'),'data-fc-month-view="'+date+'"')}${iconButton('edit',tr('Edit month','调整月份'),'data-fc-month-edit="'+date+'"')}</div></td></tr>`).join('')}</tbody></table></div>`}
+ function monthTable(dates){
+  const net=tr('Projected net change','预计净变化'),total=tr('Projected cumulative net','预计累计净额'),ending=tr('Projected month-end assets','预计月末总资产');
+  return `<div class="fc-month-overview" tabindex="0"><table><thead><tr><th scope="col">${tr('Month','月份')}</th><th scope="col">${net}</th><th scope="col">${total}</th><th scope="col" title="${esc(tr('Current assets plus projected cumulative net','当前总资产加预计累计净额'))}">${ending}</th><th scope="col">${tr('Actions','操作')}</th></tr></thead><tbody>${dates.map(date=>`<tr data-fc-overview="${date}"><th scope="row">${esc(monthLabel(date))}</th><td data-fc-overview-net data-label="${esc(net)}">—</td><td data-fc-overview-total data-label="${esc(total)}">—</td><td data-fc-overview-assets data-label="${esc(ending)}">—</td><td><div class="fc-row-actions">${iconButton('eye',tr('View month','查看月份'),'data-fc-month-view="'+date+'"')}${iconButton('edit',tr('Edit month','调整月份'),'data-fc-month-edit="'+date+'"')}</div></td></tr>`).join('')}</tbody></table></div>`}
  function validDraft(){const bad=el(ROOT)?.querySelector('.fc-dialog input:invalid');if(bad){bad.reportValidity?.();bad.focus?.({preventScroll:true});return false}return true}
  function showModal(kind,date='',from=''){if(!validDraft())return;if(kind==='plan'&&modal!=='plan')clearPlanDraft();closeForecastPickers();if(date&&range(startKey(),effectiveEnd(startKey())).includes(date))selectedMonth=date;if(!modal){modalOrigin=from;modalReturn=[]}else if(modal!==kind)modalReturn.push(modal);modal=kind;layout();el(ROOT)?.querySelector('.fc-dialog [data-fc-close-modal]')?.focus({preventScroll:true})}
  function closeModal(back=false){if(!validDraft())return;if(modal==='plan')clearPlanDraft();const next=back?(modalReturn.pop()||''):'',origin=modalOrigin;modal=next;if(!next){modalReturn=[];modalOrigin='';}layout();if(next)el(ROOT)?.querySelector('.fc-dialog [data-fc-close-modal]')?.focus({preventScroll:true});else el(ROOT)?.querySelector(origin||'.fc-head-actions summary')?.focus({preventScroll:true})}
@@ -932,7 +935,8 @@
   const starting=currentAssets();
    set('fc-current-assets-r3',starting===null?'—':displayMoney(starting,out.fx));
    set('fc-assets-status-r3',starting===null?tr('Assets unavailable','资产暂不可用'):'');const assetStatus=el('fc-assets-status-r3');if(assetStatus)assetStatus.hidden=starting!==null;
-   set('fc-result',out.valid&&!out.tooLong&&starting!==null?displayMoney(starting+out.rows.at(-1).total,out.fx):'—');
+   const monthEnd=row=>out.valid&&!out.tooLong&&starting!==null&&Number.isFinite(row?.total)?displayMoney(starting+row.total,out.fx):'—';
+   set('fc-result',monthEnd(out.rows.at(-1)));
   set('fc-result-date',out.rows.length?monthLabel(out.end):'—');
   set('fc-gain',!out.invalidCcy?displayMoney(out.normal.expenseU,out.fx):'—');
   set('fc-count',tr('Forecast months: ','预测月数：')+out.rows.length);
@@ -978,7 +982,13 @@
     };
     host.innerHTML=`<div class="fc-period-title-r2"><strong>${esc(monthLabel(current.date))}</strong><small>${esc(monthLabel(out.first)+' → '+monthLabel(current.date))}</small></div><div class="fc-period-totals-r2">${heading(tr('Projected cumulative income','预计累计收入'),totals.income)}${heading(tr('Projected cumulative expenses','预计累计支出'),totals.expense)}</div><div class="fc-period-groups-r2">${host.classList.contains('fc-summary-period-r3')?group(summaryGroup==='income'):group(true)+group(false)}</div>`;
    }
-  el(ROOT)?.querySelectorAll('[data-fc-overview]').forEach(tr=>{const r=byDate.get(tr.dataset.fcOverview),net=tr.querySelector('[data-fc-overview-net]'),total=tr.querySelector('[data-fc-overview-total]');net.textContent=out.valid&&r?displaySigned(r.net,out.fx):'—';net.className=out.valid&&r?(r.net>=0?'fc-positive':'fc-negative'):'';total.textContent=out.valid&&r?displayMoney(r.total,out.fx):'—'});
+  el(ROOT)?.querySelectorAll('[data-fc-overview]').forEach(tr=>{
+   const r=byDate.get(tr.dataset.fcOverview),net=tr.querySelector('[data-fc-overview-net]');
+   net.textContent=out.valid&&r?displaySigned(r.net,out.fx):'—';
+   net.className=out.valid&&r?(r.net>=0?'fc-positive':'fc-negative'):'';
+   tr.querySelector('[data-fc-overview-total]').textContent=out.valid&&r?displayMoney(r.total,out.fx):'—';
+   tr.querySelector('[data-fc-overview-assets]').textContent=monthEnd(r);
+  });
   el('fc-month-list')?.querySelectorAll('[data-fc-card]').forEach(card=>{
    const date=card.dataset.fcCard,row=byDate.get(date);
    if(!row)return;
@@ -992,6 +1002,7 @@
    fill('net',displaySigned(row.net,out.fx),row.net>=0?'fc-positive':'fc-negative');
    fill('month-rate',tr('Projected savings rate: ','预计储蓄率：')+savingsRateText(savingRate(row.incomeU,row.net)));
    fill('total',displayMoney(row.total,out.fx));
+   fill('ending',monthEnd(row));
    const ext=card.querySelector('[data-fc-extra-note]');
    if(ext)ext.textContent=out.valid?tr('Projected extra spending: ','预计额外支出：')+displayMoney(row.extraU,out.fx)+' · '+tr('Projected total spending: ','预计支出合计：')+displayMoney(row.expenseU,out.fx):'—';
    card.querySelectorAll('input[data-fc-field]').forEach(input=>{
