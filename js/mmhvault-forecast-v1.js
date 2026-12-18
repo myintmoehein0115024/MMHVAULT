@@ -60,7 +60,6 @@
   "Projected monthly change":"ခန့်မှန်း လစဉ်အသားတင်ပြောင်းလဲမှု",
   "Projected net change":"ခန့်မှန်း အသားတင်ပြောင်းလဲမှု",
   "Projected month-end assets":"ခန့်မှန်း လကုန် စုစုပေါင်းပိုင်ဆိုင်မှု",
-  "Projected cumulative net":"ခန့်မှန်း စုစုပေါင်းအသားတင်ငွေ",
   "Projected cumulative income":"ခန့်မှန်း စုစုပေါင်းဝင်ငွေ",
   "Projected cumulative expenses":"ခန့်မှန်း စုစုပေါင်းအသုံးစရိတ်",
   "Projected month":"ရွေးထားသောလ ခန့်မှန်းချက်",
@@ -869,8 +868,8 @@
  }
  function summaryHTML(dates){return `<div class="fc-summary-controls-r3">${forecastDateControls(dates)}<div class="fc-plan-tabs-r3" role="group" aria-label="${esc(tr('Projected income and expense summary','预计收支汇总'))}">${['income','expense'].map(g=>`<button type="button" class="fc-plan-tab-r3" data-fc-summary-group="${g}" aria-pressed="${g===summaryGroup}"><span>${g==='income'?tr('Income','收入'):tr('Expenses','支出')}</span></button>`).join('')}</div></div><div class="fc-period-r2 fc-summary-period-r3" data-fc-period="${esc(selectedMonth)}"></div>`}
  function monthTable(dates){
-  const net=tr('Projected net change','预计净变化'),total=tr('Projected cumulative net','预计累计净额'),ending=tr('Projected month-end assets','预计月末总资产');
-  return `<div class="fc-month-overview" tabindex="0"><table><thead><tr><th scope="col">${tr('Month','月份')}</th><th scope="col">${net}</th><th scope="col">${total}</th><th scope="col" title="${esc(tr('Current assets plus projected cumulative net','当前总资产加预计累计净额'))}">${ending}</th><th scope="col">${tr('Actions','操作')}</th></tr></thead><tbody>${dates.map(date=>`<tr data-fc-overview="${date}"><th scope="row">${esc(monthLabel(date))}</th><td data-fc-overview-net data-label="${esc(net)}">—</td><td data-fc-overview-total data-label="${esc(total)}">—</td><td data-fc-overview-assets data-label="${esc(ending)}">—</td><td><div class="fc-row-actions">${iconButton('eye',tr('View month','查看月份'),'data-fc-month-view="'+date+'"')}${iconButton('edit',tr('Edit month','调整月份'),'data-fc-month-edit="'+date+'"')}</div></td></tr>`).join('')}</tbody></table></div>`}
+  const net=tr('Projected net change','预计净变化'),ending=tr('Projected month-end assets','预计月末总资产');
+  return `<div class="fc-month-overview" tabindex="0"><table><thead><tr><th scope="col">${tr('Month','月份')}</th><th scope="col">${net}</th><th scope="col" title="${esc(tr('Current assets plus projected cumulative net','当前总资产加预计累计净额'))}">${ending}</th><th scope="col">${tr('Actions','操作')}</th></tr></thead><tbody>${dates.map(date=>`<tr data-fc-overview="${date}"><th scope="row">${esc(monthLabel(date))}</th><td data-fc-overview-net data-label="${esc(net)}">—</td><td data-fc-overview-assets data-label="${esc(ending)}">—</td><td><div class="fc-row-actions">${iconButton('eye',tr('View month','查看月份'),'data-fc-month-view="'+date+'"')}${iconButton('edit',tr('Edit month','调整月份'),'data-fc-month-edit="'+date+'"')}</div></td></tr>`).join('')}</tbody></table></div>`}
  function validDraft(){const bad=el(ROOT)?.querySelector('.fc-dialog input:invalid');if(bad){bad.reportValidity?.();bad.focus?.({preventScroll:true});return false}return true}
  function showModal(kind,date='',from=''){if(!validDraft())return;if(kind==='plan'&&modal!=='plan')clearPlanDraft();closeForecastPickers();if(date&&range(startKey(),effectiveEnd(startKey())).includes(date))selectedMonth=date;if(!modal){modalOrigin=from;modalReturn=[]}else if(modal!==kind)modalReturn.push(modal);modal=kind;layout();el(ROOT)?.querySelector('.fc-dialog [data-fc-close-modal]')?.focus({preventScroll:true})}
  function closeModal(back=false){if(!validDraft())return;if(modal==='plan')clearPlanDraft();const next=back?(modalReturn.pop()||''):'',origin=modalOrigin;modal=next;if(!next){modalReturn=[];modalOrigin='';}layout();if(next)el(ROOT)?.querySelector('.fc-dialog [data-fc-close-modal]')?.focus({preventScroll:true});else el(ROOT)?.querySelector(origin||'.fc-head-actions summary')?.focus({preventScroll:true})}
@@ -986,7 +985,6 @@
    const r=byDate.get(tr.dataset.fcOverview),net=tr.querySelector('[data-fc-overview-net]');
    net.textContent=out.valid&&r?displaySigned(r.net,out.fx):'—';
    net.className=out.valid&&r?(r.net>=0?'fc-positive':'fc-negative'):'';
-   tr.querySelector('[data-fc-overview-total]').textContent=out.valid&&r?displayMoney(r.total,out.fx):'—';
    tr.querySelector('[data-fc-overview-assets]').textContent=monthEnd(r);
   });
   el('fc-month-list')?.querySelectorAll('[data-fc-card]').forEach(card=>{
