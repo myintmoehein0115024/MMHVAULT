@@ -1,0 +1,15 @@
+{
+  "passed": [
+    "No startup/list fetch; automatic IPv4/IPv6 city on opening detail; EN/ZH/MY pending states; no estimate/retry button; shared dataset and stable focus",
+    "Unsupported country and private IP retain existing fallback with no city module/asset request",
+    "Switch devices during automatic shared download: no stale result from previous device",
+    "Close before city import completion: no city asset download or stale detail",
+    "Close before country result: no city module/asset request",
+    "signout clears detail and discards late automatic result",
+    "switchOwner clears detail and discards late automatic result",
+    "hidden clears detail and discards late automatic result",
+    "Failure preserves IP/country, no retry button or loop; reopening after cooldown automatically retries",
+    "R36 fallback unchanged; no geolocation request; history stays hidden"
+  ],
+  "groups": 10
+}
