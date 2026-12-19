@@ -16,6 +16,18 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
+ bridgeStart:['Starting amount','起点金额','အစပမာဏ'],
+ bridgeMoves:['Cash adjustments','现金增减项目','ငွေသားအတိုးအလျော့'],
+ bridgeAssets:['Add current assets','加上当前资产','လက်ရှိပိုင်ဆိုင်မှု ထည့်ရန်'],
+ bridgeEnd:['Total balance','最终总资产','စုစုပေါင်းလက်ကျန်'],
+ bridgeZero:['Zero amounts are hidden.','零金额项目已隐藏。','သုညပမာဏများကို ဝှက်ထားသည်။'],
+ bridgeInvestWhy:['Purchases, sales and fees','投资买卖及手续费','ဝယ်ယူ၊ ရောင်းချမှုနှင့် အခကြေးငွေ'],
+ bridgeAdjustWhy:['Balance corrections recorded in transactions','交易记录中的余额修正','မှတ်တမ်းရှိ လက်ကျန်ပြင်ဆင်မှု'],
+ bridgeLoanWhy:['Loan disbursements and repayments','借出与收回应收款','ချေးငွေပေးခြင်းနှင့် ပြန်ရခြင်း'],
+ bridgeTransferWhy:['Between accounts, including conversion differences','账户间转账及换汇差额','အကောင့်အချင်းချင်း လွှဲပြောင်းမှုနှင့် ငွေလဲကွာခြားချက်'],
+ bridgeFxWhy:['Difference in rates or included accounts','汇率或统计账户范围差异','ငွေလဲနှုန်း သို့မဟုတ် အကောင့်နယ်ပယ် ကွာခြားမှု'],
+ bridgePortfolioWhy:['Value still held in investments','目前仍持有的投资价值','လက်ရှိကိုင်ထားသော ရင်းနှီးမြှုပ်နှံမှုတန်ဖိုး'],
+ bridgeReceivableWhy:['Money still owed to you','目前尚未收回的借款','ပြန်ရရန်ကျန်သောငွေ'],
  bridgeTitle:['Net cashflow to current balance','净现金流与当前余额核对','အသားတင်ငွေစီးဆင်းမှုနှင့် လက်ရှိလက်ကျန် စစ်ဆေးခြင်း'],
  bridgeOpening:['Recorded cash before period','期初已记录现金','ကာလမတိုင်မီ မှတ်တမ်းတင်ထားသောငွေ'],
  bridgeFx:['Exchange rate and account scope difference','汇率及账户范围差异','ငွေလဲနှုန်းနှင့် အကောင့်နယ်ပယ် ကွာခြားမှု'],
@@ -427,16 +439,30 @@ export function mountCashflowV2(root,adapter){
  function bridgePanel(s){
   const b=s.bridge;
   if(!b)return card('bridgeTitle','<p class="cfv2-muted">'+e(tr('bridgeUnavailable'))+'</p>');
-  const lines=[['net',b.net],['bridgeOpening',b.opening],['auditInvestment',b.investment],
-   ['adjustments',b.adjustments],['loans',b.loans],['transfers',b.transfers],['bridgeOther',b.other],
-   ['bridgeFx',b.fxScope],['bridgeAfter',b.after]];
+  const lines=[['bridgeOpening',b.opening],['auditInvestment',b.investment,'bridgeInvestWhy'],
+   ['adjustments',b.adjustments,'bridgeAdjustWhy'],['loans',b.loans,'bridgeLoanWhy'],
+   ['transfers',b.transfers,'bridgeTransferWhy'],['bridgeOther',b.other],
+   ['bridgeFx',b.fxScope,'bridgeFxWhy'],['bridgeAfter',b.after]];
   if(Math.abs(b.cashClamp)>0.005)lines.push(['bridgeClamp',b.cashClamp]);
   const issue=Math.abs(b.unexplained)>0.005;
   if(issue)lines.push(['bridgeUnexplained',b.unexplained]);
-  lines.push(['bridgeCash',b.cash],['bridgePortfolio',b.portfolio],['bridgeReceivable',b.receivable],['bridgeTotal',b.total]);
-  return card('bridgeTitle','<p class="cfv2-muted">'+e(tr('bridgeNote'))+'</p>'+
-   (issue?'<p class="cfv2-warning" role="status">'+e(tr('bridgeUnexplained'))+'</p>':'')+
-   detailTable(['type','amount'],lines.map(([label,v])=>[e(tr(label)),amountCell(v,tone(v))])));
+  const line=(label,v,why='',mode='move')=>{
+   const sign=mode==='move'?(v<0?'−':v>0?'+':''):'';
+   const cls=mode==='total'?'total':mode==='subtotal'?'subtotal':v<0?'minus':v>0?'plus':'neutral';
+   const value=mode==='move'?Math.abs(v):v;
+   return '<div class="cf-bridge-row '+cls+'"><div><strong>'+e(tr(label))+'</strong>'+
+    (why?'<small>'+e(tr(why))+'</small>':'')+'</div><b>'+e((sign?sign+' ':'')+fmt(value))+'</b></div>';
+  };
+  const stage=(n,title,body)=>'<section class="cf-bridge-stage"><h3><span>'+n+'</span>'+e(tr(title))+'</h3>'+body+'</section>';
+  const visible=lines.filter(([,v])=>Math.abs(v)>0.005);
+  const body=stage(1,'bridgeStart',line('net',b.net,'','subtotal'))+
+   stage(2,'bridgeMoves',visible.map(([k,v,why])=>line(k,v,why)).join('')+
+    (visible.length<lines.length?'<p class="cf-bridge-hint">'+e(tr('bridgeZero'))+'</p>':'')+
+    line('bridgeCash',b.cash,'','subtotal'))+
+   stage(3,'bridgeAssets',line('bridgePortfolio',b.portfolio,'bridgePortfolioWhy')+
+    line('bridgeReceivable',b.receivable,'bridgeReceivableWhy')+line('bridgeTotal',b.total,'','total'));
+  return card('bridgeTitle','<div class="cf-bridge"><p class="cf-bridge-hint">'+e(tr('bridgeNote'))+'</p>'+
+   (issue?'<p class="cfv2-warning" role="status">'+e(tr('bridgeUnexplained'))+'</p>':'')+body+'</div>');
  }
  function auditPanel(s){
   if(!s.audit)return '';
@@ -861,5 +887,6 @@ export function analyzeIncomeAllocation(data){
  const share=value=>incomeShare(value,t.income);
  return [{key:'income',amount:t.income,share:share(t.income)},{key:'individual',amount:t.individual,share:share(t.individual)},{key:'otherAllocation',amount:t.personal,share:share(t.personal)},{key:'remaining',amount:t.net,share:share(t.net)}];
 }
+
 
 
