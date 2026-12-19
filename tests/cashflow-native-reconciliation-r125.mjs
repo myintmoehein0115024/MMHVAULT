@@ -1,3 +1,4 @@
+import './cashflow-simple-summary-r126.mjs';
 import assert from 'node:assert/strict';
 import {balanceBridge} from '../js/mmhvault-cashflow-v2-balance-bridge.mjs';
 import {auditMovements} from '../js/mmhvault-cashflow-v2-audit.mjs';
