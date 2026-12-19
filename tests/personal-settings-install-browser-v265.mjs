@@ -215,7 +215,7 @@ try{
   await open();await page.locator('#mmhBirthClearV271').click();await confirm();assert.equal(await stored('fixture-b'),'');await blank();
   await owner('guest');assert.equal(await input.isDisabled(),true);await blank();
   await owner('fixture-a');assert.equal(await input.isDisabled(),false);
-  await open();await chooseBirthOption(page,'Year','2026');await chooseBirthOption(page,'Month','11');
+  await open();await chooseBirthOption(page,'Year','2026');await chooseBirthOption(page,'Month','10');
   assert(await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^31$/}).isDisabled());
   await page.locator('#mmhBirthCancelV271').click();assert.equal(await stored('fixture-a'),'2000-11-29');
   await owner(null);await blank();assert.equal(await input.isDisabled(),true);
