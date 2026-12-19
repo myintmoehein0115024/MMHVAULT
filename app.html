@@ -13347,6 +13347,7 @@ window.MMHPersonalDisplayCurrenciesV265=Object.freeze(["USD","THB","MMK","CNY","
 <div class="modal-backdrop" id="editModal" hidden onclick="if(event.target===this)closeEditModal()"><div class="modal"><div class="toolbar"><div class="modal-title" id="editModalTitle">Edit</div><button class="btn" onclick="closeEditModal()">Close</button></div><div id="editModalBody"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="js/mmh-r115-app-session-guard.js?v=r115-session-only"></script>
 <script>if(!window.supabase){console.error("[MMHVAULT] Supabase SDK failed to load from the primary CDN; authentication will remain unavailable until reload.");}</script>
 <script id="mmhvault-v435-native-import-boot">
 /* V4.3.7: standalone iOS file-input bridge. Must not depend on the main app script booting first. */
@@ -13406,6 +13407,7 @@ if(!window.supabase){
   throw new Error("Supabase SDK failed to load.");
 }
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const mmhSessionR114=window.MMH108?.attach({client:db,language:()=>document.documentElement.lang||"en"})||null;
 /* V4.3.0 clean auth boot: register the auth listener BEFORE app initialization.
    This prevents an exception in a later UI initializer from leaving the boot guard stuck forever. */
 let mmhvaultAuthBootSettledV3285=false;
@@ -14838,6 +14840,7 @@ async function enter(session){
       return {ok:false,identityMismatch:true};
     }
   }
+  if(mmhSessionR114&&(!await mmhSessionR114.beforeBoot(session)||enterTicket!==mmhP947AuthGateTicket))return {ok:false,superseded:true};
   const bootGuard=$("mmhvaultAppBootGuardV3282");
   if(bootGuard)bootGuard.remove();
   if(activeEnterUserId===session.user.id) return;
@@ -38316,7 +38319,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 #settings #mmhA783TotpReleaseNotice[hidden]{display:none!important}
 #settings #mmhA783TotpStart:disabled{cursor:not-allowed!important;opacity:.48!important}
 </style>
-<script src="js/mmhvault-n10-a7-83-security-center.js?v=10.790.9-active-sessions-r100-logo-loader"></script>
+<script src="js/mmhvault-n10-a7-83-security-center.js?v=10.790.9-active-sessions-r115-session-only"></script>
 <script src="js/mmhvault-account-reference-fx-v1.js?v=1.0.1"></script>
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
