@@ -783,3 +783,22 @@ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-native-account[open] {padding-bott
  #mmhCashflowV2ReleaseRoot .cf-simple-more[open] .cf-simple-pop{position:static;width:auto;max-width:none;margin-top:8px;box-shadow:none}
  #mmhCashflowV2ReleaseRoot .cf-simple-more[open] summary{position:absolute;top:8px;right:8px}
 }
+
+/* Cash Flow current assets and movement dialog */
+#mmhCashflowV2ReleaseRoot .cf-simple-detail-button{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid var(--cf-border);border-radius:50%;background:transparent;color:var(--cf-muted);cursor:pointer}
+#mmhCashflowV2ReleaseRoot .cf-simple-detail-button:focus-visible{outline:2px solid var(--cf-accent,#87adff);outline-offset:2px}
+#mmhCashflowV2ReleaseRoot .cf-cash-details .cf-simple-row{padding:10px 0;align-items:baseline}
+#mmhCashflowV2ReleaseRoot .cf-cash-details h3{margin:18px 0 4px}
+#mmhCashflowV2ReleaseRoot .cf-cash-details p,#mmhCashflowV2ReleaseRoot .cf-current-assets p{color:var(--cf-muted);font-size:12px;line-height:1.5}
+#mmhCashflowV2ReleaseRoot .cf-current-assets{border:1px solid var(--cf-border);border-radius:9px;padding:12px 16px;margin:10px 0 14px;background:var(--cf-bg)}
+#mmhCashflowV2ReleaseRoot .cf-current-assets h3{font-size:14px;margin:0 0 9px}
+#mmhCashflowV2ReleaseRoot .cf-current-assets-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+#mmhCashflowV2ReleaseRoot .cf-current-assets-line div{display:grid;gap:3px;min-width:0}
+#mmhCashflowV2ReleaseRoot .cf-current-assets-line div span{font-size:12px;color:var(--cf-muted)}
+#mmhCashflowV2ReleaseRoot .cf-current-assets-line strong{font-size:17px;font-variant-numeric:tabular-nums}
+#mmhCashflowV2ReleaseRoot .cf-current-assets-line div:last-child strong{color:var(--cf-accent,#87adff)}
+#mmhCashflowV2ReleaseRoot .cf-current-assets p{margin:8px 0 0}
+@media(max-width:700px){
+ #mmhCashflowV2ReleaseRoot .cf-current-assets-line{gap:8px}
+ #mmhCashflowV2ReleaseRoot .cf-current-assets-line strong{font-size:15px}
+}

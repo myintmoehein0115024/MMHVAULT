@@ -96,3 +96,12 @@ export function cashMovementSummary(bridge,accountRate,displayFactor){
  const net=bridge.net+total;
  return [...Object.values(result),total,net].every(finite)?{...result,total,net}:null;
 }
+
+/* Current Overview assets use the same snapshot and display conversion. */
+export function currentAssetSummary(snapshot,factor){
+ if(snapshot?.verified!==true||!finite(factor)||factor<=0||
+   ![snapshot.cash,snapshot.investments,snapshot.receivable].every(v=>finite(v)&&v>=0))return null;
+ const cash=snapshot.cash*factor,investment=snapshot.investments*factor,receivable=snapshot.receivable*factor;
+ const total=(snapshot.cash+snapshot.investments+snapshot.receivable)*factor;
+ return [cash,investment,receivable,total].every(finite)?{cash,investment,receivable,total}:null;
+}

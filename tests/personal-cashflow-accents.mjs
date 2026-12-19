@@ -10,7 +10,7 @@ const ui=readFileSync('js/mmhvault-cashflow-v2-ui.mjs','utf8'),release=readFileS
 const kpis=ui.match(/function kpis\(s\)\{([\s\S]*?)\n \}/)?.[1];
 assert.ok(kpis&&kpis.includes('cf-simple-kpis'),'actual summary markup');
 assert.deepEqual([...kpis.matchAll(/metric\('([^']+)'/g)].map(m=>m[1]),['income','expense','investmentData','adjustedNet'],'actual metric order with other movements between expenses and investments');
-assert.ok(kpis.indexOf('other+metric')>0&&kpis.includes('cf-simple-more'),'movement details');
+assert.ok(kpis.indexOf('other+metric')>0&&kpis.includes('cf-simple-detail-button')&&ui.includes("dialog==='cashDetails'"),'movement details');
 assert.ok(ui.includes("tab==='summary'?kpis(s)+summary(s):analysisPage(s)"));
 assert.ok(!ui.includes('function bridgePanel(')&&!ui.includes('function auditPanel('),'removed reconciliation panels');
 assert.ok(ui.includes("const ranking=s.analytics?.categories;"),'all expense categories');
