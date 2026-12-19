@@ -10,10 +10,18 @@ import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=cfa-layou
 import {reportLogo,reportCell,reportTone,reportChoices,isReportSelected,selectedReport,appendM004ReportSection,attachReportHierarchy,attachReportRecordPaths} from './mmhvault-cashflow-v2-report-format.mjs?v=cfa-layout-r8';
 import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflow-v2-presentation.mjs?v=2.0.65.2-m005';
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
+import {auditMovements} from './mmhvault-cashflow-v2-audit.mjs?v=r119';
 import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
+ auditTitle:['Account movement reconciliation','账户资金变动核对','အကောင့်ငွေရွှေ့ပြောင်းမှု စစ်ဆေးခြင်း'],
+ auditInvestment:['Investment cash movements','投资资金变动','ရင်းနှီးမြှုပ်နှံမှု ငွေရွှေ့ပြောင်းမှု'],
+ auditNote:['Selected period and filters. These movements are shown separately from net cashflow. Investment amounts follow account balance entries, including fees and costs.','按所选周期和筛选显示。以下资金变动独立于净现金流。投资金额按账户余额记账方式计算，包含手续费及其他成本。','ရွေးထားသောကာလနှင့် စစ်ထုတ်မှုအလိုက် ဖြစ်သည်။ ဤငွေရွှေ့ပြောင်းမှုများကို အသားတင်ငွေစီးဆင်းမှုမှ သီးခြားပြထားသည်။'],
+ auditEntries:['Individual entries','逐笔记录','မှတ်တမ်းတစ်ခုချင်း'],
+ auditDate:['Date','日期','ရက်စွဲ'],
+ auditNative:['Native amount','原币金额','မူရင်းငွေပမာဏ'],
+ auditPartial:['Some amounts are unavailable. Check data or exchange rates before using the totals.','部分金额暂不可用，请检查数据或汇率后再核对合计。','ပမာဏအချို့ မရရှိနိုင်ပါ။ ဒေတာနှင့် ငွေလဲနှုန်းကို စစ်ဆေးပါ။'],
  annualPrior:['Previous year comparison','上年同期对比','ယခင်နှစ်နှင့် နှိုင်းယှဉ်မှု'],
  annualChange:['Change vs previous year','较上年同期变化','ယခင်နှစ်နှင့် ပြောင်းလဲမှု'],
  layoutMonthly:['Monthly spending comparison','月度支出对比','လစဉ် အသုံးစရိတ် နှိုင်းယှဉ်မှု'],
@@ -211,6 +219,7 @@ export function mountCashflowV2(root,adapter){
   const today=adapter.today(),range=(calendarKey&&['month','year'].includes(preset)?calendarBounds(preset,calendarKey,today):null)||dateRange(preset,today,source.earliest,custom),scope={...range,currency,accounts:account?[account]:[],categories:category?[category]:[],originalCurrencies:original?[original]:[]};
   const args={rows:source.rows,scope,accountRate:source.accountRate,displayRate:source.displayRate,groupOf:source.groupOf,isLinkedInvestment:source.isLinkedInvestment};
   const movements=summarizeMovements(args),investmentSource=source.investmentSource?.(),investment=investmentReport({owner:uid,source:investmentSource,scope,today});
+  const audit=tab==='summary'?auditMovements({...args,owner:uid,investmentSource}):null;
   const data=summarize(args),prev=summarize({...args,scope:{...scope,...previousRange(range)}}),series=data.complete?trend(data.included,range,grain):[];
   const analytics=analyze(data,{fixedOf:source.fixedOf,largeThreshold:largeThreshold.trim()!==''?Number(largeThreshold):null});
   const comparison=compare(data.totals,prev.totals);
@@ -268,7 +277,7 @@ export function mountCashflowV2(root,adapter){
   if(tab==='analysis'&&data.complete===true)try{m004Daily=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Daily?.(source,today,currency)??null}catch{}
   if(tab==='analysis'&&data.complete===true)try{m004Analysis=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Analysis?.(source,scope,data)??null}catch{}
   if(adapter.owner()!==uid||source.isCurrent?.()===false)return null;
-  return {layoutMonths,annualPrior,annualPriorRange,m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
+  return {audit,layoutMonths,annualPrior,annualPriorRange,m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
  }
 
  // R9: inspect the already-computed display series; no new reads or calculations.
@@ -397,6 +406,17 @@ export function mountCashflowV2(root,adapter){
   const ticks=Array.from({length:5},(_,i)=>low+i*span/4).map(v=>'<line class="cf-layout-grid" x1="'+left+'" x2="'+(W-12)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(left-4)+'" y="'+(y(v)+4)+'" text-anchor="end">'+e(new Intl.NumberFormat(locale(),{notation:'compact',maximumFractionDigits:1}).format(v))+'</text>').join('');
   const hits=series.map((r,i)=>'<rect class="cfv2-trend-hit" x="'+(left+step*i)+'" y="'+top+'" width="'+step+'" height="'+(H-top)+'" rx="3" tabindex="0" focusable="true" role="button"'+trendAttrs(r,expenseOnly)+'/>' ).join('');
   return '<div class="cf-layout-chart cfv2-trend-inspect"><svg viewBox="0 0 '+W+' '+H+'" style="min-width:'+W+'px" role="group" aria-label="'+e(tr(expenseOnly?'layoutSix':'trend'))+'">'+ticks+bars+line+hits+'</svg>'+trendTip()+'</div>';
+ }
+ function auditPanel(s){
+  if(!s.audit)return '';
+  const labels={investment:'auditInvestment',adjustments:'adjustments',loans:'loans',transfers:'transfers'};
+  const rows=s.audit.groups;
+  const table=detailTable(['type','movementCount','inflow','outflow','net'],rows.map(r=>[
+   e(tr(labels[r.kind])),e(r.count),amountCell(r.inflow,'positive'),amountCell(r.outflow,'negative'),amountCell(r.net,tone(r.net))
+  ]));
+  const details=rows.filter(r=>r.entries.length).map(r=>'<details class="cfv2-rp-detail"><summary>'+e(tr(labels[r.kind])+' · '+tr('auditEntries')+' ('+r.entries.length+')')+'</summary>'+
+   detailTable(['auditDate','account','currency','auditNative'],r.entries.map(x=>[e(x.date),e(x.account),e(x.currency),amountCell(x.amount,tone(x.amount),x.currency)]))+'</details>').join('');
+  return card('auditTitle','<p class="cfv2-muted">'+e(tr('auditNote'))+'</p>'+table+(rows.some(r=>!r.complete)?'<p class="cfv2-warning" role="status">'+e(tr('auditPartial'))+'</p>':'')+details);
  }
  function summary(s){
   const {data,series}=s,point=series.find(x=>x.key===selected);
@@ -631,7 +651,7 @@ export function mountCashflowV2(root,adapter){
   const nav='<header class="cfv2-top'+(adapter.releaseReadOnly?' cfv2-toolbar':'')+'"><div role="group" class="cfv2-tabs">'+(adapter.releaseReadOnly?['summary','analysis']:['summary','analysis','planning']).map(k=>'<button type="button" data-action="tab" data-key="'+k+'" aria-pressed="'+(tab===k)+'">'+e(tr(k==='summary'?'cashflow':k))+'</button>').join('')+'</div>'+(adapter.releaseReadOnly?toolbar:(isFlow?btn('report','report'):''))+'</header>';
   const customFields=isFlow&&preset==='custom'?'<form data-cfv2-range><input type="date" name="start" aria-label="'+e(tr('start'))+'" value="'+e(custom.start)+'" required><input type="date" name="end" aria-label="'+e(tr('end'))+'" value="'+e(custom.end)+'" required><button>'+e(tr('apply'))+'</button></form>':'';
   const visibleRange=adapter.releaseReadOnly&&tab==='analysis'&&preset==='month'&&s.layoutMonths?s.layoutMonths.current.bounds:s.range;
-  root.innerHTML='<div class="cfv2">'+(adapter.releaseReadOnly?'':heading)+nav+(isFlow?(adapter.releaseReadOnly?'':'<div id="cfv2-advanced-filters" class="cfv2-filters" '+(filtersOpen?'':'hidden')+'>'+filters+'</div>')+customFields+'<p class="cfv2-muted cfv2-range">'+e(visibleRange.start+' – '+visibleRange.end)+'</p>'+(tab==='summary'?kpis(s)+summary(s):analysisPage(s)):planning(s))+modal(s)+'</div>';
+  root.innerHTML='<div class="cfv2">'+(adapter.releaseReadOnly?'':heading)+nav+(isFlow?(adapter.releaseReadOnly?'':'<div id="cfv2-advanced-filters" class="cfv2-filters" '+(filtersOpen?'':'hidden')+'>'+filters+'</div>')+customFields+'<p class="cfv2-muted cfv2-range">'+e(visibleRange.start+' – '+visibleRange.end)+'</p>'+(tab==='summary'?kpis(s)+summary(s)+auditPanel(s):analysisPage(s)):planning(s))+modal(s)+'</div>';
   restoreCustomDraft(customDraft,s);
   if(previousExpenseScope===expenseScopeKey(s))for(const item of root.querySelectorAll('details[data-expense-group]'))item.open=expandedExpenses.has(item.dataset.expenseGroup);
   const paintedRoot=root.firstElementChild,paintOwner=owner;const currentPaint=()=>!disposed&&root.firstElementChild===paintedRoot&&owner===paintOwner&&adapter.owner()===paintOwner;const currentCurrency=()=>currentPaint()&&last?.source.owner===paintOwner&&last.source.isCurrent?.()!==false;
@@ -812,3 +832,4 @@ export function analyzeIncomeAllocation(data){
  const share=value=>incomeShare(value,t.income);
  return [{key:'income',amount:t.income,share:share(t.income)},{key:'individual',amount:t.individual,share:share(t.individual)},{key:'otherAllocation',amount:t.personal,share:share(t.personal)},{key:'remaining',amount:t.net,share:share(t.net)}];
 }
+
