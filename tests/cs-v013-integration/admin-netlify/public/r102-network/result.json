@@ -1,0 +1,47 @@
+{
+  "status": "passed",
+  "scope": "gateway HTTPS without API key and official dummy Siteverify only",
+  "rpcPermissionVerified": false,
+  "commit": "09377eac70ca60bf2075c3cc0cbf3fcf0e06d07e",
+  "node": "22.24.0",
+  "checks": {
+    "supabase_health": {
+      "passed": true,
+      "status": 401,
+      "scope": "missing_key_gateway_only"
+    },
+    "closed_rpc_missing": {
+      "passed": true,
+      "scope": "missing_key_gateway_only",
+      "status": 401,
+      "code": "other"
+    },
+    "closed_rpc_invalid": {
+      "passed": true,
+      "scope": "missing_key_gateway_only",
+      "status": 401,
+      "code": "other"
+    },
+    "turnstile_pass": {
+      "passed": true,
+      "status": 200,
+      "expectedContract": true
+    },
+    "turnstile_fail": {
+      "passed": true,
+      "status": 200,
+      "expectedContract": true
+    },
+    "turnstile_duplicate": {
+      "passed": true,
+      "status": 200,
+      "expectedContract": true
+    },
+    "strict_production_verifier_rejects_dummy": {
+      "passed": true,
+      "accepted": false,
+      "claims": 0,
+      "providerSuccess": true
+    }
+  }
+}
