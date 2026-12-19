@@ -18,6 +18,7 @@ for(const lang of Object.keys(labels))for(const opening of [0,50]){
  const snapshot={owner,verified:true,rows:list,accounts:[{name:'USD',currency:'USD',includedInCash:true,usdPerUnit:1,nativeBalance:660+opening},{name:'THB',currency:'THB',includedInCash:true,usdPerUnit:.025,nativeBalance:3900}],cashRaw:757.5+opening,cash:757.5+opening,investments:100,receivable:20};
  const source={owner,ready:true,isCurrent:()=>true,rows:list,earliest:'2026-11-01',currencies:['USD','THB'],accounts:['USD','THB'],categories:['Salary','Food'],accountRate:n=>({currency:n,perUsd:n==='THB'?40:1}),displayRate:c=>c==='THB'?40:1,groupOf:t=>['Loan Out','Loan Repayment'].includes(t.category)?'Loans':t.type,isLinkedInvestment:()=>false,investmentSource:()=>investmentSource,reconciliation:()=>snapshot};
  const handle=mountCashflowV2(root,{owner:()=>owner,today:()=>'2026-12-20',language:()=>lang,read:()=>source,releaseReadOnly:true});
+ const yearly={dataset:{action:'calendar-mode',key:'year'},closest:q=>q==='[data-action]'?yearly:null};handlers.click({target:yearly});
  assert.match(root.innerHTML,/cf-simple-kpis/);
  assert.doesNotMatch(root.innerHTML,/class="cf-current-assets"/);
  const cards=root.innerHTML.slice(root.innerHTML.indexOf('cf-simple-kpis'),root.innerHTML.indexOf('cf-layout-flow'));

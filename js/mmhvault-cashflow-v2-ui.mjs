@@ -32,6 +32,9 @@ const D={
  inflowLabel:['In','转入','ဝင်'],outflowLabel:['Out','转出','ထွက်'],
  loanReceivable:['Current loan receivable','当前借款应收','လက်ရှိရရန်ချေးငွေ'],
  totalAssetsCard:['Current total assets','当前总资产','လက်ရှိ စုစုပေါင်းပိုင်ဆိုင်မှု'],
+ monthlyRemaining:['Monthly remaining','当月结余','လစဉ် လက်ကျန်'],
+ periodRemaining:['Period remaining','期间结余','ကာလ လက်ကျန်'],
+ periodRemainingNote:['Income minus expenses, plus signed cash adjustments and loan movements in the selected period.','所选期间收入减支出，再加带正负号的现金调整和借款资金变动。','ရွေးထားသောကာလ၏ ဝင်ငွေမှ အသုံးစရိတ်နုတ်ပြီး ငွေသားချိန်ညှိမှုနှင့် ချေးငွေပြောင်းလဲမှုတို့ကို ပေါင်းထားသည်။'],
  loanDetails:['Loan movement details','借款资金变动详情','ချေးငွေ ပြောင်းလဲမှု အသေးစိတ်'],
 
  transferInOut:['Transfer in / out','转入 / 转出','လွှဲဝင် / လွှဲထွက်'],
@@ -491,17 +494,30 @@ export function mountCashflowV2(root,adapter){
   const loanRows=partsValid?['borrowed','repaidToYou','lent','paidByYou','unclassified'].filter(k=>parts[k]!==0).map(k=>cashRow(k,parts[k])).join(''):
    loans?cashRow('loanIn',loans.inflow)+cashRow('loanOut',-loans.outflow):'';
   return '<div class="cf-cash-details">'+cashCurrency(s)+loanRows+cashRow('loans',split?.loan,'cf-cash-highlight cf-cash-net')+
-   cashRow('loanReceivable',s.cashAssets?.receivable,'cf-cash-highlight',false)+
+   (preset==='year'?cashRow('loanReceivable',s.cashAssets?.receivable,'cf-cash-highlight',false):'')+
    (!split?'<p>'+e(tr('cashUnavailable'))+'</p>':'')+'</div>';
  }
  function kpis(s){
   const t=s.data.totals,shares=summaryShares(t,s.data.complete),split=s.cashSplit,assets=s.cashAssets;
   const detail=(action,label)=>'<button type="button" class="cf-simple-detail-button" data-action="'+action+'" aria-haspopup="dialog" aria-label="'+e(tr(label))+'" title="'+e(tr(label))+'"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></button>';
-  const custom=(k,v,cls,kind='',button='',title='')=>'<div class="cfv2-metric '+cls+' '+kind+'"'+(title?' title="'+e(title)+'"':'')+'><span>'+e(tr(k))+'</span><strong>'+e(v)+'</strong>'+button+'</div>';
-  const other=custom('otherCash',signedCash(split?.adjustment),'cf-simple-other',cashTone(split?.adjustment),detail('cashDetails','cashDetails'));
-  const loan=custom('loanReceivable',fmt(assets?.receivable),'cf-simple-loan','positive',detail('loanDetails','loanDetails'));
-  const net=custom('totalAssetsCard',fmt(assets?.total),'cf-simple-total','positive','',tr('periodCashNote'));
-  return '<div class="cfv2-metrics cfv2-kpis cf-simple-kpis">'+metric('income',fmt(t.income),'positive',shares.income)+metric('expense',fmt(t.expense),'negative',shares.expense)+other+metric('investmentData',fmt(assets?.investment),'positive')+loan+net+'</div>';
+  // All percentages use selected-period ordinary income; no fabricated ratio
+  // when income or the verified amount is unavailable. Annual assets remain
+  // current all-account valuations; monthly remaining is exclusively period flow.
+  const annual=preset==='year',share=v=>s.data.complete?incomeShare(v,t.income):null;
+  const custom=(k,v,cls,kind='',button='',title='',signed=false)=>'<div class="cfv2-metric '+cls+' '+kind+'"'+(title?' title="'+e(title)+'"':'')+'><span>'+e(tr(k))+'</span><strong>'+e(signed?signedCash(v):fmt(v))+'</strong>'+ratioMarkup(share(v),kind)+button+'</div>';
+  const cards=[metric('income',fmt(t.income),'positive',shares.income),metric('expense',fmt(t.expense),'negative',shares.expense),
+   custom('otherCash',split?.adjustment,'cf-simple-other',cashTone(split?.adjustment),detail('cashDetails','cashDetails'),'',true)];
+  if(annual){
+   cards.push(metric('investmentData',fmt(assets?.investment),'positive',share(assets?.investment)),
+    custom('loanReceivable',assets?.receivable,'cf-simple-loan','positive',detail('loanDetails','loanDetails')),
+    custom('totalAssetsCard',assets?.total,'cf-simple-total','positive','',tr('periodCashNote')));
+  }else{
+   // Show the loan card for activity even when repayments offset the outflow.
+   if(s.audit?.groups?.some(g=>g.kind==='loans'&&g.count>0)||safeNum(split?.loan)&&split.loan!==0)
+    cards.push(custom('loans',split?.loan,'cf-simple-loan',cashTone(split?.loan),detail('loanDetails','loanDetails'),'',true));
+   cards.push(custom(preset==='month'||preset==='lastMonth'?'monthlyRemaining':'periodRemaining',split?.net,'cf-simple-total',cashTone(split?.net),'',tr('periodRemainingNote')));
+  }
+  return '<div class="cfv2-metrics cfv2-kpis cf-simple-kpis" data-cfv2-count="'+cards.length+'">'+cards.join('')+'</div>';
  }
  function comparePanel(s){
   if(!s.data.complete||!s.prev.complete)return empty('missing');
@@ -515,16 +531,16 @@ export function mountCashflowV2(root,adapter){
   const expenses=s.data.included.filter(r=>r.kind==='expense'&&r.amount>0);
   return '<div class="cfv2-metrics">'+metric('layoutWeekIncome',fmt(t.income*7/days),'positive')+metric('layoutWeekExpense',fmt(t.expense*7/days),'negative')+metric('layoutMaxExpense',fmt(expenses.reduce((m,r)=>Math.max(m,r.amount),0)),'negative')+metric('avgExpense',fmt(s.analytics?.averageExpense),'negative')+'</div>';
  }
- function layoutTrend(series,expenseOnly=false){
+ function layoutTrend(series,expenseOnly=false,compact=false){
   if(!series.length)return empty('noData');
   const values=series.flatMap(x=>expenseOnly?[x.expense]:[x.income,x.expense,x.net]).filter(safeNum);
   if(!values.length)return empty('missing');
   const low=Math.min(0,...values),high=Math.max(1,...values),span=high-low;
-  const W=Math.max(460,series.length*64+78),H=220,top=12,bottom=185,left=58,step=(W-left-12)/series.length,bw=Math.min(23,step*.25),y=v=>bottom-(v-low)*(bottom-top)/span;
+  const W=compact?Math.max(420,series.length*52+70):Math.max(460,series.length*64+78),H=compact?242:220,top=12,bottom=H-35,left=58,step=(W-left-12)/series.length,bw=Math.min(23,step*.25),y=v=>bottom-(v-low)*(bottom-top)/span;
   const bars=series.map((r,i)=>{
    const x=left+step*(i+.5);
    const bar=(v,dx,cls)=>safeNum(v)?'<rect class="'+cls+'" x="'+(x+dx)+'" y="'+Math.min(y(0),y(v))+'" width="'+bw+'" height="'+Math.abs(y(0)-y(v))+'" rx="3"></rect>':'';
-   const text=series.length>18&&i%Math.ceil(series.length/12)!==0?'':'<text x="'+x+'" y="207" text-anchor="middle">'+e(r.key)+'</text>';
+   const text=series.length>18&&i%Math.ceil(series.length/12)!==0?'':'<text x="'+x+'" y="'+(H-13)+'" text-anchor="middle">'+e(r.key)+'</text>';
    return (expenseOnly?bar(r.expense,-bw/2,'cf-layout-expense-only'):bar(r.income,-bw-2,'cf-layout-income')+bar(r.expense,2,'cf-layout-expense'))+text;
   }).join('');
   const points=series.map((r,i)=>safeNum(r.net)?(left+step*(i+.5))+','+y(r.net):null);
@@ -554,7 +570,7 @@ export function mountCashflowV2(root,adapter){
   const trendBody='<div class="cfv2-chart-head">'+legend+'</div>'+chart(series)+(point?'<p class="cfv2-muted">'+e(point.key+' · '+tr('income')+' '+fmt(point.income)+' · '+tr('expense')+' '+fmt(point.expense)+' · '+tr('operatingNet')+' '+fmt(point.net))+'</p>':'');
   if(adapter.releaseReadOnly){
    const ranking=s.analytics?.categories;
-   return notice+'<div class="cf-layout-flow">'+card('trend',legend+(series.length>60?chart(series,true):layoutTrend(series)),'periodDetail','details',grainControls())+'<div class="cf-layout-side">'+card('layoutSpendingRank',expenseRanking(data,ranking))+card('layoutRhythm',layoutRhythm(s))+'</div></div>';
+   return notice+'<div class="cf-layout-flow"><div class="cf-layout-main">'+card('trend',legend+(series.length>60?chart(series,true):layoutTrend(series,false,true)),'periodDetail','details',grainControls())+card('layoutRhythm',layoutRhythm(s))+'</div><div class="cf-layout-side">'+card('layoutSpendingRank',expenseRanking(data,ranking))+'</div></div>';
   }
   return notice+'<div class="cfv2-overview-grid">'+card('trend',trendBody,'periodDetail','details',grainControls())+card('ranking',rank(s.analytics?.ranked?.slice(0,8)),'ranking')+'</div>'+m004FlowPanel(s);
  }
