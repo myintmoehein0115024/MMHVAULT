@@ -77,7 +77,7 @@ try{
  root.querySelector('#budgetUsageV110').className='over';
  [...row.querySelectorAll('button b')].forEach((e,i)=>e.textContent=labels[i+4]);
  const select=root.querySelector('#budgetCurrencyV110');select.hidden=true;select.classList.add('mmh-shared-native-v217');const btn=document.createElement('button');btn.type='button';btn.className='mmh-cat-trigger-v2 mmh-shared-trigger-v217';btn.textContent='฿ THB';select.after(btn);
- const host=root.querySelector('#budgetCategoryListV110');host.innerHTML='<div class="budget-category-row-v110 over"><div class="budget-category-copy-v110"><div class="budget-category-name-v110"><span>Transport</span></div><div class="budget-category-meta-v110"><span>Spent <b>฿ 1,607.00</b></span><span>133.92% used</span></div></div><label class="budget-category-input-v110"><span>฿</span><input type="number" value="1200"></label><div class="budget-category-bar-v110"><span style="width:100%"></span></div></div>';
+ const host=root.querySelector('#budgetCategoryListV110');host.classList.add('b01-list');host.innerHTML='<div class="budget-category-row-v110 over"><div class="budget-category-copy-v110"><div class="budget-category-name-v110"><span>Transport</span></div><div class="budget-category-meta-v110"><span>Spent <b>฿ 1,607.00</b></span><span>133.92% used</span></div></div><label class="budget-category-input-v110"><span>฿</span><input type="number" value="1200"></label><div class="budget-category-bar-v110"><span style="width:100%"></span></div></div>';
  },{quick:quick[1],labels:labels[lang]});
  for(const content of css)await page.addStyleTag({content});
  const result=await page.evaluate(()=>{
