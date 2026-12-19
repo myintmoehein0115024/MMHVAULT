@@ -57,7 +57,7 @@ try {
   await search.fill('JPY');
   await menu.locator('[data-ap-currency="JPY"]').click();
   await dialog.locator('input[data-fc-rate="JPY"]').waitFor();
-  await dialog.locator('[data-fc-close-modal]').click();
+  await dialog.locator('.fc-dialog-header [data-fc-close-modal]').click();
   await dialog.waitFor({state:'detached'});
   await page.locator('[data-fc-open-modal="plan"]').click();
   assert.ok(await dialog.locator('input[data-fc-base]').count()>0,'monthly plan inputs');
