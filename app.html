@@ -32406,10 +32406,10 @@ function financeData(){
  const basis=(cryptoBasis+goldBasis)>0?(cryptoBasis+goldBasis):(typeof window.mmhvaultInvestmentCostUSD==='function'?N(window.mmhvaultInvestmentCostUSD()):0);
  const valued=(cryptoValue+goldValue)>0?(cryptoValue+goldValue):invest;
  const pl=valued-basis;
- const key=monthKey(),prev=prevMonth(key),cur=monthlyUSD(key),old=monthlyUSD(prev);
- const cashFlow=N(cur.income)-N(cur.expense),oldFlow=N(old.income)-N(old.expense);
+ const key=monthKey(),prev=prevMonth(key),readFlow=typeof window.mmhCashflowMonthTotalsR116==='function'?window.mmhCashflowMonthTotalsR116:()=>null,cur=readFlow(key),old=readFlow(prev);
+ const cashFlow=cur?cur.saved:null,oldFlow=old?old.saved:null;
  const change=(a,b)=>b?((a-b)/Math.abs(b))*100:null;
- return {cash,invest,receivable,total,cost:basis,pl,key,cur,old,cashFlow,flowChange:change(cashFlow,oldFlow),investChange:basis?pl/basis*100:0};
+ return {cash,invest,receivable,total,cost:basis,pl,key,cur,old,cashFlow,flowChange:cashFlow!==null&&oldFlow!==null?change(cashFlow,oldFlow):null,investChange:basis?pl/basis*100:0};
 }
 function dayKey(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function dailyUSD(key){
@@ -41690,7 +41690,7 @@ html body #invest#invest #mmhUnifiedHistoryV1 #mmhHistoryRowsV1 .iw226-ledger-fo
 </style>
 <script src="js/mmhvault-market-workspace-v2.js?v=2.0.106-personal-fx" defer></script>
 <link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=cfa-layout-r10">
-<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=cfa-layout-r10"></script>
+<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=cfa-year-r116"></script>
 <style id="mmhInvestUiPolishV227">
 /* Scoped UI-only: use the shared Transaction palette, preserve form actions. */
 html body #editModal#editModal#editModal#editModal #editInvForm#editInvForm :is(#eiSource,label:has(#eiSource) button,.mmh-shared-trigger-v217,.mmh-receipt-cta-p22){
@@ -42833,6 +42833,56 @@ function handleSharedNoticeKeys(e,doc,close){
 }
 window.addEventListener('keydown',e=>handleSharedNoticeKeys(e,document,mmhVaultResolveDialogV449),true);
 })();
+</script>
+<style id="mmh-loading-ring-r116">
+/* Keep the brand mark stationary. Only the surrounding ring rotates. */
+@keyframes mmhLoadingRingR116{to{transform:rotate(360deg)}}
+html body :is(#mmhvaultAppBootGuardV3282,#mmhP947AccountGuard[data-m004-r14-phase="loading"])>div,
+html.mmh-v2-first-paint body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384,
+html body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384,
+html body #mmhEntrySpinnerV2113{position:relative}
+html body #mmhvaultAppBootGuardV3282>div,
+html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div{
+ position:relative!important;display:grid!important;place-items:center!important;
+ width:72px!important;height:72px!important;max-width:72px!important;padding:0!important;overflow:visible!important
+}
+html body #mmhvaultAppBootGuardV3282 #mmhBootWorkspaceTextV2,
+html body #mmhP947AccountGuard[data-m004-r14-phase="loading"] :is(#mmhP947AccountGuardTitle,#mmhP947AccountGuardInfo){
+ position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important
+}
+html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div::after,
+html body #mmhvaultAppBootGuardV3282>div::after,
+html body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384::after,
+html body #mmhEntrySpinnerV2113::after{
+ content:""!important;display:block!important;position:absolute!important;
+ top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
+ width:70px!important;height:70px!important;margin:-35px 0 0 -35px!important;
+ box-sizing:border-box!important;border:2px solid var(--mmh-v2-load-muted,#526176)!important;
+ border-top-color:var(--mmh-v2-load-accent,#a9c0f1)!important;
+ border-right-color:var(--mmh-v2-load-accent,#a9c0f1)!important;
+ border-radius:50%!important;background:transparent!important;box-shadow:none!important;
+ pointer-events:none!important;animation:mmhLoadingRingR116 .95s linear infinite!important
+}
+html body #mmhEntrySpinnerV2113{position:fixed!important;inset:0!important;align-items:center;justify-content:center}
+html body :is(#mmhvaultAppBootGuardV3282,#mmhP947AccountGuard,#dataLoadOverlayV384,#mmhEntrySpinnerV2113) :is(.mmh-v2-transition-logo,img){
+ animation:none!important;transform:none!important;margin:0!important
+}
+html body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384{
+ position:relative!important;display:grid!important;place-items:center!important;
+ width:72px!important;min-width:0!important;max-width:72px!important;height:72px!important;padding:0!important;overflow:visible!important
+}
+html body #dataLoadOverlayV384#dataLoadOverlayV384.show :is(.data-load-spinner-v384,.mmh-data-progress-row-v2,.data-load-title-v384,.data-load-sub-v384){
+ position:absolute!important;width:1px!important;min-width:0!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;margin:0!important
+}
+@media(prefers-reduced-motion:reduce){
+ html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div::after,
+ html body #mmhvaultAppBootGuardV3282>div::after,
+ html body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384::after,
+ html body #mmhEntrySpinnerV2113::after{animation:none!important}
+}
+</style>
+<script>
+window.addEventListener('mmhvault:cashflow-bridge-ready',()=>{if(document.getElementById('dashboard')?.classList.contains('active'))renderDashboard()});
 </script>
 </body>
 </html>
