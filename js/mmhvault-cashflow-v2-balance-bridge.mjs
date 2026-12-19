@@ -105,3 +105,12 @@ export function currentAssetSummary(snapshot,factor){
  const total=(snapshot.cash+snapshot.investments+snapshot.receivable)*factor;
  return [cash,investment,receivable,total].every(finite)?{cash,investment,receivable,total}:null;
 }
+
+/* Loan inflows and outflows are a breakdown of the existing adjustment. */
+export function loanMovementBreakdown(summary,audit){
+ const loan=audit?.groups?.find(g=>g.kind==='loans');
+ if(!summary||!loan?.complete||![summary.loans,loan.inflow,loan.outflow,loan.net].every(finite))return null;
+ const tolerance=Math.max(1e-8,Math.abs(summary.loans)*1e-12);
+ if(Math.abs(loan.inflow-loan.outflow-summary.loans)>tolerance||Math.abs(loan.net-summary.loans)>tolerance)return null;
+ return {inflow:loan.inflow,outflow:loan.outflow};
+}

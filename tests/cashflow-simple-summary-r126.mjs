@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cashMovementSummary,currentAssetSummary} from '../js/mmhvault-cashflow-v2-balance-bridge.mjs';
+import {cashMovementSummary,currentAssetSummary,loanMovementBreakdown} from '../js/mmhvault-cashflow-v2-balance-bridge.mjs';
 const rate=name=>({perUsd:name==='Baht'?40:1});
 const bridge={verified:true,flowVerified:true,net:800,details:[
  {name:'Dollar',investment:-110,adjustments:-20,loans:-50,other:0,transfers:-100},
@@ -23,3 +23,9 @@ assert.equal(currentAssetSummary({verified:true,cash:1,investments:2,receivable:
 assert.equal(currentAssetSummary({verified:true,cash:1,investments:2,receivable:3},NaN),null);
 assert.equal(currentAssetSummary({verified:true,cash:1,investments:2,receivable:-1},1),null);
 assert.equal(currentAssetSummary({verified:true,cash:1e308,investments:1e308,receivable:0},1),null);
+
+const loanAudit={groups:[{kind:'loans',complete:true,inflow:30,outflow:80,net:-50}]};
+assert.deepEqual(loanMovementBreakdown({loans:-50},loanAudit),{inflow:30,outflow:80});
+assert.equal(loanMovementBreakdown({loans:-49},loanAudit),null);
+assert.equal(loanMovementBreakdown({loans:-50},{groups:[{...loanAudit.groups[0],complete:false}]}),null);
+assert.equal(loanMovementBreakdown(null,loanAudit),null);
