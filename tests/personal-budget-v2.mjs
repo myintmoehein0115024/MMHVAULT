@@ -68,7 +68,7 @@ try{
  }finally{await switchPage.close();}
  for(const width of [320,393,768,1440])for(const lang of ['en','zh','my'])for(const light of [false,true]){
  const page=await browser.newPage({viewport:{width,height:844}});await page.route('**/*',r=>r.abort());
- await page.setContent('<html lang="'+lang+'"><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"')+'</main></body></html>');
+ await page.setContent('<html lang="'+lang+'"><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"').replace('data-b28-build="candidate"','data-b28-build="legacy"')+'</main></body></html>');
  await page.evaluate(({quick,labels})=>{
  const root=document.querySelector('#budget'),kpis=root.querySelector('.budget-kpis-v110');
  const row=document.createElement('div');row.className='budget-quick-v147';row.innerHTML=quick;kpis.after(row);
