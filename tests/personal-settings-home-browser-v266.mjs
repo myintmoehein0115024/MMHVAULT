@@ -11,7 +11,7 @@ const grouping=app.match(/<script id="mmhvault-settings-template-groups-v7">([\s
 assert(final&&grouping,'actual new CSS and legacy grouping script required');
 const install=app.match(/<script id="mmhvault-settings-control-feedback-v4">([\s\S]*?)<\/script>/)?.[1];assert(install,'actual install dialog script');
 const css=[...app.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>|<link\b[^>]*href="css\/mmhvault-settings-life-p928\.css[^"]*"[^>]*>/gi)].map(m=>'<style>'+(m[1]??external)+'</style>').join('');
-const items=[['general','General','⚙'],['security','Password &amp; devices','⌑'],['icon','App icon','▣'],['data','Data &amp; backup','⇩']];
+const items=[['general','General','⚙'],['security','Password &amp; devices','⌑'],['sessions','Active sessions','◷'],['guide','User guide','?'],['icon','App icon','▣'],['data','Data &amp; backup','⇩']];
 const buttons=items.map(([id,title,icon])=>'<button type="button" class="st-nav" aria-controls="stPage_'+id+'"><span class="st-icon" aria-hidden="true">'+icon+'</span><span class="st-nav-name">'+title+'</span><span class="st-chevron" aria-hidden="true">›</span></button>').join('');
 const stats=['Day streak','Days recorded','Transactions'].map((x,i)=>'<div><b>'+[19,91,271][i]+'</b><small>'+x+'</small></div>').join('');
 const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+css+'</head><body class="mmh-workspace-active"><main class="wrap"><section id="settings" class="page active"><h1>Settings</h1><div id="stSettingsHomeV3" class="st-home"><div id="settingsPanelAccountV371"><div class="panel"><div class="toolbar"><h2>My profile</h2><button class="btn danger">Logout</button></div><div class="account-center-v375"><div class="account-center-card-v375"><div class="account-center-head-v375"><div class="account-center-avatar-v375">MF</div><div><div class="account-center-name-v375">Sample profile</div><div class="account-center-email-v375">sample-long-address@example.invalid</div></div></div><div class="st-stats">'+stats+'</div><button class="st-nav st-profile-link">Edit profile</button></div></div></div></div><nav class="st-home-menu">'+buttons+'</nav></div>'+items.map(([id])=>'<section id="stPage_'+id+'" class="st-page" hidden>'+(id==='general'?'<div class="st-group"><div class="st-rows"><label class="st-row"><span class="st-icon">$</span><span>Default display currency</span><select><option>USD</option></select></label><label class="st-row"><span class="st-icon">Aa</span><span>Font style</span><select><option>System</option></select></label><div id="stFontPreviewV265">Balance · Income · Expenses</div><p id="stFontNoteV265">Font note</p><p id="stFontStatusV265" role="status"></p></div></div>':'Mock detail')+'</section>').join('')+'</section></main></body></html>';
@@ -27,13 +27,13 @@ try{
  await page.addScriptTag({content:install});
  await page.addScriptTag({content:grouping});
  await page.evaluate(()=>{const last=document.querySelector('.st-template-group:last-child');for(const [cls,text] of [['fb-nav','Feedback center'],['st-nav cs-entry-v1518','Live support']]){const b=document.createElement('button');b.className=cls;b.textContent=text;last.append(b)}});
- assert.equal(await page.locator('.st-template-group').count(),3);
+ assert.equal(await page.locator('.st-template-group').count(),4);
  assert.equal(await page.locator('#settings>h1').isVisible(),false,'duplicate page title suppressed');
  assert.equal(await page.locator('.st-template-legacy-support-v268').isVisible(),false);
  assert.equal(await page.locator('.st-home-menu [aria-controls="stPage_icon"]').count(),0);
  assert.equal(await page.locator('#stPage_general [aria-controls="stPage_icon"]').count(),0);
  assert.equal(await page.locator('#stPage_general #stAppIconGuideV270').count(),1);
- assert.deepEqual(await page.locator('.st-template-group:nth-child(2) [aria-controls]').evaluateAll(es=>es.map(e=>e.getAttribute('aria-controls'))),['stPage_security','stPage_data']);
+ assert.deepEqual(await page.locator('.st-template-group:nth-child(2) [aria-controls]').evaluateAll(es=>es.map(e=>e.getAttribute('aria-controls'))),['stPage_security','stPage_sessions','stPage_data']);
  let cases=0;
  for(const width of [360,760,1100,1500]){
   await page.setViewportSize({width,height:900});
@@ -51,11 +51,11 @@ try{
     });
     const label=[width,light,lang].join('/');
     assert.deepEqual(result.hidden,['none','none'],label+' duplicate support hidden');
-    assert.equal(result.entries.length,3,label);
-    assert.equal(result.groups.length,2,label+' two visible groups');
-    assert.ok(result.entries.every(x=>x.display!=='none'&&x.rect.w>0&&x.rect.h>=44&&x.overflow<=2),label+' three available home entries, no overflow');
+    assert.equal(result.entries.length,5,label);
+    assert.equal(result.groups.length,3,label+' three visible groups');
+    assert.ok(result.entries.every(x=>x.display!=='none'&&x.rect.w>0&&x.rect.h>=44&&x.overflow<=2),label+' five available home entries, no overflow');
     assert.ok(Math.abs(result.profile.x-result.menu.x)<=2&&Math.abs(result.profile.right-result.menu.right)<=2,label+' profile and menu align');
-    assert.ok(result.groups.every(x=>x.h>0&&x.h<260&&x.x>=result.menu.x-2&&x.right<=result.menu.right+2),label+' compact groups');
+    assert.ok(result.groups.every(x=>x.h>0&&x.h<420&&x.x>=result.menu.x-2&&x.right<=result.menu.right+2),label+' compact groups '+JSON.stringify(result.groups));
     assert.equal(result.columns,1,label+' unified single settings card');
     assert.equal(result.heading,{en:'Preferences',zh:'偏好设置',my:'စိတ်ကြိုက်ဆက်တင်များ'}[lang],label+' actual group translation');
     assert.equal(await page.locator('#stPage_general .st-app-icon-row-v270 .st-nav-name').textContent(),{en:'App icon',zh:'应用图标',my:'အက်ပ်အိုင်ကွန်'}[lang]);

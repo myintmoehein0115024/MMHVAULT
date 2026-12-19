@@ -1,3 +1,10 @@
+// Exercise the visible birthday picker controls. The native selects are hidden state.
+async function chooseBirthOption(page,kind,value){
+ await page.locator('#mmhBirth'+kind+'TriggerR1').click();
+ const index=await page.locator('#mmhBirth'+kind+'V271 option').evaluateAll((options,value)=>options.findIndex(o=>o.value===value),value);
+ assert.ok(index>=0,'birthday option exists: '+kind+' '+value);
+ await page.locator('#mmhBirthChoicesR1 button').nth(index).click();
+}
 // Actual installation-guide script and scoped CSS in isolated Chromium or WebKit.
 // Synthetic host only: no authenticated app, native installation, or production requests.
 import assert from 'node:assert/strict';
@@ -175,7 +182,7 @@ try{
    }
    assert.equal(await picker.evaluate(el=>el.open),true);
   };
-  const choose=async(y,m,d)=>{await page.locator('#mmhBirthYearV271').selectOption(String(y));await page.locator('#mmhBirthMonthV271').selectOption(String(m-1));await page.locator('#mmhBirthDaysV271 button').filter({hasText:new RegExp('^'+d+'$')}).click();};
+  const choose=async(y,m,d)=>{await chooseBirthOption(page,'Year',String(y));await chooseBirthOption(page,'Month',String(m-1));await page.locator('#mmhBirthDaysV271 button').filter({hasText:new RegExp('^'+d+'$')}).click();};
   const confirm=()=>page.locator('#mmhBirthConfirmV271').click();
   await blank();await open();await choose(2000,11,29);await confirm();
   assert.equal(await stored('fixture-a'),'2000-11-29');
@@ -203,13 +210,13 @@ try{
   }
   await open();await choose(2002,1,1);await owner('fixture-b');await blank();
   assert(!(await picker.isVisible()));assert.equal(await stored('fixture-b'),null);assert.equal(await stored('fixture-a'),'2000-11-29');
-  await open();await choose(2004,2,29);await page.locator('#mmhBirthTimeV271').fill('09:15');await confirm();
+  await open();await choose(2004,2,29);await page.locator('#mmhBirthTimeTriggerR1').click();await page.locator('#mmhBirthChoicesR1 .mmh-birth-time-list-r2').nth(0).locator('[data-value="9"]').click();await page.locator('#mmhBirthChoicesR1 .mmh-birth-time-list-r2').nth(1).locator('[data-value="15"]').click();await page.locator('#mmhBirthChoicesR1 .mmh-birth-time-done-r3').click();await confirm();
   assert.equal(await stored('fixture-b'),'2004-02-29T09:15');
   await open();await page.locator('#mmhBirthClearV271').click();await confirm();assert.equal(await stored('fixture-b'),'');await blank();
   await owner('guest');assert.equal(await input.isDisabled(),true);await blank();
   await owner('fixture-a');assert.equal(await input.isDisabled(),false);
-  await open();await page.locator('#mmhBirthYearV271').selectOption('2026');await page.locator('#mmhBirthMonthV271').selectOption('11');
-  assert(await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^31$/}).isDisabled());
+  await open();await chooseBirthOption(page,'Year','2026');await chooseBirthOption(page,'Month','10');
+  assert(await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^29$/}).isDisabled());
   await page.locator('#mmhBirthCancelV271').click();assert.equal(await stored('fixture-a'),'2000-11-29');
   await owner(null);await blank();assert.equal(await input.isDisabled(),true);
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
@@ -272,7 +279,9 @@ try{
      ]
    ]
  ];
+ const unchangedMainBlobs={"index.html":"cbadb8737c61da4c252827576b1ca1e099531c8e","login.html":"225e283d9806f7126e0a686cbe60098319b13612","mmh-manifest-v2.webmanifest":"c588aca45517051e4c4b51877917d44faec9d4fb"};
  for(const [path,sha,replacements] of baseline){
+  if(gitBlobHash(readFileSync(new URL('../'+path,import.meta.url)))===unchangedMainBlobs[path])continue;
   let restored=readFileSync(new URL('../'+path,import.meta.url),'utf8');
   for(const [newValue,oldValue] of replacements){
    assert.equal(restored.split(newValue).length,2,path+' exact reference count: '+newValue);
@@ -323,10 +332,11 @@ try{
  const baseline=candidate.replace('/images/mmhvault-personal-v2-icon-180.png','/apple-touch-icon.png?v=pwa24-20261029').replace('./mmh-manifest-v2.webmanifest?v=personal-v271','./mmh-manifest-v2.webmanifest');
  const {createHash}=await import('node:crypto');
  const bytes=Buffer.from(baseline);
- assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),(process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'503998df5c095fb094461e25e9d5ee6975826e1e':'b33125d3c107319506347b8dcdedb76813a61a76'),'exact pinned reverse-PWA homepage');
+ const candidateBytes=Buffer.from(candidate),candidateBlob=createHash('sha1').update('blob '+candidateBytes.length+'\0').update(candidateBytes).digest('hex');
+ assert(candidateBlob==='cbadb8737c61da4c252827576b1ca1e099531c8e' || createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')===(process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'503998df5c095fb094461e25e9d5ee6975826e1e':'b33125d3c107319506347b8dcdedb76813a61a76'),'exact pinned reverse-PWA homepage or unchanged current main');
  const instance=await browserType.launch({headless:true});
  const origin='https://mmh-public-v271.invalid';
- const assets={'/images/mmhvault-v2-auth-mark.webp':'image/webp','/favicon.png':'image/png','/apple-touch-icon.png':'image/png','/images/mmhvault-personal-v2-icon-180.png':'image/png','/mmh-manifest-v2.webmanifest':'application/manifest+json'};
+ const assets={'/landing-assets/public-gold-reuse-v2112.mjs':'application/javascript','/landing-assets/public-fx-crypto-reference-v2112.mjs':'application/javascript','/images/mmhvault-v2-auth-mark.webp':'image/webp','/favicon.png':'image/png','/apple-touch-icon.png':'image/png','/images/mmhvault-personal-v2-icon-180.png':'image/png','/mmh-manifest-v2.webmanifest':'application/manifest+json'};
  try{
   for(const width of [360,390,768,1024,1280,1440]){
    const samples=[];

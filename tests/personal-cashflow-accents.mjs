@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 const path='css/mmhvault-cashflow-v2.css',full=readFileSync(path,'utf8'),marker='/* Personal V2.0.61';
 const split=full.indexOf(marker);assert.ok(split>0);
-const previous=full.slice(0,split),addition=full.slice(split),app=readFileSync('app.html','utf8');
+const end=full.indexOf('/* Personal V2.0.98',split);assert.ok(end>split);
+const previous=full.slice(0,split)+full.slice(end),addition=full.slice(split,end),app=readFileSync('app.html','utf8');
 const ui=readFileSync('js/mmhvault-cashflow-v2-ui.mjs','utf8'),release=readFileSync('js/mmhvault-cashflow-v2-release.mjs','utf8');
 const kpis=ui.match(/function kpis\(s\)\{([\s\S]*?)\n \}/)?.[1];
 assert.ok(kpis&&kpis.includes('class="cfv2-metrics cfv2-kpis"'),'actual summary markup');
 assert.deepEqual([...kpis.matchAll(/metric\('([^']+)'/g)].map(m=>m[1]),['income','expense','net','savings'],'actual metric order');
-assert.ok(ui.includes("tab==='summary'?kpis(s)+summary(s):analysisPage(s)"));
+assert.ok(ui.includes("tab==='summary'?kpis(s)+summary(s)+bridgePanel(s)+auditPanel(s):analysisPage(s)"));
+assert.ok(ui.includes('class="cfv2-card cf-balance"')&&ui.includes('class="cfv2-card cf-balance-audit"'),'balance reconciliation and audit');
+assert.ok(ui.includes("const ranking=s.analytics?.categories;"),'all expense categories');
 assert.ok(release.includes('legacy.before(root)')&&release.includes("root.id='mmhCashflowV2ReleaseRoot'")&&release.includes('legacy.hidden=true'));
 const keys=['income','expense','net','savings'];
 const labels=keys.map(key=>{const m=ui.match(new RegExp(key+":(\\[[^\\]]+\\])"));assert.ok(m,key);const x=[...m[1].matchAll(/'([^']*)'/g)].map(m=>m[1]);assert.equal(x.length,3);return x;});
@@ -36,7 +39,7 @@ try{
   const settle=()=>page.evaluate(async()=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.allSettled(document.getAnimations().filter(a=>a.constructor.name==='CSSTransition').map(a=>a.finished));await new Promise(r=>requestAnimationFrame(r));});
   const state=()=>page.evaluate(sel=>{const cards=[...document.querySelectorAll(sel)];const controls=['[data-action="filters"]','[data-action="tab"][data-key="analysis"]','#fixtureOther .cfv2-metric','[data-cfv2-kind="report"] .cfv2-metric','#unrelated .cfv2-metric'].map(s=>document.querySelector(s));return [...cards,...controls].map(e=>{const p=getComputedStyle(e),r=e.getBoundingClientRect();return {rect:[r.x,r.y,r.width,r.height],bg:p.backgroundImage,size:p.backgroundSize,pos:p.backgroundPosition,repeat:p.backgroundRepeat,color:p.backgroundColor,fg:p.color,valueColor:e.querySelector('strong')?getComputedStyle(e.querySelector('strong')).color:null,content:e.textContent};});},target);
   await settle();const before=await state();assert.ok(before.slice(0,4).every(c=>c.rect[2]>0&&c.rect[3]>0));
-  await page.evaluate(({idx,addition})=>{document.querySelectorAll('style')[idx].textContent+=addition;},{idx,addition});await settle();
+  await page.evaluate(({idx,addition,split})=>{const style=document.querySelectorAll('style')[idx];const css=style.textContent;style.textContent=css.slice(0,split)+addition+css.slice(split);},{idx,addition,split});await settle();
   const after=await state();assert.deepEqual(after.map(c=>c.rect),before.map(c=>c.rect),'geometry unchanged');
   const rgb=['91, 207, 171','232, 140, 153','133, 205, 240','168, 156, 234'];
   for(let j=0;j<4;j++){const c=after[j];assert.match(c.size,/2px$/);assert.equal(c.pos,'50% 100%');assert.equal(c.repeat,'no-repeat');assert.ok(c.bg.includes(rgb[j]),c.bg);for(const key of ['color','fg','valueColor','content'])assert.equal(c[key],before[j][key]);}

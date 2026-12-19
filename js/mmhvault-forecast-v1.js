@@ -325,6 +325,7 @@
  function setViewChoice(code){
   if(!activeOwner||activeOwner!==owner()||!(code==='GLOBAL'||validViewCcy(code)))return false;
   viewChoice=code;state.viewCurrency=resolveViewCurrency(activeOwner,viewChoice);
+  try{localStorage.setItem(viewKey(activeOwner),code)}catch(_){}
   const wasDirty=dirty;save();if(!wasDirty&&cloud.rev!==undefined&&!cloud.conflict&&!cloud.busy)void persist(false);return true;
  }
   const customToField=item=>({key:item.key,en:item.label,zh:item.label,def:0,ccy:item.currency,type:item.type,base:true});

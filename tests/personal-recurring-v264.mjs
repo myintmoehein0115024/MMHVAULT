@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 const app=fs.readFileSync('app.html','utf8'),css=fs.readFileSync('css/mmhvault-liquid-recurring-p912.css','utf8');
-const start=app.indexOf('<section class="page" id="recurring"'),end=app.indexOf('<section class="page" id="life-planner"',start);
+const start=app.indexOf('<section class="page" id="recurring"'),end=app.indexOf('<section class="page" id="forecast"',start);
 assert.ok(start>=0&&end>start);
 const markup=app.slice(start,end).replace('class="page" id="recurring"','class="page active" id="recurring"');
 const inline=(tag,id)=>{const start=app.indexOf('<'+tag+' id="'+id+'">'),end=app.indexOf('</'+tag+'>',start);assert.ok(start>=0&&end>start,id);return app.slice(app.indexOf('>',start)+1,end)};

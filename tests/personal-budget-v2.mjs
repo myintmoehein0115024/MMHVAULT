@@ -6,7 +6,7 @@ const start=app.indexOf('<section class="page" id="budget"'),end=app.indexOf('<s
 assert.ok(start>=0&&end>start);
 const markup=app.slice(start,end).trim();
 assert.match(app,/sharedIds=\["budgetCurrencyV110"/);
-assert.match(app,/if\(!ok\|\|user\(\)\?\.id!==owner\|\|state\.month!==targetMonth\)return/);
+assert.match(app,/if\(!ok\|\|user\(\)\?\.id!==owner\|\|state\.month!==targetMonth\|\|state\.request!==request\|\|state\.persistedToken!==expectedToken\|\|state\.currencyDraft\|\|state\.saveBusy\)return/);
 const quick=app.match(/row\.className='budget-quick-v147';\s*row\.innerHTML='([^']+)'/);
 assert.ok(quick,'actual quick review source');
 const css=[...app.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>|<link\b[^>]*href=["']([^"']+)["'][^>]*>/gi)].flatMap(m=>{
@@ -68,21 +68,22 @@ try{
  }finally{await switchPage.close();}
  for(const width of [320,393,768,1440])for(const lang of ['en','zh','my'])for(const light of [false,true]){
  const page=await browser.newPage({viewport:{width,height:844}});await page.route('**/*',r=>r.abort());
- await page.setContent('<html lang="'+lang+'"><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"')+'</main></body></html>');
+ await page.setContent('<html lang="'+lang+'"><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"').replace('data-b28-build="candidate"','data-b28-build="legacy"')+'</main></body></html>');
  await page.evaluate(({quick,labels})=>{
  const root=document.querySelector('#budget'),kpis=root.querySelector('.budget-kpis-v110');
+ root.querySelector('#mmhBudgetB28Host')?.remove(); // Legacy fixture has no candidate loading surface.
  const row=document.createElement('div');row.className='budget-quick-v147';row.innerHTML=quick;kpis.after(row);
  [...kpis.children].forEach((e,i)=>{e.querySelector('span').textContent=labels[i];e.querySelector('strong').textContent=['฿ 22,500.00','฿ 32,831.11','฿ −10,331.11','145.92%'][i]});
  root.querySelector('#budgetRemainingV110').className='over';
  root.querySelector('#budgetUsageV110').className='over';
  [...row.querySelectorAll('button b')].forEach((e,i)=>e.textContent=labels[i+4]);
  const select=root.querySelector('#budgetCurrencyV110');select.hidden=true;select.classList.add('mmh-shared-native-v217');const btn=document.createElement('button');btn.type='button';btn.className='mmh-cat-trigger-v2 mmh-shared-trigger-v217';btn.textContent='฿ THB';select.after(btn);
- const host=root.querySelector('#budgetCategoryListV110');host.innerHTML='<div class="budget-category-row-v110 over"><div class="budget-category-copy-v110"><div class="budget-category-name-v110"><span>Transport</span></div><div class="budget-category-meta-v110"><span>Spent <b>฿ 1,607.00</b></span><span>133.92% used</span></div></div><label class="budget-category-input-v110"><span>฿</span><input type="number" value="1200"></label><div class="budget-category-bar-v110"><span style="width:100%"></span></div></div>';
+ const host=root.querySelector('#budgetCategoryListV110');host.classList.add('b01-list');host.innerHTML='<div class="budget-category-row-v110 over"><div class="budget-category-copy-v110"><div class="budget-category-name-v110"><span>Transport</span></div><div class="budget-category-meta-v110"><span>Spent <b>฿ 1,607.00</b></span><span>133.92% used</span></div></div><label class="budget-category-input-v110"><span>฿</span><input type="number" value="1200"></label><div class="budget-category-bar-v110"><span style="width:100%"></span></div></div>';
  },{quick:quick[1],labels:labels[lang]});
  for(const content of css)await page.addStyleTag({content});
  const result=await page.evaluate(()=>{
  const root=document.querySelector('#budget'),rect=e=>e.getBoundingClientRect(),cards=[...root.querySelectorAll('.budget-kpi-v110')],month=root.querySelector('#budgetMonthV110'),picker=root.querySelector('.mmh-shared-trigger-v217'),head=root.querySelector('.budget-head-v110'),row=root.querySelector('.budget-quick-v147');
- return {root:rect(root).width,overflow:root.scrollWidth-root.clientWidth,cards:cards.map(e=>({width:rect(e).width,height:rect(e).height,bg:getComputedStyle(e).backgroundImage,color:getComputedStyle(e.querySelector('strong')).color})),head:getComputedStyle(head).backgroundImage,month:rect(month).height,picker:rect(picker).height,quick:getComputedStyle(row).backgroundImage,category:rect(root.querySelector('.budget-category-row-v110')).width};
+ return {root:rect(root).width,overflow:root.scrollWidth-root.clientWidth,overflowElements:[...root.querySelectorAll('*')].filter(e=>rect(e).right>rect(root).right+2&&rect(e).width>0).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,right:Math.round(rect(e).right),width:Math.round(rect(e).width)})),cards:cards.map(e=>({width:rect(e).width,height:rect(e).height,bg:getComputedStyle(e).backgroundImage,color:getComputedStyle(e.querySelector('strong')).color})),head:getComputedStyle(head).backgroundImage,month:rect(month).height,picker:rect(picker).height,quick:getComputedStyle(row).backgroundImage,category:rect(root.querySelector('.budget-category-row-v110')).width};
  });
  assert.ok(result.root>0&&result.overflow<=2,JSON.stringify(result));assert.equal(result.cards.length,4);assert.ok(result.cards.every(c=>c.width>0&&c.height>0&&c.bg.includes('linear-gradient')),JSON.stringify(result));
  assert.equal(result.head,'none');assert.equal(result.quick,'none');assert.ok(Math.abs(result.month-result.picker)<=3,JSON.stringify(result));

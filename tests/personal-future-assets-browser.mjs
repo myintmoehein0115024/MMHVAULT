@@ -29,7 +29,7 @@ try {
   const dialog=page.locator('.fc-dialog');
   const within=async locator=>{const b=await locator.boundingBox();assert.ok(b&&b.x>=-1&&b.y>=-1&&b.x+b.width<=width+1&&b.y+b.height<=844+1,'element within viewport: '+JSON.stringify(b));return b;};
   const anchored=async (trigger,menu)=>{await menu.and(page.locator(':popover-open')).waitFor({state:'visible',timeout:8000});const a=await trigger.boundingBox(),m=await within(menu);assert.ok(Math.min(Math.abs(m.y-(a.y+a.height)),Math.abs(m.y+m.height-a.y))<=8,'menu vertically adjacent to trigger: '+JSON.stringify({a,m}));assert.ok(m.x<=a.x+a.width+1&&m.x+m.width>=a.x-1,'menu horizontally overlaps trigger');};
-  for(const selector of ['[data-fc-picker-kind="view"]','[data-fc-date-picker="end"]','[data-fc-date-picker="selected"]']){
+  for(const selector of ['[data-fc-picker-kind="view"]','[data-fc-date-picker="end"]','[data-fc-date-picker="selected-year"]','[data-fc-date-picker="selected-month"]']){
    console.log('CHECK anchored picker',selector);
    const p=page.locator(selector),trigger=p.locator('summary');await trigger.click();await anchored(trigger,p.locator('.fc-shared-menu,.fc-choice-menu'));await page.keyboard.press('Escape');assert.equal(await p.getAttribute('open'),null);
   }
@@ -48,7 +48,7 @@ try {
   assert.equal(await dialog.locator('h2').textContent(),title);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'detached'});
-  await page.locator('[data-fc-open-modal="plan"]').click();
+  await page.locator('[data-fc-open-modal="fx"]').click();
   await dialog.locator('.fc-shared-picker summary').first().click();
   const menu=dialog.locator('.fc-shared-picker[open] .fc-shared-menu');
   await menu.waitFor();await anchored(dialog.locator('.fc-shared-picker[open] summary'),menu);
@@ -57,8 +57,10 @@ try {
   await search.fill('JPY');
   await menu.locator('[data-ap-currency="JPY"]').click();
   await dialog.locator('input[data-fc-rate="JPY"]').waitFor();
-  await dialog.locator('[data-fc-back-modal]').click();
-  assert.ok(await dialog.locator('input[data-fc-base]').count()>0,'FX returns to monthly plan');
+  await dialog.locator('.fc-dialog-header [data-fc-close-modal]').click();
+  await dialog.waitFor({state:'detached'});
+  await page.locator('[data-fc-open-modal="plan"]').click();
+  await dialog.locator('[data-fc-plan-group="income"]').waitFor();await dialog.locator('[data-fc-plan-group="expense"]').waitFor();
   await page.evaluate(()=>document.getElementById('mmhVaultDialogV449').classList.add('show'));await dialog.waitFor({state:'hidden'});await page.evaluate(()=>document.getElementById('mmhVaultDialogV449').classList.remove('show'));await dialog.waitFor({state:'visible'});await within(dialog.locator('.fc-dialog-header'));
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'detached'});

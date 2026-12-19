@@ -15,7 +15,9 @@ assert.ok(!detailCss.includes('.mmh-profile-photo-v1,.mmh-profile-name-v1{'),'no
 // Execute the exact Settings-only copy helper from app.html, including safe fallbacks.
 const copySource=app.match(/function personalSettingsCopyV268\(base,el,locale\)\{[\s\S]*?\n\}(?=\nconst mmhI18nTextStateV135)/)?.[0];
 assert.ok(copySource,'actual fixed copy helper is present');
-const copy=new Function(copySource+';return personalSettingsCopyV268;')();
+const healthSource=app.match(/function dataHealthCopyR1\(base,el,locale\)\{[\s\S]*?\n\}/)?.[0];
+assert.ok(healthSource,'actual Data Health copy helper is present');
+const copy=new Function(healthSource+'\n'+copySource+';return personalSettingsCopyV268;')();
 const label={matches:s=>s==='#settings .st-row > span:nth-child(2)'};
 const button={matches:s=>s==='#settings .mmh-session-actions-v1 button'};
 const note={matches:s=>s==='#settings .mmh-session-actions-v1 .security-password-note-v379'};
@@ -101,7 +103,7 @@ try{
   const zh={},zhWorkspaceV2={};
   const fallback=base=>base==='Sample user.png'?'UNEXPECTED FILE TRANSLATION':base;
   const translateDynamicText=fallback,myWorkspaceTextV2=fallback;
-  `+app.slice(attrStart,attrEnd)+app.slice(textStart,textEnd)+`
+  `+healthSource+app.slice(attrStart,attrEnd)+app.slice(textStart,textEnd)+`
   window.translateProfileFixtureV271=locale=>{lang=locale;document.documentElement.lang=locale==='zh'?'zh-CN':locale;translateRoot(document.getElementById('stPage_profile'));};
  })();`});
  const profileName=page.locator('#mmhProfileNameV1'),profileFile=page.locator('#mmhProfilePhotoV1'),profileHint=page.locator('#mmhProfileFileNameV1'),profileResult=page.locator('#mmhProfileResultV1');
@@ -137,10 +139,15 @@ try{
  assert.equal(await page.locator('#mmhSettingsAgeValueV34215').textContent(),'0');
  await page.locator('#mmhBirthDetailsCloseV271').click();
  await page.locator('#mmhBirthOpenV271').click();
- await page.locator('#mmhBirthYearV271').selectOption('2000');
- await page.locator('#mmhBirthMonthV271').selectOption('1');
+ await page.locator('#mmhBirthYearTriggerR1').click();
+ await page.locator('#mmhBirthChoicesR1 button').filter({hasText:/^2000$/}).click();
+ await page.locator('#mmhBirthMonthTriggerR1').click();
+ await page.locator('#mmhBirthChoicesR1 button').filter({hasText:/^February$/}).click();
  await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^29$/}).click();
- await page.locator('#mmhBirthTimeV271').fill('14:35');
+ await page.locator('#mmhBirthTimeTriggerR1').click();
+ await page.locator('.mmh-birth-time-list-r2').nth(0).locator('[data-value="14"]').click();
+ await page.locator('.mmh-birth-time-list-r2').nth(1).locator('[data-value="35"]').click();
+ await page.locator('.mmh-birth-time-done-r3').click();
  await page.locator('#mmhBirthConfirmV271').click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('mmhvault_birth_date_v34216_synthetic-profile-test')),'2000-02-29T14:35');
  await page.locator('#mmhBirthOpenV271').click();
