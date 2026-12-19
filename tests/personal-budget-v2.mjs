@@ -71,6 +71,7 @@ try{
  await page.setContent('<html lang="'+lang+'"><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"').replace('data-b28-build="candidate"','data-b28-build="legacy"')+'</main></body></html>');
  await page.evaluate(({quick,labels})=>{
  const root=document.querySelector('#budget'),kpis=root.querySelector('.budget-kpis-v110');
+ root.querySelector('#mmhBudgetB28Host')?.remove(); // Legacy fixture has no candidate loading surface.
  const row=document.createElement('div');row.className='budget-quick-v147';row.innerHTML=quick;kpis.after(row);
  [...kpis.children].forEach((e,i)=>{e.querySelector('span').textContent=labels[i];e.querySelector('strong').textContent=['฿ 22,500.00','฿ 32,831.11','฿ −10,331.11','145.92%'][i]});
  root.querySelector('#budgetRemainingV110').className='over';
