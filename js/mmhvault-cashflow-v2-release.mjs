@@ -2,7 +2,7 @@ import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v
 import {summarize} from './mmhvault-cashflow-v2-core.mjs';
 import {dateRange} from './mmhvault-cashflow-v2-periods.mjs?v=2.0.37';
 /* V2.0.35 — V2 is the sole visible Cash Flow; preserve hidden classic DOM for existing integrations. */
-import {mountAppCashflowV2} from './mmhvault-cashflow-v2-app-entry.mjs?v=balance-bridge-r121';
+import {mountAppCashflowV2} from './mmhvault-cashflow-v2-app-entry.mjs?v=bridge-layout-r122';
 import {renderTransactionSummaryRatios} from './mmhvault-summary-ratios-v299.mjs';
 import {createBudgetBridge,createConfiguredBridge,readInvestmentSource} from './mmhvault-cashflow-v2-readonly-sources.mjs?v=cash-audit-r119';
 export function installCashflowRelease(doc,win,bindings,mount=mountAppCashflowV2){
@@ -91,4 +91,5 @@ if(typeof document!=='undefined'&&typeof window!=='undefined')try{
  installCashflowRelease(document,window,appCashflowBindings);
  window.dispatchEvent(new Event('mmhvault:cashflow-bridge-ready'));
 }catch{}
+
 
