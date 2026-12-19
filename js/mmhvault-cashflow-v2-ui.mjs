@@ -17,11 +17,12 @@ import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summa
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
  otherCash:['Other cash movements','其他资金变动','အခြားငွေကြေးပြောင်းလဲမှုများ'],
- investmentData:['Investment data','投资数据','ရင်းနှီးမြှုပ်နှံမှုအချက်အလက်'],
+ investmentData:['Current investment value','当前投资价值','လက်ရှိရင်းနှီးမြှုပ်နှံမှုတန်ဖိုး'],
  adjustedNet:['Net cashflow · adjusted','净现金流 · 调整后','ချိန်ညှိပြီး အသားတင်ငွေစီးဆင်းမှု'],
  cashDetails:['View movement details','查看资金变动详情','ငွေကြေးပြောင်းလဲမှု အသေးစိတ်ကြည့်ရန်'],
  operatingNet:['Income less expenses','收入减支出','ဝင်ငွေမှ ထွက်ငွေနုတ်'],
  transferExcluded:['Internal transfers are excluded from the total. Original amounts are shown by currency.','内部转账不计入汇总，按原币显示实际转入转出。','အတွင်းလွှဲငွေကို စုစုပေါင်းတွင် မထည့်ပါ။ မူရင်းငွေကြေးဖြင့် ပြသည်။'],
+ cashRateNote:['Amounts use the selected display rate. Transfer amounts remain in their original currencies.','金额按所选显示汇率折算，转账保留原币金额。','ပမာဏများကို ရွေးထားသောနှုန်းဖြင့် ပြောင်းပြီး လွှဲငွေကို မူရင်းငွေကြေးဖြင့် ပြသည်။'],
  cashScopeNote:['Current cash also includes opening balances and movements outside the selected period. Currency valuation may differ.','当前现金还包含期初余额及所选期间以外的变动，汇率估值也可能不同。','လက်ရှိငွေသားတွင် အစလက်ကျန်နှင့် ရွေးထားသောကာလပြင်ပ ပြောင်းလဲမှုများပါဝင်ပြီး ငွေလဲတန်ဖိုးလည်း ကွာနိုင်သည်။'],
  currentCash:['Current cash assets','当前现金资产','လက်ရှိငွေသားပိုင်ဆိုင်မှု'],
  cashUnavailable:['Complete totals require all accounts and categories with verified balances.','完整汇总需要选择全部账户和分类，并核实余额。','စုစုပေါင်းအတွက် အကောင့်နှင့် အမျိုးအစားအားလုံး၏ အတည်ပြုလက်ကျန် လိုအပ်သည်။'],
@@ -451,7 +452,7 @@ export function mountCashflowV2(root,adapter){
   const transferRows=[...byCurrency].map(([c,v])=>'<div class="cf-simple-row"><span>'+e(c)+'</span><strong>'+e(fmt(v.inflow,c)+' / '+fmt(v.outflow,c))+'</strong></div>').join('');
   const details='<details class="cf-simple-more"><summary aria-label="'+e(tr('cashDetails'))+'" title="'+e(tr('cashDetails'))+'"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v1" stroke-linecap="round"/></svg></summary><div class="cf-simple-pop"><b>'+e(tr('cashDetails'))+'</b>'+
    row('auditInvestment',m?.investment)+row('adjustments',m?.adjustments)+row('loans',m?.loans)+(m?.other?row('nativeOther',m.other):'')+
-   '<p>'+e(tr('transferExcluded'))+'</p>'+transferRows+row('operatingNet',t.net)+'</div></details>';
+   '<p>'+e(tr('transferExcluded'))+'</p>'+transferRows+row('operatingNet',t.net)+'<p>'+e(tr('cashRateNote'))+'</p></div></details>';
   const other='<div class="cfv2-metric cf-simple-other"><span>'+e(tr('otherCash'))+'</span><strong class="'+cashTone(m?.total)+'">'+e(signed(m?.total))+'</strong>'+details+'</div>';
   const investment=s.cashSnapshot?.verified===true&&safeNum(factor)?s.cashSnapshot.investments*factor:null;
   const cash=s.bridge?.verified?s.bridge.cash:null;

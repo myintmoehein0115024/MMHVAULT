@@ -81,7 +81,7 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
 /* Period cash movements use the same rate basis as the income/expense summary.
  * Internal transfers are excluded. Their original amounts remain available in auditMovements. */
 export function cashMovementSummary(bridge,accountRate,displayFactor){
- if(!bridge?.flowVerified||!Array.isArray(bridge.details)||typeof accountRate!=='function'||
+ if(bridge?.verified!==true||bridge.flowVerified!==true||!finite(bridge.net)||!Array.isArray(bridge.details)||typeof accountRate!=='function'||
    !finite(displayFactor)||displayFactor<=0)return null;
  const result={investment:0,adjustments:0,loans:0,other:0};
  for(const a of bridge.details){
