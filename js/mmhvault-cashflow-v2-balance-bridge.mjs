@@ -13,19 +13,25 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
   !Array.isArray(investmentSource.rows)||!Array.isArray(investmentSource.custom)||
   ![...investmentSource.rows,...investmentSource.custom].every(r=>r?.user_id===owner)||
   ![snapshot.cash,snapshot.cashRaw,snapshot.investments,snapshot.receivable].every(finite))return null;
- const accounts=new Map();
+ const accounts=new Map(),lookup=new Map();
  for(const a of snapshot.accounts){
   const k=key(a.name);
   if(!k||accounts.has(k)||!a.currency||!finite(a.nativeBalance))return null;
   accounts.set(k,{name:a.name,currency:a.currency,includedInCash:a.includedInCash!==false,rate:a.usdPerUnit,actual:a.nativeBalance,
    opening:0,ordinary:0,investment:0,adjustments:0,loans:0,transfers:0,other:0,after:0});
+  const account=accounts.get(k);
+  for(const alias of new Set([k,...(Array.isArray(a.aliases)?a.aliases.map(key):[])])){
+   if(!alias)continue;
+   const prior=lookup.get(alias);
+   lookup.set(alias,prior===undefined||prior===account?account:null);
+  }
  }
  let valid=true;
  function add(kind,d,account,raw){
   const v=num(raw),k=key(account);
   if(!finite(v)){valid=false;return}
   if(!v)return;
-  const a=accounts.get(k);
+  const a=lookup.get(k);
   if(!a||!date(d)){valid=false;return}
   a[d<scope.start?'opening':d>scope.end?'after':kind]+=v;
  }

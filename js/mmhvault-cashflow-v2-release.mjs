@@ -61,7 +61,8 @@ const appCashflowBindings={
     const key=String(a.name||'').trim().toLowerCase();
     if(key&&!accountNames.has(key)&&a.active===false)accountNames.set(key,{name:a.name,includedInCash:false});
    }
-   const accounts=[...accountNames.values()].map(({name,includedInCash})=>({name,includedInCash,currency:String(currency(name)||'MMK').toUpperCase(),nativeBalance:Number(balance(name)),usdPerUnit:Number(mmhvaultAmountUSD(name,1))}));
+   const bathName=String((MMHVAULT_CONFIG.accounts||[]).find(a=>a.id==='acc_bath')?.name||'').trim().toLowerCase();
+   const accounts=[...accountNames.values()].map(({name,includedInCash})=>({name,includedInCash,aliases:bathName&&String(name).trim().toLowerCase()===bathName?['Bath','Baht']:[],currency:String(currency(name)||'MMK').toUpperCase(),nativeBalance:Number(balance(name)),usdPerUnit:Number(mmhvaultAmountUSD(name,1))}));
    const cashRaw=Number(mmhvaultCashUSD()),investments=Number(window.mmhDashboardHeldInvestmentUSD()),
     receivable=Number(window.mmhDashboardReceivableUSD());
    if(!current()||![cashRaw,investments,receivable].every(Number.isFinite))return null;

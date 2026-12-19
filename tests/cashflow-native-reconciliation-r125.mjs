@@ -68,4 +68,13 @@ assert.equal(archived.verified,true);
 assert.equal(archived.valuedCash,662.5);
 assert.equal(archived.details[2].closing,25);
 assert.equal(archived.details[2].valuation,null);
+const aliasAccounts=[accounts[0],{...accounts[1],aliases:['Bath','Baht']}];
+const aliasRows=[...rows,row('2026-03-01','Income','Old income',{to_account:'Bath',to_amount:400}),
+ row('2026-03-02','Expense','Old expense',{from_account:'Bath',from_amount:400})];
+const aliasBridge=balanceBridge({...common,net:800,snapshot:{...snapshot,rows:aliasRows,accounts:aliasAccounts}});
+assert.equal(aliasBridge.verified,true);
+assert.equal(aliasBridge.details[1].closing,3300);
+const aliasMismatch=balanceBridge({...common,net:810,snapshot:{...snapshot,rows:aliasRows.slice(0,-1),accounts:aliasAccounts}});
+assert.equal(aliasMismatch.verified,false);
+assert.equal(aliasMismatch.details[1].difference,-400);
 console.log('PASS native reconciliation, transfer exclusion, currency, ownership and period checks');
