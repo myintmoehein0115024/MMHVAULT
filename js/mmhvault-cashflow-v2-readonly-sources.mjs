@@ -54,7 +54,8 @@ export function readInvestmentSource(host,owner,live,goldPrice){
  const quotes=Object.create(null);
  for(const row of rows){if(row.asset!=='Crypto')continue;const symbol=String(row.symbol||'').trim().toUpperCase();const price=live?.[symbol]?.price;if(symbol&&positive(price))quotes[symbol]={currency:'USD',price}}
  if(positive(goldPrice))quotes.GOLD={currency:'MMK',price:goldPrice};
- return {owner,ready:true,rows:rows.map(r=>({...r})),moves:moves.map(r=>({...r})),quotes};
+ const custom=host.mmhCustomInvestRecords,customReady=host.mmhCustomInvestLoaded===true&&Array.isArray(custom)&&custom.every(r=>r?.user_id===owner);
+ return {owner,ready:true,rows:rows.map(r=>({...r})),moves:moves.map(r=>({...r})),quotes,customReady,custom:customReady?custom.map(r=>({...r})):[]};
 }
 
 /* Current configured items only; do not treat saved goals or schedules as ledger cash flows. */
@@ -92,3 +93,4 @@ export function createConfiguredBridge({owner,isCurrent,readRows,onChange}){
  }
  return {current,refresh,destroy(){disposed=true;for(const kind of Object.keys(values)){revision[kind]++;values[kind]=null}}};
 }
+
