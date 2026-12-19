@@ -12247,21 +12247,13 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     const a=account(candidate.source_account);
     if(!a)throw Error('The source account is inactive, missing, or has no supported currency. Select a valid account.');
     if(!Number.isFinite(cost(candidate))||!(number(candidate.amount)>0)||number(candidate.fee)<0||number(candidate.other_cost)<0)throw Error('Amount must be positive; fee and other cost must be valid nonnegative amounts.');
-    const [t,i,c]=await Promise.all([
-      db.from('transactions').select('from_account,from_amount,to_account,to_amount,category,note').eq('user_id',user.id),
-      db.from('investments').select('id,asset,source_account,amount,fee,other_cost').eq('user_id',user.id),
-      db.from('custom_investments').select('id,source_account,amount,fee,other_cost').eq('user_id',user.id)
-    ]);
-    for(const r of [t,i,c])if(r.error)throw Error('Could not verify current balance: '+r.error.message);
+    const {tx,legacy,custom}=await mmhPersonalReadBalanceRowsR138(user.id);
     if(original){
-      const fresh=c.data.find(x=>String(x.id)===String(original.id));
+      const fresh=custom.find(x=>String(x.id)===String(original.id));
       if(!fresh)throw Error('This investment no longer exists. Refresh the list.');
       if(['source_account','amount','fee','other_cost'].some(k=>String(fresh[k]??0)!==String(original[k]??0)))throw Error('This investment changed elsewhere. Refresh before editing.');
     }
-    const tx=(t.data||[]).reduce((s,x)=>x.category==='Investment'&&String(x.note||'').startsWith('Investment:')?s:s+(x.to_account===a.name?number(x.to_amount)||0:0)-(x.from_account===a.name?number(x.from_amount)||0:0),0);
-    const old=(i.data||[]).filter(x=>(x.source_account||(x.asset==='Gold'?'KPay':'OKX'))===a.name).reduce((s,x)=>s+cost(x),0);
-    const custom=(c.data||[]).filter(x=>x.source_account===a.name&&(!original||String(x.id)!==String(original.id))).reduce((s,x)=>s+cost(x),0);
-    const available=tx-old-custom,required=cost(candidate);
+    const available=mmhPersonalCashLedgerR138(a.name,tx,legacy,custom,{excludeCustomId:original?.id}).net,required=cost(candidate);
     if(!Number.isFinite(available)||available<required-1e-8)throw Error('Insufficient balance in '+a.name+'. Available: '+mmhCurrencySymbolV194(a.currency)+' '+available.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'; required: '+mmhCurrencySymbolV194(a.currency)+' '+required.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'.');
     return {available,required,currency:a.currency};
   }
@@ -15397,15 +15389,49 @@ function toMMK(a){
 }
 function isLinkedInvestmentTx(t){return t?.category==="Investment" && String(t?.note||"").startsWith("Investment:");}
 function mmhAccountNameEqV182(x,y){return String(x||'').trim().toLowerCase()===String(y||'').trim().toLowerCase();}
-function investmentCashOut(a){
- const legacy=investments.filter(x=>mmhAccountNameEqV182((x.source_account||(x.asset==="Gold"?"KPay":"OKX")),a))
-   .reduce((s,x)=>s+n(x.amount)+n(x.fee)+n(x.other_cost),0);
- // Custom investments are stored separately; each is deducted exactly once here.
- const custom=(window.mmhCustomInvestRecords||[]).filter(x=>mmhAccountNameEqV182(x.source_account,a))
-   .reduce((s,x)=>s+n(x.amount)+n(x.fee)+n(x.other_cost),0);
- return legacy+custom;
+function mmhLegacyInvestmentAccountR138(row){return row?.source_account||(row?.asset==="Gold"?"KPay":"OKX");}
+// One native-currency cash ledger for Overview, Accounts, historical cash and
+// investment balance verification. No FX conversion or asset valuation here.
+function mmhPersonalCashLedgerR138(account,txRows,legacyRows,customRows,options={}){
+ const amount=v=>Number(v||0);
+ const equal=v=>mmhAccountNameEqV182(v,account);
+ const sameId=(row,id)=>id!=null&&String(row?.id)===String(id);
+ const cost=row=>amount(row.amount)+amount(row.fee)+amount(row.other_cost);
+ let transactionIn=0,transactionOut=0,investmentIn=0,investmentOut=0;
+ const inPeriod=(row,field)=>!options.cutoff||String(row[field]||'')<=options.cutoff;
+ for(const row of txRows){
+  if(isLinkedInvestmentTx(row)||sameId(row,options.excludeTransactionId)||!inPeriod(row,'tx_date'))continue;
+  if(equal(row.to_account))transactionIn+=amount(row.to_amount);
+  if(equal(row.from_account))transactionOut+=amount(row.from_amount);
+ }
+ for(const [rows,legacy,exclude] of [[legacyRows,true,options.excludeLegacyId],[customRows,false,options.excludeCustomId]]){
+  for(const row of rows){
+   if(sameId(row,exclude)||!inPeriod(row,'inv_date')||!equal(legacy?mmhLegacyInvestmentAccountR138(row):row.source_account))continue;
+   const signed=cost(row);
+   if(!Number.isFinite(signed)){investmentOut=NaN;continue}
+   if(signed<0)investmentIn-=signed;
+   else investmentOut+=signed;
+  }
+ }
+ const incoming=transactionIn+investmentIn,outgoing=transactionOut+investmentOut;
+ return {transactionIn,transactionOut,investmentIn,investmentOut,incoming,outgoing,net:incoming-outgoing,investmentCashOut:investmentOut-investmentIn};
 }
-function balance(a){return transactions.reduce((s,t)=>{if(isLinkedInvestmentTx(t))return s;return s+(mmhAccountNameEqV182(t.to_account,a)?n(t.to_amount):0)-(mmhAccountNameEqV182(t.from_account,a)?n(t.from_amount):0);},0)-investmentCashOut(a);}
+function investmentCashOut(a){return mmhPersonalCashLedgerR138(a,[],investments,window.mmhCustomInvestRecords||[]).investmentCashOut;}
+function balance(a){return mmhPersonalCashLedgerR138(a,transactions,investments,window.mmhCustomInvestRecords||[]).net;}
+// Verification uses the same native ledger and the existing paginated reader;
+// never validate a partial or stale-owner response.
+async function mmhPersonalReadBalanceRowsR138(owner){
+ const epoch=Number(window.__mmhSessionEpochV1239)||0;
+ const active=()=>!!owner&&currentSessionUser?.id===owner&&(Number(window.__mmhSessionEpochV1239)||0)===epoch;
+ if(!active())throw Error('Account session changed.');
+ const [tx,legacy,custom]=await Promise.all([
+  mmhPersonalReadAllV191('transactions',owner,'id,user_id,from_account,from_amount,to_account,to_amount,category,note'),
+  mmhPersonalReadAllV191('investments',owner,'id,user_id,asset,source_account,amount,fee,other_cost'),
+  mmhPersonalReadAllV191('custom_investments',owner,'id,user_id,source_account,amount,fee,other_cost')
+ ]);
+ if(!active()||[tx,legacy,custom].some(rows=>!Array.isArray(rows)||rows.some(row=>row.user_id!==owner)))throw Error('Account session changed.');
+ return {tx,legacy,custom};
+}
 function totalAssetMMK(){
  const cashMMK=ACC.reduce((s,a)=>s+balance(a)*toMMK(a),0);
  return cashMMK+investmentValue();
@@ -16609,7 +16635,7 @@ function renderGoldTable(rows){
 
 async function editInvestment(id){
   const x=investments.find(i=>i.id===id);if(!x)return;
-  const defaultSource=x.source_account||(x.asset==="Gold"?"KPay":"OKX");
+  const defaultSource=mmhLegacyInvestmentAccountR138(x);
   openEditModal("Edit Investment",`<form id="editInvForm">
     <div class="iw222-edit-scroll"><div class="formgrid">
       <div class="mmh-form-section-v1 full"><span data-en="Basic information" data-zh="基本信息">Basic information</span></div>
@@ -17727,23 +17753,7 @@ function nwMonthEndKeyV371(offset){
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 }
 function nwBalanceAtV371(account,ym){
-  const cutoff=ym+'-31';
-  let balanceValue=0, investedBefore=0;
-  const txRows=window.transactions||[];
-  for(let i=0;i<txRows.length;i++){
-    const t=txRows[i];
-    if(String(t.tx_date||'')>cutoff || isLinkedInvestmentTx(t)) continue;
-    if(t.to_account===account) balanceValue+=n(t.to_amount);
-    if(t.from_account===account) balanceValue-=n(t.from_amount);
-  }
-  const invRows=window.investments||[];
-  for(let i=0;i<invRows.length;i++){
-    const x=invRows[i];
-    if(String(x.inv_date||'')>cutoff) continue;
-    const source=x.source_account || (x.asset==='Gold'?'KPay':'OKX');
-    if(source===account) investedBefore+=n(x.amount)+n(x.fee)+n(x.other_cost);
-  }
-  return balanceValue-investedBefore;
+ return mmhPersonalCashLedgerR138(account,window.transactions||[],window.investments||[],window.mmhCustomInvestRecords||[],{cutoff:ym+'-31'}).net;
 }
 function nwEstimateAtV371(ym){
   const cashAccounts=ACC;
@@ -18117,11 +18127,11 @@ function setBackupStatusV380(text,kind=''){
   const el=$('backupStatus');if(!el)return;el.className='data-center-status-v380 '+kind;el.textContent=text;
 }
 
-async function mmhPersonalReadAllV191(table,owner){
+async function mmhPersonalReadAllV191(table,owner,columns='*'){
   const out=[];for(let offset=0;;offset+=500){
     if(currentSessionUser?.id!==owner)throw Error('Account session changed.');
     const order=table==='budgets'?'budget_month':table==='exchange_rates'?'user_id':'id';
-    const r=await db.from(table).select('*').eq('user_id',owner).order(order,{ascending:true}).range(offset,offset+499);
+    const r=await db.from(table).select(columns).eq('user_id',owner).order(order,{ascending:true}).range(offset,offset+499);
     if(r.error)throw r.error;if(currentSessionUser?.id!==owner)throw Error('Account session changed.');
     out.push(...(r.data||[]));if((r.data||[]).length<500)return out;
   }
@@ -29133,19 +29143,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
     const a=account(candidate.source_account),reason=status(a,candidate.asset);if(reason)throw Error(reason);
     const amount=num(candidate.amount),fee=num(candidate.fee||0),other=num(candidate.other_cost||0);
     if(!Number.isFinite(amount)||amount===0||!Number.isFinite(fee)||!Number.isFinite(other)||fee<0||other<0)throw Error('Enter a valid amount, fee and other cost.');
-    const [tx,old,custom]=await Promise.all([
-      db.from('transactions').select('from_account,from_amount,to_account,to_amount,category,note').eq('user_id',user.id),
-      db.from('investments').select('id,asset,source_account,amount,fee,other_cost').eq('user_id',user.id),
-      db.from('custom_investments').select('id,source_account,amount,fee,other_cost').eq('user_id',user.id)
-    ]);
-    for(const result of [tx,old,custom])if(result.error)throw Error('Could not verify available balance: '+result.error.message);
-    const cost=x=>num(x.amount||0)+num(x.fee||0)+num(x.other_cost||0);
-    if(original){const live=old.data.find(x=>String(x.id)===String(original.id));if(!live)throw Error('The original record no longer exists. Refresh Portfolio.');
+    const {tx,legacy,custom}=await mmhPersonalReadBalanceRowsR138(user.id);
+    if(original){const live=legacy.find(x=>String(x.id)===String(original.id));if(!live)throw Error('The original record no longer exists. Refresh Portfolio.');
       if(['source_account','amount','fee','other_cost'].some(k=>String(live[k]??0)!==String(original[k]??0)))throw Error('The record changed elsewhere. Refresh Portfolio before editing.');}
-    const cash=tx.data.reduce((sum,t)=>t.category==='Investment'&&String(t.note||'').startsWith('Investment:')?sum:sum+(t.to_account===a.name?num(t.to_amount)||0:0)-(t.from_account===a.name?num(t.from_amount)||0:0),0);
-    const legacy=old.data.filter(x=>(x.source_account||(x.asset==='Gold'?'KPay':'OKX'))===a.name&&(!original||String(x.id)!==String(original.id))).reduce((sum,x)=>sum+cost(x),0);
-    const extra=custom.data.filter(x=>x.source_account===a.name).reduce((sum,x)=>sum+cost(x),0);
-    const available=cash-legacy-extra,required=amount+fee+other;
+    const available=mmhPersonalCashLedgerR138(a.name,tx,legacy,custom,{excludeLegacyId:original?.id}).net,required=amount+fee+other;
     if(!Number.isFinite(available)||available<required-1e-8)throw Error('Insufficient balance in '+a.name+': available '+mmhCurrencySymbolV194(a.currency)+' '+fmt(available)+'; required '+mmhCurrencySymbolV194(a.currency)+' '+fmt(required)+'.');
     return {available,required,currency:a.currency};
   }
@@ -33646,7 +33647,7 @@ body.light .mmh-account-detail-v830 .mmh-account-flow-v830>div,body.light .mmh-a
   const nativeBalance=a=>{try{return N(balance(a.name))}catch(_e){return 0}};
   function visualMeta(a){try{const uid=currentSessionUser?.id||'guest';const all=JSON.parse(localStorage.getItem('mmhvault_account_visuals_v1_'+uid)||'{}');return all?.[a.id]||{}}catch(_e){return {}}}
   function accountTx(a){return txs().filter(t=>mmhAccountNameEqV182(t?.from_account,a.name)||mmhAccountNameEqV182(t?.to_account,a.name)).slice().sort((x,y)=>String(y?.tx_date||'').localeCompare(String(x?.tx_date||''))||N(y?.id)-N(x?.id));}
-  function accountInvestments(a){return invs().filter(x=>mmhAccountNameEqV182((x?.source_account||(x?.asset==='Gold'?'KPay':'OKX')),a.name))}
+  function accountInvestments(a){return invs().filter(x=>mmhAccountNameEqV182(mmhLegacyInvestmentAccountR138(x),a.name))}
   function walletSnapshot(a){
     try{
       const rows=window.mmhWalletLedgerV174?.()||[];
@@ -33685,7 +33686,7 @@ body.light .mmh-account-detail-v830 .mmh-account-flow-v830>div,body.light .mmh-a
     return denom>0?contribution/denom*100:0;
   }
   const item=(label,value)=>'<div class="mmh-tx-detail-item-v800"><div class="mmh-tx-detail-label-v800">'+E(T(label))+'</div><div class="mmh-tx-detail-value-v800">'+E(value||'—')+'</div></div>';
-  function flow(rows,a){let incoming=0,outgoing=0;for(const t of rows){if(mmhAccountNameEqV182(t?.to_account,a.name))incoming+=N(t.to_amount);if(mmhAccountNameEqV182(t?.from_account,a.name))outgoing+=N(t.from_amount)}return {incoming,outgoing}}
+  function flow(rows,a,invRows,customRows){const {incoming,outgoing}=mmhPersonalCashLedgerR138(a.name,rows,invRows,customRows);return {incoming,outgoing}}
   function accountBalanceCardsHTML(a,bal,cashUSD,linkedUSD,flows,wallet,invRows,customRows){
     const flowNet=flows.incoming-flows.outgoing;
     const tokenCount=(wallet?.tokens||[]).length;
@@ -33741,7 +33742,7 @@ body.light .mmh-account-detail-v830 .mmh-account-flow-v830>div,body.light .mmh-a
     }catch{return ''}
   }
   function body(a){
-    const rows=accountTx(a),invRows=accountInvestments(a),customRows=customInvs().filter(x=>mmhAccountNameEqV182(x?.source_account,a.name)),f=usdFactor(a),bal=nativeBalance(a),cashUSD=bal*f,wallet=walletSnapshot(a),linkedUSD=a.type==='crypto'?N(wallet.total):investmentValueUSD(invRows),totalUSD=a.type==='crypto'?linkedUSD:cashUSD+linkedUSD,totalNative=f>0?totalUSD/f:bal,share=wealthShare(a,a.type==='crypto'?0:cashUSD,linkedUSD),flows=flow(rows,a),meta=visualMeta(a),symbols=a.type==='crypto'?(wallet.tokens||[]).map(x=>x.sym):[...new Set(invRows.map(x=>x?.asset==='Gold'?'Gold':String(x?.symbol||'').toUpperCase()).filter(Boolean))],walletRows=walletMoves(a);
+    const rows=accountTx(a).filter(t=>!isLinkedInvestmentTx(t)),invRows=accountInvestments(a),customRows=customInvs().filter(x=>mmhAccountNameEqV182(x?.source_account,a.name)),f=usdFactor(a),bal=nativeBalance(a),cashUSD=bal*f,wallet=walletSnapshot(a),linkedUSD=a.type==='crypto'?N(wallet.total):investmentValueUSD(invRows),totalUSD=a.type==='crypto'?linkedUSD:cashUSD+linkedUSD,totalNative=f>0?totalUSD/f:bal,share=wealthShare(a,a.type==='crypto'?0:cashUSD,linkedUSD),flows=flow(rows,a,invRows,customRows),meta=visualMeta(a),symbols=a.type==='crypto'?(wallet.tokens||[]).map(x=>x.sym):[...new Set(invRows.map(x=>x?.asset==='Gold'?'Gold':String(x?.symbol||'').toUpperCase()).filter(Boolean))],walletRows=walletMoves(a);
     const related=rows.length+invRows.length+customRows.length+walletRows.length,status=T(a.active===false?'Archived':'Active');
     return '<div class="mmh-tx-detail-v800 mmh-account-detail-v830 mmh-account-detail-v148">'+
       '<div class="mmh-tx-detail-hero-v800"><div><div class="mmh-tx-detail-eyebrow-v800">'+E(T("Account detail"))+'</div><div class="mmh-tx-detail-title-v800">'+E(a.name)+'</div><span class="mmh-tx-detail-chip-v800">'+E(code(a)+' · '+typeLabel(a)+' · '+status)+'</span></div><div class="mmh-tx-detail-amount-v800 mmh-hint-anchor-v195" data-mmh-hint="'+E(a.type==='crypto'?'Total · USDT '+usdMoney(cashUSD)+' + Other crypto '+usdMoney(Math.max(0,linkedUSD-cashUSD)):(f>0?usdMoney(cashUSD)+' '+T('converted'):T('Conversion unavailable')))+'">'+E(a.type==='crypto'?nativeMoney(totalNative,a):nativeMoney(bal,a))+'</div></div>'+
@@ -36737,7 +36738,7 @@ window.confirmRestorePreviewV383=async function(){
  const N=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
  const T=(en,zh)=>{try{return (window.getMMHVAULTLanguage?.()==='zh'||document.documentElement.lang.toLowerCase().startsWith('zh'))?zh:en}catch(_){return en}};
  async function message(title,body){if(window.mmhEditDeleteUI?.message)return window.mmhEditDeleteUI.message(title,body);if(window.mmhVaultNoticeV930)return window.mmhVaultNoticeV930(`${title}: ${body}`);console.warn('[MMHVAULT]',title,body)}
- async function accountBalance(name){const u=(await db.auth.getUser()).data.user;if(!u)throw Error(T('Please sign in first.','请先登录。'));const r=await db.rpc('mmh_personal_account_balance',{p_user_id:u.id,p_account_name:name,p_exclude_transaction_id:null,p_exclude_investment_id:null});if(r.error)throw r.error;return N(r.data)}
+ async function accountBalance(name){const u=(await db.auth.getUser()).data.user;if(!u)throw Error(T('Please sign in first.','请先登录。'));const r=await db.rpc('mmh_personal_account_balance',{p_user_id:u.id,p_account_name:name,p_exclude_transaction_id:null,p_exclude_investment_id:null});if(r.error)throw r.error;const amount=Number(r.data);if(r.data==null||!Number.isFinite(amount))throw Error(T('Balance check unavailable','余额检查暂时不可用'));return amount}
  async function ensure(account,needed){account=String(account||'').trim();needed=N(needed);if(!account||needed<=0)return true;let available;try{available=await accountBalance(account)}catch(err){await message(T('Balance check unavailable','余额检查暂时不可用'),err?.message||T('Please try again.','请稍后再试。'));return false}if(needed>available+0.0000005){await message(T('Insufficient balance','余额不足'),T(`Account ${account} has ${available.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} available, but this action needs ${needed.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}.`,`账户 ${account} 当前可用 ${available.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}，本次操作需要 ${needed.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}。`));return false}return true}
  document.addEventListener('submit',async e=>{const f=e.target;if(!(f instanceof HTMLFormElement)||f.dataset.mmhBalanceGuardBypass==='1')return;
    if(f.id==='txForm'){
