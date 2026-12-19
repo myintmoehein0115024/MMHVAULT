@@ -13,7 +13,7 @@ export function auditMovements({rows,scope,accountRate,displayRate,groupOf,isLin
  const selectedAccount=a=>!scope.accounts?.length||scope.accounts.some(x=>key(x)===key(a));
  const selectedCategory=c=>!scope.categories?.length||scope.categories.includes(c);
  const selectedCurrency=c=>!scope.originalCurrencies?.length||scope.originalCurrencies.map(code).includes(c);
- function leg(kind,account,raw,dateKey){
+ function leg(kind,account,raw,dateKey,loanKind){
   if(!selectedAccount(account))return false;
   const g=groups[kind],rate=accountRate(account),c=code(rate?.currency);
   if(c&&!selectedCurrency(c))return false;
@@ -21,7 +21,7 @@ export function auditMovements({rows,scope,accountRate,displayRate,groupOf,isLin
   const id=JSON.stringify([String(account),c]),r=g.rows.get(id)||{account,currency:c,inflow:0,outflow:0};
   if(raw>=0)r.inflow+=raw;else r.outflow-=raw;
   if(!finite(r.inflow)||!finite(r.outflow))g.complete=false;
-  g.rows.set(id,r);g.entries.push({date:dateKey,account,currency:c,amount:raw});return true;
+  g.rows.set(id,r);g.entries.push({date:dateKey,account,currency:c,amount:raw,...(kind==='loans'?{loanKind}: {})});return true;
  }
  for(const t of rows){
   if(!t||isLinkedInvestment(t)||t.category==='Investment'||!selectedCategory(t.category))continue;
@@ -30,10 +30,14 @@ export function auditMovements({rows,scope,accountRate,displayRate,groupOf,isLin
   const d=String(t.tx_date??'').slice(0,10);
   if(!date(d)){groups[kind].complete=false;continue}
   if(!inDate(d))continue;
+  const loanKind=t.type==='Income'&&key(t.category)==='debt'?'borrowed':
+   t.type==='Income'&&key(t.category)==='loan repayment'?'repaidToYou':
+   t.type==='Expense'&&key(t.category)==='loan out'?'lent':
+   t.type==='Expense'&&['paiddeb','paid debt'].includes(key(t.category))?'paidByYou':'unclassified';
   let used=false;
   for(const [account,raw,sign] of [[t.from_account,t.from_amount,-1],[t.to_account,t.to_amount,1]]){
    if(!account&&(raw==null||raw===''||number(raw)===0))continue;
-   used=leg(kind,account,sign*number(raw),d)||used;
+   used=leg(kind,account,sign*number(raw),d,loanKind)||used;
   }
   if(used)groups[kind].count++;
   if(kind==='transfers'&&selectedAccount(t.from_account)&&selectedAccount(t.to_account)){
@@ -71,6 +75,16 @@ export function auditMovements({rows,scope,accountRate,displayRate,groupOf,isLin
    inflow+=r.inflow/rate*factor;outflow+=r.outflow/rate*factor;
   }
   complete=complete&&finite(inflow)&&finite(outflow)&&finite(inflow-outflow);
-  return {kind,count:g.count,complete,details,entries:g.entries.sort((a,b)=>b.date.localeCompare(a.date)),inflow:complete&&kind!=='transfers'?inflow:null,outflow:complete&&kind!=='transfers'?outflow:null,net:complete&&kind!=='transfers'?inflow-outflow:null};
+  let loanParts=null;
+  if(kind==='loans'&&complete){
+   loanParts={borrowed:0,repaidToYou:0,lent:0,paidByYou:0,unclassified:0};
+   for(const entry of g.entries){
+    const rate=accountRate(entry.account)?.perUsd;
+    if(!finite(rate)||rate<=0||!Object.hasOwn(loanParts,entry.loanKind)){loanParts=null;break}
+    loanParts[entry.loanKind]+=entry.amount/rate*factor;
+   }
+   if(loanParts&&!Object.values(loanParts).every(finite))loanParts=null;
+  }
+  return {kind,count:g.count,complete,details,...(kind==='loans'?{loanParts}:{}),entries:g.entries.sort((a,b)=>b.date.localeCompare(a.date)),inflow:complete&&kind!=='transfers'?inflow:null,outflow:complete&&kind!=='transfers'?outflow:null,net:complete&&kind!=='transfers'?inflow-outflow:null};
  })};
 }

@@ -10,15 +10,28 @@ import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=cfa-layou
 import {reportLogo,reportCell,reportTone,reportChoices,isReportSelected,selectedReport,appendM004ReportSection,attachReportHierarchy,attachReportRecordPaths} from './mmhvault-cashflow-v2-report-format.mjs?v=cfa-layout-r8';
 import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflow-v2-presentation.mjs?v=2.0.65.2-m005';
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
-import {auditMovements} from './mmhvault-cashflow-v2-audit.mjs?v=r125';
-import {balanceBridge,cashMovementSummary,currentAssetSummary,loanMovementBreakdown} from './mmhvault-cashflow-v2-balance-bridge.mjs?v=r128';
+import {auditMovements} from './mmhvault-cashflow-v2-audit.mjs?v=r130';
+import {balanceBridge,cashMovementSummary,currentAssetSummary,loanMovementBreakdown,cashBalanceRollforward} from './mmhvault-cashflow-v2-balance-bridge.mjs?v=r130';
 import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
+ borrowed:['Borrowed funds received','借款到账','လက်ခံရရှိသော ချေးငွေ'],
+ repaidToYou:['Loan repayments received','收回借款','ပြန်ရသော ချေးငွေ'],
+ lent:['Loans given','借出款项','ချေးပေးငွေ'],
+ paidByYou:['Debt repayments paid','偿还借款','ပြန်ဆပ်ငွေ'],
+ unclassified:['Other loan movements','其他贷款变动','အခြားချေးငွေ ပြောင်းလဲမှု'],
+ internalValuation:['Internal transfer · current valuation','内部转账 · 当前估值影响','အတွင်းလွှဲငွေ · လက်ရှိတန်ဖိုး'],
+ transferValuationNote:['Original amounts are used per account. This is the effect on current cash valuation, excluded from net cashflow and expenses.','按各账户实际原币金额计算当前现金估值影响，不计入净现金流或支出。','အကောင့်တစ်ခုစီ၏ မူရင်းပမာဏအရ လက်ရှိငွေသားတန်ဖိုးအပေါ် သက်ရောက်မှုဖြစ်သည်။ အသားတင်ငွေစီးဆင်းမှုနှင့် အသုံးစရိတ်တွင် မပါပါ။'],
+ cashReconcile:['Current cash reconciliation','当前账面现金核对','လက်ရှိငွေသား စစ်ဆေးမှု'],
+ cashOpening:['Cash before selected period','所选期间期初现金','ရွေးထားသောကာလ မတိုင်မီငွေသား'],
+ cashAfter:['Cash movements after period','期间结束后资金变动','ကာလနောက်ပိုင်း ငွေပြောင်းလဲမှု'],
+ cashBasis:['Rate / account scope difference','汇率及账户范围差异','ငွေလဲနှုန်း / အကောင့်အတိုင်းအတာ ကွာခြားမှု'],
+ cashFloor:['Overview display floor','概览零值显示调整','ခြုံငုံပြသမှု အနိမ့်ဆုံး'],
+ cashReconcileNote:['Current cash = adjusted net cashflow + opening cash + internal transfer valuation + rate/scope difference + later movements and any Overview display floor.','当前现金 = 调整后净现金流 + 期初现金 + 上述内部转账估值影响 + 汇率及账户范围差异 + 期间后变动及概览显示调整。','လက်ရှိငွေသား = ချိန်ညှိပြီး အသားတင်ငွေစီးဆင်းမှု + အစငွေသား + အတွင်းလွှဲငွေတန်ဖိုး + နှုန်း/အကောင့်ကွာခြားမှု + နောက်ပိုင်းပြောင်းလဲမှုနှင့် ပြသမှုချိန်ညှိချက်။'],
  cashAdjustments:['Cash adjustments','现金调整','ငွေသားချိန်ညှိမှုများ'],
- loanIn:['Loan inflows / repayments received','借款到账 / 收回借款','ချေးငွေဝင် / ပြန်ရငွေ'],
- loanOut:['Loan outflows / repayments paid','借出款项 / 偿还借款','ချေးငွေထွက် / ပြန်ဆပ်ငွေ'],
+ loanIn:['Loan cash inflows','贷款资金转入','ချေးငွေဝင် / ပြန်ရငွေ'],
+ loanOut:['Loan cash outflows','贷款资金转出','ချေးငွေထွက် / ပြန်ဆပ်ငွေ'],
  adjustmentTotal:['Total cash adjustments','现金调整合计','ငွေသားချိန်ညှိမှု စုစုပေါင်း'],
  periodCashNote:['Adjusted net cashflow is the selected period’s movement. Current assets also depend on opening balances, current valuations and movements outside the period.','调整后净现金流是所选期间的资金变动。当前资产还受期初余额、当前估值及期间外变动影响。','ချိန်ညှိပြီး ငွေစီးဆင်းမှုသည် ရွေးထားသောကာလ၏ ပြောင်းလဲမှုဖြစ်သည်။ လက်ရှိပိုင်ဆိုင်မှုတွင် အစလက်ကျန်၊ လက်ရှိတန်ဖိုးနှင့် ကာလပြင်ပပြောင်းလဲမှုများလည်း ပါဝင်သည်။'],
  inflowLabel:['In','转入','ဝင်'],outflowLabel:['Out','转出','ထွက်'],
@@ -457,18 +470,22 @@ export function mountCashflowV2(root,adapter){
  function cashDetails(s){
   const factor=s.scope.currency==='USD'?1:s.source.displayRate(s.scope.currency);
   const m=cashMovementSummary(s.bridge,s.source.accountRate,factor),loans=loanMovementBreakdown(m,s.audit);
+  const roll=cashBalanceRollforward(s.bridge,s.source.accountRate,factor);
   const signed=v=>safeNum(v)?(v>0?'+':v<0?'−':'')+fmt(Math.abs(v)):'—';
   const row=(k,v,cls='')=>'<div class="cf-simple-row '+cls+'"><span>'+e(tr(k))+'</span><strong class="'+(safeNum(v)&&v<0?'negative':safeNum(v)&&v>0?'positive':'')+'">'+e(signed(v))+'</strong></div>';
-  const transfer=s.audit?.groups.find(g=>g.kind==='transfers'),byCurrency=new Map();
-  if(transfer?.complete)for(const r of transfer.details){const v=byCurrency.get(r.currency)||{inflow:0,outflow:0};v.inflow+=r.inflow;v.outflow+=r.outflow;byCurrency.set(r.currency,v)}
-  const transferRows=[...byCurrency].map(([c,v])=>'<div class="cf-simple-row"><span>'+currencyMark(c)+'</span><strong>'+e(fmt(v.inflow,c)+' / '+fmt(v.outflow,c))+'</strong></div>').join('');
+  const parts=s.audit?.groups.find(g=>g.kind==='loans')?.loanParts;
+  const partsValid=loans&&parts&&Object.values(parts).every(safeNum)&&Math.abs(Object.values(parts).reduce((a,b)=>a+b,0)-m.loans)<=Math.max(1e-8,Math.abs(m.loans)*1e-12);
+  const loanRows=partsValid?['borrowed','repaidToYou','lent','paidByYou','unclassified'].filter(k=>parts[k]!==0).map(k=>row(k,parts[k])).join(''):
+   loans?row('loanIn',loans.inflow)+row('loanOut',-loans.outflow):'';
   return '<div class="cf-cash-details"><div class="cf-cash-currency">'+e(tr('currency'))+' · '+currencyMark(s.scope.currency)+'</div>'+row('operatingNet',s.data.totals.net,'cf-cash-highlight')+
    '<h3>'+e(tr('cashAdjustments'))+'</h3>'+row('auditInvestment',m?.investment)+row('adjustments',m?.adjustments)+row('loans',m?.loans)+
-   (loans?'<div class="cf-loan-breakdown">'+row('loanIn',loans.inflow)+row('loanOut',-loans.outflow)+'</div>':'')+
+   (loanRows?'<div class="cf-loan-breakdown">'+loanRows+'</div>':'')+
    (m?.other?row('nativeOther',m.other):'')+row('adjustmentTotal',m?.total,'cf-cash-highlight')+
-   '<h3>'+e(tr('transferInOut'))+'</h3><p>'+e(tr('transferMeaning'))+'</p>'+
-   (transferRows?'<div class="cf-transfer-columns"><span>'+e(tr('currency'))+'</span><span>'+e(tr('inflowLabel')+' / '+tr('outflowLabel'))+'</span></div>'+transferRows:'')+
-   row('adjustedNet',m?.net,'cf-cash-highlight')+'<p>'+e(tr('cashRateNote'))+'</p><p>'+e(tr('periodCashNote'))+'</p></div>';
+   row('internalValuation',roll?.verified?roll.transfers:null)+'<p>'+e(tr('transferValuationNote'))+'</p>'+
+   row('adjustedNet',m?.net,'cf-cash-highlight')+
+   '<h3>'+e(tr('cashReconcile'))+'</h3><p>'+e(tr('cashReconcileNote'))+'</p>'+
+   (roll?.verified?row('cashOpening',roll.opening)+(roll.rateBasis?row('cashBasis',roll.rateBasis):'')+(roll.after?row('cashAfter',roll.after):'')+(roll.clamp?row('cashFloor',roll.clamp):'')+row('currentCash',roll.currentCash,'cf-cash-highlight'):'<p>'+e(tr('cashUnavailable'))+'</p>')+
+   '<p>'+e(tr('cashRateNote'))+'</p></div>';
  }
  function kpis(s){
   const t=s.data.totals,shares=summaryShares(t,s.data.complete);
