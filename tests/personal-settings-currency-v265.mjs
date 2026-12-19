@@ -898,7 +898,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  const nav=extract('mmhvault-settings-template-groups-v7'),guide=extract('mmhvault-settings-control-feedback-v4');
  new Function(nav);new Function(guide);
  const myCopy=new Function(nav.match(/const myCopy=(\{[^;]+\});/)[0]+'return myCopy')();
- assert.equal(Object.keys(myCopy).length,7);assert(Object.values(myCopy).every(x=>/[\u1000-\u109f]/.test(x)));
+ assert.equal(Object.keys(myCopy).length,10);assert(Object.values(myCopy).every(x=>/[\u1000-\u109f]/.test(x)));
  const draw=guide.slice(guide.indexOf('  function drawGuide'),guide.indexOf('  let activeGuideTrigger=button;'));
  const build=new Function('document','T','matchMedia','navigator','guide','androidCustomTab','illustration','captions','let selectedDevice=null,installPrompt=null;'+draw+'return drawGuide');
  function elem(tag){return {tag,children:[],append(...items){this.children.push(...items)},replaceChildren(){this.children=[]},setAttribute(){},textContent:'',className:'',hidden:false,value:''}}
