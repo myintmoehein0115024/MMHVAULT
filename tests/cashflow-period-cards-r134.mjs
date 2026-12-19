@@ -17,7 +17,7 @@ for(const mode of ['none','out','offset','in','zero-income','negative-remaining'
  let handle=mount();
  const click=(action,key)=>{const target={dataset:{action,key},closest:q=>q==='[data-action]'?target:null};handlers.click({target})};
  const cards=()=>root.innerHTML.slice(root.innerHTML.indexOf('cf-simple-kpis'),root.innerHTML.indexOf('cf-layout-flow'));
- const extract=()=>[...cards().matchAll(/<span>([^<]+)<\/span><strong>([^<]+)<\/strong><div class="mmh-summary-ratio" data-tone="[^"]+">(?:<small>|<details class="cf-ratio-help"><summary[^>]*>)([^<]+)(?:<\/small>|<\/summary>)/g)].map(([,label,amount,pct])=>({label,amount,pct}));
+ const extract=()=>[...cards().matchAll(/<span>([^<]+)<\/span><strong>([^<]+)<\/strong><div class="mmh-summary-ratio" data-tone="[^"]+">(?:<small>|<details class="cf-ratio-help"><summary><small>)([^<]+)<\/small>/g)].map(([,label,amount,pct])=>({label,amount,pct}));
  const dollars=v=>new Intl.NumberFormat('en',{style:'currency',currency:'USD'}).format(v).replace('-', '−');
  const ratio=(v,i)=>i>0?new Intl.NumberFormat('en',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2}).format(v/i):'—';
  const expect=(label,amount,percent)=>assert.deepEqual(extract().find(c=>c.label===label),{label,amount,pct:percent});

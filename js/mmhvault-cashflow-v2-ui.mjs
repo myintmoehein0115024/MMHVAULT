@@ -504,7 +504,10 @@ export function mountCashflowV2(root,adapter){
   // The pure remaining share excludes loans. Cash adjustments already carry
   // their cash-flow sign, so adding them subtracts outflows exactly once.
   const pure= s.data.complete&&split&&[t.income,t.expense,split.adjustment].every(safeNum)?t.income-t.expense+split.adjustment:null;
-  const pureRatio=()=>'<div class="mmh-summary-ratio" data-tone="'+(safeNum(pure)&&pure<0?'negative':'positive')+'"><details class="cf-ratio-help"><summary aria-label="'+e(tr('pureRatioNote'))+'">'+e(ratioPercent(share(pure),locale()))+'</summary></details><span class="cf-ratio-tooltip" role="note">'+e(tr('pureRatioNote'))+'</span><progress max="100" value="'+ratioFill(share(pure))+'" aria-hidden="true"></progress></div>';
+  const pureRatio=()=>{
+   const kind=safeNum(pure)&&pure<0?'negative':'positive';
+   return ratioMarkup(share(pure),kind).replace(/<small>(.*?)<\/small>/,(_,value)=>'<details class="cf-ratio-help"><summary><small>'+value+'</small></summary></details><span class="cf-ratio-tooltip" role="note">'+e(tr('pureRatioNote'))+'</span>');
+  };
   const withPure=(k,v,kind)=>'<div class="cfv2-metric cf-simple-total '+kind+'"><span>'+e(tr(k))+'</span><strong>'+e(fmt(v))+'</strong>'+pureRatio()+'</div>';
   const cards=[metric('income',fmt(t.income),'positive',shares.income),metric('expense',fmt(t.expense),'negative',shares.expense),
    custom('otherCash',split?.adjustment,'cf-simple-other',cashTone(split?.adjustment),detail('cashDetails','cashDetails'),'',true)];
@@ -571,7 +574,7 @@ export function mountCashflowV2(root,adapter){
   const trendBody='<div class="cfv2-chart-head">'+legend+'</div>'+chart(series)+(point?'<p class="cfv2-muted">'+e(point.key+' · '+tr('income')+' '+fmt(point.income)+' · '+tr('expense')+' '+fmt(point.expense)+' · '+tr('operatingNet')+' '+fmt(point.net))+'</p>':'');
   if(adapter.releaseReadOnly){
    const ranking=s.analytics?.categories;
-   return notice+'<div class="cf-layout-flow"><div class="cf-layout-main">'+card('trend',legend+(series.length>60?chart(series,true):layoutTrend(series,false,true)),'periodDetail','details',grainControls())+ '</div><div class="cf-layout-side">'+card('layoutSpendingRank',expenseRanking(data,ranking))+card('layoutRhythm',layoutRhythm(s))+'</div></div>';
+   return notice+'<div class="cf-layout-flow cf-responsive-flow"><div class="cf-layout-main">'+card('trend',legend+(series.length>60?chart(series,true):layoutTrend(series,false,true)),'periodDetail','details',grainControls())+card('layoutRhythm',layoutRhythm(s))+card('layoutSpendingRank','<div class="cf-responsive-ranking">'+expenseRanking(data,ranking)+'</div>')+'</div></div>';
   }
   return notice+'<div class="cfv2-overview-grid">'+card('trend',trendBody,'periodDetail','details',grainControls())+card('ranking',rank(s.analytics?.ranked?.slice(0,8)),'ranking')+'</div>'+m004FlowPanel(s);
  }
