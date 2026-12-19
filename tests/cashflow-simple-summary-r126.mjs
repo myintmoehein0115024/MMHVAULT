@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import {cashMovementSummary,currentAssetSummary,loanMovementBreakdown} from '../js/mmhvault-cashflow-v2-balance-bridge.mjs';
 const rate=name=>({perUsd:name==='Baht'?40:1});
 const bridge={verified:true,flowVerified:true,net:800,details:[
- {name:'Dollar',investment:-110,adjustments:-20,loans:-50,other:0,transfers:-100},
- {name:'Baht',investment:0,adjustments:0,loans:0,other:0,transfers:3300}
+ {name:'Dollar',includedInCash:true,cashRate:1,investment:-110,adjustments:-20,loans:-50,other:0,transfers:-100},
+ {name:'Baht',includedInCash:true,cashRate:1/40,investment:0,adjustments:0,loans:0,other:0,transfers:3300}
 ]};
-assert.deepEqual(cashMovementSummary(bridge,rate,1),{investment:-110,adjustments:-20,loans:-50,other:0,total:-180,net:620});
-assert.equal(cashMovementSummary(bridge,rate,40).net,-6400); // net is already in display currency
-assert.equal(cashMovementSummary({...bridge,net:32000},rate,40).net,24800);
+assert.deepEqual(cashMovementSummary(bridge,rate,1),{investment:-110,adjustments:-20,loans:-50,other:0,transfers:-17.5,total:-197.5,net:602.5});
+assert.equal(cashMovementSummary(bridge,rate,40).net,-7100); // net is already in display currency
+assert.equal(cashMovementSummary({...bridge,net:32000},rate,40).net,24100);
 assert.equal(cashMovementSummary({...bridge,flowVerified:false},rate,1),null);
 assert.equal(cashMovementSummary({...bridge,verified:false},rate,1),null);
 assert.equal(cashMovementSummary({...bridge,net:NaN},rate,1),null);
