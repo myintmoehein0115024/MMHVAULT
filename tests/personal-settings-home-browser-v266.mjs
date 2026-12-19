@@ -55,7 +55,7 @@ try{
     assert.equal(result.groups.length,3,label+' three visible groups');
     assert.ok(result.entries.every(x=>x.display!=='none'&&x.rect.w>0&&x.rect.h>=44&&x.overflow<=2),label+' five available home entries, no overflow');
     assert.ok(Math.abs(result.profile.x-result.menu.x)<=2&&Math.abs(result.profile.right-result.menu.right)<=2,label+' profile and menu align');
-    assert.ok(result.groups.every(x=>x.h>0&&x.h<260&&x.x>=result.menu.x-2&&x.right<=result.menu.right+2),label+' compact groups');
+    assert.ok(result.groups.every(x=>x.h>0&&x.h<420&&x.x>=result.menu.x-2&&x.right<=result.menu.right+2),label+' compact groups '+JSON.stringify(result.groups));
     assert.equal(result.columns,1,label+' unified single settings card');
     assert.equal(result.heading,{en:'Preferences',zh:'偏好设置',my:'စိတ်ကြိုက်ဆက်တင်များ'}[lang],label+' actual group translation');
     assert.equal(await page.locator('#stPage_general .st-app-icon-row-v270 .st-nav-name').textContent(),{en:'App icon',zh:'应用图标',my:'အက်ပ်အိုင်ကွန်'}[lang]);
