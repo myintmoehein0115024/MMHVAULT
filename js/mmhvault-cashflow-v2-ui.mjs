@@ -14,6 +14,8 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
+ annualPrior:['Previous year comparison','上年同期对比','ယခင်နှစ်နှင့် နှိုင်းယှဉ်မှု'],
+ annualChange:['Change vs previous year','较上年同期变化','ယခင်နှစ်နှင့် ပြောင်းလဲမှု'],
  layoutMonthly:['Monthly spending comparison','月度支出对比','လစဉ် အသုံးစရိတ် နှိုင်းယှဉ်မှု'],
  layoutPrevious:['Previous month','上月支出','ယခင်လ အသုံးစရိတ်'],
  layoutCurrent:['Selected month','本月支出','ရွေးထားသောလ အသုံးစရိတ်'],
@@ -253,12 +255,20 @@ export function mountCashflowV2(root,adapter){
    }catch{return null}});
    layoutMonths={history,previous:lastTwo[0],current:lastTwo[1],hierarchy};
   }
+  let annualPrior=null,annualPriorRange=null;
+  if(adapter.releaseReadOnly&&tab==='analysis'&&preset==='year'){
+   const startYear=Number(range.start.slice(0,4))-1;
+   const endMonth=Number(range.end.slice(5,7)),endDay=Number(range.end.slice(8,10));
+   const lastDay=new Date(Date.UTC(startYear,endMonth,0)).getUTCDate();
+   annualPriorRange={start:String(startYear)+'-01-01',end:String(startYear)+'-'+String(endMonth).padStart(2,'0')+'-'+String(Math.min(endDay,lastDay)).padStart(2,'0')};
+   annualPrior=summarize({...args,scope:{...scope,...annualPriorRange}});
+  }
   let m004Analysis=null,m004Daily=null,m004Flow=null;
   if(tab==='summary'&&data.complete===true)try{m004Flow=win.MMHV11HierarchyLive?.readM004FinancialRollup?.(source,scope,data)??null}catch{}
   if(tab==='analysis'&&data.complete===true)try{m004Daily=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Daily?.(source,today,currency)??null}catch{}
   if(tab==='analysis'&&data.complete===true)try{m004Analysis=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Analysis?.(source,scope,data)??null}catch{}
   if(adapter.owner()!==uid||source.isCurrent?.()===false)return null;
-  return {layoutMonths,m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
+  return {layoutMonths,annualPrior,annualPriorRange,m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
  }
 
  // R9: inspect the already-computed display series; no new reads or calculations.
@@ -485,7 +495,17 @@ export function mountCashflowV2(root,adapter){
   let edge=0;const segments=visible.map((r,i)=>{const start=edge;edge=i===visible.length-1?100:Math.min(100,edge+r.amount/total*100);return colors[i]+' '+start+'% '+edge+'%'});
   return '<div class="cf-layout-donut-grid"><div class="cf-layout-donut" style="background:conic-gradient('+segments.join(',')+')"><div><small>'+e(tr('expenseLegend'))+'</small><strong>'+e(fmt(total))+'</strong></div></div><div class="cf-layout-donut-legend">'+visible.map((r,i)=>'<div><i style="background:'+colors[i]+'"></i><span>'+e(r.name)+'</span><strong>'+e(fmt(r.amount))+'<small>'+e(pct(r.amount/total))+'</small></strong></div>').join('')+'</div></div>';
  }
+ function annualAnalysis(s){
+  const data=s.data,prior=s.annualPrior,a=analyze(data),t=data.totals;
+  const delta=data.complete&&prior?.complete?t.expense-prior.totals.expense:null;
+  const relative=delta!==null&&prior.totals.expense>0?delta/prior.totals.expense:null;
+  const kpi='<div class="cfv2-metrics cfv2-kpis">'+metric('expenseRatio',pct(a?.expenseRatio),'negative')+metric('annualChange',pct(relative),delta===null?'':tone(-delta))+metric('income',fmt(t.income),'positive')+metric('layoutRemaining',fmt(t.net),tone(t.net))+'</div>';
+  const points=data.complete?trend(data.included,s.range,'month'):[];
+  const comparison='<p class="cfv2-muted">'+e(s.annualPriorRange.start+' – '+s.annualPriorRange.end)+'</p>'+detailTable(['income','expense','net'],[[amountCell(prior?.totals.income,'positive'),amountCell(prior?.totals.expense,'negative'),amountCell(prior?.totals.net)]]);
+  return (!data.complete?'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>':'')+kpi+'<div class="cf-layout-analysis-grid">'+card('expenseSplit',layoutDonut(data,a))+card('trend',points.length?layoutTrend(points,true):empty('missing'))+card('annualPrior',comparison)+'</div>'+card('categories',categoryBars(a?.categories));
+ }
  function layoutAnalysis(s){
+  if(preset==='year')return annualAnalysis(s);
   const m=s.layoutMonths;if(!m)return empty('missing');
   const data=m.current.data,prior=m.previous.data,t=data.totals,verifiedBudget=layoutBudgetModel(s),b=displayLayoutBudgetR3(verifiedBudget,currency,s.source.displayRate),a=analyze(data);
   const delta=data.complete&&prior.complete?t.expense-prior.totals.expense:null,relative=delta!==null&&prior.totals.expense>0?delta/prior.totals.expense:null;
@@ -610,7 +630,7 @@ export function mountCashflowV2(root,adapter){
   const heading='<div class="cfv2-title"><div><h1>'+e(tr('cashflow'))+'</h1><p class="cfv2-muted">'+e(tr('overviewNote'))+'</p></div>'+controls+'</div>';
   const nav='<header class="cfv2-top'+(adapter.releaseReadOnly?' cfv2-toolbar':'')+'"><div role="group" class="cfv2-tabs">'+(adapter.releaseReadOnly?['summary','analysis']:['summary','analysis','planning']).map(k=>'<button type="button" data-action="tab" data-key="'+k+'" aria-pressed="'+(tab===k)+'">'+e(tr(k==='summary'?'cashflow':k))+'</button>').join('')+'</div>'+(adapter.releaseReadOnly?toolbar:(isFlow?btn('report','report'):''))+'</header>';
   const customFields=isFlow&&preset==='custom'?'<form data-cfv2-range><input type="date" name="start" aria-label="'+e(tr('start'))+'" value="'+e(custom.start)+'" required><input type="date" name="end" aria-label="'+e(tr('end'))+'" value="'+e(custom.end)+'" required><button>'+e(tr('apply'))+'</button></form>':'';
-  const visibleRange=adapter.releaseReadOnly&&tab==='analysis'&&s.layoutMonths?s.layoutMonths.current.bounds:s.range;
+  const visibleRange=adapter.releaseReadOnly&&tab==='analysis'&&preset==='month'&&s.layoutMonths?s.layoutMonths.current.bounds:s.range;
   root.innerHTML='<div class="cfv2">'+(adapter.releaseReadOnly?'':heading)+nav+(isFlow?(adapter.releaseReadOnly?'':'<div id="cfv2-advanced-filters" class="cfv2-filters" '+(filtersOpen?'':'hidden')+'>'+filters+'</div>')+customFields+'<p class="cfv2-muted cfv2-range">'+e(visibleRange.start+' – '+visibleRange.end)+'</p>'+(tab==='summary'?kpis(s)+summary(s):analysisPage(s)):planning(s))+modal(s)+'</div>';
   restoreCustomDraft(customDraft,s);
   if(previousExpenseScope===expenseScopeKey(s))for(const item of root.querySelectorAll('details[data-expense-group]'))item.open=expandedExpenses.has(item.dataset.expenseGroup);
