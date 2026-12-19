@@ -30,6 +30,8 @@ const D={
  otherCash:['Other cash movements','其他资金变动','အခြားငွေကြေးပြောင်းလဲမှုများ'],
  investmentData:['Current investment value','当前投资价值','လက်ရှိရင်းနှီးမြှုပ်နှံမှုတန်ဖိုး'],
  adjustedNet:['Net cashflow · adjusted','净现金流 · 调整后','ချိန်ညှိပြီး အသားတင်ငွေစီးဆင်းမှု'],
+ cashBalanceNote:['Current cash is the sum of account balances at current display rates. Each account uses recorded inflows minus outflows and investment cash costs. It includes all recorded dates.','当前现金按各账户余额以当前显示汇率折算后合计。账户余额为记录的转入减转出及投资资金成本，包含所有已记录日期。','လက်ရှိငွေသားသည် အကောင့်လက်ကျန်များကို လက်ရှိငွေလဲနှုန်းဖြင့် ပေါင်းထားခြင်းဖြစ်သည်။ အကောင့်လက်ကျန်တွင် မှတ်တမ်းတင်ထားသော အဝင်မှ အထွက်နှင့် ရင်းနှီးမြှုပ်နှံမှုကုန်ကျငွေကို နုတ်ထားသည်။ ရက်စွဲအားလုံး ပါဝင်သည်။'],
+ transferMeaning:['Transfers between your own accounts: In is the amount actually received, Out is the amount sent. Each currency is shown separately. These amounts are excluded from income, expenses and adjusted net cashflow.','自己账户之间的转账：转入为实际到账金额，转出为实际转出金额。按原币分别汇总，不计入收入、支出或调整后净现金流。','မိမိအကောင့်များကြား လွှဲငွေဖြစ်သည်။ အဝင်မှာ အမှန်တကယ်ရရှိငွေ၊ အထွက်မှာ ပို့ငွေဖြစ်သည်။ မူရင်းငွေကြေးအလိုက် ပြပြီး ဝင်ငွေ၊ ထွက်ငွေနှင့် ချိန်ညှိပြီး အသားတင်ငွေစီးဆင်းမှုတွင် မထည့်ပါ။'],
  cashDetails:['View movement details','查看资金变动详情','ငွေကြေးပြောင်းလဲမှု အသေးစိတ်ကြည့်ရန်'],
  operatingNet:['Income less expenses','收入减支出','ဝင်ငွေမှ ထွက်ငွေနုတ်'],
  transferExcluded:['Internal transfers are excluded from the total. Original amounts are shown by currency.','内部转账不计入汇总，按原币显示实际转入转出。','အတွင်းလွှဲငွေကို စုစုပေါင်းတွင် မထည့်ပါ။ မူရင်းငွေကြေးဖြင့် ပြသည်။'],
@@ -450,6 +452,8 @@ export function mountCashflowV2(root,adapter){
  }
  function movementPanel(m,detail=false){const note='<p class="cfv2-muted">'+e(tr('movementNote'))+'</p>';return note+detailTable(detail?['type','movementCount','inflow','outflow','net']:['type','movementCount','net'],movementKinds.map(k=>{const v=m.groups[k];return [e(tr(k)),e(v.count),...(detail?[amountCell(v.inflow,'positive'),amountCell(v.outflow,'negative')]:[]),amountCell(v.net,tone(v.net))]}))}
  function investmentPanel(m,detail=false){if(!m)return empty('unavailable');const metrics=detail?[['periodRealized','periodRealized'],['holdingCost','cost'],['holdingValue','value'],['realized','realized'],['unrealized','unreal'],['lifetimePL','total']]:[['periodRealized','periodRealized'],['unrealized','unreal'],['lifetimePL','total']];return '<p class="cfv2-muted">'+e(tr('investmentNote')+' · '+m.asOf)+'</p>'+detailTable(['metric',...m.rows.map(r=>tr(r.asset==='Gold'?'goldAsset':'cryptoAsset')+' · '+r.currency)],metrics.map(([label,key])=>[e(tr(label)),...m.rows.map(r=>amountCell(r[key],['cost','value'].includes(key)?'':tone(r[key]),r.currency))]));}
+ const currencyCountries={USD:'US',THB:'TH',MMK:'MM',EUR:'EU',GBP:'GB',JPY:'JP',CNY:'CN',RMB:'CN',KRW:'KR',INR:'IN',SGD:'SG',HKD:'HK',AUD:'AU',CAD:'CA',NZD:'NZ',TWD:'TW',MYR:'MY',IDR:'ID',PHP:'PH',VND:'VN',KHR:'KH',LAK:'LA',BDT:'BD',LKR:'LK',NPR:'NP',PKR:'PK',TRY:'TR',RUB:'RU',AED:'AE',SAR:'SA',BND:'BN',MOP:'MO',ILS:'IL',KZT:'KZ',MNT:'MN',GEL:'GE',AMD:'AM'};
+ const currencyMark=c=>{const iso=String(c||'').toUpperCase(),country=currencyCountries[iso];const flag=country?String.fromCodePoint(...[...country].map(ch=>127397+ch.charCodeAt(0))):(currencyMarks[iso]||'');return '<span class="cf-currency-mark"><span aria-hidden="true">'+e(flag)+'</span> '+e(iso)+'</span>'};
  function cashDetails(s){
   const factor=s.scope.currency==='USD'?1:s.source.displayRate(s.scope.currency);
   const m=cashMovementSummary(s.bridge,s.source.accountRate,factor),loans=loanMovementBreakdown(m,s.audit);
@@ -457,12 +461,12 @@ export function mountCashflowV2(root,adapter){
   const row=(k,v,cls='')=>'<div class="cf-simple-row '+cls+'"><span>'+e(tr(k))+'</span><strong class="'+(safeNum(v)&&v<0?'negative':safeNum(v)&&v>0?'positive':'')+'">'+e(signed(v))+'</strong></div>';
   const transfer=s.audit?.groups.find(g=>g.kind==='transfers'),byCurrency=new Map();
   if(transfer?.complete)for(const r of transfer.details){const v=byCurrency.get(r.currency)||{inflow:0,outflow:0};v.inflow+=r.inflow;v.outflow+=r.outflow;byCurrency.set(r.currency,v)}
-  const transferRows=[...byCurrency].map(([c,v])=>'<div class="cf-simple-row"><span>'+e(c)+'</span><strong>'+e(fmt(v.inflow,c)+' / '+fmt(v.outflow,c))+'</strong></div>').join('');
-  return '<div class="cf-cash-details">'+row('operatingNet',s.data.totals.net,'cf-cash-highlight')+
+  const transferRows=[...byCurrency].map(([c,v])=>'<div class="cf-simple-row"><span>'+currencyMark(c)+'</span><strong>'+e(fmt(v.inflow,c)+' / '+fmt(v.outflow,c))+'</strong></div>').join('');
+  return '<div class="cf-cash-details"><div class="cf-cash-currency">'+e(tr('currency'))+' · '+currencyMark(s.scope.currency)+'</div>'+row('operatingNet',s.data.totals.net,'cf-cash-highlight')+
    '<h3>'+e(tr('cashAdjustments'))+'</h3>'+row('auditInvestment',m?.investment)+row('adjustments',m?.adjustments)+row('loans',m?.loans)+
    (loans?'<div class="cf-loan-breakdown">'+row('loanIn',loans.inflow)+row('loanOut',-loans.outflow)+'</div>':'')+
    (m?.other?row('nativeOther',m.other):'')+row('adjustmentTotal',m?.total,'cf-cash-highlight')+
-   '<h3>'+e(tr('transferInOut'))+'</h3><p>'+e(tr('transferExcluded'))+'</p>'+
+   '<h3>'+e(tr('transferInOut'))+'</h3><p>'+e(tr('transferMeaning'))+'</p>'+
    (transferRows?'<div class="cf-transfer-columns"><span>'+e(tr('currency'))+'</span><span>'+e(tr('inflowLabel')+' / '+tr('outflowLabel'))+'</span></div>'+transferRows:'')+
    row('adjustedNet',m?.net,'cf-cash-highlight')+'<p>'+e(tr('cashRateNote'))+'</p><p>'+e(tr('periodCashNote'))+'</p></div>';
  }
@@ -476,7 +480,7 @@ export function mountCashflowV2(root,adapter){
   const other='<div class="cfv2-metric cf-simple-other"><span>'+e(tr('otherCash'))+'</span><strong class="'+cashTone(m?.total)+'">'+e(signed(m?.total))+'</strong>'+details+'</div>';
   const assetLine=(k,v)=>'<div><span>'+e(tr(k))+'</span><strong>'+e(fmt(v))+'</strong></div>';
   return '<div class="cfv2-metrics cfv2-kpis cf-simple-kpis">'+metric('income',fmt(t.income),'positive',shares.income)+metric('expense',fmt(t.expense),'negative',shares.expense)+other+metric('investmentData',fmt(assets?.investment),'positive')+metric('adjustedNet',fmt(m?.net),cashTone(m?.net))+'</div>'+
-   '<section class="cf-current-assets" aria-label="'+e(tr('currentAssetsTitle'))+'"><h3>'+e(tr('currentAssetsTitle'))+'</h3><div class="cf-current-assets-line">'+assetLine('currentCash',assets?.cash)+'<span aria-hidden="true">+</span>'+assetLine('investmentData',assets?.investment)+'<span aria-hidden="true">+</span>'+assetLine('loanReceivable',assets?.receivable)+'<span aria-hidden="true">=</span>'+assetLine('overviewTotal',assets?.total)+'</div><p>'+e(tr(assets?'periodCashNote':'cashUnavailable'))+'</p></section>';
+   '<section class="cf-current-assets" aria-label="'+e(tr('currentAssetsTitle'))+'"><h3>'+e(tr('currentAssetsTitle'))+'</h3><div class="cf-current-assets-line">'+assetLine('currentCash',assets?.cash)+'<span aria-hidden="true">+</span>'+assetLine('investmentData',assets?.investment)+'<span aria-hidden="true">+</span>'+assetLine('loanReceivable',assets?.receivable)+'<span aria-hidden="true">=</span>'+assetLine('overviewTotal',assets?.total)+'</div><p>'+e(tr(assets?'periodCashNote':'cashUnavailable'))+'</p>'+(assets?'<p>'+e(tr('cashBalanceNote'))+'</p>':'')+'</section>';
  }
  function comparePanel(s){
   if(!s.data.complete||!s.prev.complete)return empty('missing');
