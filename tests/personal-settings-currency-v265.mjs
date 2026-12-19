@@ -460,7 +460,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  let uid='fc-expanded-a';const values=new Map(),store={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)};
  const win={MMHPersonalDisplayCurrenciesV265:display,MMHExchangeEffectiveFXV2:{getUsdRate:c=>({AUD:1.5,EGP:0})[c]}};
  const rate=forecast.slice(forecast.indexOf('const displayRate='),forecast.indexOf('const displayMoney='));
- const api=new Function('window','localStorage','owner','CURRENCIES','let activeOwner="",state={};const validCcy=c=>CURRENCIES.includes(c);const localKey=id=>"plan_"+id;'+rate+forecast.slice(fcStart,fcEnd)+';return {validCcy,validViewCcy,displayRate,validDisplayRate,activate:id=>{activeOwner=id;viewChoice=readViewChoice(id);state.viewCurrency=resolveViewCurrency(id,viewChoice)},setViewChoice,get:()=>state.viewCurrency}')(win,store,()=>uid,scenario);
+ const api=new Function('window','localStorage','owner','CURRENCIES','let activeOwner="",state={},dirty=false;function save(){dirty=true}function persist(){throw Error("Unexpected cloud save in isolated currency fixture")}const validCcy=c=>CURRENCIES.includes(c);const localKey=id=>"plan_"+id;'+rate+forecast.slice(fcStart,fcEnd)+';return {validCcy,validViewCcy,displayRate,validDisplayRate,activate:id=>{activeOwner=id;viewChoice=readViewChoice(id);state.viewCurrency=resolveViewCurrency(id,viewChoice)},setViewChoice,get:()=>state.viewCurrency}')(win,store,()=>uid,scenario);
  values.set('mmhvault_settings_display_v2_'+uid,JSON.stringify({currency:'AUD'}));
  api.activate(uid);assert.equal(api.get(),'AUD');assert(!api.validCcy('AUD'));assert(api.validViewCcy('AUD'));
  assert.equal(api.displayRate({AUD:99}),1.5);assert(api.setViewChoice('EGP'));assert(!api.validDisplayRate({EGP:999}));
