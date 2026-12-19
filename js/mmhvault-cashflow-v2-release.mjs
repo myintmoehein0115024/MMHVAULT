@@ -2,7 +2,7 @@ import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v
 import {summarize} from './mmhvault-cashflow-v2-core.mjs';
 import {dateRange} from './mmhvault-cashflow-v2-periods.mjs?v=2.0.37';
 /* V2.0.35 — V2 is the sole visible Cash Flow; preserve hidden classic DOM for existing integrations. */
-import {mountAppCashflowV2} from './mmhvault-cashflow-v2-app-entry.mjs?v=bridge-layout-r122';
+import {mountAppCashflowV2} from './mmhvault-cashflow-v2-app-entry.mjs?v=native-reconciliation-r125';
 import {renderTransactionSummaryRatios} from './mmhvault-summary-ratios-v299.mjs';
 import {createBudgetBridge,createConfiguredBridge,readInvestmentSource} from './mmhvault-cashflow-v2-readonly-sources.mjs?v=cash-audit-r119';
 export function installCashflowRelease(doc,win,bindings,mount=mountAppCashflowV2){
@@ -54,9 +54,15 @@ const appCashflowBindings={
    const owned=rows=>Array.isArray(rows)&&rows.every(r=>r?.user_id===uid);
    if(!current()||!owned(window.transactions)||!owned(window.investments)||window.mmhCustomInvestLoaded!==true||
      !owned(window.mmhCustomInvestRecords)||typeof ACC==='undefined'||!Array.isArray(ACC)||
-     typeof mmhvaultCashUSD!=='function'||typeof mmhvaultAmountUSD!=='function'||
+     typeof mmhvaultCashUSD!=='function'||typeof mmhvaultAmountUSD!=='function'||typeof balance!=='function'||typeof currency!=='function'||
      typeof window.mmhDashboardHeldInvestmentUSD!=='function'||typeof window.mmhDashboardReceivableUSD!=='function')return null;
-   const accounts=ACC.map(name=>({name,usdPerUnit:Number(mmhvaultAmountUSD(name,1))}));
+   const accountNames=new Map(ACC.map(name=>[String(name).trim().toLowerCase(),{name,includedInCash:true}]));
+   for(const a of MMHVAULT_CONFIG.accounts||[]){
+    const key=String(a.name||'').trim().toLowerCase();
+    if(key&&!accountNames.has(key)&&a.active===false)accountNames.set(key,{name:a.name,includedInCash:false});
+   }
+   const bathName=String((MMHVAULT_CONFIG.accounts||[]).find(a=>a.id==='acc_bath')?.name||'').trim().toLowerCase();
+   const accounts=[...accountNames.values()].map(({name,includedInCash})=>({name,includedInCash,aliases:bathName&&String(name).trim().toLowerCase()===bathName?['Bath','Baht']:[],currency:String(currency(name)||'MMK').toUpperCase(),nativeBalance:Number(balance(name)),usdPerUnit:Number(mmhvaultAmountUSD(name,1))}));
    const cashRaw=Number(mmhvaultCashUSD()),investments=Number(window.mmhDashboardHeldInvestmentUSD()),
     receivable=Number(window.mmhDashboardReceivableUSD());
    if(!current()||![cashRaw,investments,receivable].every(Number.isFinite))return null;

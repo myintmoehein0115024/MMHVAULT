@@ -7,6 +7,7 @@ const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinit
 export function auditMovements({rows,scope,accountRate,displayRate,groupOf,isLinkedInvestment,investmentSource,owner}){
  if(!Array.isArray(rows)||!scope||!date(scope.start)||!date(scope.end)||scope.start>scope.end)return null;
  const kinds=['investment','adjustments','loans','transfers'], groups=Object.fromEntries(kinds.map(k=>[k,{rows:new Map(),entries:[],count:0,complete:true}]));
+ const transferDifferences=new Map();
  const currency=code(scope.currency),factor=currency==='USD'?1:displayRate(currency);
  const inDate=d=>date(d)&&d>=scope.start&&d<=scope.end;
  const selectedAccount=a=>!scope.accounts?.length||scope.accounts.some(x=>key(x)===key(a));
@@ -35,6 +36,16 @@ export function auditMovements({rows,scope,accountRate,displayRate,groupOf,isLin
    used=leg(kind,account,sign*number(raw),d)||used;
   }
   if(used)groups[kind].count++;
+  if(kind==='transfers'&&selectedAccount(t.from_account)&&selectedAccount(t.to_account)){
+   const from=code(accountRate(t.from_account)?.currency),to=code(accountRate(t.to_account)?.currency);
+   const sent=number(t.from_amount),received=number(t.to_amount);
+   if(from&&from===to&&selectedCurrency(from)&&finite(sent)&&finite(received)){
+    const diff=sent-received;
+    const totals=transferDifferences.get(from)||{shortfall:0,surplus:0};
+    if(diff>0)totals.shortfall+=diff;else if(diff<0)totals.surplus-=diff;
+    transferDifferences.set(from,totals);
+   }
+  }
  }
  const inv=groups.investment;
  if(!owner||investmentSource?.owner!==owner||investmentSource.ready!==true||!Array.isArray(investmentSource.rows)||!investmentSource.rows.every(r=>r?.user_id===owner))inv.complete=false;
@@ -50,15 +61,16 @@ export function auditMovements({rows,scope,accountRate,displayRate,groupOf,isLin
    if(leg('investment',account,-out,r.inv_date))inv.count++;
   }
  }
- return {currency,groups:kinds.map(kind=>{
+ return {currency,transferDifferences:[...transferDifferences].filter(([,v])=>v.shortfall>1e-9||v.surplus>1e-9).map(([currency,v])=>({currency,...v})),groups:kinds.map(kind=>{
   const g=groups[kind],details=[...g.rows.values()].map(r=>({...r,net:r.inflow-r.outflow}));
   let inflow=0,outflow=0,complete=g.complete&&finite(factor)&&factor>0;
   for(const r of details){
+   if(kind==='transfers')continue;
    const rate=accountRate(r.account)?.perUsd;
    if(!finite(rate)||rate<=0){complete=false;continue}
    inflow+=r.inflow/rate*factor;outflow+=r.outflow/rate*factor;
   }
   complete=complete&&finite(inflow)&&finite(outflow)&&finite(inflow-outflow);
-  return {kind,count:g.count,complete,details,entries:g.entries.sort((a,b)=>b.date.localeCompare(a.date)),inflow:complete?inflow:null,outflow:complete?outflow:null,net:complete?inflow-outflow:null};
+  return {kind,count:g.count,complete,details,entries:g.entries.sort((a,b)=>b.date.localeCompare(a.date)),inflow:complete&&kind!=='transfers'?inflow:null,outflow:complete&&kind!=='transfers'?outflow:null,net:complete&&kind!=='transfers'?inflow-outflow:null};
  })};
 }
