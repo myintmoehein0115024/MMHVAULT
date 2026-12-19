@@ -15,7 +15,9 @@ assert.ok(!detailCss.includes('.mmh-profile-photo-v1,.mmh-profile-name-v1{'),'no
 // Execute the exact Settings-only copy helper from app.html, including safe fallbacks.
 const copySource=app.match(/function personalSettingsCopyV268\(base,el,locale\)\{[\s\S]*?\n\}(?=\nconst mmhI18nTextStateV135)/)?.[0];
 assert.ok(copySource,'actual fixed copy helper is present');
-const copy=new Function(copySource+';return personalSettingsCopyV268;')();
+const healthSource=app.match(/function dataHealthCopyR1\(base,el,locale\)\{[\s\S]*?\n\}/)?.[0];
+assert.ok(healthSource,'actual Data Health copy helper is present');
+const copy=new Function(healthSource+'\n'+copySource+';return personalSettingsCopyV268;')();
 const label={matches:s=>s==='#settings .st-row > span:nth-child(2)'};
 const button={matches:s=>s==='#settings .mmh-session-actions-v1 button'};
 const note={matches:s=>s==='#settings .mmh-session-actions-v1 .security-password-note-v379'};
