@@ -210,13 +210,13 @@ try{
   }
   await open();await choose(2002,1,1);await owner('fixture-b');await blank();
   assert(!(await picker.isVisible()));assert.equal(await stored('fixture-b'),null);assert.equal(await stored('fixture-a'),'2000-11-29');
-  await open();await choose(2004,2,29);await page.locator('#mmhBirthTimeV271').fill('09:15');await confirm();
+  await open();await choose(2004,2,29);await page.locator('#mmhBirthTimeTriggerR1').click();await page.locator('#mmhBirthChoicesR1 .mmh-birth-time-list-r2').nth(0).locator('[data-value="9"]').click();await page.locator('#mmhBirthChoicesR1 .mmh-birth-time-list-r2').nth(1).locator('[data-value="15"]').click();await page.locator('#mmhBirthChoicesR1 .mmh-birth-time-done-r3').click();await confirm();
   assert.equal(await stored('fixture-b'),'2004-02-29T09:15');
   await open();await page.locator('#mmhBirthClearV271').click();await confirm();assert.equal(await stored('fixture-b'),'');await blank();
   await owner('guest');assert.equal(await input.isDisabled(),true);await blank();
   await owner('fixture-a');assert.equal(await input.isDisabled(),false);
   await open();await chooseBirthOption(page,'Year','2026');await chooseBirthOption(page,'Month','10');
-  assert(await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^31$/}).isDisabled());
+  assert(await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^29$/}).isDisabled());
   await page.locator('#mmhBirthCancelV271').click();assert.equal(await stored('fixture-a'),'2000-11-29');
   await owner(null);await blank();assert.equal(await input.isDisabled(),true);
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
