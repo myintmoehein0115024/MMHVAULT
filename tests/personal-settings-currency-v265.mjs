@@ -883,7 +883,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert.equal(registered[1].content,groups[1]);assert(mainRemoved);
  assert(!app.includes('stLanguage'),'duplicate language control removed');
  assert(app.includes("['Preferences','偏好设置',['general']]"));
- assert(app.includes("['Personal & security','个人与安全',['security','data']]"));
+ assert(app.includes("['Personal & security','个人与安全',['security','sessions','data']]"));
  assert(app.includes("rows.append(iconRow);iconButton.remove()"));
  assert(app.includes("logo.onclick=()=>window.mmhOpenInstallGuideV270?.(logo)"));
  assert(app.includes("preview.hidden=true"));
