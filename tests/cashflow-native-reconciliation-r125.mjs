@@ -60,4 +60,12 @@ assert.equal(month.totals.net,800);
 const thb=balanceBridge({...common,scope:{...scope,currency:'THB'},net:32000,snapshot});
 assert.equal(thb.verified,true);
 assert.equal(thb.total,33500);
+const archivedRows=[...rows,row('2026-02-01','Income','Old salary',{to_account:'Archived',to_amount:40}),
+ row('2026-02-02','Expense','Old food',{from_account:'Archived',from_amount:15})];
+const archived=balanceBridge({...common,rows:archivedRows,net:825,snapshot:{...snapshot,rows:archivedRows,
+ accounts:[...accounts,{name:'Archived',currency:'USD',usdPerUnit:1,nativeBalance:25,includedInCash:false}]}});
+assert.equal(archived.verified,true);
+assert.equal(archived.valuedCash,662.5);
+assert.equal(archived.details[2].closing,25);
+assert.equal(archived.details[2].valuation,null);
 console.log('PASS native reconciliation, transfer exclusion, currency, ownership and period checks');

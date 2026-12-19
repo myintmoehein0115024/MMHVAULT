@@ -16,6 +16,7 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
+ nativeArchived:['Archived · excluded from current cash','已归档 · 不计入当前现金','မှတ်တမ်းသိမ်းထားသည် · လက်ရှိငွေသားတွင်မပါ'],
  nativeAccounts:['Native account reconciliation','账户原币对账','မူရင်းငွေကြေး အကောင့်စစ်ဆေးမှု'],
  nativeNote:['Net cashflow excludes transfers. Account balances use recorded native amounts. Current asset values use current rates.','净现金流不含内部转账。账户余额按原币记录计算，当前资产按当前汇率估值。','အသားတင်ငွေစီးဆင်းမှုတွင် လွှဲငွေမပါ။ အကောင့်လက်ကျန်ကို မူရင်းပမာဏဖြင့်တွက်ပြီး လက်ရှိပိုင်ဆိုင်မှုကို လက်ရှိနှုန်းဖြင့်တန်ဖိုးဖြတ်သည်။'],
  nativeOpening:['Opening','期初','အစလက်ကျန်'],nativeOrdinary:['Income less expenses','收入减支出','ဝင်ငွေမှ ထွက်ငွေနုတ်'],
@@ -469,7 +470,7 @@ export function mountCashflowV2(root,adapter){
   const accountRows=b.details.map(a=>{
    const moves=[['nativeOpening',a.opening],['nativeOrdinary',a.ordinary],['auditInvestment',a.investment],
     ['adjustments',a.adjustments],['loans',a.loans],['transfers',a.transfers],['nativeOther',a.other],['nativeAfter',a.after]];
-   return '<details class="cf-native-account"><summary>'+e(a.name+' · '+a.currency+' · '+fmt(a.actual,a.currency))+'</summary>'+
+   return '<details class="cf-native-account"><summary>'+e(a.name+' · '+a.currency+' · '+fmt(a.actual,a.currency)+(a.includedInCash?'':' · '+tr('nativeArchived')))+'</summary>'+
     moves.filter(([,v])=>v!==0).map(([k,v])=>row(k,v,a.currency,v<0?'minus':'plus')).join('')+
     row('nativeClosing',a.closing,a.currency,'subtotal')+row('nativeActual',a.actual,a.currency,'subtotal')+
     (safeNum(a.valuation)?row('nativeValuation',a.valuation,currency,'subtotal'):'')+

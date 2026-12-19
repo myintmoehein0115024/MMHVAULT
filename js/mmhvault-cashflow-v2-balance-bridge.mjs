@@ -17,7 +17,7 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
  for(const a of snapshot.accounts){
   const k=key(a.name);
   if(!k||accounts.has(k)||!a.currency||!finite(a.nativeBalance))return null;
-  accounts.set(k,{name:a.name,currency:a.currency,rate:a.usdPerUnit,actual:a.nativeBalance,
+  accounts.set(k,{name:a.name,currency:a.currency,includedInCash:a.includedInCash!==false,rate:a.usdPerUnit,actual:a.nativeBalance,
    opening:0,ordinary:0,investment:0,adjustments:0,loans:0,transfers:0,other:0,after:0});
  }
  let valid=true;
@@ -46,10 +46,15 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
  const details=[...accounts.values()].map(a=>{
   const closing=a.opening+a.ordinary+a.investment+a.adjustments+a.loans+a.transfers+a.other+a.after;
   const difference=a.actual-closing;
-  if(![closing,difference].every(finite)||!finite(a.rate)||a.rate<=0)complete=false;
-  else {valuedCash+=closing*a.rate;ordinaryUSD+=a.ordinary*a.rate}
+  if(![closing,difference].every(finite))complete=false;
+  else if(!finite(a.rate)||a.rate<=0){
+   if(a.includedInCash||a.ordinary!==0)complete=false;
+  }else{
+   if(a.includedInCash)valuedCash+=closing*a.rate;
+   ordinaryUSD+=a.ordinary*a.rate;
+  }
   const {rate,...rest}=a;
-  return {...rest,closing,difference,valuation:finite(a.rate)&&a.rate>0?a.actual*a.rate*factor:null};
+  return {...rest,closing,difference,valuation:a.includedInCash&&finite(a.rate)&&a.rate>0?a.actual*a.rate*factor:null};
  });
  const tolerance=(a,b)=>Math.max(1e-8,Math.max(Math.abs(a),Math.abs(b))*1e-12);
  const mismatch=details.some(a=>Math.abs(a.difference)>tolerance(a.actual,a.closing));

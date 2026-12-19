@@ -56,7 +56,12 @@ const appCashflowBindings={
      !owned(window.mmhCustomInvestRecords)||typeof ACC==='undefined'||!Array.isArray(ACC)||
      typeof mmhvaultCashUSD!=='function'||typeof mmhvaultAmountUSD!=='function'||typeof balance!=='function'||typeof currency!=='function'||
      typeof window.mmhDashboardHeldInvestmentUSD!=='function'||typeof window.mmhDashboardReceivableUSD!=='function')return null;
-   const accounts=ACC.map(name=>({name,currency:String(currency(name)||'MMK').toUpperCase(),nativeBalance:Number(balance(name)),usdPerUnit:Number(mmhvaultAmountUSD(name,1))}));
+   const accountNames=new Map(ACC.map(name=>[String(name).trim().toLowerCase(),{name,includedInCash:true}]));
+   for(const a of MMHVAULT_CONFIG.accounts||[]){
+    const key=String(a.name||'').trim().toLowerCase();
+    if(key&&!accountNames.has(key)&&a.active===false)accountNames.set(key,{name:a.name,includedInCash:false});
+   }
+   const accounts=[...accountNames.values()].map(({name,includedInCash})=>({name,includedInCash,currency:String(currency(name)||'MMK').toUpperCase(),nativeBalance:Number(balance(name)),usdPerUnit:Number(mmhvaultAmountUSD(name,1))}));
    const cashRaw=Number(mmhvaultCashUSD()),investments=Number(window.mmhDashboardHeldInvestmentUSD()),
     receivable=Number(window.mmhDashboardReceivableUSD());
    if(!current()||![cashRaw,investments,receivable].every(Number.isFinite))return null;
