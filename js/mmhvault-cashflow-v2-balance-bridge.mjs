@@ -1,52 +1,66 @@
-/* Read-only bridge from period net cashflow to the current Overview balance. */
+/* Read-only native account rollforward. No historical transfer FX conversions. */
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
-const name=v=>String(v??'').trim().toLowerCase();
+const key=v=>String(v??'').trim().toLowerCase();
 const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
-const amount=v=>v==null||v===''?0:typeof v==='boolean'?NaN:Number(v);
+const num=v=>v==null||v===''?0:typeof v==='boolean'?NaN:Number(v);
 export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,groupOf,isLinkedInvestment,owner}){
  if(!scope||!date(scope.start)||!date(scope.end)||scope.start>scope.end||
-   ['accounts','categories','originalCurrencies'].some(k=>scope[k]?.length))return null;
+  ['accounts','categories','originalCurrencies'].some(k=>scope[k]?.length))return null;
  const factor=scope.currency==='USD'?1:displayRate(scope.currency);
  if(!finite(net)||!finite(factor)||factor<=0||!owner||snapshot?.owner!==owner||snapshot.verified!==true||
-   !Array.isArray(snapshot.rows)||!snapshot.rows.every(r=>r?.user_id===owner)||
-   !Array.isArray(snapshot.accounts)||investmentSource?.owner!==owner||investmentSource.ready!==true||
-   investmentSource.customReady!==true||!Array.isArray(investmentSource.rows)||!Array.isArray(investmentSource.custom)||
-   ![...investmentSource.rows,...investmentSource.custom].every(r=>r?.user_id===owner)||
-   ![snapshot.cash,snapshot.cashRaw,snapshot.investments,snapshot.receivable].every(finite))return null;
+  !Array.isArray(snapshot.rows)||!snapshot.rows.every(r=>r?.user_id===owner)||!Array.isArray(snapshot.accounts)||
+  investmentSource?.owner!==owner||investmentSource.ready!==true||investmentSource.customReady!==true||
+  !Array.isArray(investmentSource.rows)||!Array.isArray(investmentSource.custom)||
+  ![...investmentSource.rows,...investmentSource.custom].every(r=>r?.user_id===owner)||
+  ![snapshot.cash,snapshot.cashRaw,snapshot.investments,snapshot.receivable].every(finite))return null;
  const accounts=new Map();
- for(const a of snapshot.accounts){const k=name(a.name);if(!k||accounts.has(k))return null;accounts.set(k,a.usdPerUnit)}
- const sums={opening:0,ordinary:0,investment:0,adjustments:0,loans:0,transfers:0,other:0,after:0};
+ for(const a of snapshot.accounts){
+  const k=key(a.name);
+  if(!k||accounts.has(k)||!a.currency||!finite(a.nativeBalance))return null;
+  accounts.set(k,{name:a.name,currency:a.currency,rate:a.usdPerUnit,actual:a.nativeBalance,
+   opening:0,ordinary:0,investment:0,adjustments:0,loans:0,transfers:0,other:0,after:0});
+ }
  let valid=true;
  function add(kind,d,account,raw){
-  const k=name(account),v=amount(raw);
+  const v=num(raw),k=key(account);
   if(!finite(v)){valid=false;return}
-  if(!accounts.has(k)||v===0)return;
-  const rate=accounts.get(k);
-  if(!date(d)||!finite(rate)||rate<=0||!finite(v*rate)){valid=false;return}
-  const bucket=d<scope.start?'opening':d>scope.end?'after':kind;
-  sums[bucket]+=v*rate;
+  if(!v)return;
+  const a=accounts.get(k);
+  if(!a||!date(d)){valid=false;return}
+  a[d<scope.start?'opening':d>scope.end?'after':kind]+=v;
  }
  for(const t of snapshot.rows){
   if(isLinkedInvestment(t))continue;
   const d=String(t.tx_date??'').slice(0,10),g=groupOf(t);
   const kind=t.category==='Data Adjustment'?'adjustments':t.type==='Transfer'?'transfers':
    g==='Loans'?'loans':t.category!=='Investment'&&((t.type==='Income'&&g==='Income')||(t.type==='Expense'&&['Expense','Personal'].includes(g)))?'ordinary':'other';
-  add(kind,d,t.to_account,t.to_amount);
-  add(kind,d,t.from_account,-amount(t.from_amount));
+  add(kind,d,t.to_account,t.to_amount);add(kind,d,t.from_account,-num(t.from_amount));
  }
  for(const [r,legacy] of [...investmentSource.rows.map(r=>[r,true]),...investmentSource.custom.map(r=>[r,false])]){
   const account=r.source_account||(legacy?(r.asset==='Gold'?'KPay':'OKX'):null);
   if(!account||r.amount==null||r.amount===''){valid=false;continue}
-  add('investment',r.inv_date,account,-(amount(r.amount)+amount(r.fee)+amount(r.other_cost)));
+  add('investment',r.inv_date,account,-(num(r.amount)+num(r.fee)+num(r.other_cost)));
  }
- if(!valid||!Object.values(sums).every(finite))return null;
- const netUSD=net/factor,fxScope=sums.ordinary-netUSD;
- const ledgerCash=sums.opening+sums.ordinary+sums.investment+sums.adjustments+sums.loans+sums.transfers+sums.other+sums.after;
- const unexplained=snapshot.cashRaw-ledgerCash,cashClamp=snapshot.cash-snapshot.cashRaw;
- const total=snapshot.cash+snapshot.investments+snapshot.receivable;
- const result={net:netUSD,opening:sums.opening,fxScope,investment:sums.investment,adjustments:sums.adjustments,
-  loans:sums.loans,transfers:sums.transfers,other:sums.other,after:sums.after,unexplained,cashClamp,
-  cash:snapshot.cash,portfolio:snapshot.investments,receivable:snapshot.receivable,total};
- if(!Object.values(result).every(v=>finite(v)&&finite(v*factor)))return null;
- return Object.fromEntries(Object.entries(result).map(([k,v])=>[k,v*factor]));
+ if(!valid)return null;
+ let valuedCash=0,ordinaryUSD=0,complete=true;
+ const details=[...accounts.values()].map(a=>{
+  const closing=a.opening+a.ordinary+a.investment+a.adjustments+a.loans+a.transfers+a.other+a.after;
+  const difference=a.actual-closing;
+  if(![closing,difference].every(finite)||!finite(a.rate)||a.rate<=0)complete=false;
+  else {valuedCash+=closing*a.rate;ordinaryUSD+=a.ordinary*a.rate}
+  const {rate,...rest}=a;
+  return {...rest,closing,difference,valuation:finite(a.rate)&&a.rate>0?a.actual*a.rate*factor:null};
+ });
+ const tolerance=(a,b)=>Math.max(1e-8,Math.max(Math.abs(a),Math.abs(b))*1e-12);
+ const mismatch=details.some(a=>Math.abs(a.difference)>tolerance(a.actual,a.closing));
+ const cashDifference=complete?valuedCash-snapshot.cashRaw:null;
+ const ordinaryDifference=complete?ordinaryUSD*factor-net:null;
+ const verified=complete&&!mismatch&&Math.abs(cashDifference)<=tolerance(valuedCash,snapshot.cashRaw)&&
+  Math.abs(ordinaryDifference)<=tolerance(ordinaryUSD*factor,net);
+ const result={net,cash:snapshot.cash*factor,rawCash:snapshot.cashRaw*factor,portfolio:snapshot.investments*factor,
+  receivable:snapshot.receivable*factor,total:(snapshot.cash+snapshot.investments+snapshot.receivable)*factor,
+  valuedCash:complete?valuedCash*factor:null,cashDifference:complete?cashDifference*factor:null,
+  ordinaryDifference,verified,details,complete,cashClamp:(snapshot.cash-snapshot.cashRaw)*factor};
+ if(![result.cash,result.rawCash,result.portfolio,result.receivable,result.total,result.cashClamp].every(finite))return null;
+ return result;
 }
