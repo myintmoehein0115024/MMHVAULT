@@ -480,7 +480,8 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert.deepEqual(display,accountCodes);
  let uid='cf-fx-a',epoch=1;
  const row={user_id:uid,id:'fixture',type:'Income',tx_date:'2026-11-01',to_account:'Fixture',to_amount:12,category:'Test'};
- const adapter=buildAdapter({owner:()=>uid,epoch:()=>epoch,guard:()=>true,configOwner:()=>uid,data:()=>({owner:'cf-fx-a',ready:true,rows:[row],accounts:[{name:'Fixture',currency:'USD'}],categories:[],currencies:accountCodes}),rate:c=>({JPY:150,EGP:0,AUD:-1})[c],today:()=>'2026-11-28',groupOf:t=>t.type,isLinkedInvestment:()=>false});
+ const dataState={owner:'cf-fx-a',ready:true,rows:[row],accounts:[{name:'Fixture',currency:'USD'}],categories:[],currencies:accountCodes};
+ const adapter=buildAdapter({owner:()=>uid,epoch:()=>epoch,guard:()=>true,configOwner:()=>uid,data:()=>dataState,rate:c=>({JPY:150,EGP:0,AUD:-1})[c],today:()=>'2026-11-28',groupOf:t=>t.type,isLinkedInvestment:()=>false});
  const source=adapter.read();
  assert(display.length===53&&display.every(c=>source.currencies.includes(c)));
  assert(['GBP','CAD','CHF','NZD'].every(c=>source.currencies.includes(c)));
