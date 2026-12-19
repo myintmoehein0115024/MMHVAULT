@@ -15,6 +15,7 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
+ auditNet:['Net movement','资金净额','အသားတင်ငွေရွှေ့ပြောင်းမှု'],
  auditTitle:['Account movement reconciliation','账户资金变动核对','အကောင့်ငွေရွှေ့ပြောင်းမှု စစ်ဆေးခြင်း'],
  auditInvestment:['Investment cash movements','投资资金变动','ရင်းနှီးမြှုပ်နှံမှု ငွေရွှေ့ပြောင်းမှု'],
  auditNote:['Selected period and filters. These movements are shown separately from net cashflow. Investment amounts follow account balance entries, including fees and costs.','按所选周期和筛选显示。以下资金变动独立于净现金流。投资金额按账户余额记账方式计算，包含手续费及其他成本。','ရွေးထားသောကာလနှင့် စစ်ထုတ်မှုအလိုက် ဖြစ်သည်။ ဤငွေရွှေ့ပြောင်းမှုများကို အသားတင်ငွေစီးဆင်းမှုမှ သီးခြားပြထားသည်။'],
@@ -411,12 +412,10 @@ export function mountCashflowV2(root,adapter){
   if(!s.audit)return '';
   const labels={investment:'auditInvestment',adjustments:'adjustments',loans:'loans',transfers:'transfers'};
   const rows=s.audit.groups;
-  const table=detailTable(['type','movementCount','inflow','outflow','net'],rows.map(r=>[
-   e(tr(labels[r.kind])),e(r.count),amountCell(r.inflow,'positive'),amountCell(r.outflow,'negative'),amountCell(r.net,tone(r.net))
+  const table=detailTable(['type','inflow','outflow','auditNet'],rows.map(r=>[
+   e(tr(labels[r.kind])),amountCell(r.inflow,'positive'),amountCell(r.outflow,'negative'),amountCell(r.net,tone(r.net))
   ]));
-  const details=rows.filter(r=>r.entries.length).map(r=>'<details class="cfv2-rp-detail"><summary>'+e(tr(labels[r.kind])+' · '+tr('auditEntries')+' ('+r.entries.length+')')+'</summary>'+
-   detailTable(['auditDate','account','currency','auditNative'],r.entries.map(x=>[e(x.date),e(x.account),e(x.currency),amountCell(x.amount,tone(x.amount),x.currency)]))+'</details>').join('');
-  return card('auditTitle','<p class="cfv2-muted">'+e(tr('auditNote'))+'</p>'+table+(rows.some(r=>!r.complete)?'<p class="cfv2-warning" role="status">'+e(tr('auditPartial'))+'</p>':'')+details);
+  return card('auditTitle',table+(rows.some(r=>!r.complete)?'<p class="cfv2-warning" role="status">'+e(tr('auditPartial'))+'</p>':''));
  }
  function summary(s){
   const {data,series}=s,point=series.find(x=>x.key===selected);
