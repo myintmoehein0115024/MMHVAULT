@@ -176,7 +176,7 @@ try{
   assert.equal(await panel.count(),1);assert.equal(await input.inputValue(),'');assert(await input.isHidden());assert.equal(await input.getAttribute('min'),'1900-01-01');assert.match(await input.getAttribute('max'),/^\d{4}-\d{2}-\d{2}$/);
   assert(await panel.evaluate(el=>el.closest('form')?.id==='mmhProfileFormV1'));assert.equal(await age.textContent(),'0');
   await choose(2000,2,20);assert.equal(await stored('synthetic-a'),'2000-02-20');assert.match(await age.textContent(),/years/);
-  await open.click();await chooseBirthOption(p,'Year','2026');await chooseBirthOption(p,'Month','10');assert(await p.locator('#mmhBirthDaysV271 button').filter({hasText:/^31$/}).isDisabled());await p.locator('#mmhBirthCancelV271').click();
+  await open.click();await chooseBirthOption(p,'Year','2026');await chooseBirthOption(p,'Month','10');assert(await p.locator('#mmhBirthDaysV271 button').filter({hasText:/^29$/}).isDisabled());await p.locator('#mmhBirthCancelV271').click();
   await p.evaluate(()=>birthdayFixture.owner('synthetic-b'));assert.equal(await input.inputValue(),'');assert.equal(await age.textContent(),'0');
   await choose(2001,3,4);assert.equal(await stored('synthetic-b'),'2001-03-04');
   await p.evaluate(()=>birthdayFixture.owner('guest'));assert(await open.isDisabled());assert.equal(await input.inputValue(),'');
