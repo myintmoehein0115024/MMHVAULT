@@ -8,7 +8,9 @@ const ui=readFileSync('js/mmhvault-cashflow-v2-ui.mjs','utf8'),release=readFileS
 const kpis=ui.match(/function kpis\(s\)\{([\s\S]*?)\n \}/)?.[1];
 assert.ok(kpis&&kpis.includes('class="cfv2-metrics cfv2-kpis"'),'actual summary markup');
 assert.deepEqual([...kpis.matchAll(/metric\('([^']+)'/g)].map(m=>m[1]),['income','expense','net','savings'],'actual metric order');
-assert.ok(ui.includes("tab==='summary'?kpis(s)+summary(s):analysisPage(s)"));
+assert.ok(ui.includes("tab==='summary'?kpis(s)+summary(s)+bridgePanel(s)+auditPanel(s):analysisPage(s)"));
+assert.ok(ui.includes('class="cfv2-card cf-balance"')&&ui.includes('class="cfv2-card cf-balance-audit"'),'balance reconciliation and audit');
+assert.ok(ui.includes("const ranking=s.analytics?.categories;"),'all expense categories');
 assert.ok(release.includes('legacy.before(root)')&&release.includes("root.id='mmhCashflowV2ReleaseRoot'")&&release.includes('legacy.hidden=true'));
 const keys=['income','expense','net','savings'];
 const labels=keys.map(key=>{const m=ui.match(new RegExp(key+":(\\[[^\\]]+\\])"));assert.ok(m,key);const x=[...m[1].matchAll(/'([^']*)'/g)].map(m=>m[1]);assert.equal(x.length,3);return x;});
