@@ -17,14 +17,14 @@ for(const mode of ['none','out','offset','in','zero-income','negative-remaining'
  let handle=mount();
  const click=(action,key)=>{const target={dataset:{action,key},closest:q=>q==='[data-action]'?target:null};handlers.click({target})};
  const cards=()=>root.innerHTML.slice(root.innerHTML.indexOf('cf-simple-kpis'),root.innerHTML.indexOf('cf-layout-flow'));
- const extract=()=>[...cards().matchAll(/<span>([^<]+)<\/span><strong>([^<]+)<\/strong><div class="mmh-summary-ratio" data-tone="[^"]+"><small>([^<]+)<\/small>/g)].map(([,label,amount,pct])=>({label,amount,pct}));
+ const extract=()=>[...cards().matchAll(/<span>([^<]+)<\/span><strong>([^<]+)<\/strong><div class="mmh-summary-ratio" data-tone="[^"]+">(?:<small>|<details class="cf-ratio-help"><summary[^>]*>)([^<]+)(?:<\/small>|<\/summary>)/g)].map(([,label,amount,pct])=>({label,amount,pct}));
  const dollars=v=>new Intl.NumberFormat('en',{style:'currency',currency:'USD'}).format(v).replace('-', '−');
  const ratio=(v,i)=>i>0?new Intl.NumberFormat('en',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2}).format(v/i):'—';
  const expect=(label,amount,percent)=>assert.deepEqual(extract().find(c=>c.label===label),{label,amount,pct:percent});
  assert.equal(extract().length,monthLoans.length?5:4);
  assert.doesNotMatch(cards(),/Current investment value|Current loan receivable|Current total assets/);
  expect('Cash adjustments','−$50.00',ratio(-50,income));
- expect('Monthly remaining',dollars(monthly),ratio(monthly,income));
+ expect('Monthly remaining',dollars(monthly),ratio(income-expense-50,income));
  if(monthLoans.length){
   expect('Loan movements',(loan>0?'+':loan<0?'−':'')+dollars(Math.abs(loan)),ratio(loan,income));
   click('loanDetails');
@@ -35,16 +35,16 @@ for(const mode of ['none','out','offset','in','zero-income','negative-remaining'
  assert.match(root.innerHTML,/class="cf-layout-main"><section class="cfv2-card"><header><h2>Cashflow trend<\/h2>/i);
  assert.match(root.innerHTML,/cfv2-trend-hit/);
  click('calendar-step','-1');
- expect('Monthly remaining','$600.00','75.00%');
+ expect('Monthly remaining','$600.00','100.00%');
  expect('Loan movements','−$200.00','-25.00%');
  if(mode!=='negative-remaining'){
   click('calendar-mode','year');
   assert.equal(extract().length,6);
-  expect('Current total assets',dollars(cash+95+receivable),ratio(cash+95+receivable,income+800));
+  expect('Current total assets',dollars(cash+95+receivable),ratio(income+800-expense-50,income+800));
   expect('Current investment value','$95.00',ratio(95,income+800));
   expect('Current loan receivable',dollars(receivable),ratio(receivable,income+800));
   click('calendar-mode','month');
-  expect('Monthly remaining',dollars(monthly),ratio(monthly,income));
+  expect('Monthly remaining',dollars(monthly),ratio(income-expense-50,income));
  }
  handle.destroy();
  console.log('PASS selected month, history, ratios, loan visibility and annual switch:',mode);

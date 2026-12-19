@@ -32,6 +32,7 @@ const D={
  inflowLabel:['In','转入','ဝင်'],outflowLabel:['Out','转出','ထွက်'],
  loanReceivable:['Current loan receivable','当前借款应收','လက်ရှိရရန်ချေးငွေ'],
  totalAssetsCard:['Current total assets','当前总资产','လက်ရှိ စုစုပေါင်းပိုင်ဆိုင်မှု'],
+ pureRatioNote:['(Income − expenses + signed cash adjustments) ÷ income × 100%. Loan movements are excluded.','（收入 − 支出 + 带正负号的现金调整）÷ 收入 × 100%。不含借款变动。','(ဝင်ငွေ − အသုံးစရိတ် + ငွေသားချိန်ညှိမှု) ÷ ဝင်ငွေ × 100%။ ချေးငွေ မပါဝင်ပါ။'],
  monthlyRemaining:['Monthly remaining','当月结余','လစဉ် လက်ကျန်'],
  periodRemaining:['Period remaining','期间结余','ကာလ လက်ကျန်'],
  periodRemainingNote:['Income minus expenses, plus signed cash adjustments and loan movements in the selected period.','所选期间收入减支出，再加带正负号的现金调整和借款资金变动。','ရွေးထားသောကာလ၏ ဝင်ငွေမှ အသုံးစရိတ်နုတ်ပြီး ငွေသားချိန်ညှိမှုနှင့် ချေးငွေပြောင်းလဲမှုတို့ကို ပေါင်းထားသည်။'],
@@ -477,15 +478,10 @@ export function mountCashflowV2(root,adapter){
  function cashDetails(s){
   const m=s.cashMovement,split=s.cashSplit,inv=investmentMovementBreakdown(m,s.audit);
   const investmentRows=inv&&inv.inflow>0&&inv.outflow>0?cashRow('investmentCashIn',inv.inflow)+cashRow('investmentCashOut',-inv.outflow):'';
-  const rounded=split&&(
-   ['investment','adjustments','other','transfers'].reduce((sum,k)=>sum+cashCents(m[k]),0)!==cashCents(split.adjustment)||
-   (investmentRows&&cashCents(inv.inflow)-cashCents(inv.outflow)!==cashCents(m.investment)));
   return '<div class="cf-cash-details">'+cashCurrency(s)+
    '<h3>'+e(tr('cashAdjustments'))+'</h3>'+cashRow('auditInvestment',m?.investment)+(investmentRows?'<div class="cf-loan-breakdown">'+investmentRows+'</div>':'')+cashRow('adjustments',m?.adjustments)+
    (m?.other?cashRow('nativeOther',m.other):'')+cashRow('internalValuation',m?.transfers)+
-   '<p class="cf-transfer-note">'+e(tr('transferValuationNote'))+'</p>'+
    cashRow('adjustmentTotal',split?.adjustment,'cf-cash-highlight cf-cash-net')+
-   (rounded?'<p>'+e(tr('cashRounding'))+'</p>':'')+
    (!split?'<p>'+e(tr('cashUnavailable'))+'</p>':'')+'</div>';
  }
  function loanDetails(s){
@@ -505,17 +501,22 @@ export function mountCashflowV2(root,adapter){
   // current all-account valuations; monthly remaining is exclusively period flow.
   const annual=preset==='year',share=v=>s.data.complete?incomeShare(v,t.income):null;
   const custom=(k,v,cls,kind='',button='',title='',signed=false)=>'<div class="cfv2-metric '+cls+' '+kind+'"'+(title?' title="'+e(title)+'"':'')+'><span>'+e(tr(k))+'</span><strong>'+e(signed?signedCash(v):fmt(v))+'</strong>'+ratioMarkup(share(v),kind)+button+'</div>';
+  // The pure remaining share excludes loans. Cash adjustments already carry
+  // their cash-flow sign, so adding them subtracts outflows exactly once.
+  const pure= s.data.complete&&split&&[t.income,t.expense,split.adjustment].every(safeNum)?t.income-t.expense+split.adjustment:null;
+  const pureRatio=()=>'<div class="mmh-summary-ratio" data-tone="'+(safeNum(pure)&&pure<0?'negative':'positive')+'"><details class="cf-ratio-help"><summary aria-label="'+e(tr('pureRatioNote'))+'">'+e(ratioPercent(share(pure),locale()))+'</summary></details><span class="cf-ratio-tooltip" role="note">'+e(tr('pureRatioNote'))+'</span><progress max="100" value="'+ratioFill(share(pure))+'" aria-hidden="true"></progress></div>';
+  const withPure=(k,v,kind)=>'<div class="cfv2-metric cf-simple-total '+kind+'"><span>'+e(tr(k))+'</span><strong>'+e(fmt(v))+'</strong>'+pureRatio()+'</div>';
   const cards=[metric('income',fmt(t.income),'positive',shares.income),metric('expense',fmt(t.expense),'negative',shares.expense),
    custom('otherCash',split?.adjustment,'cf-simple-other',cashTone(split?.adjustment),detail('cashDetails','cashDetails'),'',true)];
   if(annual){
    cards.push(metric('investmentData',fmt(assets?.investment),'positive',share(assets?.investment)),
     custom('loanReceivable',assets?.receivable,'cf-simple-loan','positive',detail('loanDetails','loanDetails')),
-    custom('totalAssetsCard',assets?.total,'cf-simple-total','positive','',tr('periodCashNote')));
+    withPure('totalAssetsCard',assets?.total,'positive'));
   }else{
    // Show the loan card for activity even when repayments offset the outflow.
    if(s.audit?.groups?.some(g=>g.kind==='loans'&&g.count>0)||safeNum(split?.loan)&&split.loan!==0)
     cards.push(custom('loans',split?.loan,'cf-simple-loan',cashTone(split?.loan),detail('loanDetails','loanDetails'),'',true));
-   cards.push(custom(preset==='month'||preset==='lastMonth'?'monthlyRemaining':'periodRemaining',split?.net,'cf-simple-total',cashTone(split?.net),'',tr('periodRemainingNote')));
+   cards.push(withPure(preset==='month'||preset==='lastMonth'?'monthlyRemaining':'periodRemaining',split?.net,cashTone(split?.net)));
   }
   return '<div class="cfv2-metrics cfv2-kpis cf-simple-kpis" data-cfv2-count="'+cards.length+'">'+cards.join('')+'</div>';
  }
@@ -570,7 +571,7 @@ export function mountCashflowV2(root,adapter){
   const trendBody='<div class="cfv2-chart-head">'+legend+'</div>'+chart(series)+(point?'<p class="cfv2-muted">'+e(point.key+' · '+tr('income')+' '+fmt(point.income)+' · '+tr('expense')+' '+fmt(point.expense)+' · '+tr('operatingNet')+' '+fmt(point.net))+'</p>':'');
   if(adapter.releaseReadOnly){
    const ranking=s.analytics?.categories;
-   return notice+'<div class="cf-layout-flow"><div class="cf-layout-main">'+card('trend',legend+(series.length>60?chart(series,true):layoutTrend(series,false,true)),'periodDetail','details',grainControls())+card('layoutRhythm',layoutRhythm(s))+'</div><div class="cf-layout-side">'+card('layoutSpendingRank',expenseRanking(data,ranking))+'</div></div>';
+   return notice+'<div class="cf-layout-flow"><div class="cf-layout-main">'+card('trend',legend+(series.length>60?chart(series,true):layoutTrend(series,false,true)),'periodDetail','details',grainControls())+ '</div><div class="cf-layout-side">'+card('layoutSpendingRank',expenseRanking(data,ranking))+card('layoutRhythm',layoutRhythm(s))+'</div></div>';
   }
   return notice+'<div class="cfv2-overview-grid">'+card('trend',trendBody,'periodDetail','details',grainControls())+card('ranking',rank(s.analytics?.ranked?.slice(0,8)),'ranking')+'</div>'+m004FlowPanel(s);
  }

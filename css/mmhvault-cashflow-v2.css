@@ -822,3 +822,18 @@ html body #cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#c
 html body #cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze #mmhCashflowV2ReleaseRoot > .cfv2 .cf-layout-flow > .cf-layout-main > .cfv2-card:first-child > .cf-layout-chart{flex:0 0 auto!important;display:block!important;min-height:0!important;height:auto!important;margin:0!important;padding-block:0!important}
 html body #cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze #mmhCashflowV2ReleaseRoot > .cfv2 .cf-layout-flow > .cf-layout-main > .cfv2-card:first-child > .cf-layout-chart svg{display:block!important;height:auto!important;max-height:none!important}
 @media(max-width:767px){html body #cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze #mmhCashflowV2ReleaseRoot > .cfv2 .cf-layout-flow > .cf-layout-main{flex-basis:100%!important;gap:9px}}
+
+/* R135: consistent card tracks and compact independent chart columns. */
+html body #cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze #mmhCashflowV2ReleaseRoot > .cfv2 > .cf-simple-kpis > .cfv2-metric{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:center!important;justify-items:stretch!important;text-align:center!important;min-width:0!important}
+html body #cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze #mmhCashflowV2ReleaseRoot > .cfv2 > .cf-simple-kpis > .cfv2-metric > .mmh-summary-ratio{display:grid!important;align-content:end!important;gap:5px!important;min-height:29px!important;margin:0!important}
+html body #cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze #mmhCashflowV2ReleaseRoot > .cfv2 .cf-layout-flow > .cf-layout-side{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-content:start!important;align-items:start!important;gap:12px!important}
+html body #cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze#cashflow-analyze #mmhCashflowV2ReleaseRoot > .cfv2 .cf-layout-flow > .cf-layout-side > .cfv2-card{height:auto!important;min-height:0!important;align-content:start!important;margin:0!important}
+#mmhCashflowV2ReleaseRoot .cf-ratio-help{position:relative;justify-self:center;line-height:1.25}
+#mmhCashflowV2ReleaseRoot .cf-ratio-help summary{list-style:none;cursor:help;font:600 11px/1.25 system-ui,sans-serif;color:var(--mmh-ratio-color);padding:2px 5px;border-radius:4px}
+#mmhCashflowV2ReleaseRoot .cf-ratio-help summary::-webkit-details-marker{display:none}
+#mmhCashflowV2ReleaseRoot .cf-ratio-help summary:focus-visible{outline:2px solid var(--cf-accent)}
+#mmhCashflowV2ReleaseRoot .mmh-summary-ratio > .cf-ratio-tooltip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);width:min(240px,70vw);padding:9px 11px;border:1px solid var(--cf-border);border-radius:8px;background:var(--cf-raised);color:var(--cf-text);font-size:12px;text-align:start;z-index:20;box-shadow:0 4px 14px #0003;display:none}
+#mmhCashflowV2ReleaseRoot .cf-ratio-help[open] + .cf-ratio-tooltip{display:block}
+@media(hover:hover){#mmhCashflowV2ReleaseRoot .cf-ratio-help:hover + .cf-ratio-tooltip{display:block}}
+
+#mmhCashflowV2ReleaseRoot .mmh-summary-ratio:has(.cf-ratio-help){position:relative}
