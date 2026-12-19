@@ -98,7 +98,7 @@ const fcStart=forecast.indexOf(' const viewCodes='),fcEnd=forecast.indexOf('  co
 assert(fcStart>=0&&fcEnd>fcStart);
 const fcCodes=forecast.match(/const CURRENCIES=(\[[^\n]+\]);/)[1];
 let fcOwner='forecast-a';
-const fcAPI=new Function('localStorage','owner','const CURRENCIES='+fcCodes+';const validCcy=c=>CURRENCIES.includes(c);const localKey=id=>"mmhvault_forecast_plan_v1_"+id;let activeOwner="",state={};'+forecast.slice(fcStart,fcEnd)+';return {readViewChoice,resolveViewCurrency,setViewChoice,activate:id=>{activeOwner=id;viewChoice=readViewChoice(id);state.viewCurrency=resolveViewCurrency(id,viewChoice)},get:()=>state.viewCurrency}')(storage,()=>fcOwner);
+const fcAPI=new Function('localStorage','owner','const CURRENCIES='+fcCodes+';const validCcy=c=>CURRENCIES.includes(c);const localKey=id=>"mmhvault_forecast_plan_v1_"+id;let activeOwner="",state={},dirty=false;const cloud={};function save(){dirty=true}function persist(){throw Error("Unexpected cloud save in isolated currency fixture")}'+forecast.slice(fcStart,fcEnd)+';return {readViewChoice,resolveViewCurrency,setViewChoice,activate:id=>{activeOwner=id;viewChoice=readViewChoice(id);state.viewCurrency=resolveViewCurrency(id,viewChoice)},get:()=>state.viewCurrency}')(storage,()=>fcOwner);
 global(fcOwner,'THB');fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'THB');
 assert(fcAPI.setViewChoice('JPY'));assert.equal(fcAPI.get(),'JPY');
 global(fcOwner,'MMK');fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'JPY');
