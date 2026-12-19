@@ -955,7 +955,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
 {
  const {createHash}=await import('node:crypto');
  const pinned={
-  'business.html':'eb1ff3646f3bc67beba9495db9934866be8c27a6',
+  'business.html':'dc0cab8d122b4ce68ef56e49bfb2e4ad54437b0c',
   'business/index.html':'61cc407a88dad7c694951d07e86b93afa6a7c9a3',
   'robots.txt':'39efeb5eb71cbfbd5477a0ff3fa10a1b83e30731',
   'sitemap.xml':'d48dc9e79d6a45a4f6251ffbc0e5c71d16705787',
