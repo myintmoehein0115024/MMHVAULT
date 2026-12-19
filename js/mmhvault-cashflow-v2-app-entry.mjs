@@ -1,7 +1,7 @@
 /* Explicit opt-in app mount. The host must supply lexical bindings from app.html.
  * Does not auto-run, hide legacy UI, modify navigation or request network data. */
 import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=balance-bridge-r121';
-import {mountCashflowV2} from './mmhvault-cashflow-v2-ui.mjs?v=balance-bridge-r121';
+import {mountCashflowV2} from './mmhvault-cashflow-v2-ui.mjs?v=bridge-layout-r122';
 const mounts=new WeakMap();
 export function validAppBindings(b){
  return !!b&&['owner','configOwner','config','currencies','groupOf','isLinkedInvestment'].every(k=>typeof b[k]==='function');
@@ -24,5 +24,6 @@ export function mountAppCashflowV2(root,bindings){
  const handle={refresh(){if(mounts.get(root)===handle)return ui.refresh()},destroy(){if(mounts.get(root)!==handle)return;mounts.delete(root);cleanup();ui.destroy()}};
  mounts.set(root,handle);return handle;
 }
+
 
 
