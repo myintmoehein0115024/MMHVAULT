@@ -16,6 +16,15 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
+ balanceTitle:['Balance reconciliation','余额核对','လက်ကျန် စစ်ဆေးခြင်း'],
+ balanceSubtitle:['From net cashflow to current assets','从净现金流到当前资产','အသားတင်ငွေစီးဆင်းမှုမှ လက်ရှိပိုင်ဆိုင်မှုသို့'],
+ balanceAdjust:['Cash adjustments','现金调整','ငွေသားညှိနှိုင်းမှု'],
+ balanceAssets:['Current assets','当前资产','လက်ရှိပိုင်ဆိုင်မှု'],
+ balanceAdjustTotal:['Total adjustments','调整合计','ညှိနှိုင်းမှုစုစုပေါင်း'],
+ balanceAssetsTotal:['Total assets added','新增资产合计','ထည့်သွင်းပိုင်ဆိုင်မှုစုစုပေါင်း'],
+ balanceAdded:['Assets added','加回资产','ထည့်သွင်းသည့်ပိုင်ဆိုင်မှု'],
+ balanceOverview:['Current Overview balance','当前概览总资产','လက်ရှိခြုံငုံလက်ကျန်'],
+
  bridgeStart:['Starting amount','起点金额','အစပမာဏ'],
  bridgeMoves:['Cash adjustments','现金增减项目','ငွေသားအတိုးအလျော့'],
  bridgeAssets:['Add current assets','加上当前资产','လက်ရှိပိုင်ဆိုင်မှု ထည့်ရန်'],
@@ -438,31 +447,26 @@ export function mountCashflowV2(root,adapter){
  }
  function bridgePanel(s){
   const b=s.bridge;
-  if(!b)return card('bridgeTitle','<p class="cfv2-muted">'+e(tr('bridgeUnavailable'))+'</p>');
-  const lines=[['bridgeOpening',b.opening],['auditInvestment',b.investment,'bridgeInvestWhy'],
-   ['adjustments',b.adjustments,'bridgeAdjustWhy'],['loans',b.loans,'bridgeLoanWhy'],
-   ['transfers',b.transfers,'bridgeTransferWhy'],['bridgeOther',b.other],
-   ['bridgeFx',b.fxScope,'bridgeFxWhy'],['bridgeAfter',b.after]];
-  if(Math.abs(b.cashClamp)>0.005)lines.push(['bridgeClamp',b.cashClamp]);
-  const issue=Math.abs(b.unexplained)>0.005;
-  if(issue)lines.push(['bridgeUnexplained',b.unexplained]);
-  const line=(label,v,why='',mode='move')=>{
-   const sign=mode==='move'?(v<0?'−':v>0?'+':''):'';
-   const cls=mode==='total'?'total':mode==='subtotal'?'subtotal':v<0?'minus':v>0?'plus':'neutral';
-   const value=mode==='move'?Math.abs(v):v;
-   return '<div class="cf-bridge-row '+cls+'"><div><strong>'+e(tr(label))+'</strong>'+
-    (why?'<small>'+e(tr(why))+'</small>':'')+'</div><b>'+e((sign?sign+' ':'')+fmt(value))+'</b></div>';
-  };
-  const stage=(n,title,body)=>'<section class="cf-bridge-stage"><h3><span>'+n+'</span>'+e(tr(title))+'</h3>'+body+'</section>';
+  if(!b)return card('balanceTitle','<p class="cfv2-muted">'+e(tr('bridgeUnavailable'))+'</p>');
+  const signed=v=>(v<0?'−':v>0?'+':'')+fmt(Math.abs(v));
+  const toneClass=v=>v<0?'minus':v>0?'plus':'neutral';
+  const line=(key,v,mode='move',why='')=>'<div class="cf-balance-line '+(mode==='move'?toneClass(v):mode)+'"><div>'+e(tr(key))+(why?'<small>'+e(tr(why))+'</small>':'')+'</div><strong>'+e(mode==='move'?signed(v):fmt(v))+'</strong></div>';
+  const adjust=b.cash-b.net,assets=b.portfolio+b.receivable;
+  const op=v=>v<0?'−':'+';
+  const metric=(key,v,cls='',absolute=false)=>'<div class="cf-balance-metric '+cls+'"><span>'+e(tr(key))+'</span><strong>'+e(fmt(absolute?Math.abs(v):v))+'</strong></div>';
+  const operator=v=>'<span class="cf-balance-op" aria-hidden="true">'+e(v)+'</span>';
+  const lines=[['bridgeOpening',b.opening],['auditInvestment',b.investment,'bridgeInvestWhy'],['adjustments',b.adjustments,'bridgeAdjustWhy'],
+   ['loans',b.loans,'bridgeLoanWhy'],['transfers',b.transfers,'bridgeTransferWhy'],['bridgeOther',b.other],
+   ['bridgeFx',b.fxScope,'bridgeFxWhy'],['bridgeAfter',b.after],['bridgeClamp',b.cashClamp],['bridgeUnexplained',b.unexplained]];
   const visible=lines.filter(([,v])=>Math.abs(v)>0.005);
-  const body=stage(1,'bridgeStart',line('net',b.net,'','subtotal'))+
-   stage(2,'bridgeMoves',visible.map(([k,v,why])=>line(k,v,why)).join('')+
-    (visible.length<lines.length?'<p class="cf-bridge-hint">'+e(tr('bridgeZero'))+'</p>':'')+
-    line('bridgeCash',b.cash,'','subtotal'))+
-   stage(3,'bridgeAssets',line('bridgePortfolio',b.portfolio,'bridgePortfolioWhy')+
-    line('bridgeReceivable',b.receivable,'bridgeReceivableWhy')+line('bridgeTotal',b.total,'','total'));
-  return card('bridgeTitle','<div class="cf-bridge"><p class="cf-bridge-hint">'+e(tr('bridgeNote'))+'</p>'+
-   (issue?'<p class="cfv2-warning" role="status">'+e(tr('bridgeUnexplained'))+'</p>':'')+body+'</div>');
+  return '<section class="cfv2-card cf-balance"><header class="cf-balance-head"><div><h2>'+e(tr('balanceTitle'))+'</h2><p>'+e(tr('balanceSubtitle'))+'</p></div>'+
+   '<div class="cf-balance-hero"><span>'+e(tr('balanceOverview'))+'</span><strong>'+e(fmt(b.total))+'</strong></div></header>'+
+   '<div class="cf-balance-equation">'+metric('net',b.net)+operator(op(adjust))+metric('balanceAdjust',adjust,toneClass(adjust),true)+operator('=')+
+    metric('bridgeCash',b.cash)+operator(op(assets))+metric('balanceAdded',assets,toneClass(assets),true)+operator('=')+metric('bridgeTotal',b.total,'result')+'</div>'+
+   (Math.abs(b.unexplained)>0.005?'<p class="cfv2-warning" role="status">'+e(tr('bridgeUnexplained'))+'</p>':'')+
+   '<div class="cf-balance-columns"><section><h3>'+e(tr('balanceAdjust'))+'</h3><div>'+visible.map(([k,v,why])=>line(k,v,'move',why)).join('')+
+    line('balanceAdjustTotal',adjust,'subtotal')+'</div></section>'+
+    '<section><h3>'+e(tr('balanceAssets'))+'</h3><div>'+line('bridgePortfolio',b.portfolio)+line('bridgeReceivable',b.receivable)+line('balanceAssetsTotal',assets,'subtotal')+'</div></section></div></section>';
  }
  function auditPanel(s){
   if(!s.audit)return '';
@@ -471,7 +475,7 @@ export function mountCashflowV2(root,adapter){
   const table=detailTable(['type','inflow','outflow','auditNet'],rows.map(r=>[
    e(tr(labels[r.kind])),amountCell(r.inflow,'positive'),amountCell(r.outflow,'negative'),amountCell(r.net,tone(r.net))
   ]));
-  return card('auditTitle',table+(rows.some(r=>!r.complete)?'<p class="cfv2-warning" role="status">'+e(tr('auditPartial'))+'</p>':''));
+  return '<section class="cfv2-card cf-balance-audit"><header><h2>'+e(tr('auditTitle'))+'</h2></header>'+table+(rows.some(r=>!r.complete)?'<p class="cfv2-warning" role="status">'+e(tr('auditPartial'))+'</p>':'')+'</section>';
  }
  function expenseRanking(data,rows){
   if(!data.complete)return empty('missing');
