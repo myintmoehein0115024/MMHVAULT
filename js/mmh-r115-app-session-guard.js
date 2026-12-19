@@ -85,7 +85,7 @@ function attach({client,files,admin=false,language=()=>document.documentElement.
   }
   d.documentElement.setAttribute('data-mmh108-shield','on');
   if(!dialog){
-   style=d.createElement('style');style.textContent='html[data-mmh108-shield="on"] body *{visibility:hidden!important} html[data-mmh108-shield="on"] #mmh108Shield,html[data-mmh108-shield="on"] #mmh108Shield *{visibility:visible!important} #mmh108Shield{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:var(--bg,#101d2b);color:var(--text,#e4ecf3);z-index:2147483647;text-align:center} #mmh108Shield::backdrop{background:var(--bg,#101d2b)} #mmh108Shield[open]{display:grid;place-content:center;gap:14px;justify-items:center} #mmh108Shield img{width:64px;height:64px;object-fit:contain} #mmh108Shield[data-phase="checking"] img{animation:mmh108Spin 1.7s linear infinite} @keyframes mmh108Spin{to{transform:rotate(360deg)}} @media(prefers-reduced-motion:reduce){#mmh108Shield img{animation:none!important}} #mmh108Shield button{padding:10px 18px;border-radius:12px;border:1px solid currentColor;color:inherit;background:transparent}';d.head.append(style);
+   style=d.createElement('style');style.textContent='html[data-mmh108-shield="on"] body *{visibility:hidden!important} html[data-mmh108-shield="on"] #mmh108Shield,html[data-mmh108-shield="on"] #mmh108Shield *{visibility:visible!important} #mmh108Shield{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:var(--bg,#101d2b);color:var(--text,#e4ecf3);z-index:2147483647;text-align:center} #mmh108Shield::backdrop{background:var(--bg,#101d2b)} #mmh108Shield[open]{display:grid;place-content:center;gap:14px;justify-items:center} #mmh108Shield .mmh108-mark{position:relative;display:grid;place-items:center;width:84px;height:84px} #mmh108Shield img{width:64px;height:64px;object-fit:contain;animation:none!important;transform:none!important} #mmh108Shield[data-phase="checking"] .mmh108-mark::after{content:"";position:absolute;inset:0;border:2px solid #526176;border-top-color:#a9c0f1;border-right-color:#a9c0f1;border-radius:50%;box-sizing:border-box;pointer-events:none;animation:mmh108Spin 1.7s linear infinite} @keyframes mmh108Spin{to{transform:rotate(360deg)}} @media(prefers-reduced-motion:reduce){#mmh108Shield[data-phase="checking"] .mmh108-mark::after{animation:none!important}} #mmh108Shield button{padding:10px 18px;border-radius:12px;border:1px solid currentColor;color:inherit;background:transparent}';d.head.append(style);
    dialog=d.createElement('dialog');dialog.id='mmh108Shield';dialog.setAttribute('aria-modal','true');dialog.addEventListener('cancel',e=>e.preventDefault());
    const img=d.createElement('img');img.src=logo;img.alt='MMHVAULT';const p=d.createElement('p');p.setAttribute('role','status');const button=d.createElement('button');button.type='button';
    button.addEventListener('click',async()=>{
@@ -105,7 +105,7 @@ function attach({client,files,admin=false,language=()=>document.documentElement.
     }
     monitor.wake(true);
    });
-   dialog.append(img,p,button);d.body.append(dialog);
+   const mark=d.createElement('span');mark.className='mmh108-mark';mark.append(img);dialog.append(mark,p,button);d.body.append(dialog);
   }
   const words=copy[String(language()||'en').split('-')[0]]||copy.en;
   dialog.dataset.phase=phase;dialog.querySelector('p').textContent=words[phase]||words.unavailable;
