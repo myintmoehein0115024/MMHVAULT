@@ -39,7 +39,7 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
   if(isLinkedInvestment(t))continue;
   const d=String(t.tx_date??'').slice(0,10),g=groupOf(t);
   const kind=t.category==='Data Adjustment'?'adjustments':t.type==='Transfer'?'transfers':
-   g==='Loans'?'loans':t.category!=='Investment'&&((t.type==='Income'&&g==='Income')||(t.type==='Expense'&&['Expense','Personal'].includes(g)))?'ordinary':'other';
+   t.category==='Investment'?'investment':g==='Loans'?'loans':((t.type==='Income'&&g==='Income')||(t.type==='Expense'&&['Expense','Personal'].includes(g)))?'ordinary':'other';
   add(kind,d,t.to_account,t.to_amount);add(kind,d,t.from_account,-num(t.from_amount));
  }
  for(const [r,legacy] of [...investmentSource.rows.map(r=>[r,true]),...investmentSource.custom.map(r=>[r,false])]){
@@ -78,19 +78,25 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
  return result;
 }
 
-/* Period cash movements use the same rate basis as the income/expense summary.
- * Internal transfers are excluded. Their original amounts remain available in auditMovements. */
+/* Non-transfer cash movements use the income/expense summary rate basis.
+ * Transfer amounts remain recorded in their native currencies. Only the signed
+ * change to current CASH valuation enters adjustments, never income or expenses. */
 export function cashMovementSummary(bridge,accountRate,displayFactor){
  if(bridge?.verified!==true||bridge.flowVerified!==true||!finite(bridge.net)||!Array.isArray(bridge.details)||typeof accountRate!=='function'||
    !finite(displayFactor)||displayFactor<=0)return null;
- const result={investment:0,adjustments:0,loans:0,other:0};
+ const result={investment:0,adjustments:0,loans:0,other:0,transfers:0};
+ const keys=['investment','adjustments','loans','other'];
  for(const a of bridge.details){
-  const values=Object.keys(result).map(k=>a[k]);
-  if(!values.every(finite))return null;
+  const values=keys.map(k=>a[k]);
+  if(!values.every(finite)||!finite(a.transfers)||typeof a.includedInCash!=='boolean')return null;
+  if(a.includedInCash&&a.transfers!==0){
+   if(!finite(a.cashRate)||a.cashRate<=0)return null;
+   result.transfers+=a.transfers*a.cashRate*displayFactor;
+  }
   if(values.every(v=>v===0))continue;
   const rate=accountRate(a.name)?.perUsd;
   if(!finite(rate)||rate<=0)return null;
-  for(const k of Object.keys(result))result[k]+=a[k]/rate*displayFactor;
+  for(const k of keys)result[k]+=a[k]/rate*displayFactor;
  }
  const total=Object.values(result).reduce((a,b)=>a+b,0);
  const net=bridge.net+total;
@@ -104,6 +110,15 @@ export function currentAssetSummary(snapshot,factor){
  const cash=snapshot.cash*factor,investment=snapshot.investments*factor,receivable=snapshot.receivable*factor;
  const total=(snapshot.cash+snapshot.investments+snapshot.receivable)*factor;
  return [cash,investment,receivable,total].every(finite)?{cash,investment,receivable,total}:null;
+}
+
+/* Breakdown only: never add these inflows/outflows again to the net adjustment. */
+export function investmentMovementBreakdown(summary,audit){
+ const inv=audit?.groups?.find(g=>g.kind==='investment');
+ if(!summary||!inv?.complete||![summary.investment,inv.inflow,inv.outflow,inv.net].every(finite)||inv.inflow<0||inv.outflow<0)return null;
+ const tolerance=Math.max(1e-8,Math.max(Math.abs(summary.investment),inv.inflow,inv.outflow)*1e-12);
+ if(Math.abs(inv.inflow-inv.outflow-summary.investment)>tolerance||Math.abs(inv.net-summary.investment)>tolerance)return null;
+ return {inflow:inv.inflow,outflow:inv.outflow};
 }
 
 /* Loan inflows and outflows are a breakdown of the existing adjustment. */
@@ -122,7 +137,7 @@ export function cashBalanceRollforward(bridge,accountRate,factor){
  if(!bridge?.verified||!bridge.flowVerified||!finite(factor)||factor<=0||!Array.isArray(bridge.details))return null;
  const movement=cashMovementSummary(bridge,accountRate,factor);
  if(!movement)return null;
- let opening=0,after=0,transfers=0,rateBasis=0;
+ let opening=0,after=0,rateBasis=0;
  for(const a of bridge.details){
   const keys=['ordinary','investment','adjustments','loans','other'];
   if(![a.opening,a.after,a.transfers,...keys.map(k=>a[k])].every(finite))return null;
@@ -130,7 +145,6 @@ export function cashBalanceRollforward(bridge,accountRate,factor){
    if(!finite(a.cashRate)||a.cashRate<=0)return null;
    opening+=a.opening*a.cashRate*factor;
    after+=a.after*a.cashRate*factor;
-   transfers+=a.transfers*a.cashRate*factor;
   }
   const nativeFlow=keys.reduce((sum,k)=>sum+a[k],0);
   if(nativeFlow!==0){
@@ -140,7 +154,8 @@ export function cashBalanceRollforward(bridge,accountRate,factor){
   }
  }
  const clamp=bridge.cashClamp;
- const calculated=movement.net+opening+after+transfers+rateBasis+clamp;
+ const transfers=movement.transfers; // Already included in movement.net.
+ const calculated=movement.net+opening+after+rateBasis+clamp;
  if(![opening,after,transfers,rateBasis,clamp,calculated,bridge.cash].every(finite))return null;
  const tolerance=Math.max(1e-8,Math.max(Math.abs(calculated),Math.abs(bridge.cash))*1e-12);
  return {opening,after,transfers,rateBasis,clamp,calculated,currentCash:bridge.cash,

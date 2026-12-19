@@ -14,7 +14,7 @@ function reportKit(){
   const t=data.totals,sections=[],section=(name,headers,rows)=>sections.push({key:name,keys:headers,name:label(name),headers:headers.map(label),rows});
   const money=(k,v)=>[label(k),finite(v)?v:null,scope.currency];
   section('reportScope',['metric','value','unit'],[['type',label(type),''],['start',scope.start,''],['end',scope.end,''],['currency',scope.currency,''],['account',(scope.accounts||[]).join(', ')||label('all'),''],['category',(scope.categories||[]).join(', ')||label('all'),''],['original',(scope.originalCurrencies||[]).join(', ')||label('all'),'']].map(([k,...v])=>[label(k),...v]));
-  section('reportSummary',['metric','value','unit'],[money('income',t.income),money('expense',t.expense),money('net',t.net),[label('savings'),finite(t.savingsRate)?t.savingsRate:null,'ratio']]);
+  section('reportSummary',['metric','value','unit'],[money('income',t.income),money('expense',t.expense),money('operatingNet',t.net),[label('savings'),finite(t.savingsRate)?t.savingsRate:null,'ratio']]);
   section('expenseSplit',['metric','value','unit'],[money('individual',t.individual),money('personal',t.personal)]);
   if(['monthly','annual','accountBalance','custom'].includes(type))section('balance',['metric','value','unit'],[money('opening',balances?.opening),money('closing',balances?.closing),money('assetChange',balances?.change),money('nonCashflowChange',balances?.nonCashflowChange)]);
   if(['monthly','annual','incomeExpense','category','custom'].includes(type)){
@@ -33,7 +33,7 @@ function reportKit(){
   if(movements&&['monthly','annual','accountBalance','custom'].includes(type))section('movements',['type','records','inflow','outflow','net','unit'],['transfers','loans','adjustments'].map(k=>{const m=movements.groups[k];return [label(k),m.count,m.inflow,m.outflow,m.net,scope.currency]}));
   if(investment&&['monthly','annual','custom','accountBalance'].includes(type)){section('investmentReport',['type','unit','periodRealized','holdingCost','holdingValue','realized','unrealized','lifetimePL','asOf'],investment.rows.map(r=>[label(r.asset==='Gold'?'goldAsset':'cryptoAsset'),r.currency,r.periodRealized,r.cost,r.value,r.realized,r.unreal,r.total,investment.asOf]));section('investmentNote',['metric','value'],[[label('investmentNote'),investment.asOf]])}
   if(context){
-   const p=context.prior;section('priorNote',['metric','value','unit'],[[label('start'),context.priorRange.start,''],[label('end'),context.priorRange.end,''],...['income','expense','net','savingsRate'].map(k=>[label(k==='savingsRate'?'savings':k),finite(p?.[k])?p[k]:null,k==='savingsRate'?'ratio':scope.currency])]);
+   const p=context.prior;section('priorNote',['metric','value','unit'],[[label('start'),context.priorRange.start,''],[label('end'),context.priorRange.end,''],...['income','expense','net','savingsRate'].map(k=>[label(k==='savingsRate'?'savings':k==='net'?'operatingNet':k),finite(p?.[k])?p[k]:null,k==='savingsRate'?'ratio':scope.currency])]);
    if(context.global&&['monthly','annual','custom','accountBalance'].includes(type)){
     section('liveContext',['metric','value','unit'],[[label('asOf'),context.asOf,''],money('current',context.liveAssets),money('liquid',context.wealth?.liquid),money('invested',context.wealth?.invested)]);
     section('budget',['period','currency','total','used','remaining','share'],context.budgets===null?[[label('unavailable'),null,null,null,null,null]]:context.budgets.map(b=>[b.key,b.currency,b.total,b.used,b.remaining,b.ratio]));

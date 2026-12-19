@@ -2,7 +2,7 @@
 import {summarize,project,reconcile} from './mmhvault-cashflow-v2-core.mjs';
 import {dateRange,previousRange,trend,actualRange} from './mmhvault-cashflow-v2-periods.mjs?v=2.0.37';
 import {analyze,compare,health,history} from './mmhvault-cashflow-v2-analytics.mjs';
-import {types as reportTypes,range as reportRange,report as makeReport} from './mmhvault-cashflow-v2-report.mjs?v=2.0.42';
+import {types as reportTypes,range as reportRange,report as makeReport} from './mmhvault-cashflow-v2-report.mjs?v=net-cashflow-r131';
 import * as planKit from './mmhvault-cashflow-v2-planning.mjs?v=b28-r11';
 import * as planView from './mmhvault-cashflow-v2-planning-view.mjs';
 import {reportContext} from './mmhvault-cashflow-v2-report-context.mjs?v=b28-r11';
@@ -10,8 +10,8 @@ import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=cfa-layou
 import {reportLogo,reportCell,reportTone,reportChoices,isReportSelected,selectedReport,appendM004ReportSection,attachReportHierarchy,attachReportRecordPaths} from './mmhvault-cashflow-v2-report-format.mjs?v=cfa-layout-r8';
 import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflow-v2-presentation.mjs?v=2.0.65.2-m005';
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
-import {auditMovements} from './mmhvault-cashflow-v2-audit.mjs?v=r130';
-import {balanceBridge,cashMovementSummary,currentAssetSummary,loanMovementBreakdown,cashBalanceRollforward} from './mmhvault-cashflow-v2-balance-bridge.mjs?v=r130';
+import {auditMovements} from './mmhvault-cashflow-v2-audit.mjs?v=investment-cash-r132';
+import {balanceBridge,cashMovementSummary,currentAssetSummary,investmentMovementBreakdown,loanMovementBreakdown,cashBalanceRollforward} from './mmhvault-cashflow-v2-balance-bridge.mjs?v=investment-cash-r132';
 import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
@@ -21,33 +21,34 @@ const D={
  lent:['Loans given','借出款项','ချေးပေးငွေ'],
  paidByYou:['Debt repayments paid','偿还借款','ပြန်ဆပ်ငွေ'],
  unclassified:['Other loan movements','其他贷款变动','အခြားချေးငွေ ပြောင်းလဲမှု'],
- internalValuation:['Internal transfer · current valuation','内部转账 · 当前估值影响','အတွင်းလွှဲငွေ · လက်ရှိတန်ဖိုး'],
- transferValuationNote:['Original amounts are used per account. This is the effect on current cash valuation, excluded from net cashflow and expenses.','按各账户实际原币金额计算当前现金估值影响，不计入净现金流或支出。','အကောင့်တစ်ခုစီ၏ မူရင်းပမာဏအရ လက်ရှိငွေသားတန်ဖိုးအပေါ် သက်ရောက်မှုဖြစ်သည်။ အသားတင်ငွေစီးဆင်းမှုနှင့် အသုံးစရိတ်တွင် မပါပါ။'],
+ internalValuation:["Internal transfer","内部转账","အတွင်းငွေလွှဲ"],
+ transferValuationNote:["Actual sent and received amounts are preserved. Only their impact on cash in the display currency is included here, not in income or expenses.","保留实际转出与到账金额，仅将其对显示币种现金余额的影响计入此处，不计入收入或支出。","အမှန်တကယ် လွှဲထုတ်ငွေနှင့် လက်ခံငွေကို မပြောင်းလဲပါ။ ပြသငွေကြေးဖြင့် ငွေသားလက်ကျန်အပေါ် သက်ရောက်မှုကိုသာ ဤနေရာတွင် ထည့်ပြီး ဝင်ငွေ၊ အသုံးစရိတ်တွင် မထည့်ပါ။"],
  cashReconcile:['Current cash reconciliation','当前账面现金核对','လက်ရှိငွေသား စစ်ဆေးမှု'],
  cashOpening:['Cash before selected period','所选期间期初现金','ရွေးထားသောကာလ မတိုင်မီငွေသား'],
  cashAfter:['Cash movements after period','期间结束后资金变动','ကာလနောက်ပိုင်း ငွေပြောင်းလဲမှု'],
  cashBasis:['Rate / account scope difference','汇率及账户范围差异','ငွေလဲနှုန်း / အကောင့်အတိုင်းအတာ ကွာခြားမှု'],
  cashFloor:['Overview display floor','概览零值显示调整','ခြုံငုံပြသမှု အနိမ့်ဆုံး'],
- cashReconcileNote:['Current cash = adjusted net cashflow + opening cash + internal transfer valuation + rate/scope difference + later movements and any Overview display floor.','当前现金 = 调整后净现金流 + 期初现金 + 上述内部转账估值影响 + 汇率及账户范围差异 + 期间后变动及概览显示调整。','လက်ရှိငွေသား = ချိန်ညှိပြီး အသားတင်ငွေစီးဆင်းမှု + အစငွေသား + အတွင်းလွှဲငွေတန်ဖိုး + နှုန်း/အကောင့်ကွာခြားမှု + နောက်ပိုင်းပြောင်းလဲမှုနှင့် ပြသမှုချိန်ညှိချက်။'],
+ cashReconcileNote:["These items explain any difference between period net cashflow and the current cash assets on the main page.","以下项目解释所选期间净现金流与主页面当前现金资产的差异。","အောက်ပါအချက်များက ရွေးချယ်ထားသောကာလ၏ အသားတင်ငွေစီးဆင်းမှုနှင့် ပင်မစာမျက်နှာရှိ လက်ရှိငွေသားပိုင်ဆိုင်မှု ကွာခြားချက်ကို ရှင်းပြသည်။"],
+ cashRounding:["Totals use full precision; displayed amounts are rounded.","汇总按完整精度计算，显示金额已四舍五入。","စုစုပေါင်းကို တိကျသောပမာဏဖြင့်တွက်ပြီး ပြသပမာဏကို ဒသမ အနီးစပ်ဆုံးယူထားသည်။"],
  cashAdjustments:['Cash adjustments','现金调整','ငွေသားချိန်ညှိမှုများ'],
  loanIn:['Loan cash inflows','贷款资金转入','ချေးငွေဝင် / ပြန်ရငွေ'],
  loanOut:['Loan cash outflows','贷款资金转出','ချေးငွေထွက် / ပြန်ဆပ်ငွေ'],
  adjustmentTotal:['Total cash adjustments','现金调整合计','ငွေသားချိန်ညှိမှု စုစုပေါင်း'],
- periodCashNote:['Adjusted net cashflow is the selected period’s movement. Current assets also depend on opening balances, current valuations and movements outside the period.','调整后净现金流是所选期间的资金变动。当前资产还受期初余额、当前估值及期间外变动影响。','ချိန်ညှိပြီး ငွေစီးဆင်းမှုသည် ရွေးထားသောကာလ၏ ပြောင်းလဲမှုဖြစ်သည်။ လက်ရှိပိုင်ဆိုင်မှုတွင် အစလက်ကျန်၊ လက်ရှိတန်ဖိုးနှင့် ကာလပြင်ပပြောင်းလဲမှုများလည်း ပါဝင်သည်။'],
+ periodCashNote:["Net cashflow is for the selected period. Current assets include opening balances, current valuations and movements outside that period.","净现金流对应所选期间；当前资产还包含期初余额、当前估值及期间外资金变动。","အသားတင်ငွေစီးဆင်းမှုသည် ရွေးထားသောကာလအတွက် ဖြစ်သည်။ လက်ရှိပိုင်ဆိုင်မှုတွင် အစလက်ကျန်၊ လက်ရှိတန်ဖိုးနှင့် ကာလပြင်ပ ပြောင်းလဲမှုများ ပါဝင်သည်။"],
  inflowLabel:['In','转入','ဝင်'],outflowLabel:['Out','转出','ထွက်'],
  currentAssetsTitle:['Current assets · all accounts','当前资产 · 全部账户','လက်ရှိပိုင်ဆိုင်မှု · အကောင့်အားလုံး'],
  loanReceivable:['Current loan receivable','当前借款应收','လက်ရှိရရန်ချေးငွေ'],
  overviewTotal:['Overview balance','总资产余额','စုစုပေါင်းပိုင်ဆိုင်မှုလက်ကျန်'],
  assetNote:['Current assets use the Overview balances. Period cashflow can differ because of opening balances and movements outside the period.','当前资产使用总览余额。期间现金流可能因期初余额及期间外变动而不同。','လက်ရှိပိုင်ဆိုင်မှုကို Overview လက်ကျန်ဖြင့်တွက်သည်။ ကာလအစလက်ကျန်နှင့် ကာလပြင်ပပြောင်းလဲမှုကြောင့် ငွေစီးဆင်းမှု ကွာနိုင်သည်။'],
  transferInOut:['Transfer in / out','转入 / 转出','လွှဲဝင် / လွှဲထွက်'],
- otherCash:['Other cash movements','其他资金变动','အခြားငွေကြေးပြောင်းလဲမှုများ'],
+ otherCash:["Cash adjustments","现金调整","ငွေသားချိန်ညှိမှုများ"],
  investmentData:['Current investment value','当前投资价值','လက်ရှိရင်းနှီးမြှုပ်နှံမှုတန်ဖိုး'],
- adjustedNet:['Net cashflow · adjusted','净现金流 · 调整后','ချိန်ညှိပြီး အသားတင်ငွေစီးဆင်းမှု'],
+ adjustedNet:["Net cashflow","净现金流","အသားတင်ငွေစီးဆင်းမှု"],
  cashBalanceNote:['Current cash is the sum of account balances at current display rates. Each account uses recorded inflows minus outflows and investment cash costs. It includes all recorded dates.','当前现金按各账户余额以当前显示汇率折算后合计。账户余额为记录的转入减转出及投资资金成本，包含所有已记录日期。','လက်ရှိငွေသားသည် အကောင့်လက်ကျန်များကို လက်ရှိငွေလဲနှုန်းဖြင့် ပေါင်းထားခြင်းဖြစ်သည်။ အကောင့်လက်ကျန်တွင် မှတ်တမ်းတင်ထားသော အဝင်မှ အထွက်နှင့် ရင်းနှီးမြှုပ်နှံမှုကုန်ကျငွေကို နုတ်ထားသည်။ ရက်စွဲအားလုံး ပါဝင်သည်။'],
- transferMeaning:['Transfers between your own accounts: In is the amount actually received, Out is the amount sent. Each currency is shown separately. These amounts are excluded from income, expenses and adjusted net cashflow.','自己账户之间的转账：转入为实际到账金额，转出为实际转出金额。按原币分别汇总，不计入收入、支出或调整后净现金流。','မိမိအကောင့်များကြား လွှဲငွေဖြစ်သည်။ အဝင်မှာ အမှန်တကယ်ရရှိငွေ၊ အထွက်မှာ ပို့ငွေဖြစ်သည်။ မူရင်းငွေကြေးအလိုက် ပြပြီး ဝင်ငွေ၊ ထွက်ငွေနှင့် ချိန်ညှိပြီး အသားတင်ငွေစီးဆင်းမှုတွင် မထည့်ပါ။'],
+ transferMeaning:["Transfers between your own accounts: In is the actual amount received, Out is the actual amount sent. Each currency is shown separately; transfers are not income or expenses.","自己账户之间的转账：转入为实际到账金额，转出为实际转出金额，按原币分别汇总，不计入收入或支出。","မိမိအကောင့်များကြား လွှဲငွေဖြစ်သည်။ အဝင်မှာ အမှန်တကယ်ရရှိငွေ၊ အထွက်မှာ ပို့ငွေဖြစ်သည်။ မူရင်းငွေကြေးအလိုက် ပြပြီး ဝင်ငွေ၊ အသုံးစရိတ်တွင် မထည့်ပါ။"],
  cashDetails:['View movement details','查看资金变动详情','ငွေကြေးပြောင်းလဲမှု အသေးစိတ်ကြည့်ရန်'],
  operatingNet:['Income less expenses','收入减支出','ဝင်ငွေမှ ထွက်ငွေနုတ်'],
- transferExcluded:['Internal transfers are excluded from the total. Original amounts are shown by currency.','内部转账不计入汇总，按原币显示实际转入转出。','အတွင်းလွှဲငွေကို စုစုပေါင်းတွင် မထည့်ပါ။ မူရင်းငွေကြေးဖြင့် ပြသည်။'],
+ transferExcluded:["Original transfer amounts are shown separately by currency; only the signed cash valuation impact enters cash adjustments.","原币转账金额分币种展示，仅现金估值净影响计入现金调整。","မူရင်းလွှဲငွေကို ငွေကြေးအလိုက် ပြသပြီး ငွေသားတန်ဖိုးအပေါ် အသားတင်သက်ရောက်မှုကိုသာ ငွေသားချိန်ညှိမှုထဲ ထည့်ပါသည်။"],
  cashRateNote:['Amounts use the selected display rate. Transfer amounts remain in their original currencies.','金额按所选显示汇率折算，转账保留原币金额。','ပမာဏများကို ရွေးထားသောနှုန်းဖြင့် ပြောင်းပြီး လွှဲငွေကို မူရင်းငွေကြေးဖြင့် ပြသည်။'],
  cashScopeNote:['Current cash also includes opening balances and movements outside the selected period. Currency valuation may differ.','当前现金还包含期初余额及所选期间以外的变动，汇率估值也可能不同。','လက်ရှိငွေသားတွင် အစလက်ကျန်နှင့် ရွေးထားသောကာလပြင်ပ ပြောင်းလဲမှုများပါဝင်ပြီး ငွေလဲတန်ဖိုးလည်း ကွာနိုင်သည်။'],
  currentCash:['Current cash assets','当前现金资产','လက်ရှိငွေသားပိုင်ဆိုင်မှု'],
@@ -56,7 +57,7 @@ const D={
  flowMismatch:['Cashflow totals could not be verified against account movements.','净现金流与账户收支尚未核实一致。','ငွေစီးဆင်းမှုနှင့် အကောင့်ဝင်ထွက်ငွေကို အတည်မပြုနိုင်သေးပါ။'],
  nativeArchived:['Archived · excluded from current cash','已归档 · 不计入当前现金','မှတ်တမ်းသိမ်းထားသည် · လက်ရှိငွေသားတွင်မပါ'],
  nativeAccounts:['Native account reconciliation','账户原币对账','မူရင်းငွေကြေး အကောင့်စစ်ဆေးမှု'],
- nativeNote:['Net cashflow excludes transfers. Account balances use recorded native amounts. Current asset values use current rates.','净现金流不含内部转账。账户余额按原币记录计算，当前资产按当前汇率估值。','အသားတင်ငွေစီးဆင်းမှုတွင် လွှဲငွေမပါ။ အကောင့်လက်ကျန်ကို မူရင်းပမာဏဖြင့်တွက်ပြီး လက်ရှိပိုင်ဆိုင်မှုကို လက်ရှိနှုန်းဖြင့်တန်ဖိုးဖြတ်သည်။'],
+ nativeNote:["Account balances use recorded native amounts. Transfers are not income or expenses; their cash valuation impact is included in cash adjustments.","账户余额按记录的原币金额计算。内部转账不是收入或支出，其现金估值影响计入现金调整。","အကောင့်လက်ကျန်ကို မူရင်းပမာဏဖြင့်တွက်သည်။ လွှဲငွေသည် ဝင်ငွေ သို့မဟုတ် အသုံးစရိတ် မဟုတ်ဘဲ ငွေသားတန်ဖိုးအပေါ် သက်ရောက်မှုကို ငွေသားချိန်ညှိမှုတွင် ထည့်ပါသည်။"],
  nativeOpening:['Opening','期初','အစလက်ကျန်'],nativeOrdinary:['Income less expenses','收入减支出','ဝင်ငွေမှ ထွက်ငွေနုတ်'],
  nativeOther:['Other movements','其他变动','အခြားပြောင်းလဲမှုများ'],nativeAfter:['After selected period','所选期间之后','ရွေးထားသောကာလနောက်ပိုင်း'],
  nativeClosing:['Calculated balance','流水计算余额','တွက်ချက်ထားသောလက်ကျန်'],nativeActual:['Current account balance','当前账户余额','လက်ရှိအကောင့်လက်ကျန်'],
@@ -106,7 +107,9 @@ const D={
  auditNet:['Net movement','资金净额','အသားတင်ငွေရွှေ့ပြောင်းမှု'],
  auditTitle:['Account movement reconciliation','账户资金变动核对','အကောင့်ငွေရွှေ့ပြောင်းမှု စစ်ဆေးခြင်း'],
  auditInvestment:['Investment cash movements','投资资金变动','ရင်းနှီးမြှုပ်နှံမှု ငွေရွှေ့ပြောင်းမှု'],
- auditNote:['Selected period and filters. These movements are shown separately from net cashflow. Investment amounts follow account balance entries, including fees and costs.','按所选周期和筛选显示。以下资金变动独立于净现金流。投资金额按账户余额记账方式计算，包含手续费及其他成本。','ရွေးထားသောကာလနှင့် စစ်ထုတ်မှုအလိုက် ဖြစ်သည်။ ဤငွေရွှေ့ပြောင်းမှုများကို အသားတင်ငွေစီးဆင်းမှုမှ သီးခြားပြထားသည်။'],
+ investmentCashIn:['Investment cash inflows','投资资金流入','ရင်းနှီးမြှုပ်နှံမှု ငွေဝင်'],
+ investmentCashOut:['Investment cash outflows','投资资金流出','ရင်းနှီးမြှုပ်နှံမှု ငွေထွက်'],
+ auditNote:["Selected period and filters. Cash movements are separate from income and expenses. Investment amounts include recorded fees and costs.","按所选期间及筛选显示。资金变动与收入、支出分开统计；投资金额包含已记录的手续费及成本。","ရွေးထားသောကာလနှင့် စစ်ထုတ်မှုအလိုက် ဖြစ်သည်။ ငွေရွှေ့ပြောင်းမှုကို ဝင်ငွေ၊ အသုံးစရိတ်မှ သီးခြားတွက်သည်။ ရင်းနှီးမြှုပ်နှံမှုတွင် မှတ်တမ်းတင်ထားသော အခကြေးငွေနှင့် ကုန်ကျစရိတ်ပါသည်။"],
  auditEntries:['Individual entries','逐笔记录','မှတ်တမ်းတစ်ခုချင်း'],
  auditDate:['Date','日期','ရက်စွဲ'],
  auditNative:['Native amount','原币金额','မူရင်းငွေပမာဏ'],
@@ -152,7 +155,7 @@ const D={
  m004NonAdditive:['Parent amounts include their children. Existing totals are unchanged.','父分类金额包含下级分类，不重复计入原有总额。','မိခင်အမျိုးအစားတွင် အမျိုးအစားခွဲများ ပါဝင်ပြီး မူလစုစုပေါင်း မပြောင်းလဲပါ။'],
  reportOriginalPath:['Original classification','原分类','မူလအမျိုးအစား'],
  m004Archived:['Archived','已归档','သိမ်းဆည်းထားသော'],
- currentCash:['Recorded cash balance','当前账面资金','လက်ရှိ စာရင်းလက်ကျန်'],currentCashNote:['Active cash, bank and ordinary wallet accounts · excludes investment and credit accounts · recorded balance, not live bank balance','正常使用的现金、银行及普通钱包账户 · 不含投资及信用账户 · 账面余额，非银行实时余额','ငွေသား၊ ဘဏ်နှင့် ပုံမှန် ပိုက်ဆံအိတ်အကောင့်များ · ရင်းနှီးမြှုပ်နှံမှုနှင့် ခရက်ဒစ်အကောင့် မပါ · စာရင်းလက်ကျန်'],
+ currentCashNote:['Active cash, bank and ordinary wallet accounts · excludes investment and credit accounts · recorded balance, not live bank balance','正常使用的现金、银行及普通钱包账户 · 不含投资及信用账户 · 账面余额，非银行实时余额','ငွေသား၊ ဘဏ်နှင့် ပုံမှန် ပိုက်ဆံအိတ်အကောင့်များ · ရင်းနှီးမြှုပ်နှံမှုနှင့် ခရက်ဒစ်အကောင့် မပါ · စာရင်းလက်ကျန်'],
  dailyBudget:['Daily budget check','每日预算提醒','နေ့စဉ် အသုံးစရိတ် သတိပေးချက်'],dailyLimit:['Daily allowance','每日参考额度','နေ့စဉ် သတ်မှတ်ငွေ'],spentToday:['Spent today','今日已支出','ယနေ့ အသုံးစရိတ်'],dailyOver:['Above daily allowance','超过每日额度','နေ့စဉ် သတ်မှတ်ငွေ ကျော်လွန်သည်'],dailyNote:['Current month · all accounts · budget currency · monthly limit ÷ calendar days','当前月 · 全部账户 · 预算原币 · 月预算 ÷ 当月天数','ယခုလ · အကောင့်အားလုံး · ဘတ်ဂျက်ငွေကြေး · လစဉ် သတ်မှတ်ငွေ ÷ ရက်အရေအတွက်'],spendDetails:['Spending details','消费明细','အသုံးစရိတ် အသေးစိတ်'],spendingShareNote:['Share of total spending · expand a category for records','占总支出的比例 · 展开分类查看记录','စုစုပေါင်း အသုံးစရိတ်အချိုး · အမျိုးအစားကို ဖွင့်ကြည့်ပါ'],currentBalanceNote:['Current account balance is not the period net. View verified balances in Accounts.','当前账户余额不等于本期结余，请在 Accounts 查看实际余额。','လက်ရှိ အကောင့်လက်ကျန်သည် ကာလအတွင်း အသားတင်ငွေနှင့် မတူပါ။ Accounts တွင် ကြည့်ပါ။'],balanceUnavailable:['Current account balance unavailable here','当前账户余额暂不可用','လက်ရှိ အကောင့်လက်ကျန် မရရှိသေးပါ'],
 
  allocation:['Income allocation','收入分配','ဝင်ငွေ ခွဲဝေမှု'],otherAllocation:['Other expenses','其他支出','အခြား အသုံးစရိတ်'],allocationNote:['Share of income · selected period and filters · expenses only; excludes transfers and investment movements','以收入为分母 · 当前周期及筛选 · 仅收支，不含转账及投资资金变动','ဝင်ငွေ အချိုး · ရွေးထားသောကာလနှင့် စစ်ထုတ်မှု · ငွေလွှဲနှင့် ရင်းနှီးမြှုပ်နှံမှု မပါ'],allocationNoIncome:['No income in this selection; percentages unavailable.','当前范围无收入，不计算占比。','ရွေးထားသောကာလတွင် ဝင်ငွေမရှိ၍ ရာခိုင်နှုန်း မတွက်နိုင်ပါ။'],
@@ -170,7 +173,7 @@ const D={
  expenseSplit:['Expense breakdown','支出结构','အသုံးစရိတ်ခွဲခြမ်း'],individual:['Individual expense','个人日常支出','တစ်ဦးချင်းအသုံးစရိတ်'],personal:['Personal / family','个人及家庭支出','ကိုယ်ရေးနှင့် မိသားစုအသုံးစရိတ်'],liveContext:['Current context (not historical)','当前信息（非历史）','လက်ရှိအချက်အလက် (သမိုင်းမဟုတ်)'],goalsCurrent:['Current goals','当前目标','လက်ရှိရည်မှန်းချက်'],recurringCurrent:['Current schedules','当前固定收支','လက်ရှိပုံမှန်စာရင်း'],asOf:['As of','截至','အထိ'],liquid:['Liquid assets','流动资产','ငွေသားပိုင်ဆိုင်မှု'],invested:['Invested assets','投资资产','ရင်းနှီးမြှုပ်နှံပိုင်ဆိုင်မှု'],total:['Total','总额','စုစုပေါင်း'],name:['Name','名称','အမည်'],target:['Target','目标','ရည်မှန်းချက်'],progress:['Progress','进度','တိုးတက်မှု'],frequency:['Frequency','频率','အကြိမ်ရေ'],due:['Next due','下次到期','နောက်သတ်မှတ်ရက်'],paused:['Paused','已暂停','ရပ်ထားသည်'],active:['Active','启用','အသုံးပြုနေသည်'],
  monthly:['Monthly report','月度报表','လစဉ်အစီရင်ခံစာ'],annual:['Annual report','年度报表','နှစ်စဉ်အစီရင်ခံစာ'],incomeExpense:['Income & expense report','收支报表','ဝင်ငွေထွက်ငွေအစီရင်ခံစာ'],accountBalance:['Account balance report','账户余额报表','အကောင့်လက်ကျန်အစီရင်ခံစာ'],categoryReport:['Category report','分类报表','အမျိုးအစားအစီရင်ခံစာ'],reportScope:['Report scope','报表范围','အစီရင်ခံစာအတိုင်းအတာ'],reportSummary:['Report summary','报表摘要','အစီရင်ခံစာအနှစ်ချုပ်'],metric:['Metric','指标','အညွှန်း'],value:['Value','数值','တန်ဖိုး'],unit:['Unit','单位','ယူနစ်'],start:['Start','开始','အစ'],end:['End','结束','အဆုံး'],type:['Type','类型','အမျိုးအစား'],amount:['Amount','金额','ပမာဏ'],share:['Share','占比','အချိုး'],date:['Date','日期','ရက်စွဲ'],records:['Records','记录','မှတ်တမ်းများ'],originalAmount:['Original amount','原始金额','မူလပမာဏ'],assetChange:['Asset change','资产变化','ပိုင်ဆိုင်မှုပြောင်းလဲမှု'],nonCashflowChange:['Non-cashflow change','非现金流变化','အခြားပြောင်းလဲမှု'],missingBalance:['Verified balance snapshots unavailable','缺少已验证余额快照','လက်ကျန်မှတ်တမ်းမရရှိပါ'],exportError:['Export failed or session changed','导出失败或会话已变更','ထုတ်ယူမှု မအောင်မြင်ပါ'],reportType:['Report type','报表类型','အစီရင်ခံစာအမျိုးအစား'],customReport:['Custom report','自定义报表','စိတ်ကြိုက်အစီရင်ခံစာ'],
  accounts:['Account analysis','账户分析','အကောင့်ခွဲခြမ်းစိတ်ဖြာမှု'],currencies:['Currency analysis','币种分析','ငွေကြေးခွဲခြမ်းစိတ်ဖြာမှု'],ranking:['Expense ranking','支出排行','အသုံးစရိတ်အဆင့်'],fixed:['Fixed','固定支出','ပုံသေအသုံးစရိတ်'],variable:['Variable','非固定支出','ပြောင်းလဲအသုံးစရိတ်'],unknown:['Unclassified','未分类','မခွဲခြားရသေး'],spending:['Spending structure','支出结构','အသုံးစရိတ်ဖွဲ့စည်းပုံ'],health:['Financial health','财务健康','ဘဏ္ဍာရေးကျန်းမာရေး'],expenseRatio:['Expense ratio','支出率','အသုံးစရိတ်နှုန်း'],cashRatio:['Cash ratio','现金占比','ငွေသားအချိုး'],investmentRatio:['Investment ratio','投资占比','ရင်းနှီးမြှုပ်နှံမှုအချိုး'],emergencyMonths:['Emergency reserve (months)','应急储备（月）','အရေးပေါ်ရန်ပုံငွေ (လ)'],score:['Health score','健康评分','ကျန်းမာရေးရမှတ်'],delta:['Change','变化','ပြောင်းလဲမှု'],large:['Large expenses','大额消费','အကြီးစားအသုံးစရိတ်'],threshold:['Minimum amount','最低金额','အနည်းဆုံးပမာဏ'],avgExpense:['Average expense','单笔平均支出','ပျမ်းမျှအသုံးစရိတ်'],historyNote:['Verified historical snapshots only','仅显示已验证历史快照','အတည်ပြုပြီး မှတ်တမ်းများသာ'],priorNote:['Prior equal-length period','前一等长周期','ယခင်အလားတူကာလ'],
- summary:['Summary','概览','အနှစ်ချုပ်'],planning:['Planning','规划','အစီအစဉ်'],report:['Report','报表','အစီရင်ခံစာ'],close:['Close','关闭','ပိတ်ရန်'],currency:['Display currency','显示币种','ပြသငွေကြေး'],period:['Period','统计周期','ကာလ'],income:['Total income','总收入','စုစုပေါင်းဝင်ငွေ'],expense:['Total expenses','总支出','စုစုပေါင်းအသုံးစရိတ်'],net:['Net cashflow','净现金流','အသားတင်ငွေစီးဆင်းမှု'],savings:['Savings rate','储蓄率','စုဆောင်းနှုန်း'],trend:['Cashflow trend','现金流趋势','ငွေစီးဆင်းမှုလမ်းကြောင်း'],sources:['Income sources','收入来源','ဝင်ငွေရင်းမြစ်များ'],categories:['Expense categories','支出类别','အသုံးစရိတ်အမျိုးအစား'],balance:['Balance summary','余额汇总','လက်ကျန်အနှစ်ချုပ်'],opening:['Opening balance','期初余额','အစလက်ကျန်'],closing:['Closing balance','期末余额','အဆုံးလက်ကျန်'],change:['Asset change','资产变化','ပိုင်ဆိုင်မှုပြောင်းလဲမှု'],other:['Non-cashflow change','非现金流变化','အခြားပြောင်းလဲမှု'],forecast:['Future assets','未来资产','အနာဂတ်ပိုင်ဆိုင်မှု'],budget:['Budget','预算','အသုံးစရိတ်အစီအစဉ်'],goals:['Goals','目标','ရည်မှန်းချက်များ'],recurring:['Recurring','固定收支','ပုံမှန်ဝင်ငွေထွက်ငွေ'],current:['Current actual assets','当前实际资产','လက်ရှိပိုင်ဆိုင်မှု'],monthlyIncome:['Monthly income','每月收入','လစဉ်ဝင်ငွေ'],monthlyExpense:['Monthly expenses','每月支出','လစဉ်အသုံးစရိတ်'],estimated:['Projected assets','预计资产','ခန့်မှန်းပိုင်ဆိုင်မှု'],monthlyNet:['Monthly net','每月净储蓄','လစဉ်အသားတင်'],used:['Used','已使用','အသုံးပြုပြီး'],remaining:['Remaining','剩余','ကျန်ရှိ'],manage:['Manage','管理','စီမံရန်'],history:['History','历史','မှတ်တမ်း'],details:['Details','详情','အသေးစိတ်'],unavailable:['Data not ready or unavailable','数据未就绪或不可用','ဒေတာမရရှိသေးပါ'],noData:['No records','暂无记录','မှတ်တမ်းမရှိပါ'],missing:['Missing valid rates or invalid data; totals withheld.','缺少有效汇率或数据异常，暂不汇总。','ငွေလဲနှုန်း သို့မဟုတ် ဒေတာမပြည့်စုံပါ။'],projectionNote:['Estimate only · not included in actual balances','仅为预测，不计入实际余额','ခန့်မှန်းချက်သာဖြစ်ပြီး လက်ကျန်တွင်မပါဝင်ပါ'],account:['Account','账户','အကောင့်'],category:['Category','类别','အမျိုးအစား'],all:['All','全部','အားလုံး'],original:['Original currency','原始币种','မူလငွေကြေး'],today:['Today','今天','ယနေ့'],week:['This week','本周','ယခုအပတ်'],month:['This month','本月','ယခုလ'],lastMonth:['Last month','上月','ပြီးခဲ့သောလ'],quarter:['This quarter','本季度','ယခုသုံးလပတ်'],year:['This year','今年','ယခုနှစ်'],lastYear:['Last year','去年','ပြီးခဲ့သောနှစ်'],allTime:['All time','全部时间','အချိန်အားလုံး'],custom:['Custom range','自定义','စိတ်ကြိုက်ကာလ'],day:['Day','日','ရက်'],months:['Months','月数','လများ'],apply:['Apply','应用','အသုံးပြုရန်'],previous:['Previous period','上一周期','ယခင်ကာလ'],print:['Print','打印','ပုံနှိပ်ရန်'],export:['Export CSV','导出 CSV','CSV ထုတ်ရန်'],invalid:['Invalid selection','筛选无效','ရွေးချယ်မှု မမှန်ကန်ပါ']
+ summary:['Summary','概览','အနှစ်ချုပ်'],planning:['Planning','规划','အစီအစဉ်'],report:['Report','报表','အစီရင်ခံစာ'],close:['Close','关闭','ပိတ်ရန်'],currency:['Display currency','显示币种','ပြသငွေကြေး'],period:['Period','统计周期','ကာလ'],income:['Total income','总收入','စုစုပေါင်းဝင်ငွေ'],expense:['Total expenses','总支出','စုစုပေါင်းအသုံးစရိတ်'],net:['Net','净额','အသားတင်'],savings:['Savings rate','储蓄率','စုဆောင်းနှုန်း'],trend:['Cashflow trend','现金流趋势','ငွေစီးဆင်းမှုလမ်းကြောင်း'],sources:['Income sources','收入来源','ဝင်ငွေရင်းမြစ်များ'],categories:['Expense categories','支出类别','အသုံးစရိတ်အမျိုးအစား'],balance:['Balance summary','余额汇总','လက်ကျန်အနှစ်ချုပ်'],opening:['Opening balance','期初余额','အစလက်ကျန်'],closing:['Closing balance','期末余额','အဆုံးလက်ကျန်'],change:['Asset change','资产变化','ပိုင်ဆိုင်မှုပြောင်းလဲမှု'],other:['Non-cashflow change','非现金流变化','အခြားပြောင်းလဲမှု'],forecast:['Future assets','未来资产','အနာဂတ်ပိုင်ဆိုင်မှု'],budget:['Budget','预算','အသုံးစရိတ်အစီအစဉ်'],goals:['Goals','目标','ရည်မှန်းချက်များ'],recurring:['Recurring','固定收支','ပုံမှန်ဝင်ငွေထွက်ငွေ'],current:['Current actual assets','当前实际资产','လက်ရှိပိုင်ဆိုင်မှု'],monthlyIncome:['Monthly income','每月收入','လစဉ်ဝင်ငွေ'],monthlyExpense:['Monthly expenses','每月支出','လစဉ်အသုံးစရိတ်'],estimated:['Projected assets','预计资产','ခန့်မှန်းပိုင်ဆိုင်မှု'],monthlyNet:['Monthly net','每月净储蓄','လစဉ်အသားတင်'],used:['Used','已使用','အသုံးပြုပြီး'],remaining:['Remaining','剩余','ကျန်ရှိ'],manage:['Manage','管理','စီမံရန်'],history:['History','历史','မှတ်တမ်း'],details:['Details','详情','အသေးစိတ်'],unavailable:['Data not ready or unavailable','数据未就绪或不可用','ဒေတာမရရှိသေးပါ'],noData:['No records','暂无记录','မှတ်တမ်းမရှိပါ'],missing:['Missing valid rates or invalid data; totals withheld.','缺少有效汇率或数据异常，暂不汇总。','ငွေလဲနှုန်း သို့မဟုတ် ဒေတာမပြည့်စုံပါ။'],projectionNote:['Estimate only · not included in actual balances','仅为预测，不计入实际余额','ခန့်မှန်းချက်သာဖြစ်ပြီး လက်ကျန်တွင်မပါဝင်ပါ'],account:['Account','账户','အကောင့်'],category:['Category','类别','အမျိုးအစား'],all:['All','全部','အားလုံး'],original:['Original currency','原始币种','မူလငွေကြေး'],today:['Today','今天','ယနေ့'],week:['This week','本周','ယခုအပတ်'],month:['This month','本月','ယခုလ'],lastMonth:['Last month','上月','ပြီးခဲ့သောလ'],quarter:['This quarter','本季度','ယခုသုံးလပတ်'],year:['This year','今年','ယခုနှစ်'],lastYear:['Last year','去年','ပြီးခဲ့သောနှစ်'],allTime:['All time','全部时间','အချိန်အားလုံး'],custom:['Custom range','自定义','စိတ်ကြိုက်ကာလ'],day:['Day','日','ရက်'],months:['Months','月数','လများ'],apply:['Apply','应用','အသုံးပြုရန်'],previous:['Previous period','上一周期','ယခင်ကာလ'],print:['Print','打印','ပုံနှိပ်ရန်'],export:['Export CSV','导出 CSV','CSV ထုတ်ရန်'],invalid:['Invalid selection','筛选无效','ရွေးချယ်မှု မမှန်ကန်ပါ']
 };
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeNum=v=>typeof v==='number'&&Number.isFinite(v);
@@ -313,6 +316,8 @@ export function mountCashflowV2(root,adapter){
   const cashSnapshot=tab==='summary'&&data.complete?source.reconciliation?.():null;
   const bridge=tab==='summary'&&data.complete?balanceBridge({scope,net:data.totals.net,displayRate:source.displayRate,
    snapshot:cashSnapshot,investmentSource,groupOf:source.groupOf,isLinkedInvestment:source.isLinkedInvestment,accountRate:source.accountRate,owner:uid}):null;
+  const factor=scope.currency==='USD'?1:source.displayRate(scope.currency);
+  const cashMovement=cashMovementSummary(bridge,source.accountRate,factor);
   const analytics=analyze(data,{fixedOf:source.fixedOf,largeThreshold:largeThreshold.trim()!==''?Number(largeThreshold):null});
   const comparison=compare(data.totals,prev.totals);
   const plan=source.planning?.(currency)||null,configured=source.configured?.()||null;
@@ -369,12 +374,12 @@ export function mountCashflowV2(root,adapter){
   if(tab==='analysis'&&data.complete===true)try{m004Daily=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Daily?.(source,today,currency)??null}catch{}
   if(tab==='analysis'&&data.complete===true)try{m004Analysis=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Analysis?.(source,scope,data)??null}catch{}
   if(adapter.owner()!==uid||source.isCurrent?.()===false)return null;
-  return {bridge,cashSnapshot,audit,layoutMonths,annualPrior,annualPriorRange,m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
+  return {bridge,cashSnapshot,cashMovement,audit,layoutMonths,annualPrior,annualPriorRange,m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
  }
 
  // R9: inspect the already-computed display series; no new reads or calculations.
  function trendFields(r,expenseOnly){
-  return expenseOnly?[[tr('expenseLegend'),fmt(r.expense),'expense']]:[[tr('incomeLegend'),fmt(r.income),'income'],[tr('expenseLegend'),fmt(r.expense),'expense'],[tr('net'),fmt(r.net),'net']];
+  return expenseOnly?[[tr('expenseLegend'),fmt(r.expense),'expense']]:[[tr('incomeLegend'),fmt(r.income),'income'],[tr('expenseLegend'),fmt(r.expense),'expense'],[tr('operatingNet'),fmt(r.net),'net']];
  }
  function trendAttrs(r,expenseOnly){
   const fields=trendFields(r,expenseOnly);
@@ -469,42 +474,52 @@ export function mountCashflowV2(root,adapter){
  const currencyMark=c=>{const iso=String(c||'').toUpperCase(),country=currencyCountries[iso];const flag=country?String.fromCodePoint(...[...country].map(ch=>127397+ch.charCodeAt(0))):(currencyMarks[iso]||'');return '<span class="cf-currency-mark"><span aria-hidden="true">'+e(flag)+'</span> '+e(iso)+'</span>'};
  function cashDetails(s){
   const factor=s.scope.currency==='USD'?1:s.source.displayRate(s.scope.currency);
-  const m=cashMovementSummary(s.bridge,s.source.accountRate,factor),loans=loanMovementBreakdown(m,s.audit);
+  const m=s.cashMovement,loans=loanMovementBreakdown(m,s.audit),inv=investmentMovementBreakdown(m,s.audit);
   const roll=cashBalanceRollforward(s.bridge,s.source.accountRate,factor);
   const signed=v=>safeNum(v)?(v>0?'+':v<0?'−':'')+fmt(Math.abs(v)):'—';
   const row=(k,v,cls='')=>'<div class="cf-simple-row '+cls+'"><span>'+e(tr(k))+'</span><strong class="'+(safeNum(v)&&v<0?'negative':safeNum(v)&&v>0?'positive':'')+'">'+e(signed(v))+'</strong></div>';
   const parts=s.audit?.groups.find(g=>g.kind==='loans')?.loanParts;
   const partsValid=loans&&parts&&Object.values(parts).every(safeNum)&&Math.abs(Object.values(parts).reduce((a,b)=>a+b,0)-m.loans)<=Math.max(1e-8,Math.abs(m.loans)*1e-12);
+  const investmentRows=inv&&inv.inflow>0&&inv.outflow>0?row('investmentCashIn',inv.inflow)+row('investmentCashOut',-inv.outflow):'';
   const loanRows=partsValid?['borrowed','repaidToYou','lent','paidByYou','unclassified'].filter(k=>parts[k]!==0).map(k=>row(k,parts[k])).join(''):
    loans?row('loanIn',loans.inflow)+row('loanOut',-loans.outflow):'';
+  const reconciliationRows=roll?.verified?[
+   ['cashOpening',roll.opening],['cashBasis',roll.rateBasis],['cashAfter',roll.after],['cashFloor',roll.clamp]
+  ].filter(([,v])=>Math.abs(v)>1e-8).map(([k,v])=>row(k,v)).join(''):'';
+  const cents=v=>Math.sign(v)*Math.round(Math.abs(v)*100);
+  const rounded=m&&(
+   ['investment','adjustments','loans','other','transfers'].reduce((sum,k)=>sum+cents(m[k]),0)!==cents(m.total)||
+   cents(s.data.totals.net)+cents(m.total)!==cents(m.net)||
+   (investmentRows&&cents(inv.inflow)-cents(inv.outflow)!==cents(m.investment)));
   return '<div class="cf-cash-details"><div class="cf-cash-currency">'+e(tr('currency'))+' · '+currencyMark(s.scope.currency)+'</div>'+row('operatingNet',s.data.totals.net,'cf-cash-highlight')+
-   '<h3>'+e(tr('cashAdjustments'))+'</h3>'+row('auditInvestment',m?.investment)+row('adjustments',m?.adjustments)+row('loans',m?.loans)+
+   '<h3>'+e(tr('cashAdjustments'))+'</h3>'+row('auditInvestment',m?.investment)+(investmentRows?'<div class="cf-loan-breakdown">'+investmentRows+'</div>':'')+row('adjustments',m?.adjustments)+row('loans',m?.loans)+
    (loanRows?'<div class="cf-loan-breakdown">'+loanRows+'</div>':'')+
-   (m?.other?row('nativeOther',m.other):'')+row('adjustmentTotal',m?.total,'cf-cash-highlight')+
-   row('internalValuation',roll?.verified?roll.transfers:null)+'<p>'+e(tr('transferValuationNote'))+'</p>'+
-   row('adjustedNet',m?.net,'cf-cash-highlight')+
-   '<h3>'+e(tr('cashReconcile'))+'</h3><p>'+e(tr('cashReconcileNote'))+'</p>'+
-   (roll?.verified?row('cashOpening',roll.opening)+(roll.rateBasis?row('cashBasis',roll.rateBasis):'')+(roll.after?row('cashAfter',roll.after):'')+(roll.clamp?row('cashFloor',roll.clamp):'')+row('currentCash',roll.currentCash,'cf-cash-highlight'):'<p>'+e(tr('cashUnavailable'))+'</p>')+
-   '<p>'+e(tr('cashRateNote'))+'</p></div>';
+   (m?.other?row('nativeOther',m.other):'')+row('internalValuation',m?.transfers)+
+   '<p class="cf-transfer-note">'+e(tr('transferValuationNote'))+'</p>'+
+   row('adjustmentTotal',m?.total,'cf-cash-highlight')+
+   row('adjustedNet',m?.net,'cf-cash-highlight cf-cash-net')+
+   (rounded?'<p>'+e(tr('cashRounding'))+'</p>':'')+
+   (roll?.verified?(reconciliationRows?'<h3>'+e(tr('cashReconcile'))+'</h3><p>'+e(tr('cashReconcileNote'))+'</p>'+reconciliationRows:''):'<p>'+e(tr('cashUnavailable'))+'</p>')+
+   '</div>';
  }
  function kpis(s){
   const t=s.data.totals,shares=summaryShares(t,s.data.complete);
   const factor=s.scope.currency==='USD'?1:s.source.displayRate(s.scope.currency);
-  const m=cashMovementSummary(s.bridge,s.source.accountRate,factor),assets=currentAssetSummary(s.cashSnapshot,factor);
+  const m=s.cashMovement,assets=currentAssetSummary(s.cashSnapshot,factor);
   const signed=v=>safeNum(v)?(v>0?'+':v<0?'−':'')+fmt(Math.abs(v)):'—';
   const cashTone=v=>safeNum(v)&&v<0?'negative':'positive';
   const details='<button type="button" class="cf-simple-detail-button" data-action="cashDetails" aria-haspopup="dialog" aria-label="'+e(tr('cashDetails'))+'" title="'+e(tr('cashDetails'))+'"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v1" stroke-linecap="round"/></svg></button>';
   const other='<div class="cfv2-metric cf-simple-other"><span>'+e(tr('otherCash'))+'</span><strong class="'+cashTone(m?.total)+'">'+e(signed(m?.total))+'</strong>'+details+'</div>';
   const assetLine=(k,v)=>'<div><span>'+e(tr(k))+'</span><strong>'+e(fmt(v))+'</strong></div>';
   return '<div class="cfv2-metrics cfv2-kpis cf-simple-kpis">'+metric('income',fmt(t.income),'positive',shares.income)+metric('expense',fmt(t.expense),'negative',shares.expense)+other+metric('investmentData',fmt(assets?.investment),'positive')+metric('adjustedNet',fmt(m?.net),cashTone(m?.net))+'</div>'+
-   '<section class="cf-current-assets" aria-label="'+e(tr('currentAssetsTitle'))+'"><h3>'+e(tr('currentAssetsTitle'))+'</h3><div class="cf-current-assets-line">'+assetLine('currentCash',assets?.cash)+'<span aria-hidden="true">+</span>'+assetLine('investmentData',assets?.investment)+'<span aria-hidden="true">+</span>'+assetLine('loanReceivable',assets?.receivable)+'<span aria-hidden="true">=</span>'+assetLine('overviewTotal',assets?.total)+'</div><p>'+e(tr(assets?'periodCashNote':'cashUnavailable'))+'</p>'+(assets?'<p>'+e(tr('cashBalanceNote'))+'</p>':'')+'</section>';
+   '<section class="cf-current-assets" aria-label="'+e(tr('currentAssetsTitle'))+'"><h3>'+e(tr('currentAssetsTitle'))+'</h3><div class="cf-current-assets-line">'+assetLine('currentCash',assets?.cash)+'<span aria-hidden="true">+</span>'+assetLine('investmentData',assets?.investment)+'<span aria-hidden="true">+</span>'+assetLine('loanReceivable',assets?.receivable)+'<span aria-hidden="true">=</span>'+assetLine('overviewTotal',assets?.total)+'</div><p>'+e(tr(assets?'periodCashNote':'cashUnavailable'))+'</p>'+'</section>';
  }
  function comparePanel(s){
   if(!s.data.complete||!s.prev.complete)return empty('missing');
-  const rows=[['income','income'],['expense','expense'],['net','net'],['savings','savingsRate']];
+  const rows=[['income','income'],['expense','expense'],['operatingNet','net'],['savings','savingsRate']];
   return '<p class="cfv2-muted">'+e(tr('priorNote')+' · '+previousRange(s.range).start+' – '+previousRange(s.range).end+(!s.prev.included.length?' · '+tr('noPrior'):''))+'</p><div class="cfv2-report-table"><table><thead><tr>'+['metric','previous','delta'].map(k=>'<th>'+e(tr(k))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([label,key])=>{const f=key==='savingsRate'?pct:fmt,hasPrior=s.prev.included.length>0,delta=s.comparison[key].delta;return '<tr><td>'+e(tr(label))+'</td><td>'+e(hasPrior?f(s.prev.totals[key]):'—')+'</td><td class="cfv2-tone '+(hasPrior?tone(key==='expense'?-delta:delta):'')+'">'+e(!hasPrior||!safeNum(delta)?'—':key==='savingsRate'?(delta*100).toFixed(1)+' '+tr('percentagePoints'):fmt(delta))+'</td></tr>'}).join('')+'</tbody></table></div>';
  }
- function periodDetails(s){const {series,data}=s;return series.length?'<div class="cfv2-report-table"><table role="table"><thead role="rowgroup"><tr role="row">'+['period','incomeLegend','expenseLegend','net'].map(k=>'<th role="columnheader" scope="col">'+e(tr(k))+'</th>').join('')+'</tr></thead><tbody role="rowgroup">'+series.map(r=>'<tr role="row"><td role="cell" data-label="'+e(tr('period'))+'">'+e(r.key)+'</td><td role="cell" data-label="'+e(tr('incomeLegend'))+'" class="cfv2-tone positive">'+e(fmt(r.income))+'</td><td role="cell" data-label="'+e(tr('expenseLegend'))+'" class="cfv2-tone negative">'+e(fmt(r.expense))+'</td><td role="cell" data-label="'+e(tr('net'))+'" class="cfv2-tone '+tone(r.net)+'">'+e(fmt(r.net))+'</td></tr>').join('')+'</tbody></table></div>':empty(data.complete?'noData':'missing');}
+ function periodDetails(s){const {series,data}=s;return series.length?'<div class="cfv2-report-table"><table role="table"><thead role="rowgroup"><tr role="row">'+['period','incomeLegend','expenseLegend','operatingNet'].map(k=>'<th role="columnheader" scope="col">'+e(tr(k))+'</th>').join('')+'</tr></thead><tbody role="rowgroup">'+series.map(r=>'<tr role="row"><td role="cell" data-label="'+e(tr('period'))+'">'+e(r.key)+'</td><td role="cell" data-label="'+e(tr('incomeLegend'))+'" class="cfv2-tone positive">'+e(fmt(r.income))+'</td><td role="cell" data-label="'+e(tr('expenseLegend'))+'" class="cfv2-tone negative">'+e(fmt(r.expense))+'</td><td role="cell" data-label="'+e(tr('operatingNet'))+'" class="cfv2-tone '+tone(r.net)+'">'+e(fmt(r.net))+'</td></tr>').join('')+'</tbody></table></div>':empty(data.complete?'noData':'missing');}
  function layoutRhythm(s){
   if(!s.data.complete)return empty('missing');
   const days=(Date.parse(s.range.end+'T00:00:00Z')-Date.parse(s.range.start+'T00:00:00Z'))/86400000+1,t=s.data.totals;
@@ -546,8 +561,8 @@ export function mountCashflowV2(root,adapter){
  function summary(s){
   const {data,series}=s,point=series.find(x=>x.key===selected);
   const notice=data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+' ('+data.issues.length+')</p>'+card('original','<div class="cfv2-list">'+data.original.map(x=>'<div><span>'+e(x.currency)+'</span><strong>'+e(fmt(x.income,x.currency)+' / '+fmt(x.expense,x.currency))+'</strong></div>').join('')+'</div>');
-  const legend='<div class="cfv2-legend"><span>'+e(tr('incomeLegend'))+'</span><span>'+e(tr('expenseLegend'))+'</span>'+(adapter.releaseReadOnly?'<span class="cf-layout-net-legend">'+e(tr('net'))+'</span>':'')+'</div>';
-  const trendBody='<div class="cfv2-chart-head">'+legend+'</div>'+chart(series)+(point?'<p class="cfv2-muted">'+e(point.key+' · '+tr('income')+' '+fmt(point.income)+' · '+tr('expense')+' '+fmt(point.expense)+' · '+tr('net')+' '+fmt(point.net))+'</p>':'');
+  const legend='<div class="cfv2-legend"><span>'+e(tr('incomeLegend'))+'</span><span>'+e(tr('expenseLegend'))+'</span>'+(adapter.releaseReadOnly?'<span class="cf-layout-net-legend">'+e(tr('operatingNet'))+'</span>':'')+'</div>';
+  const trendBody='<div class="cfv2-chart-head">'+legend+'</div>'+chart(series)+(point?'<p class="cfv2-muted">'+e(point.key+' · '+tr('income')+' '+fmt(point.income)+' · '+tr('expense')+' '+fmt(point.expense)+' · '+tr('operatingNet')+' '+fmt(point.net))+'</p>':'');
   if(adapter.releaseReadOnly){
    const ranking=s.analytics?.categories;
    return notice+'<div class="cf-layout-flow">'+card('trend',legend+(series.length>60?chart(series,true):layoutTrend(series)),'periodDetail','details',grainControls())+'<div class="cf-layout-side">'+card('layoutSpendingRank',expenseRanking(data,ranking))+card('layoutRhythm',layoutRhythm(s))+'</div></div>';
@@ -646,7 +661,7 @@ export function mountCashflowV2(root,adapter){
   const relative=delta!==null&&prior.totals.expense>0?delta/prior.totals.expense:null;
   const kpi='<div class="cfv2-metrics cfv2-kpis">'+metric('expenseRatio',pct(a?.expenseRatio),'negative')+metric('annualChange',pct(relative),delta===null?'':tone(-delta))+metric('income',fmt(t.income),'positive')+metric('layoutRemaining',fmt(t.net),tone(t.net))+'</div>';
   const points=data.complete?trend(data.included,s.range,'month'):[];
-  const comparison='<p class="cfv2-muted">'+e(s.annualPriorRange.start+' – '+s.annualPriorRange.end)+'</p>'+detailTable(['income','expense','net'],[[amountCell(prior?.totals.income,'positive'),amountCell(prior?.totals.expense,'negative'),amountCell(prior?.totals.net)]]);
+  const comparison='<p class="cfv2-muted">'+e(s.annualPriorRange.start+' – '+s.annualPriorRange.end)+'</p>'+detailTable(['income','expense','operatingNet'],[[amountCell(prior?.totals.income,'positive'),amountCell(prior?.totals.expense,'negative'),amountCell(prior?.totals.net)]]);
   return (!data.complete?'<p role="status" class="cfv2-warning">'+e(tr('missing'))+'</p>':'')+kpi+'<div class="cf-layout-analysis-grid">'+card('expenseSplit',layoutDonut(data,a))+card('trend',points.length?layoutTrend(points,true):empty('missing'))+card('annualPrior',comparison)+'</div>'+card('categories',categoryBars(a?.categories));
  }
  function layoutAnalysis(s){
