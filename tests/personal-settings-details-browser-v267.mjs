@@ -139,10 +139,15 @@ try{
  assert.equal(await page.locator('#mmhSettingsAgeValueV34215').textContent(),'0');
  await page.locator('#mmhBirthDetailsCloseV271').click();
  await page.locator('#mmhBirthOpenV271').click();
- await page.locator('#mmhBirthYearV271').selectOption('2000');
- await page.locator('#mmhBirthMonthV271').selectOption('1');
+ await page.locator('#mmhBirthYearTriggerR1').click();
+ await page.locator('#mmhBirthChoicesR1 button').filter({hasText:/^2000$/}).click();
+ await page.locator('#mmhBirthMonthTriggerR1').click();
+ await page.locator('#mmhBirthChoicesR1 button').filter({hasText:/^February$/}).click();
  await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^29$/}).click();
- await page.locator('#mmhBirthTimeV271').fill('14:35');
+ await page.locator('#mmhBirthTimeTriggerR1').click();
+ await page.locator('.mmh-birth-time-list-r2').nth(0).locator('[data-value="14"]').click();
+ await page.locator('.mmh-birth-time-list-r2').nth(1).locator('[data-value="35"]').click();
+ await page.locator('.mmh-birth-time-done-r3').click();
  await page.locator('#mmhBirthConfirmV271').click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('mmhvault_birth_date_v34216_synthetic-profile-test')),'2000-02-29T14:35');
  await page.locator('#mmhBirthOpenV271').click();
