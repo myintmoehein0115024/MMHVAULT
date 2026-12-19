@@ -212,6 +212,11 @@ export function displayLayoutBudgetR3(b,target,rate){
  if(categories.some(c=>c===null))return null;
  return {...top,currency:target,categories};
 }
+// Let extra screen width increase point spacing, not the height or font size.
+export function cashflowTrendSize(count,availableWidth=0){
+ const width=Math.max(420,count*52+70,Number.isFinite(availableWidth)?Math.floor(availableWidth):0);
+ return {width,height:Math.min(300,Math.max(242,Math.round(width*.24)))};
+}
 export function mountCashflowV2(root,adapter){
  if(!root||typeof adapter?.owner!=='function'||typeof adapter?.read!=='function'||typeof adapter?.today!=='function')throw new TypeError('Explicit workspace adapter required');
  const doc=root.ownerDocument,win=doc.defaultView;let owner=null,tab='summary',preset='month',currency='USD',grain='week',custom={},account='',category='',original='',horizon=12,selected='',dialog='',largeThreshold='',reportType='monthly',reportSelection={},reportSections={},reportCurrency='',exportError='',last=null,disposed=false;
@@ -388,7 +393,7 @@ export function mountCashflowV2(root,adapter){
   const tip=box.querySelector('.cfv2-trend-tip'),cross=box.querySelector('.cfv2-trend-cross');
   if(!tip||!cross)return;
   const vertical=cross.querySelector('.cfv2-trend-vline'),horizontal=cross.querySelector('.cfv2-trend-hline'),date=cross.querySelector('.cfv2-trend-date');
-  const hits=[...box.querySelectorAll('[data-cfv2-trend-point]')];
+  const getHits=()=>[...box.querySelectorAll('[data-cfv2-trend-point]')];
   let pinned=null,active=null,pointerKind='';
   const point=target=>{const p=target?.closest?.('[data-cfv2-trend-point]');return p&&box.contains(p)?p:null};
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,Math.max(lo,hi)));
@@ -404,6 +409,7 @@ export function mountCashflowV2(root,adapter){
    }
    const bounds=box.getBoundingClientRect(),target=p.getBoundingClientRect();
    const sx=box.scrollLeft,sy=box.scrollTop,w=box.clientWidth,h=box.clientHeight;
+   const hits=getHits();if(!hits.length){clear();return}
    const first=hits[0].getBoundingClientRect(),last=hits[hits.length-1].getBoundingClientRect();
    const x=clamp(target.left+target.width/2-bounds.left,0,w);
    const top=clamp(target.top-bounds.top,0,h),bottom=clamp(target.bottom-bounds.top-20,top,h);
@@ -427,7 +433,7 @@ export function mountCashflowV2(root,adapter){
   box.addEventListener('focusin',ev=>{const p=point(ev.target);if(p&&!pinned&&pointerKind!=='touch')show(p)});
   box.addEventListener('focusout',ev=>{if(!pinned&&!point(ev.relatedTarget))clear()});
   box.addEventListener('click',ev=>{const p=point(ev.target),kind=ev.pointerType||pointerKind;pointerKind='';if(!p){clear();return}if(ev.detail===0||kind==='touch'||kind==='pen')toggle(p,ev.detail===0?undefined:ev);else{if(pinned)clear();show(p,ev)}});
-  box.addEventListener('keydown',ev=>{pointerKind='';const p=point(ev.target);if(ev.key==='Escape'){clear();ev.preventDefault();ev.stopPropagation()}else if(p&&['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();if(pinned)clear();const i=hits.indexOf(p),next=hits[clamp(i+(ev.key==='ArrowLeft'?-1:1),0,hits.length-1)];next?.focus();if(next)show(next)}else if(p&&p.tagName.toLowerCase()!=='button'&&['Enter',' '].includes(ev.key)){ev.preventDefault();if(!ev.repeat)toggle(p)}});
+  box.addEventListener('keydown',ev=>{pointerKind='';const p=point(ev.target);if(ev.key==='Escape'){clear();ev.preventDefault();ev.stopPropagation()}else if(p&&['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();if(pinned)clear();const hits=getHits(),i=hits.indexOf(p),next=hits[clamp(i+(ev.key==='ArrowLeft'?-1:1),0,hits.length-1)];next?.focus();if(next)show(next)}else if(p&&p.tagName.toLowerCase()!=='button'&&['Enter',' '].includes(ev.key)){ev.preventDefault();if(!ev.repeat)toggle(p)}});
   box.addEventListener('scroll',clear,{passive:true});box.addEventListener('cfv2-trend-clear',clear);
  }
  function chart(series,inspect=false){
@@ -506,7 +512,7 @@ export function mountCashflowV2(root,adapter){
   const pure= s.data.complete&&split&&[t.income,t.expense,split.adjustment].every(safeNum)?t.income-t.expense+split.adjustment:null;
   const pureRatio=()=>{
    const kind=safeNum(pure)&&pure<0?'negative':'positive';
-   return ratioMarkup(share(pure),kind).replace(/<small>(.*?)<\/small>/,(_,value)=>'<details class="cf-ratio-help"><summary><small>'+value+'</small></summary></details><span class="cf-ratio-tooltip" role="note">'+e(tr('pureRatioNote'))+'</span>');
+   return ratioMarkup(share(pure),kind).replace('<small>','<small class="cf-ratio-trigger" role="button" tabindex="0" aria-expanded="false" aria-describedby="cfv2-pure-ratio-tip">').replace('</small>','</small><span id="cfv2-pure-ratio-tip" class="cf-ratio-tooltip" role="tooltip">'+e(tr('pureRatioNote'))+'</span>');
   };
   const withPure=(k,v,kind)=>'<div class="cfv2-metric cf-simple-total '+kind+'"><span>'+e(tr(k))+'</span><strong>'+e(fmt(v))+'</strong>'+pureRatio()+'</div>';
   const cards=[metric('income',fmt(t.income),'positive',shares.income),metric('expense',fmt(t.expense),'negative',shares.expense),
@@ -535,12 +541,12 @@ export function mountCashflowV2(root,adapter){
   const expenses=s.data.included.filter(r=>r.kind==='expense'&&r.amount>0);
   return '<div class="cfv2-metrics">'+metric('layoutWeekIncome',fmt(t.income*7/days),'positive')+metric('layoutWeekExpense',fmt(t.expense*7/days),'negative')+metric('layoutMaxExpense',fmt(expenses.reduce((m,r)=>Math.max(m,r.amount),0)),'negative')+metric('avgExpense',fmt(s.analytics?.averageExpense),'negative')+'</div>';
  }
- function layoutTrend(series,expenseOnly=false,compact=false){
-  if(!series.length)return empty('noData');
+ function layoutTrendSvg(series,expenseOnly=false,compact=false,availableWidth=0){
+  if(!series.length)return null;
   const values=series.flatMap(x=>expenseOnly?[x.expense]:[x.income,x.expense,x.net]).filter(safeNum);
-  if(!values.length)return empty('missing');
+  if(!values.length)return null;
   const low=Math.min(0,...values),high=Math.max(1,...values),span=high-low;
-  const W=compact?Math.max(420,series.length*52+70):Math.max(460,series.length*64+78),H=compact?242:220,top=12,bottom=H-35,left=58,step=(W-left-12)/series.length,bw=Math.min(23,step*.25),y=v=>bottom-(v-low)*(bottom-top)/span;
+  const {width:W,height:H}=compact?cashflowTrendSize(series.length,availableWidth):{width:Math.max(460,series.length*64+78),height:220},top=12,bottom=H-35,left=58,step=(W-left-12)/series.length,bw=Math.min(23,step*.25),y=v=>bottom-(v-low)*(bottom-top)/span;
   const bars=series.map((r,i)=>{
    const x=left+step*(i+.5);
    const bar=(v,dx,cls)=>safeNum(v)?'<rect class="'+cls+'" x="'+(x+dx)+'" y="'+Math.min(y(0),y(v))+'" width="'+bw+'" height="'+Math.abs(y(0)-y(v))+'" rx="3"></rect>':'';
@@ -551,7 +557,12 @@ export function mountCashflowV2(root,adapter){
   const line=!expenseOnly&&points.every(Boolean)?'<polyline class="cf-layout-net" points="'+points.join(' ')+'"/>'+points.map(p=>'<circle class="cf-layout-dot" cx="'+p.split(',')[0]+'" cy="'+p.split(',')[1]+'" r="3"/>').join(''):'';
   const ticks=Array.from({length:5},(_,i)=>low+i*span/4).map(v=>'<line class="cf-layout-grid" x1="'+left+'" x2="'+(W-12)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(left-4)+'" y="'+(y(v)+4)+'" text-anchor="end">'+e(new Intl.NumberFormat(locale(),{notation:'compact',maximumFractionDigits:1}).format(v))+'</text>').join('');
   const hits=series.map((r,i)=>'<rect class="cfv2-trend-hit" x="'+(left+step*i)+'" y="'+top+'" width="'+step+'" height="'+(H-top)+'" rx="3" tabindex="0" focusable="true" role="button"'+trendAttrs(r,expenseOnly)+'/>' ).join('');
-  return '<div class="cf-layout-chart cfv2-trend-inspect"><svg viewBox="0 0 '+W+' '+H+'" style="min-width:'+W+'px" role="group" aria-label="'+e(tr(expenseOnly?'layoutSix':'trend'))+'">'+ticks+bars+line+hits+'</svg>'+trendTip()+'</div>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" style="min-width:'+W+'px;'+(compact?'--cf-trend-height:'+H+'px;':'')+'" role="group" aria-label="'+e(tr(expenseOnly?'layoutSix':'trend'))+'">'+ticks+bars+line+hits+'</svg>';
+ }
+ function layoutTrend(series,expenseOnly=false,compact=false){
+  if(!series.length)return empty('noData');
+  const svg=layoutTrendSvg(series,expenseOnly,compact);
+  return svg?'<div class="cf-layout-chart cfv2-trend-inspect"'+(compact?' data-cf-compact-trend':'')+'>'+svg+trendTip()+'</div>':empty('missing');
  }
  function expenseRanking(data,rows){
   if(!data.complete)return empty('missing');
@@ -780,8 +791,9 @@ export function mountCashflowV2(root,adapter){
   if(!start||!end||start.defaultValue!==draft.committedStart||end.defaultValue!==draft.committedEnd)return;
   start.value=draft.start;end.value=draft.end;
  }
+ let trendObserver=null;
  function paint(){
-  if(disposed)return;exportTicket=null;const customDraft=captureCustomDraft();const prior=root.querySelector('[data-cfv2-dialog]'),priorOwner=owner,priorDialog=paintedDialog,priorScroll=prior?.querySelector('.cfv2-dialog-body')?.scrollTop??reportScroll;
+  if(disposed)return;trendObserver?.disconnect();trendObserver=null;exportTicket=null;const customDraft=captureCustomDraft();const prior=root.querySelector('[data-cfv2-dialog]'),priorOwner=owner,priorDialog=paintedDialog,priorScroll=prior?.querySelector('.cfv2-dialog-body')?.scrollTop??reportScroll;
   if(priorDialog==='report'&&dialog==='report'&&prior){reportMenu=Array.from(prior.querySelectorAll('.cfv2-rp-controls details[open]')).map(reportPickerKey).find(Boolean)||'';reportScroll=priorScroll;}
   const priorMenuScroll=priorDialog==='report'?(prior?.querySelector('.cfv2-rp-content .cfv2-rp-menu')?.scrollTop||0):0;
   const priorField=priorDialog==='report'&&prior?.contains(doc.activeElement)?doc.activeElement.dataset.field:'';const priorCheckbox=priorDialog==='report'&&priorField==='report-section'?doc.activeElement.value:'';
@@ -807,6 +819,25 @@ export function mountCashflowV2(root,adapter){
   if(previousExpenseScope===expenseScopeKey(s))for(const item of root.querySelectorAll('details[data-expense-group]'))item.open=expandedExpenses.has(item.dataset.expenseGroup);
   const paintedRoot=root.firstElementChild,paintOwner=owner;const currentPaint=()=>!disposed&&root.firstElementChild===paintedRoot&&owner===paintOwner&&adapter.owner()===paintOwner;const currentCurrency=()=>currentPaint()&&last?.source.owner===paintOwner&&last.source.isCurrent?.()!==false;
   for(const chart of root.querySelectorAll('.cfv2-trend-inspect'))bindTrendInspect(chart,()=>currentCurrency()&&!dialog);
+  const compactChart=root.querySelector('[data-cf-compact-trend]');
+  if(compactChart){
+   const resizeTrend=()=>{
+    if(!currentCurrency()||!compactChart.clientWidth)return;
+    const svg=compactChart.querySelector('svg'),size=cashflowTrendSize(s.series.length,compactChart.clientWidth);
+    if(!svg||svg.getAttribute('width')===String(size.width)&&svg.getAttribute('height')===String(size.height))return;
+    const next=layoutTrendSvg(s.series,false,true,compactChart.clientWidth);
+    if(!next)return;
+    compactChart.dispatchEvent(new win.Event('cfv2-trend-clear'));svg.outerHTML=next;
+   };
+   resizeTrend();
+   if(typeof win.ResizeObserver==='function'){trendObserver=new win.ResizeObserver(resizeTrend);trendObserver.observe(compactChart)}
+  }
+  const ratioTrigger=root.querySelector('.cf-ratio-trigger');
+  if(ratioTrigger){
+   const toggleHint=()=>{if(currentCurrency()&&!dialog)ratioTrigger.setAttribute('aria-expanded',String(ratioTrigger.getAttribute('aria-expanded')!=='true'))};
+   ratioTrigger.addEventListener('click',toggleHint);
+   ratioTrigger.addEventListener('keydown',ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();if(!ev.repeat)toggleHint()}else if(ev.key==='Escape'){ratioTrigger.setAttribute('aria-expanded','false');ev.preventDefault();ev.stopPropagation()}});
+  }
   enhanceCurrencies(adapter.releaseReadOnly?root.querySelector('.cfv2-currency-anchor'):root,win.MMHCurrencyPickerV3,{labelFor:select=>tr(select.dataset.field==='original'?'original':'currency'),canChange:currentCurrency});
   const d=root.querySelector('[data-cfv2-dialog]');if(d){const dialogKind=dialog;const currentDialog=()=>currentPaint()&&dialog===dialogKind&&d.open===true&&root.querySelector('[data-cfv2-dialog]')===d;if(adapter.releaseReadOnly&&dialog==='report')enhanceCurrencies(d,win.MMHCurrencyPickerV3,{labelFor:()=>tr('currency'),canChange:()=>currentDialog()&&currentCurrency()});d.addEventListener('cancel',ev=>{ev.preventDefault();if(!currentDialog())return;if(adapter.releaseReadOnly&&!canUseAction(d,'close'))return;exportTicket=null;dialog='';reportMenu='';reportScroll=0;paint()},{once:true});d.showModal();if(dialog==='report'){syncReportAll(d);const pickers=Array.from(d.querySelectorAll('.cfv2-rp-controls details'));const restore=pickers.find(p=>reportPickerKey(p)===reportMenu);if(restore&&priorOwner===owner)restore.open=true;for(const picker of pickers){picker.addEventListener('toggle',()=>{if(!currentDialog()||!d.contains(picker))return;if(picker.open)for(const other of pickers)if(other!==picker)other.open=false});picker.addEventListener('keydown',ev=>{if(currentDialog()&&d.contains(picker)&&ev.key==='Escape'&&picker.open){ev.preventDefault();ev.stopPropagation();picker.open=false;reportMenu='';picker.querySelector('summary')?.focus({preventScroll:true})}})}d.addEventListener('click',ev=>{if(!currentDialog()||!d.contains(ev.target))return;for(const picker of pickers)if(picker.open&&!picker.contains(ev.target))picker.open=false});if(priorOwner===owner){d.querySelector('.cfv2-dialog-body').scrollTop=reportScroll;if(!doc.hidden&&priorCheckbox&&reportMenu==='content')Array.from(d.querySelectorAll('[data-field=report-section]')).find(x=>x.value===priorCheckbox)?.focus({preventScroll:true});if(reportMenu==='content'){const menu=d.querySelector('.cfv2-rp-content .cfv2-rp-menu');if(menu)menu.scrollTop=priorMenuScroll}}}if(priorOwner===owner&&priorDialog===dialog){if(dialog==='report'&&!doc.hidden&&priorField&&/^report(?:Type|-(?:month(?:-year|-part)?|year|start|end)|Currency)$/.test(priorField)){const field=Array.from(d.querySelectorAll('[data-field]')).find(x=>x.dataset.field===priorField);if(field&&!field.disabled)field.focus({preventScroll:true})}d.querySelector('.cfv2-dialog-body').scrollTop=priorScroll}}else if(priorDialog&&priorOwner===owner){restoreAction(root,opener);opener=null}paintedDialog=dialog;
  }
@@ -947,6 +978,7 @@ export function mountCashflowV2(root,adapter){
   if(button)button.setAttribute('aria-expanded','false');
  }
  function reconcileToolbar(ev){
+  const hint=root.querySelector('.cf-ratio-trigger[aria-expanded=true]');if(hint&&!hint.contains(ev.target))hint.setAttribute('aria-expanded','false');
   for(const chart of root.querySelectorAll('.cfv2-trend-inspect'))if(!chart.contains(ev.target)||adapter.owner()!==owner)chart.dispatchEvent(new win.Event('cfv2-trend-clear'));
   if(!adapter.releaseReadOnly||disposed||dialog||adapter.owner()!==owner)return;
   const dimensionPicker=tab==='analysis'&&!dialog?root.querySelector('.cfv2-card-controls [data-filter-field="analysisDimension"][open]'):null;
@@ -971,7 +1003,7 @@ export function mountCashflowV2(root,adapter){
   }
  }
  root.addEventListener('toggle',rememberReportToggle,true);root.addEventListener('click',click);root.addEventListener('change',change);root.addEventListener('submit',submit);root.addEventListener('keydown',dismissToolbar);doc.addEventListener('click',reconcileToolbar,true);events.forEach(k=>win.addEventListener(k,paint));const resume=()=>{if(!doc.hidden&&dialog==='report')paint()};doc.addEventListener('visibilitychange',resume);paint();
- return {refresh:paint,destroy(){if(disposed)return;disposed=true;exportTicket=null;last=null;root.removeEventListener('toggle',rememberReportToggle,true);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('keydown',dismissToolbar);doc.removeEventListener('click',reconcileToolbar,true);events.forEach(k=>win.removeEventListener(k,paint));doc.removeEventListener('visibilitychange',resume);root.replaceChildren()}};
+ return {refresh:paint,destroy(){if(disposed)return;disposed=true;trendObserver?.disconnect();trendObserver=null;exportTicket=null;last=null;root.removeEventListener('toggle',rememberReportToggle,true);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('submit',submit);root.removeEventListener('keydown',dismissToolbar);doc.removeEventListener('click',reconcileToolbar,true);events.forEach(k=>win.removeEventListener(k,paint));doc.removeEventListener('visibilitychange',resume);root.replaceChildren()}};
 }
 
 // Read-only allocation projection of the existing Cash Flow totals; no accounting changes.
