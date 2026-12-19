@@ -60,7 +60,7 @@ try {
   await dialog.locator('.fc-dialog-header [data-fc-close-modal]').click();
   await dialog.waitFor({state:'detached'});
   await page.locator('[data-fc-open-modal="plan"]').click();
-  assert.ok(await dialog.locator('input[data-fc-base]').count()>0,'monthly plan inputs');
+  await dialog.locator('[data-fc-plan-group="income"]').waitFor();await dialog.locator('[data-fc-plan-group="expense"]').waitFor();
   await page.evaluate(()=>document.getElementById('mmhVaultDialogV449').classList.add('show'));await dialog.waitFor({state:'hidden'});await page.evaluate(()=>document.getElementById('mmhVaultDialogV449').classList.remove('show'));await dialog.waitFor({state:'visible'});await within(dialog.locator('.fc-dialog-header'));
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'detached'});
