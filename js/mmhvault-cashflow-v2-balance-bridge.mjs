@@ -39,7 +39,7 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
   if(isLinkedInvestment(t))continue;
   const d=String(t.tx_date??'').slice(0,10),g=groupOf(t);
   const kind=t.category==='Data Adjustment'?'adjustments':t.type==='Transfer'?'transfers':
-   g==='Loans'?'loans':t.category!=='Investment'&&((t.type==='Income'&&g==='Income')||(t.type==='Expense'&&['Expense','Personal'].includes(g)))?'ordinary':'other';
+   t.category==='Investment'?'investment':g==='Loans'?'loans':((t.type==='Income'&&g==='Income')||(t.type==='Expense'&&['Expense','Personal'].includes(g)))?'ordinary':'other';
   add(kind,d,t.to_account,t.to_amount);add(kind,d,t.from_account,-num(t.from_amount));
  }
  for(const [r,legacy] of [...investmentSource.rows.map(r=>[r,true]),...investmentSource.custom.map(r=>[r,false])]){
@@ -110,6 +110,15 @@ export function currentAssetSummary(snapshot,factor){
  const cash=snapshot.cash*factor,investment=snapshot.investments*factor,receivable=snapshot.receivable*factor;
  const total=(snapshot.cash+snapshot.investments+snapshot.receivable)*factor;
  return [cash,investment,receivable,total].every(finite)?{cash,investment,receivable,total}:null;
+}
+
+/* Breakdown only: never add these inflows/outflows again to the net adjustment. */
+export function investmentMovementBreakdown(summary,audit){
+ const inv=audit?.groups?.find(g=>g.kind==='investment');
+ if(!summary||!inv?.complete||![summary.investment,inv.inflow,inv.outflow,inv.net].every(finite)||inv.inflow<0||inv.outflow<0)return null;
+ const tolerance=Math.max(1e-8,Math.max(Math.abs(summary.investment),inv.inflow,inv.outflow)*1e-12);
+ if(Math.abs(inv.inflow-inv.outflow-summary.investment)>tolerance||Math.abs(inv.net-summary.investment)>tolerance)return null;
+ return {inflow:inv.inflow,outflow:inv.outflow};
 }
 
 /* Loan inflows and outflows are a breakdown of the existing adjustment. */

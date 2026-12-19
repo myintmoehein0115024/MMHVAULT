@@ -24,8 +24,8 @@ export function auditMovements({rows,scope,accountRate,displayRate,groupOf,isLin
   g.rows.set(id,r);g.entries.push({date:dateKey,account,currency:c,amount:raw,...(kind==='loans'?{loanKind}: {})});return true;
  }
  for(const t of rows){
-  if(!t||isLinkedInvestment(t)||t.category==='Investment'||!selectedCategory(t.category))continue;
-  const kind=t.category==='Data Adjustment'?'adjustments':t.type==='Transfer'?'transfers':groupOf(t)==='Loans'?'loans':null;
+  if(!t||isLinkedInvestment(t)||!selectedCategory(t.category))continue;
+  const kind=t.category==='Data Adjustment'?'adjustments':t.type==='Transfer'?'transfers':t.category==='Investment'?'investment':groupOf(t)==='Loans'?'loans':null;
   if(!kind)continue;
   const d=String(t.tx_date??'').slice(0,10);
   if(!date(d)){groups[kind].complete=false;continue}
@@ -54,13 +54,13 @@ export function auditMovements({rows,scope,accountRate,displayRate,groupOf,isLin
  const inv=groups.investment;
  if(!owner||investmentSource?.owner!==owner||investmentSource.ready!==true||!Array.isArray(investmentSource.rows)||!investmentSource.rows.every(r=>r?.user_id===owner))inv.complete=false;
  else if(selectedCategory('Investment')){
-  const all=[...investmentSource.rows];
-  if(investmentSource.customReady===true&&Array.isArray(investmentSource.custom)&&investmentSource.custom.every(r=>r?.user_id===owner))all.push(...investmentSource.custom);
+  const all=investmentSource.rows.map(r=>[r,true]);
+  if(investmentSource.customReady===true&&Array.isArray(investmentSource.custom)&&investmentSource.custom.every(r=>r?.user_id===owner))all.push(...investmentSource.custom.map(r=>[r,false]));
   else inv.complete=false;
-  for(const r of all){
+  for(const [r,legacy] of all){
    if(!date(r.inv_date)){inv.complete=false;continue}
    if(!inDate(r.inv_date))continue;
-   const account=r.source_account||(r.asset==='Gold'?'KPay':r.asset==='Crypto'?'OKX':null);
+   const account=r.source_account||(legacy?(r.asset==='Gold'?'KPay':'OKX'):null);
    const out=r.amount==null||r.amount===''?NaN:number(r.amount)+number(r.fee)+number(r.other_cost);
    if(leg('investment',account,-out,r.inv_date))inv.count++;
   }

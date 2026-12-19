@@ -10,8 +10,8 @@ import {exportLocal} from './mmhvault-cashflow-v2-report-browser.mjs?v=cfa-layou
 import {reportLogo,reportCell,reportTone,reportChoices,isReportSelected,selectedReport,appendM004ReportSection,attachReportHierarchy,attachReportRecordPaths} from './mmhvault-cashflow-v2-report-format.mjs?v=cfa-layout-r8';
 import {enhanceCurrencies,actionIdentity,restoreAction} from './mmhvault-cashflow-v2-presentation.mjs?v=2.0.65.2-m005';
 import {summarizeMovements,movementKinds} from './mmhvault-cashflow-v2-movements.mjs';
-import {auditMovements} from './mmhvault-cashflow-v2-audit.mjs?v=r130';
-import {balanceBridge,cashMovementSummary,currentAssetSummary,loanMovementBreakdown,cashBalanceRollforward} from './mmhvault-cashflow-v2-balance-bridge.mjs?v=net-cashflow-r131';
+import {auditMovements} from './mmhvault-cashflow-v2-audit.mjs?v=investment-cash-r132';
+import {balanceBridge,cashMovementSummary,currentAssetSummary,investmentMovementBreakdown,loanMovementBreakdown,cashBalanceRollforward} from './mmhvault-cashflow-v2-balance-bridge.mjs?v=investment-cash-r132';
 import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
@@ -107,6 +107,8 @@ const D={
  auditNet:['Net movement','资金净额','အသားတင်ငွေရွှေ့ပြောင်းမှု'],
  auditTitle:['Account movement reconciliation','账户资金变动核对','အကောင့်ငွေရွှေ့ပြောင်းမှု စစ်ဆေးခြင်း'],
  auditInvestment:['Investment cash movements','投资资金变动','ရင်းနှီးမြှုပ်နှံမှု ငွေရွှေ့ပြောင်းမှု'],
+ investmentCashIn:['Investment cash inflows','投资资金流入','ရင်းနှီးမြှုပ်နှံမှု ငွေဝင်'],
+ investmentCashOut:['Investment cash outflows','投资资金流出','ရင်းနှီးမြှုပ်နှံမှု ငွေထွက်'],
  auditNote:["Selected period and filters. Cash movements are separate from income and expenses. Investment amounts include recorded fees and costs.","按所选期间及筛选显示。资金变动与收入、支出分开统计；投资金额包含已记录的手续费及成本。","ရွေးထားသောကာလနှင့် စစ်ထုတ်မှုအလိုက် ဖြစ်သည်။ ငွေရွှေ့ပြောင်းမှုကို ဝင်ငွေ၊ အသုံးစရိတ်မှ သီးခြားတွက်သည်။ ရင်းနှီးမြှုပ်နှံမှုတွင် မှတ်တမ်းတင်ထားသော အခကြေးငွေနှင့် ကုန်ကျစရိတ်ပါသည်။"],
  auditEntries:['Individual entries','逐笔记录','မှတ်တမ်းတစ်ခုချင်း'],
  auditDate:['Date','日期','ရက်စွဲ'],
@@ -314,6 +316,8 @@ export function mountCashflowV2(root,adapter){
   const cashSnapshot=tab==='summary'&&data.complete?source.reconciliation?.():null;
   const bridge=tab==='summary'&&data.complete?balanceBridge({scope,net:data.totals.net,displayRate:source.displayRate,
    snapshot:cashSnapshot,investmentSource,groupOf:source.groupOf,isLinkedInvestment:source.isLinkedInvestment,accountRate:source.accountRate,owner:uid}):null;
+  const factor=scope.currency==='USD'?1:source.displayRate(scope.currency);
+  const cashMovement=cashMovementSummary(bridge,source.accountRate,factor);
   const analytics=analyze(data,{fixedOf:source.fixedOf,largeThreshold:largeThreshold.trim()!==''?Number(largeThreshold):null});
   const comparison=compare(data.totals,prev.totals);
   const plan=source.planning?.(currency)||null,configured=source.configured?.()||null;
@@ -370,7 +374,7 @@ export function mountCashflowV2(root,adapter){
   if(tab==='analysis'&&data.complete===true)try{m004Daily=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Daily?.(source,today,currency)??null}catch{}
   if(tab==='analysis'&&data.complete===true)try{m004Analysis=root.ownerDocument.defaultView.MMHV11HierarchyLive?.readM004Analysis?.(source,scope,data)??null}catch{}
   if(adapter.owner()!==uid||source.isCurrent?.()===false)return null;
-  return {bridge,cashSnapshot,audit,layoutMonths,annualPrior,annualPriorRange,m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
+  return {bridge,cashSnapshot,cashMovement,audit,layoutMonths,annualPrior,annualPriorRange,m004Analysis,m004Daily,m004Flow,source,codes,range,scope,data,movements,investment,prev,series,bal,plan,planModel,configured,currentAssets,currentCashBalance,analytics,comparison,healthData,historyData,reportModel,dailyBudget};
  }
 
  // R9: inspect the already-computed display series; no new reads or calculations.
@@ -470,12 +474,13 @@ export function mountCashflowV2(root,adapter){
  const currencyMark=c=>{const iso=String(c||'').toUpperCase(),country=currencyCountries[iso];const flag=country?String.fromCodePoint(...[...country].map(ch=>127397+ch.charCodeAt(0))):(currencyMarks[iso]||'');return '<span class="cf-currency-mark"><span aria-hidden="true">'+e(flag)+'</span> '+e(iso)+'</span>'};
  function cashDetails(s){
   const factor=s.scope.currency==='USD'?1:s.source.displayRate(s.scope.currency);
-  const m=cashMovementSummary(s.bridge,s.source.accountRate,factor),loans=loanMovementBreakdown(m,s.audit);
+  const m=s.cashMovement,loans=loanMovementBreakdown(m,s.audit),inv=investmentMovementBreakdown(m,s.audit);
   const roll=cashBalanceRollforward(s.bridge,s.source.accountRate,factor);
   const signed=v=>safeNum(v)?(v>0?'+':v<0?'−':'')+fmt(Math.abs(v)):'—';
   const row=(k,v,cls='')=>'<div class="cf-simple-row '+cls+'"><span>'+e(tr(k))+'</span><strong class="'+(safeNum(v)&&v<0?'negative':safeNum(v)&&v>0?'positive':'')+'">'+e(signed(v))+'</strong></div>';
   const parts=s.audit?.groups.find(g=>g.kind==='loans')?.loanParts;
   const partsValid=loans&&parts&&Object.values(parts).every(safeNum)&&Math.abs(Object.values(parts).reduce((a,b)=>a+b,0)-m.loans)<=Math.max(1e-8,Math.abs(m.loans)*1e-12);
+  const investmentRows=inv&&inv.inflow>0&&inv.outflow>0?row('investmentCashIn',inv.inflow)+row('investmentCashOut',-inv.outflow):'';
   const loanRows=partsValid?['borrowed','repaidToYou','lent','paidByYou','unclassified'].filter(k=>parts[k]!==0).map(k=>row(k,parts[k])).join(''):
    loans?row('loanIn',loans.inflow)+row('loanOut',-loans.outflow):'';
   const reconciliationRows=roll?.verified?[
@@ -484,9 +489,10 @@ export function mountCashflowV2(root,adapter){
   const cents=v=>Math.sign(v)*Math.round(Math.abs(v)*100);
   const rounded=m&&(
    ['investment','adjustments','loans','other','transfers'].reduce((sum,k)=>sum+cents(m[k]),0)!==cents(m.total)||
-   cents(s.data.totals.net)+cents(m.total)!==cents(m.net));
+   cents(s.data.totals.net)+cents(m.total)!==cents(m.net)||
+   (investmentRows&&cents(inv.inflow)-cents(inv.outflow)!==cents(m.investment)));
   return '<div class="cf-cash-details"><div class="cf-cash-currency">'+e(tr('currency'))+' · '+currencyMark(s.scope.currency)+'</div>'+row('operatingNet',s.data.totals.net,'cf-cash-highlight')+
-   '<h3>'+e(tr('cashAdjustments'))+'</h3>'+row('auditInvestment',m?.investment)+row('adjustments',m?.adjustments)+row('loans',m?.loans)+
+   '<h3>'+e(tr('cashAdjustments'))+'</h3>'+row('auditInvestment',m?.investment)+(investmentRows?'<div class="cf-loan-breakdown">'+investmentRows+'</div>':'')+row('adjustments',m?.adjustments)+row('loans',m?.loans)+
    (loanRows?'<div class="cf-loan-breakdown">'+loanRows+'</div>':'')+
    (m?.other?row('nativeOther',m.other):'')+row('internalValuation',m?.transfers)+
    '<p class="cf-transfer-note">'+e(tr('transferValuationNote'))+'</p>'+
@@ -499,7 +505,7 @@ export function mountCashflowV2(root,adapter){
  function kpis(s){
   const t=s.data.totals,shares=summaryShares(t,s.data.complete);
   const factor=s.scope.currency==='USD'?1:s.source.displayRate(s.scope.currency);
-  const m=cashMovementSummary(s.bridge,s.source.accountRate,factor),assets=currentAssetSummary(s.cashSnapshot,factor);
+  const m=s.cashMovement,assets=currentAssetSummary(s.cashSnapshot,factor);
   const signed=v=>safeNum(v)?(v>0?'+':v<0?'−':'')+fmt(Math.abs(v)):'—';
   const cashTone=v=>safeNum(v)&&v<0?'negative':'positive';
   const details='<button type="button" class="cf-simple-detail-button" data-action="cashDetails" aria-haspopup="dialog" aria-label="'+e(tr('cashDetails'))+'" title="'+e(tr('cashDetails'))+'"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v1" stroke-linecap="round"/></svg></button>';
