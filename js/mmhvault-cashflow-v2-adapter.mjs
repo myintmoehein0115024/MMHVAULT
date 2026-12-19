@@ -60,6 +60,7 @@ function buildAdapter(ports){
   const verifiedHistory=()=>{if(!same())return [];const r=ports.historyRows?.(uid);return same()&&r?.owner===uid&&r?.verified===true&&Array.isArray(r.rows)?r.rows:[]};
   const healthInputs=c=>{if(!same())return null;const r=ports.healthInputs?.(c,uid);return same()&&r?.owner===uid&&r?.verified===true?r.data??null:null};
   const investmentSource=()=>{if(!same())return null;const p=ports.investmentSource?.(uid);return same()&&p?.owner===uid&&p.ready===true?p:null};
+  const reconciliation=()=>{if(!same())return null;const p=ports.reconciliation?.(uid);return same()&&p?.owner===uid&&p.verified===true?p:null};
   const configured=()=>{if(!same())return null;const p=ports.configured?.(uid);return same()&&p?.owner===uid?p:null};
   const planning=c=>{
    if(!same())return null;
@@ -68,7 +69,7 @@ function buildAdapter(ports){
    return p.data??null;
   };
   if(!same())return null;
-  const result={owner:uid,ready:true,isCurrent:same,rows,earliest:dates[0]||ports.today(),currencies:[...currencySet],accounts:[...new Set(accounts.map(a=>a.name).filter(Boolean))],categories:[...new Set([...state.categories,...rows.map(r=>r.category)].filter(c=>typeof c==='string'&&c))],accountRate,displayRate,groupOf:t=>same()?ports.groupOf(t):'',isLinkedInvestment:t=>!same()||ports.isLinkedInvestment(t),balances,currentAssets,currentCashBalance,planning,configured,investmentSource,verifiedHistory,healthInputs,fixedOf:r=>same()?ports.fixedOf?.(r,uid):null};
+  const result={owner:uid,ready:true,isCurrent:same,rows,earliest:dates[0]||ports.today(),currencies:[...currencySet],accounts:[...new Set(accounts.map(a=>a.name).filter(Boolean))],categories:[...new Set([...state.categories,...rows.map(r=>r.category)].filter(c=>typeof c==='string'&&c))],accountRate,displayRate,groupOf:t=>same()?ports.groupOf(t):'',isLinkedInvestment:t=>!same()||ports.isLinkedInvestment(t),balances,currentAssets,currentCashBalance,planning,configured,investmentSource,reconciliation,verifiedHistory,healthInputs,fixedOf:r=>same()?ports.fixedOf?.(r,uid):null};
   return result;
  }
  return {owner:ports.owner,today:ports.today,language:ports.language,read,releaseReadOnly:ports.releaseReadOnly===true,...(ports.openModule?{openModule:k=>{const s=read();if(s)ports.openModule(k,s.owner)}}:{})};
@@ -96,7 +97,8 @@ function makeLegacyPorts(host,bindings){
   },
   groupOf:bindings.groupOf,isLinkedInvestment:bindings.isLinkedInvestment,
   // No trusted historical/current valuation or planning bridge is wired here yet.
-  history:bindings.history,currentAssets:bindings.currentAssets,currentCashBalance:bindings.currentCashBalance,investmentSource:bindings.investmentSource,configured:bindings.configured,planning:bindings.planning||((c,uid,snapshot)=>{const s=bindings.planningBridge?.current(snapshot,input=>host.MMHV11HierarchyLive?.readM004Budget?.({...input,configuration:bindings.config(),projectionOnly:true}));return s?.owner===uid&&s.plan?{owner:uid,verified:true,data:s.plan}:null}),historyRows:bindings.historyRows,healthInputs:bindings.healthInputs,fixedOf:bindings.fixedOf,openModule:bindings.openModule
+  history:bindings.history,currentAssets:bindings.currentAssets,currentCashBalance:bindings.currentCashBalance,investmentSource:bindings.investmentSource,reconciliation:bindings.reconciliation,configured:bindings.configured,planning:bindings.planning||((c,uid,snapshot)=>{const s=bindings.planningBridge?.current(snapshot,input=>host.MMHV11HierarchyLive?.readM004Budget?.({...input,configuration:bindings.config(),projectionOnly:true}));return s?.owner===uid&&s.plan?{owner:uid,verified:true,data:s.plan}:null}),historyRows:bindings.historyRows,healthInputs:bindings.healthInputs,fixedOf:bindings.fixedOf,openModule:bindings.openModule
  };
 }
 export {buildAdapter,makeLegacyPorts};
+
