@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cashMovementSummary} from '../js/mmhvault-cashflow-v2-balance-bridge.mjs';
+import {cashMovementSummary,currentAssetSummary} from '../js/mmhvault-cashflow-v2-balance-bridge.mjs';
 const rate=name=>({perUsd:name==='Baht'?40:1});
 const bridge={verified:true,flowVerified:true,net:800,details:[
  {name:'Dollar',investment:-110,adjustments:-20,loans:-50,other:0,transfers:-100},
@@ -15,3 +15,11 @@ assert.equal(cashMovementSummary(bridge,()=>null,1),null);
 assert.equal(cashMovementSummary(bridge,rate,NaN),null);
 assert.equal(cashMovementSummary({...bridge,details:[{...bridge.details[0],loans:NaN}]},rate,1),null);
 console.log('PASS simplified cash movement summary');
+
+assert.deepEqual(currentAssetSummary({verified:true,cash:6499.77,investments:1726.18,receivable:1040},1),{cash:6499.77,investment:1726.18,receivable:1040,total:9265.95});
+assert.equal(currentAssetSummary({verified:false,cash:1,investments:2,receivable:3},1),null);
+assert.equal(currentAssetSummary({verified:true,cash:1,investments:2,receivable:null},1),null);
+assert.equal(currentAssetSummary({verified:true,cash:1,investments:2,receivable:3},40).total,240);
+assert.equal(currentAssetSummary({verified:true,cash:1,investments:2,receivable:3},NaN),null);
+assert.equal(currentAssetSummary({verified:true,cash:1,investments:2,receivable:-1},1),null);
+assert.equal(currentAssetSummary({verified:true,cash:1e308,investments:1e308,receivable:0},1),null);
