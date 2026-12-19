@@ -10973,6 +10973,30 @@ html body.mmh-workspace-active .mmh-busy-spinner-v760{position:relative;box-sizi
 html body.mmh-workspace-active .mmh-busy-spinner-v760::after{content:"";position:absolute;inset:0;box-sizing:border-box;border:1.5px solid var(--uv-line,#344052);border-top-color:currentColor;border-right-color:currentColor;border-radius:50%;animation:mmhEntrySpinV2113 .95s linear infinite}
 @media(prefers-reduced-motion:reduce){html body.mmh-workspace-active .mmh-local-loading-v2115::after,html body.mmh-workspace-active .mmh-busy-spinner-v760::after{animation:none!important}}
 </style>
+<style id="mmh-cash-bridge-r122">
+/* Cash Flow balance bridge */
+.cfv2 .cf-bridge{display:grid;gap:12px;text-align:left;min-width:0}
+.cfv2 .cf-bridge-hint,.cfv2 .cf-bridge-stage h3,.cfv2 .cf-bridge-hint:empty{margin:0}
+.cfv2 .cf-bridge-hint,.cfv2 .cf-bridge-stage small{font-size:12px;line-height:1.5;color:var(--uv-muted,#a6b3c4)}
+.cfv2 .cf-bridge-stage{border:1px solid var(--uv-line,#394758);border-radius:12px;padding:12px 14px;min-width:0}
+.cfv2 .cf-bridge-stage h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:650;margin:0 0 8px;text-align:left}
+.cfv2 .cf-bridge-stage h3 span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(117,153,232,.16);color:var(--uv-accent,#92b2fa);font-size:12px}
+.cfv2 .cf-bridge-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:10px;align-items:center;padding:9px 2px;border-top:1px solid var(--uv-line,#394758);text-align:left}
+.cfv2 .cf-bridge-row strong,.cfv2 .cf-bridge-row small{display:block}
+.cfv2 .cf-bridge-row strong{font-size:13px;font-weight:600}
+.cfv2 .cf-bridge-row b{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:15px}
+.cfv2 .cf-bridge-row.minus b{color:var(--uv-negative,#f18d98)}
+.cfv2 .cf-bridge-row.plus b{color:var(--uv-positive,#4ad0ad)}
+.cfv2 .cf-bridge-row.subtotal,.cfv2 .cf-bridge-row.total{background:rgba(117,153,232,.10);border-radius:8px;padding:10px;border:0}
+.cfv2 .cf-bridge-row.subtotal b,.cfv2 .cf-bridge-row.total b{color:var(--uv-accent,#92b2fa);font-weight:750}
+.cfv2 .cf-bridge-row.total{background:rgba(117,153,232,.18);border:1px solid rgba(117,153,232,.32)}
+.cfv2 .cf-bridge-row.total b{font-size:18px}
+.cfv2 body.light .cf-bridge-hint,body.light .cfv2 .cf-bridge-hint,body.light .cfv2 .cf-bridge-stage small{color:#536479}
+body.light .cfv2 .cf-bridge-row.subtotal b,body.light .cfv2 .cf-bridge-row.total b{color:#315caa}
+body.light .cfv2 .cf-bridge-row.minus b{color:#b43c4b}
+body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
+@media(max-width:520px){.cfv2 .cf-bridge-stage{padding:10px}.cfv2 .cf-bridge-row{gap:6px}.cfv2 .cf-bridge-row b{font-size:13px}}
+</style>
 </head>
 <!-- MMHVAULT V4.3.6 · iOS JSON import bridge + V4.3.0 Dashboard report relocation + Transaction receipt center + Invest Add precision -->
 <body>
@@ -13347,7 +13371,7 @@ window.MMHPersonalDisplayCurrenciesV265=Object.freeze(["USD","THB","MMK","CNY","
 <div class="modal-backdrop" id="editModal" hidden onclick="if(event.target===this)closeEditModal()"><div class="modal"><div class="toolbar"><div class="modal-title" id="editModalTitle">Edit</div><button class="btn" onclick="closeEditModal()">Close</button></div><div id="editModalBody"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="js/mmh-r115-app-session-guard.js?v=r117-static-mark"></script>
+<script src="js/mmh-r115-app-session-guard.js?v=r122-quiet-resume"></script>
 <script>if(!window.supabase){console.error("[MMHVAULT] Supabase SDK failed to load from the primary CDN; authentication will remain unavailable until reload.");}</script>
 <script id="mmhvault-v435-native-import-boot">
 /* V4.3.7: standalone iOS file-input bridge. Must not depend on the main app script booting first. */
@@ -15317,6 +15341,10 @@ function mmhVaultResumeLifecycleV1239(reason){
   const now=Date.now();
   if(!fromBackForwardCache&&now-mmhVaultLastSessionCheckV1239<1200)return;
   mmhVaultLastSessionCheckV1239=now;
+  // A fresh, same-session resume is already being checked by the session monitor.
+  if(!fromBackForwardCache&&mmhSessionR114?.isQuietResume?.()&&
+     mmhVaultCanQuietVerifyV1239(currentSessionUser?.id)&&
+     now-Number(window.__mmhLastCloudLoadAtV1235||0)<=120000)return;
   const staleFor=now-Number(window.__mmhLastCloudLoadAtV1235||0);
   const reenterAfterLongPause=reason==='focus'||reason==='visible';
   const stale=!Number.isFinite(staleFor)||staleFor>120000;
@@ -41690,7 +41718,7 @@ html body #invest#invest #mmhUnifiedHistoryV1 #mmhHistoryRowsV1 .iw226-ledger-fo
 </style>
 <script src="js/mmhvault-market-workspace-v2.js?v=2.0.106-personal-fx" defer></script>
 <link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=cfa-layout-r10">
-<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=balance-bridge-r121"></script>
+<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=bridge-layout-r122"></script>
 <style id="mmhInvestUiPolishV227">
 /* Scoped UI-only: use the shared Transaction palette, preserve form actions. */
 html body #editModal#editModal#editModal#editModal #editInvForm#editInvForm :is(#eiSource,label:has(#eiSource) button,.mmh-shared-trigger-v217,.mmh-receipt-cta-p22){
