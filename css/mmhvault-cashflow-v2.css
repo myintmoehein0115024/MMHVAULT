@@ -802,3 +802,8 @@ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-native-account[open] {padding-bott
  #mmhCashflowV2ReleaseRoot .cf-current-assets-line{gap:8px}
  #mmhCashflowV2ReleaseRoot .cf-current-assets-line strong{font-size:15px}
 }
+
+#mmhCashflowV2ReleaseRoot .cf-cash-details .cf-cash-highlight{background:var(--cf-border);border:0;border-radius:7px;padding:10px 12px;margin:6px 0}
+#mmhCashflowV2ReleaseRoot .cf-loan-breakdown{margin-left:16px}
+#mmhCashflowV2ReleaseRoot .cf-loan-breakdown .cf-simple-row{font-size:12px;color:var(--cf-muted);padding:5px 0}
+#mmhCashflowV2ReleaseRoot .cf-transfer-columns{display:flex;justify-content:space-between;color:var(--cf-muted);font-size:12px;margin-top:8px}
