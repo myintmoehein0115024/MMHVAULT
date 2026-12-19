@@ -61,7 +61,7 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
   }
   if(a.ordinary!==0){const rate=accountRate?.(a.name)?.perUsd;if(!finite(rate)||rate<=0)flowComplete=false;else summaryUSD+=a.ordinary/rate;}
   const {rate,...rest}=a;
-  return {...rest,closing,difference,valuation:a.includedInCash&&finite(a.rate)&&a.rate>0?a.actual*a.rate*factor:null};
+  return {...rest,cashRate:finite(rate)&&rate>0?rate:null,closing,difference,valuation:a.includedInCash&&finite(a.rate)&&a.rate>0?a.actual*a.rate*factor:null};
  });
  const tolerance=(a,b)=>Math.max(1e-8,Math.max(Math.abs(a),Math.abs(b))*1e-12);
  const mismatch=details.some(a=>Math.abs(a.difference)>tolerance(a.actual,a.closing));
@@ -113,4 +113,36 @@ export function loanMovementBreakdown(summary,audit){
  const tolerance=Math.max(1e-8,Math.abs(summary.loans)*1e-12);
  if(Math.abs(loan.inflow-loan.outflow-summary.loans)>tolerance||Math.abs(loan.net-summary.loans)>tolerance)return null;
  return {inflow:loan.inflow,outflow:loan.outflow};
+}
+
+/* Reconcile the period movement to the current Overview cash valuation.
+ * Every term is derived from recorded native legs. Transfers are never income or expense.
+ */
+export function cashBalanceRollforward(bridge,accountRate,factor){
+ if(!bridge?.verified||!bridge.flowVerified||!finite(factor)||factor<=0||!Array.isArray(bridge.details))return null;
+ const movement=cashMovementSummary(bridge,accountRate,factor);
+ if(!movement)return null;
+ let opening=0,after=0,transfers=0,rateBasis=0;
+ for(const a of bridge.details){
+  const keys=['ordinary','investment','adjustments','loans','other'];
+  if(![a.opening,a.after,a.transfers,...keys.map(k=>a[k])].every(finite))return null;
+  if(a.includedInCash){
+   if(!finite(a.cashRate)||a.cashRate<=0)return null;
+   opening+=a.opening*a.cashRate*factor;
+   after+=a.after*a.cashRate*factor;
+   transfers+=a.transfers*a.cashRate*factor;
+  }
+  const nativeFlow=keys.reduce((sum,k)=>sum+a[k],0);
+  if(nativeFlow!==0){
+   const rate=accountRate?.(a.name)?.perUsd;
+   if(!finite(rate)||rate<=0)return null;
+   rateBasis+=nativeFlow*((a.includedInCash?a.cashRate:0)-1/rate)*factor;
+  }
+ }
+ const clamp=bridge.cashClamp;
+ const calculated=movement.net+opening+after+transfers+rateBasis+clamp;
+ if(![opening,after,transfers,rateBasis,clamp,calculated,bridge.cash].every(finite))return null;
+ const tolerance=Math.max(1e-8,Math.max(Math.abs(calculated),Math.abs(bridge.cash))*1e-12);
+ return {opening,after,transfers,rateBasis,clamp,calculated,currentCash:bridge.cash,
+  verified:Math.abs(calculated-bridge.cash)<=tolerance};
 }
