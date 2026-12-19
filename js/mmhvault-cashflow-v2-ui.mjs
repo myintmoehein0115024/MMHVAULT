@@ -16,6 +16,8 @@ import {investmentReport} from './mmhvault-cashflow-v2-investment.mjs';
 import {incomeShare,summaryShares,ratioPercent,ratioFill} from './mmhvault-summary-ratios-v299.mjs';
 import {dailyCategoryBudget,expenseDetails} from './mmhvault-analyze-spending-v299.mjs?v=b28-r11';
 const D={
+ rateBasisNote:['Cashflow valuation difference · balance rate minus summary rate, not an expense','收支估值口径差异 · 余额汇率减汇总汇率，不计入支出','ငွေစီးဆင်းမှု တန်ဖိုးနှုန်းကွာခြားချက် · အသုံးစရိတ်မဟုတ်ပါ'],
+ flowMismatch:['Cashflow totals could not be verified against account movements.','净现金流与账户收支尚未核实一致。','ငွေစီးဆင်းမှုနှင့် အကောင့်ဝင်ထွက်ငွေကို အတည်မပြုနိုင်သေးပါ။'],
  nativeArchived:['Archived · excluded from current cash','已归档 · 不计入当前现金','မှတ်တမ်းသိမ်းထားသည် · လက်ရှိငွေသားတွင်မပါ'],
  nativeAccounts:['Native account reconciliation','账户原币对账','မူရင်းငွေကြေး အကောင့်စစ်ဆေးမှု'],
  nativeNote:['Net cashflow excludes transfers. Account balances use recorded native amounts. Current asset values use current rates.','净现金流不含内部转账。账户余额按原币记录计算，当前资产按当前汇率估值。','အသားတင်ငွေစီးဆင်းမှုတွင် လွှဲငွေမပါ။ အကောင့်လက်ကျန်ကို မူရင်းပမာဏဖြင့်တွက်ပြီး လက်ရှိပိုင်ဆိုင်မှုကို လက်ရှိနှုန်းဖြင့်တန်ဖိုးဖြတ်သည်။'],
@@ -273,7 +275,7 @@ export function mountCashflowV2(root,adapter){
   const audit=tab==='summary'?auditMovements({...args,owner:uid,investmentSource}):null;
   const data=summarize(args),prev=summarize({...args,scope:{...scope,...previousRange(range)}}),series=data.complete?trend(data.included,range,grain):[];
   const bridge=tab==='summary'&&data.complete?balanceBridge({scope,net:data.totals.net,displayRate:source.displayRate,
-   snapshot:source.reconciliation?.(),investmentSource,groupOf:source.groupOf,isLinkedInvestment:source.isLinkedInvestment,owner:uid}):null;
+   snapshot:source.reconciliation?.(),investmentSource,groupOf:source.groupOf,isLinkedInvestment:source.isLinkedInvestment,accountRate:source.accountRate,owner:uid}):null;
   const analytics=analyze(data,{fixedOf:source.fixedOf,largeThreshold:largeThreshold.trim()!==''?Number(largeThreshold):null});
   const comparison=compare(data.totals,prev.totals);
   const plan=source.planning?.(currency)||null,configured=source.configured?.()||null;
@@ -485,6 +487,8 @@ export function mountCashflowV2(root,adapter){
    (b.cashClamp!==0?'<p class="cfv2-warning">'+e(tr('bridgeClamp')+' '+signed(b.cashClamp,currency))+'</p>':'')+
    (!b.verified?'<p class="cfv2-warning" role="status">'+e(tr('nativeWarning'))+
      (b.cashDifference!==null?' '+e(tr('nativeValuation')+' '+fmt(b.valuedCash)+' · '+tr('nativeDifference')+' '+signed(b.cashDifference,currency)):'')+'</p>':'')+
+   (!b.flowVerified?'<p class="cfv2-warning" role="status">'+e(tr('flowMismatch'))+'</p>':'')+
+   (safeNum(b.valuationBasisDifference)&&Math.abs(b.valuationBasisDifference)>0.005?'<p class="cfv2-muted">'+e(tr('rateBasisNote')+' · '+signed(b.valuationBasisDifference,currency))+'</p>':'')+
    '<h3>'+e(tr('nativeAccounts'))+'</h3>'+accountRows+'</section>';
  }
  function auditPanel(s){

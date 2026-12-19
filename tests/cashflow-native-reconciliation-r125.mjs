@@ -77,4 +77,14 @@ assert.equal(aliasBridge.details[1].closing,3300);
 const aliasMismatch=balanceBridge({...common,net:810,snapshot:{...snapshot,rows:aliasRows.slice(0,-1),accounts:aliasAccounts}});
 assert.equal(aliasMismatch.verified,false);
 assert.equal(aliasMismatch.details[1].difference,-400);
+const overrideRows=[row('2026-04-01','Income','Salary',{to_account:'Baht',to_amount:400})];
+const override=balanceBridge({...common,net:20,accountRate:()=>({perUsd:20}),
+ snapshot:{owner,verified:true,rows:overrideRows,accounts:[{name:'Baht',currency:'THB',usdPerUnit:1/40,nativeBalance:400}],
+ cashRaw:10,cash:10,investments:0,receivable:0},investmentSource:{owner,ready:true,customReady:true,rows:[],custom:[]}});
+assert.equal(override.verified,true);
+assert.equal(override.flowVerified,true);
+assert.equal(override.valuationBasisDifference,-10);
+const badNet=balanceBridge({...common,net:799,snapshot});
+assert.equal(badNet.verified,true);
+assert.equal(badNet.flowVerified,false);
 console.log('PASS native reconciliation, transfer exclusion, currency, ownership and period checks');

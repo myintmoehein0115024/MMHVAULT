@@ -3,7 +3,7 @@ const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const key=v=>String(v??'').trim().toLowerCase();
 const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const num=v=>v==null||v===''?0:typeof v==='boolean'?NaN:Number(v);
-export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,groupOf,isLinkedInvestment,owner}){
+export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,groupOf,isLinkedInvestment,accountRate,owner}){
  if(!scope||!date(scope.start)||!date(scope.end)||scope.start>scope.end||
   ['accounts','categories','originalCurrencies'].some(k=>scope[k]?.length))return null;
  const factor=scope.currency==='USD'?1:displayRate(scope.currency);
@@ -48,7 +48,7 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
   add('investment',r.inv_date,account,-(num(r.amount)+num(r.fee)+num(r.other_cost)));
  }
  if(!valid)return null;
- let valuedCash=0,ordinaryUSD=0,complete=true;
+ let valuedCash=0,ordinaryUSD=0,summaryUSD=0,complete=true,flowComplete=true;
  const details=[...accounts.values()].map(a=>{
   const closing=a.opening+a.ordinary+a.investment+a.adjustments+a.loans+a.transfers+a.other+a.after;
   const difference=a.actual-closing;
@@ -59,19 +59,21 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
    if(a.includedInCash)valuedCash+=closing*a.rate;
    ordinaryUSD+=a.ordinary*a.rate;
   }
+  if(a.ordinary!==0){const rate=accountRate?.(a.name)?.perUsd;if(!finite(rate)||rate<=0)flowComplete=false;else summaryUSD+=a.ordinary/rate;}
   const {rate,...rest}=a;
   return {...rest,closing,difference,valuation:a.includedInCash&&finite(a.rate)&&a.rate>0?a.actual*a.rate*factor:null};
  });
  const tolerance=(a,b)=>Math.max(1e-8,Math.max(Math.abs(a),Math.abs(b))*1e-12);
  const mismatch=details.some(a=>Math.abs(a.difference)>tolerance(a.actual,a.closing));
  const cashDifference=complete?valuedCash-snapshot.cashRaw:null;
- const ordinaryDifference=complete?ordinaryUSD*factor-net:null;
- const verified=complete&&!mismatch&&Math.abs(cashDifference)<=tolerance(valuedCash,snapshot.cashRaw)&&
-  Math.abs(ordinaryDifference)<=tolerance(ordinaryUSD*factor,net);
+ const ordinaryDifference=flowComplete?summaryUSD*factor-net:null;
+ const flowVerified=flowComplete&&Math.abs(ordinaryDifference)<=tolerance(summaryUSD*factor,net);
+ const valuationBasisDifference=complete&&flowComplete?(ordinaryUSD-summaryUSD)*factor:null;
+ const verified=complete&&!mismatch&&Math.abs(cashDifference)<=tolerance(valuedCash,snapshot.cashRaw);
  const result={net,cash:snapshot.cash*factor,rawCash:snapshot.cashRaw*factor,portfolio:snapshot.investments*factor,
   receivable:snapshot.receivable*factor,total:(snapshot.cash+snapshot.investments+snapshot.receivable)*factor,
   valuedCash:complete?valuedCash*factor:null,cashDifference:complete?cashDifference*factor:null,
-  ordinaryDifference,verified,details,complete,cashClamp:(snapshot.cash-snapshot.cashRaw)*factor};
+  ordinaryDifference,flowVerified,valuationBasisDifference,verified,details,complete,cashClamp:(snapshot.cash-snapshot.cashRaw)*factor};
  if(![result.cash,result.rawCash,result.portfolio,result.receivable,result.total,result.cashClamp].every(finite))return null;
  return result;
 }
