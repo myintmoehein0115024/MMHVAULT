@@ -77,3 +77,22 @@ export function balanceBridge({scope,net,displayRate,snapshot,investmentSource,g
  if(![result.cash,result.rawCash,result.portfolio,result.receivable,result.total,result.cashClamp].every(finite))return null;
  return result;
 }
+
+/* Period cash movements use the same rate basis as the income/expense summary.
+ * Internal transfers are excluded. Their original amounts remain available in auditMovements. */
+export function cashMovementSummary(bridge,accountRate,displayFactor){
+ if(bridge?.verified!==true||bridge.flowVerified!==true||!finite(bridge.net)||!Array.isArray(bridge.details)||typeof accountRate!=='function'||
+   !finite(displayFactor)||displayFactor<=0)return null;
+ const result={investment:0,adjustments:0,loans:0,other:0};
+ for(const a of bridge.details){
+  const values=Object.keys(result).map(k=>a[k]);
+  if(!values.every(finite))return null;
+  if(values.every(v=>v===0))continue;
+  const rate=accountRate(a.name)?.perUsd;
+  if(!finite(rate)||rate<=0)return null;
+  for(const k of Object.keys(result))result[k]+=a[k]/rate*displayFactor;
+ }
+ const total=Object.values(result).reduce((a,b)=>a+b,0);
+ const net=bridge.net+total;
+ return [...Object.values(result),total,net].every(finite)?{...result,total,net}:null;
+}

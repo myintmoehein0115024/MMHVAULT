@@ -760,3 +760,26 @@ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-native-account[open] {padding-bott
  html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-native-equation .cf-balance-metric strong {white-space:normal!important}
  html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-native-account .cf-balance-line {flex-wrap:wrap}
 }
+
+/* Cash Flow summary cards */
+#mmhCashflowV2ReleaseRoot .cf-simple-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#mmhCashflowV2ReleaseRoot .cf-simple-kpis > .cfv2-metric{position:relative;min-width:0;overflow:visible}
+#mmhCashflowV2ReleaseRoot .cf-simple-other > span{padding-inline:16px}
+#mmhCashflowV2ReleaseRoot .cf-simple-more{position:absolute;top:8px;right:8px;z-index:3}
+#mmhCashflowV2ReleaseRoot .cf-simple-more[open]{z-index:20}
+#mmhCashflowV2ReleaseRoot .cf-simple-more summary{display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--cf-border);border-radius:50%;cursor:pointer;color:var(--cf-muted);list-style:none}
+#mmhCashflowV2ReleaseRoot .cf-simple-more summary::-webkit-details-marker{display:none}
+#mmhCashflowV2ReleaseRoot .cf-simple-more summary:focus-visible{outline:2px solid var(--cf-accent,#87adff);outline-offset:2px}
+#mmhCashflowV2ReleaseRoot .cf-simple-pop{position:absolute;right:0;top:32px;width:300px;max-width:80vw;padding:14px;background:var(--cf-bg);border:1px solid var(--cf-border);border-radius:10px;box-shadow:0 8px 24px #0003;color:var(--cf-text,inherit);text-align:left}
+#mmhCashflowV2ReleaseRoot .cf-simple-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--cf-border);font-size:13px}
+#mmhCashflowV2ReleaseRoot .cf-simple-row strong{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#mmhCashflowV2ReleaseRoot .cf-simple-pop p,#mmhCashflowV2ReleaseRoot .cf-simple-note{font-size:12px;color:var(--cf-muted);line-height:1.5}
+#mmhCashflowV2ReleaseRoot .cf-simple-note{margin:6px 0 12px}
+#mmhCashflowV2ReleaseRoot .cf-simple-kpis > .cfv2-metric:nth-child(5){--cfv2-edge-rgb:133,205,240}
+@media(max-width:1100px){#mmhCashflowV2ReleaseRoot .cf-simple-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){
+ #mmhCashflowV2ReleaseRoot .cf-simple-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #mmhCashflowV2ReleaseRoot .cf-simple-more[open]{position:static}
+ #mmhCashflowV2ReleaseRoot .cf-simple-more[open] .cf-simple-pop{position:static;width:auto;max-width:none;margin-top:8px;box-shadow:none}
+ #mmhCashflowV2ReleaseRoot .cf-simple-more[open] summary{position:absolute;top:8px;right:8px}
+}
