@@ -61,9 +61,3 @@
   [headers.values]
     Content-Security-Policy = "default-src 'none'; sandbox; frame-ancestors 'none'"
 
-# R110 isolated QA only. CSP denies every API except Auth-Staging.
-[[headers]]
-  for = "/r110-qa/*"
-  [headers.values]
-    Content-Security-Policy = "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; connect-src https://ldivswlhtgmznzwhzsoi.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'"
-
