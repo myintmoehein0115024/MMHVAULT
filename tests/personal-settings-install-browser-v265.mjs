@@ -1,3 +1,10 @@
+// Exercise the visible birthday picker controls. The native selects are hidden state.
+async function chooseBirthOption(page,kind,value){
+ await page.locator('#mmhBirth'+kind+'TriggerR1').click();
+ const index=await page.locator('#mmhBirth'+kind+'V271 option').evaluateAll((options,value)=>options.findIndex(o=>o.value===value),value);
+ assert.ok(index>=0,'birthday option exists: '+kind+' '+value);
+ await page.locator('#mmhBirthChoicesR1 button').nth(index).click();
+}
 // Actual installation-guide script and scoped CSS in isolated Chromium or WebKit.
 // Synthetic host only: no authenticated app, native installation, or production requests.
 import assert from 'node:assert/strict';
@@ -175,7 +182,7 @@ try{
    }
    assert.equal(await picker.evaluate(el=>el.open),true);
   };
-  const choose=async(y,m,d)=>{await page.locator('#mmhBirthYearV271').selectOption(String(y));await page.locator('#mmhBirthMonthV271').selectOption(String(m-1));await page.locator('#mmhBirthDaysV271 button').filter({hasText:new RegExp('^'+d+'$')}).click();};
+  const choose=async(y,m,d)=>{await chooseBirthOption(page,'Year',String(y));await chooseBirthOption(page,'Month',String(m-1));await page.locator('#mmhBirthDaysV271 button').filter({hasText:new RegExp('^'+d+'$')}).click();};
   const confirm=()=>page.locator('#mmhBirthConfirmV271').click();
   await blank();await open();await choose(2000,11,29);await confirm();
   assert.equal(await stored('fixture-a'),'2000-11-29');
@@ -208,7 +215,7 @@ try{
   await open();await page.locator('#mmhBirthClearV271').click();await confirm();assert.equal(await stored('fixture-b'),'');await blank();
   await owner('guest');assert.equal(await input.isDisabled(),true);await blank();
   await owner('fixture-a');assert.equal(await input.isDisabled(),false);
-  await open();await page.locator('#mmhBirthYearV271').selectOption('2026');await page.locator('#mmhBirthMonthV271').selectOption('11');
+  await open();await chooseBirthOption(page,'Year','2026');await chooseBirthOption(page,'Month','11');
   assert(await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^31$/}).isDisabled());
   await page.locator('#mmhBirthCancelV271').click();assert.equal(await stored('fixture-a'),'2000-11-29');
   await owner(null);await blank();assert.equal(await input.isDisabled(),true);
