@@ -1,5 +1,8 @@
+import {buildAdapter,makeLegacyPorts} from './mmhvault-cashflow-v2-adapter.mjs?v=cfa-year-r116';
+import {summarize} from './mmhvault-cashflow-v2-core.mjs';
+import {dateRange} from './mmhvault-cashflow-v2-periods.mjs?v=2.0.37';
 /* V2.0.35 — V2 is the sole visible Cash Flow; preserve hidden classic DOM for existing integrations. */
-import {mountAppCashflowV2} from './mmhvault-cashflow-v2-app-entry.mjs?v=cfa-layout-r10';
+import {mountAppCashflowV2} from './mmhvault-cashflow-v2-app-entry.mjs?v=cfa-year-r116';
 import {renderTransactionSummaryRatios} from './mmhvault-summary-ratios-v299.mjs';
 import {createBudgetBridge,createConfiguredBridge,readInvestmentSource} from './mmhvault-cashflow-v2-readonly-sources.mjs?v=b28-r11';
 export function installCashflowRelease(doc,win,bindings,mount=mountAppCashflowV2){
@@ -40,7 +43,7 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'){
   }catch{return false}
  };
 }
-if(typeof document!=='undefined'&&typeof window!=='undefined')try{installCashflowRelease(document,window,{
+const appCashflowBindings={
  owner:()=>typeof currentSessionUser==='undefined'?'':currentSessionUser?.id||'',
  configOwner:()=>typeof MMHVAULT_CONFIG_OWNER==='undefined'?'':MMHVAULT_CONFIG_OWNER,
  config:()=>typeof MMHVAULT_CONFIG==='undefined'?null:MMHVAULT_CONFIG,
@@ -51,4 +54,20 @@ if(typeof document!=='undefined'&&typeof window!=='undefined')try{installCashflo
  readConfigured:async(kind,uid)=>{const same=()=>typeof db!=='undefined'&&typeof currentSessionUser!=='undefined'&&currentSessionUser?.id===uid&&typeof MMHVAULT_CONFIG_OWNER!=='undefined'&&MMHVAULT_CONFIG_OWNER===uid;if(!same())throw Error('Session unavailable');const spec=kind==='goals'?['financial_goals','id,user_id,name,currency,target_amount,current_amount,target_date,status','updated_at',false]:kind==='recurring'?['recurring_transactions','id,user_id,name,tx_type,from_account,from_amount,to_account,to_amount,frequency,next_due_date,status','next_due_date',true]:null;if(!spec)throw Error('Unsupported module');const rows=[];for(let start=0;start<10000;start+=500){const {data,error}=await db.from(spec[0]).select(spec[1]).eq('user_id',uid).order(spec[2],{ascending:spec[3]}).order('id',{ascending:true}).range(start,start+499);if(error||!same()||!Array.isArray(data)||!data.every(r=>r?.user_id===uid))throw Error('Configured data unavailable');rows.push(...data);if(data.length<500)return rows}throw Error('Configured data limit')},
  currentCashBalance:uid=>window.mmhAnalyzeCashBalanceV299?.(uid)??null,
  investmentSource:uid=>readInvestmentSource(window,uid,window.livePrices||(typeof livePrices!=='undefined'?livePrices:{}),typeof goldMarketState!=='undefined'?goldMarketState?.pricePerKyattha:window.goldMarketState?.pricePerKyattha)
-})}catch{}
+};
+if(typeof document!=='undefined'&&typeof window!=='undefined')try{
+ const reader=buildAdapter(makeLegacyPorts(window,{...appCashflowBindings,revision:()=>0}));
+ window.mmhCashflowMonthTotalsR116=key=>{
+  try{
+   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(key))return null;
+   const source=reader.read();if(!source)return null;
+   const today=reader.today(),year=Number(key.slice(0,4)),month=Number(key.slice(5,7));
+   const end=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
+   const scope=dateRange('custom',today,null,{start:key+'-01',end});
+   const result=summarize({rows:source.rows,scope:{...scope,currency:'USD',accounts:[],categories:[],originalCurrencies:[]},accountRate:source.accountRate,displayRate:source.displayRate,groupOf:source.groupOf,isLinkedInvestment:source.isLinkedInvestment});
+   return result.complete&&source.isCurrent()?{income:result.totals.income,expense:result.totals.expense,saved:result.totals.net}:null;
+  }catch{return null}
+ };
+ installCashflowRelease(document,window,appCashflowBindings);
+ window.dispatchEvent(new Event('mmhvault:cashflow-bridge-ready'));
+}catch{}
