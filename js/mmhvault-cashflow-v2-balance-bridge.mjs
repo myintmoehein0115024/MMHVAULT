@@ -103,6 +103,17 @@ export function cashMovementSummary(bridge,accountRate,displayFactor){
  return [...Object.values(result),total,net].every(finite)?{...result,total,net}:null;
 }
 
+/* R133: the adjustment card excludes loans; the cashflow result still includes
+ * the signed loan movement exactly once. Receivables are valued separately. */
+export function splitCashMovement(bridgeSummary){
+ if(!bridgeSummary||!['investment','adjustments','other','transfers','loans','total','net'].every(k=>finite(bridgeSummary[k])))return null;
+ const adjustment=bridgeSummary.investment+bridgeSummary.adjustments+bridgeSummary.other+bridgeSummary.transfers;
+ const loan=bridgeSummary.loans,net=bridgeSummary.net;
+ const tolerance=Math.max(1e-8,Math.max(Math.abs(bridgeSummary.total),Math.abs(adjustment),Math.abs(loan))*1e-12);
+ if(![adjustment,loan,net,adjustment+loan].every(finite)||Math.abs(adjustment+loan-bridgeSummary.total)>tolerance)return null;
+ return {adjustment,loan,net};
+}
+
 /* Current Overview assets use the same snapshot and display conversion. */
 export function currentAssetSummary(snapshot,factor){
  if(snapshot?.verified!==true||!finite(factor)||factor<=0||
