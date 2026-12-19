@@ -6,7 +6,7 @@ const start=app.indexOf('<section class="page" id="budget"'),end=app.indexOf('<s
 assert.ok(start>=0&&end>start);
 const markup=app.slice(start,end).trim();
 assert.match(app,/sharedIds=\["budgetCurrencyV110"/);
-assert.match(app,/if\(!ok\|\|user\(\)\?\.id!==owner\|\|state\.month!==targetMonth\)return/);
+assert.match(app,/if\(!ok\|\|user\(\)\?\.id!==owner\|\|state\.month!==targetMonth\|\|state\.request!==request\|\|state\.persistedToken!==expectedToken\|\|state\.currencyDraft\|\|state\.saveBusy\)return/);
 const quick=app.match(/row\.className='budget-quick-v147';\s*row\.innerHTML='([^']+)'/);
 assert.ok(quick,'actual quick review source');
 const css=[...app.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>|<link\b[^>]*href=["']([^"']+)["'][^>]*>/gi)].flatMap(m=>{
