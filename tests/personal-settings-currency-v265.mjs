@@ -541,7 +541,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert(annual.includes('rateText=F(0)'));assert(annual.includes('rate=fx(c)'));
  assert(annual.includes("'mmhvault:personal-display-currency-changed','mmhvault:exchange-reference-updated'"));
  assert(annual.includes("reportCurrencyV115')?.addEventListener('change',rerender)"));
- assert(app.includes('js/mmhvault-report-period-v201.js?v='+(reportBaselineM001 === '474a046913ac82a1d2750ae84341a39181593339'?'2.0.115':'2.0.65.3')));
+ assert(app.includes('js/mmhvault-report-period-v201.js?v='+(!reportBaselineM001||reportBaselineM001 === '474a046913ac82a1d2750ae84341a39181593339'?'2.0.115':'2.0.65.3')));
  console.log('PASS: annual legacy Report shared display FX, unavailable values, refresh and unchanged budget source rate');
 }
 
