@@ -473,14 +473,28 @@ export function mountCashflowV2(root,adapter){
   ]));
   return card('auditTitle',table+(rows.some(r=>!r.complete)?'<p class="cfv2-warning" role="status">'+e(tr('auditPartial'))+'</p>':''));
  }
+ function expenseRanking(data,rows){
+  if(!data.complete)return empty('missing');
+  const total=data.totals.expense;
+  if(!safeNum(total))return empty('missing');
+  // Match the two-decimal amounts shown by fmt, keeping source amounts unchanged.
+  const cents=v=>Number(new Intl.NumberFormat('en-US',{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2}).format(v).replace('.',''));
+  const displayed=(rows||[]).reduce((n,r)=>n+cents(r.amount),0);
+  const difference=cents(total)-displayed;
+  const raw=(rows||[]).reduce((n,r)=>n+r.amount,0);
+  const rounding=Number.isSafeInteger(difference)&&difference!==0&&Math.abs(raw-total)<=Math.max(1e-8,Math.abs(total)*1e-12);
+  const roundingLabel=['Rounding difference','四舍五入差额','ဂဏန်းဝိုင်းခြင်း ကွာခြားချက်'][lang()];
+  return categoryBars(rows)+(rounding?'<div class="cfv2-list"><div><span>'+e(roundingLabel)+'</span><strong>'+e(fmt(difference/100))+'</strong></div></div>':'')+
+   '<div class="cfv2-list"><div><strong>'+e(tr('expense'))+'</strong><strong class="cfv2-tone negative">'+e(fmt(total))+'</strong></div></div>';
+ }
  function summary(s){
   const {data,series}=s,point=series.find(x=>x.key===selected);
   const notice=data.complete?'':'<p role="status" class="cfv2-warning">'+e(tr('missing'))+' ('+data.issues.length+')</p>'+card('original','<div class="cfv2-list">'+data.original.map(x=>'<div><span>'+e(x.currency)+'</span><strong>'+e(fmt(x.income,x.currency)+' / '+fmt(x.expense,x.currency))+'</strong></div>').join('')+'</div>');
   const legend='<div class="cfv2-legend"><span>'+e(tr('incomeLegend'))+'</span><span>'+e(tr('expenseLegend'))+'</span>'+(adapter.releaseReadOnly?'<span class="cf-layout-net-legend">'+e(tr('net'))+'</span>':'')+'</div>';
   const trendBody='<div class="cfv2-chart-head">'+legend+'</div>'+chart(series)+(point?'<p class="cfv2-muted">'+e(point.key+' · '+tr('income')+' '+fmt(point.income)+' · '+tr('expense')+' '+fmt(point.expense)+' · '+tr('net')+' '+fmt(point.net))+'</p>':'');
   if(adapter.releaseReadOnly){
-   const ranking=s.analytics?.categories?.slice(0,6);
-   return notice+'<div class="cf-layout-flow">'+card('trend',legend+(series.length>60?chart(series,true):layoutTrend(series)),'periodDetail','details',grainControls())+'<div class="cf-layout-side">'+card('layoutSpendingRank',categoryBars(ranking))+card('layoutRhythm',layoutRhythm(s))+'</div></div>';
+   const ranking=s.analytics?.categories;
+   return notice+'<div class="cf-layout-flow">'+card('trend',legend+(series.length>60?chart(series,true):layoutTrend(series)),'periodDetail','details',grainControls())+'<div class="cf-layout-side">'+card('layoutSpendingRank',expenseRanking(data,ranking))+card('layoutRhythm',layoutRhythm(s))+'</div></div>';
   }
   return notice+'<div class="cfv2-overview-grid">'+card('trend',trendBody,'periodDetail','details',grainControls())+card('ranking',rank(s.analytics?.ranked?.slice(0,8)),'ranking')+'</div>'+m004FlowPanel(s);
  }
