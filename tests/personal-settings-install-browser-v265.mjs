@@ -336,7 +336,7 @@ try{
  assert(candidateBlob==='cbadb8737c61da4c252827576b1ca1e099531c8e' || createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')===(process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'503998df5c095fb094461e25e9d5ee6975826e1e':'b33125d3c107319506347b8dcdedb76813a61a76'),'exact pinned reverse-PWA homepage or unchanged current main');
  const instance=await browserType.launch({headless:true});
  const origin='https://mmh-public-v271.invalid';
- const assets={'/images/mmhvault-v2-auth-mark.webp':'image/webp','/favicon.png':'image/png','/apple-touch-icon.png':'image/png','/images/mmhvault-personal-v2-icon-180.png':'image/png','/mmh-manifest-v2.webmanifest':'application/manifest+json'};
+ const assets={'/landing-assets/public-gold-reuse-v2112.mjs':'application/javascript','/landing-assets/public-fx-crypto-reference-v2112.mjs':'application/javascript','/images/mmhvault-v2-auth-mark.webp':'image/webp','/favicon.png':'image/png','/apple-touch-icon.png':'image/png','/images/mmhvault-personal-v2-icon-180.png':'image/png','/mmh-manifest-v2.webmanifest':'application/manifest+json'};
  try{
   for(const width of [360,390,768,1024,1280,1440]){
    const samples=[];
