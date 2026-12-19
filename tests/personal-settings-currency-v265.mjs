@@ -215,7 +215,7 @@ assert.equal(makeBudgetFormatter({},budgetRate,nativeBudgetFmt)(350,'THB'),'—'
 assert.equal(makeBudgetFormatter({mmhOverviewDisplayCurrencyV265:()=> 'MMK'},budgetRate,nativeBudgetFmt)(50,'MMK'),'MMK 50');
 assert.equal(makeBudgetFormatter({mmhOverviewDisplayCurrencyV265:()=> 'USD',mmhOverviewDisplayMoneyV265:()=>{throw Error('FX')}},budgetRate,nativeBudgetFmt)(350,'THB'),'USD 10');
 assert(obScript.includes('remaining=hasSourceFX?budget-used:null,usage=hasSourceFX?used/budget*100:null'));
-assert(obScript.includes("budget>0&&hasSourceFX?usage.toFixed(1)+'%':'—'"));
+assert(obScript.includes("budget>0&&hasSourceFX?usage.toFixed(2)+'%':'—'"));
 assert(obScript.includes("['mmhvault:personal-display-currency-changed','mmhvault:market-updated','mmhvault:account-reference-fx-updated']"));
 assert(sigScript.includes("const tone=usage==='—'?'':"));
 console.log('PASS: Overview budget presentation conversion, missing FX guards and original calculation basis');
