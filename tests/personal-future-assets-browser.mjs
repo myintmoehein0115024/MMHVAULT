@@ -48,7 +48,7 @@ try {
   assert.equal(await dialog.locator('h2').textContent(),title);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'detached'});
-  await page.locator('[data-fc-open-modal="plan"]').click();
+  await page.locator('[data-fc-open-modal="fx"]').click();
   await dialog.locator('.fc-shared-picker summary').first().click();
   const menu=dialog.locator('.fc-shared-picker[open] .fc-shared-menu');
   await menu.waitFor();await anchored(dialog.locator('.fc-shared-picker[open] summary'),menu);
@@ -57,8 +57,10 @@ try {
   await search.fill('JPY');
   await menu.locator('[data-ap-currency="JPY"]').click();
   await dialog.locator('input[data-fc-rate="JPY"]').waitFor();
-  await dialog.locator('[data-fc-back-modal]').click();
-  assert.ok(await dialog.locator('input[data-fc-base]').count()>0,'FX returns to monthly plan');
+  await dialog.locator('[data-fc-close-modal]').click();
+  await dialog.waitFor({state:'detached'});
+  await page.locator('[data-fc-open-modal="plan"]').click();
+  assert.ok(await dialog.locator('input[data-fc-base]').count()>0,'monthly plan inputs');
   await page.evaluate(()=>document.getElementById('mmhVaultDialogV449').classList.add('show'));await dialog.waitFor({state:'hidden'});await page.evaluate(()=>document.getElementById('mmhVaultDialogV449').classList.remove('show'));await dialog.waitFor({state:'visible'});await within(dialog.locator('.fc-dialog-header'));
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'detached'});
