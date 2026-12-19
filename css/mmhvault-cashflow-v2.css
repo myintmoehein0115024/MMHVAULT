@@ -687,3 +687,64 @@ body.light .cfv2 .cfv2-trend-net{color:#245a9b}
 .cfv2 .cfv2-trend-row{padding:4px 0;gap:6px}
 .cfv2 .cfv2-trend-row b{font-weight:700}
 @media(max-width:760px){.cfv2 .cfv2-trend-tip{width:175px;padding:7px;font-size:11px}.cfv2 .cfv2-trend-row{padding:3px 0}.cfv2 .cfv2-trend-period{font-size:12px}}
+
+/* R124: Balance reconciliation */
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance,
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit {
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ padding:clamp(12px,2vw,28px)!important;min-width:0!important;
+ font-family:Georgia,"Noto Serif", "Songti SC", "Noto Serif Myanmar",serif;
+}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-head {
+ display:flex!important;align-items:flex-start!important;justify-content:space-between!important;
+ gap:20px!important;background:none!important;border:0!important;text-align:left!important;padding:0!important;
+}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance h2,
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit h2 {
+ font:500 clamp(24px,3vw,42px)/1.16 Georgia,"Songti SC",serif!important;
+ color:var(--uv-text,#e7edf5)!important;text-align:left!important;margin:0!important;
+}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-head p {margin:8px 0 0!important;color:var(--uv-muted,#a6b3c4)!important;font-size:16px!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-hero {text-align:right!important;border-bottom:1px solid var(--uv-accent,#92b2fa);padding:0 0 12px;flex-shrink:0}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-hero span,
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-metric span {display:block!important;font-size:15px!important;color:var(--uv-muted,#a6b3c4)!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-hero strong {display:block!important;font-size:clamp(30px,4vw,60px)!important;font-weight:500!important;font-variant-numeric:lining-nums tabular-nums}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-equation {
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr)!important;
+ gap:clamp(6px,1.2vw,20px)!important;align-items:end!important;margin:clamp(20px,3vw,44px) 0!important;
+}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-metric strong {display:block!important;font-size:clamp(17px,2.2vw,34px)!important;font-weight:500!important;white-space:nowrap!important;font-variant-numeric:lining-nums tabular-nums}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-op {font-size:24px!important;padding-bottom:2px;color:var(--uv-muted,#a6b3c4)!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance .minus strong {color:var(--uv-negative,#f18d98)!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance .plus strong {color:var(--uv-positive,#4ad0ad)!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-columns {display:grid!important;grid-template-columns:1fr 1fr!important;gap:clamp(20px,4vw,64px)!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-columns section {min-width:0!important;display:flex!important;flex-direction:column!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-columns section>div {display:flex!important;flex-direction:column!important;flex:1!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance h3 {font:500 clamp(20px,2.2vw,32px)/1.2 Georgia,"Songti SC",serif!important;margin:0 0 12px!important;text-align:left!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-line {display:flex!important;justify-content:space-between!important;align-items:baseline!important;gap:12px!important;border-bottom:1px solid var(--uv-line,#394758)!important;padding:9px 0!important;font-size:clamp(14px,1.3vw,20px)!important;text-align:left!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-line strong {font-weight:500!important;white-space:nowrap!important;font-variant-numeric:lining-nums tabular-nums}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-line small {display:block!important;color:var(--uv-muted,#a6b3c4)!important;font:12px/1.5 system-ui,sans-serif!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-line.subtotal {margin-top:auto!important;border-top:1px solid var(--uv-line,#394758)!important;border-bottom:0!important;font-size:1.15em!important;padding-top:14px!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit {border-top:1px solid var(--uv-line,#394758)!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit header {background:none!important;border:0!important;padding:0!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit h2 {font-size:clamp(20px,2.2vw,32px)!important;margin-bottom:12px!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit table {width:100%!important;border-collapse:collapse!important;font-family:Georgia,"Songti SC",serif!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit :is(td,th) {text-align:right!important;border-bottom:1px solid var(--uv-line,#394758)!important;padding:9px 8px!important}
+html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit :is(td,th):first-child {text-align:left!important}
+@media(max-width:900px){
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-equation {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-op {display:none!important}
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-columns {grid-template-columns:1fr!important}
+}
+@media(max-width:540px){
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-head {flex-direction:column!important}
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-hero {text-align:left!important;max-width:100%}
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit .cfv2-separated-table {overflow-x:auto!important}
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-audit table {min-width:470px!important}
+}
+
+@media(max-width:900px){
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-equation {display:flex!important;flex-wrap:wrap!important;align-items:baseline!important}
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-op {display:inline!important}
+ html body #mmhCashflowV2ReleaseRoot .cfv2 .cf-balance-metric {flex:0 0 auto!important}
+}
