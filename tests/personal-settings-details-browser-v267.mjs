@@ -103,7 +103,7 @@ try{
   const zh={},zhWorkspaceV2={};
   const fallback=base=>base==='Sample user.png'?'UNEXPECTED FILE TRANSLATION':base;
   const translateDynamicText=fallback,myWorkspaceTextV2=fallback;
-  `+app.slice(attrStart,attrEnd)+app.slice(textStart,textEnd)+`
+  `+healthSource+app.slice(attrStart,attrEnd)+app.slice(textStart,textEnd)+`
   window.translateProfileFixtureV271=locale=>{lang=locale;document.documentElement.lang=locale==='zh'?'zh-CN':locale;translateRoot(document.getElementById('stPage_profile'));};
  })();`});
  const profileName=page.locator('#mmhProfileNameV1'),profileFile=page.locator('#mmhProfilePhotoV1'),profileHint=page.locator('#mmhProfileFileNameV1'),profileResult=page.locator('#mmhProfileResultV1');
