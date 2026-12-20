@@ -12042,17 +12042,17 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
   const el=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const builtins=[{id:'crypto',name:'Crypto',active:true,builtin:true},{id:'gold',name:'Gold',active:true,builtin:true}];
-  let storageKey='',userId='',cloud=false,busy=false,loading=false,lastCloudUpdatedAt=null,lastRefresh=0,state={types:[],assets:[]};
+  let storageKey='',userId='',cloud=false,busy=null,loading=null,lastCloudUpdatedAt=null,lastRefresh=0,state={types:[],assets:[]};
   const types=()=>[...builtins,...state.types];
   const activeTypes=()=>types().filter(t=>t.active!==false);
   window.mmhInvestCatalogTypesV1=activeTypes;
-  window.mmhInvestCatalogSnapshotV1=()=>valid(state);
+  window.mmhInvestCatalogSnapshotV1=()=>userId&&userId===currentSessionUser?.id?valid(state):{types:[],assets:[]};
   const normalized=v=>String(v||'').trim().replace(/\s+/g,' ');
   const valid=raw=>({types:Array.isArray(raw?.types)?raw.types.filter(x=>x&&x.id&&x.name):[],
     assets:Array.isArray(raw?.assets)?raw.assets.filter(x=>x&&x.id&&x.typeId&&x.name):[]});
   async function save(next){
-    if(!storageKey||busy)return false;
-    busy=true;
+    const session=mmhPersonalSessionStampR139();if(!storageKey||busy||session.owner!==userId)return false;
+    const token={session};busy=token;const key=storageKey;
     try{
       if(!cloud)throw Error('Cloud catalog is unavailable. Reconnect and refresh before changing investment types or assets.');
       const stamp=new Date().toISOString();
@@ -12060,13 +12060,14 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
         ?db.from('investment_catalogs').update({catalog:next,updated_at:stamp}).eq('user_id',userId).eq('updated_at',lastCloudUpdatedAt).select('updated_at').maybeSingle()
         :db.from('investment_catalogs').insert({user_id:userId,catalog:next,updated_at:stamp}).select('updated_at').single();
       const result=await query;
+      if(!mmhPersonalSessionCurrentR139(session)||storageKey!==key)return false;
       if(result.error)throw result.error;
       if(!result.data)throw Error('Catalog changed on another device. Reload this page to get the latest version before editing.');
       lastCloudUpdatedAt=result.data.updated_at;
       localStorage.setItem(storageKey,JSON.stringify(next));state=next;
       render();window.mmhCustomInvestSync?.();window.mmhRenderInvestHistoryV1?.();window.mmhRenderUnifiedInvestV1?.();return true;
-    }catch(err){el('mmhCatalogNoticeV1').textContent='Catalog was not saved: '+(err?.message||'Storage error');return false;}
-    finally{busy=false;}
+    }catch(err){if(mmhPersonalSessionCurrentR139(session))el('mmhCatalogNoticeV1').textContent='Catalog was not saved: '+(err?.message||'Storage error');return false;}
+    finally{if(busy===token)busy=null;}
   }
   function render(){
     if(!el('mmhTypeRowsV1'))return;
@@ -12106,7 +12107,8 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     if(await save(next))event.target.reset();
   }
   async function action(event){
-    const b=event.target.closest('button[data-action]');if(!b||!storageKey||busy)return;
+    const session=mmhPersonalSessionStampR139();
+    const b=event.target.closest('button[data-action]');if(!b||!storageKey||busy||session.owner!==userId)return;
     const next=valid(state),list=b.dataset.kind==='type'?next.types:next.assets;
     const item=list.find(x=>x.id===b.dataset.id);if(!item)return;
     if(b.dataset.action==='delete'){
@@ -12150,26 +12152,29 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
       if(!await window.mmhEditDeleteUI.confirmAction(action+' '+(b.dataset.kind==='type'?'Investment Type':'Asset'),item.name,action))return;
       item.active=item.active===false;
     }
-    if(await save(next))window.mmhEditDeleteUI.toast((b.dataset.action==='delete'?'Deleted ':b.dataset.action==='rename'?'Renamed ':item.active?'Restored ':'Archived ')+item.name+'.');
+    if(!mmhPersonalSessionCurrentR139(session))return;
+    const saved=await save(next);if(!mmhPersonalSessionCurrentR139(session))return;
+    if(saved)window.mmhEditDeleteUI.toast((b.dataset.action==='delete'?'Deleted ':b.dataset.action==='rename'?'Renamed ':item.active?'Restored ':'Archived ')+item.name+'.');
     else await window.mmhEditDeleteUI.message('Could not save',el('mmhCatalogNoticeV1')?.textContent||'Please try again.');
   }
   async function load(){
+    const session=mmhPersonalSessionStampR139();if(!session.owner||busy||loading)return;
+    const token={session};loading=token;
     try{
       const user=(await db.auth.getUser()).data.user;
-      if(!user){storageKey='';userId='';cloud=false;lastCloudUpdatedAt=null;state={types:[],assets:[]};render();window.mmhRenderUnifiedInvestV1?.();return;}
+      if(!mmhPersonalSessionCurrentR139(session)||user?.id!==session.owner)return;
       const key='mmhvault_invest_catalog_v1:'+user.id;
-      if(busy||loading)return;
-      loading=true;
       storageKey=key;userId=user.id;
       const local=valid(JSON.parse(localStorage.getItem(key)||'{}'));
       const result=await db.from('investment_catalogs').select('catalog,updated_at').eq('user_id',user.id).maybeSingle();
-      if(storageKey!==key)return;
+      if(!mmhPersonalSessionCurrentR139(session)||storageKey!==key)return;
       cloud=!result.error;
       if(cloud){
         state=valid(result.data?.catalog||local);
         lastCloudUpdatedAt=result.data?.updated_at||null;
         if(!result.data&&(local.types.length||local.assets.length)){
           const migrated=await db.from('investment_catalogs').insert({user_id:user.id,catalog:state}).select('updated_at').single();
+          if(!mmhPersonalSessionCurrentR139(session)||storageKey!==key)return;
           if(migrated.error){cloud=false;state=local;}else lastCloudUpdatedAt=migrated.data.updated_at;
         }
       }else{state=local;lastCloudUpdatedAt=null;}
@@ -12177,8 +12182,8 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
       if(cloud)localStorage.setItem(key,JSON.stringify(state));
       el('mmhCatalogNoticeV1').textContent=cloud?'Catalog synced to your signed-in account. Return to this page on another device to refresh it.':'Cloud catalog unavailable. Reconnect and refresh before editing; existing data is still visible here.';
       render();window.mmhCustomInvestSync?.();window.mmhRenderUnifiedInvestV1?.();
-    }catch(_){el('mmhCatalogNoticeV1').textContent='Investment catalog is unavailable on this device.';}
-    finally{loading=false;}
+    }catch(_){if(mmhPersonalSessionCurrentR139(session))el('mmhCatalogNoticeV1').textContent='Investment catalog is unavailable on this device.';}
+    finally{if(loading===token)loading=null;}
   }
   function init(){
     el('mmhCatalogToggleV1')?.addEventListener('click',()=>{
@@ -12194,6 +12199,10 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     window.addEventListener('focus',refresh);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
   }
+  window.addEventListener('mmhvault:config-owner-changed',()=>{
+    storageKey='';userId='';cloud=false;busy=null;loading=null;lastCloudUpdatedAt=null;lastRefresh=0;state={types:[],assets:[]};
+    render();window.mmhCustomInvestSync?.();load();
+  });
   window.addEventListener('mmhvault:data-loaded',load);
   window.addEventListener('mmhvault:data-loaded',render);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
@@ -12202,7 +12211,7 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
 <script id="mmhvault-custom-invest-v1-js">
 (function(){
   const get=id=>document.getElementById(id),safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let loading=false,saving=false,pending=false,revision=0;
+  let saving=null;
   window.mmhCustomInvestRecords=[];
   window.mmhCustomInvestLoaded=false;
   function catalog(){return window.mmhInvestCatalogSnapshotV1?.()||{types:[],assets:[]};}
@@ -12229,7 +12238,7 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
   }
   window.mmhCustomInvestRefreshAccounts=refreshAccounts;
   function showChange(reason){
-    if(reason!=='custom-investment-reloaded')revision++;
+    mmhPersonalMarkDataMutationR139();
     window.dispatchEvent(new CustomEvent('mmhvault:data-change',{detail:{reason}}));
     window.mmhRenderInvestHistoryV1?.();window.mmhRenderUnifiedInvestV1?.();
     window.renderInvestNavigationHardFixV371?.();preview();
@@ -12247,21 +12256,13 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     const a=account(candidate.source_account);
     if(!a)throw Error('The source account is inactive, missing, or has no supported currency. Select a valid account.');
     if(!Number.isFinite(cost(candidate))||!(number(candidate.amount)>0)||number(candidate.fee)<0||number(candidate.other_cost)<0)throw Error('Amount must be positive; fee and other cost must be valid nonnegative amounts.');
-    const [t,i,c]=await Promise.all([
-      db.from('transactions').select('from_account,from_amount,to_account,to_amount,category,note').eq('user_id',user.id),
-      db.from('investments').select('id,asset,source_account,amount,fee,other_cost').eq('user_id',user.id),
-      db.from('custom_investments').select('id,source_account,amount,fee,other_cost').eq('user_id',user.id)
-    ]);
-    for(const r of [t,i,c])if(r.error)throw Error('Could not verify current balance: '+r.error.message);
+    const {tx,legacy,custom}=await mmhPersonalReadBalanceRowsR138(user.id);
     if(original){
-      const fresh=c.data.find(x=>String(x.id)===String(original.id));
+      const fresh=custom.find(x=>String(x.id)===String(original.id));
       if(!fresh)throw Error('This investment no longer exists. Refresh the list.');
       if(['source_account','amount','fee','other_cost'].some(k=>String(fresh[k]??0)!==String(original[k]??0)))throw Error('This investment changed elsewhere. Refresh before editing.');
     }
-    const tx=(t.data||[]).reduce((s,x)=>x.category==='Investment'&&String(x.note||'').startsWith('Investment:')?s:s+(x.to_account===a.name?number(x.to_amount)||0:0)-(x.from_account===a.name?number(x.from_amount)||0:0),0);
-    const old=(i.data||[]).filter(x=>(x.source_account||(x.asset==='Gold'?'KPay':'OKX'))===a.name).reduce((s,x)=>s+cost(x),0);
-    const custom=(c.data||[]).filter(x=>x.source_account===a.name&&(!original||String(x.id)!==String(original.id))).reduce((s,x)=>s+cost(x),0);
-    const available=tx-old-custom,required=cost(candidate);
+    const available=mmhPersonalCashLedgerR138(a.name,tx,legacy,custom,{excludeCustomId:original?.id}).net,required=cost(candidate);
     if(!Number.isFinite(available)||available<required-1e-8)throw Error('Insufficient balance in '+a.name+'. Available: '+mmhCurrencySymbolV194(a.currency)+' '+available.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'; required: '+mmhCurrencySymbolV194(a.currency)+' '+required.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'.');
     return {available,required,currency:a.currency};
   }
@@ -12279,30 +12280,23 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     refreshAssets();window.mmhRenderUnifiedInvestV1?.();
   }
   window.mmhCustomInvestSync=sync;
-  async function reload(){
-    if(loading){pending=true;return;}loading=true;const started=revision;
-    try{
-      const u=(await db.auth.getUser()).data.user;
-      if(!u){window.mmhCustomInvestRecords=[];window.mmhCustomInvestLoaded=false;return;}
-      const r=await db.from('custom_investments').select('*').eq('user_id',u.id).order('inv_date',{ascending:false});
-      if(r.error){window.mmhCustomInvestLoaded=false;console.warn('Custom investment load:',r.error.message);return;}
-      if(started!==revision){pending=true;return;}
-      window.mmhCustomInvestRecords=r.data||[];window.mmhCustomInvestLoaded=true;
-    }catch(e){window.mmhCustomInvestLoaded=false;console.warn('Custom investment load:',e);}
-    finally{loading=false;showChange('custom-investment-reloaded');if(pending){pending=false;queueMicrotask(reload);}}
+  async function reload(stamp=mmhPersonalSessionStampR139()){
+    if(!mmhPersonalSessionCurrentR139(stamp))return {ok:false,errors:['Session changed']};
+    return loadAll({force:true});
   }
   window.mmhCustomInvestReload=reload;
   async function submit(e){
     const type=selected();if(!type)return;
-    e.preventDefault();e.stopImmediatePropagation();if(saving)return;
+    e.preventDefault();e.stopImmediatePropagation();const stamp=mmhPersonalSessionStampR139();if(!stamp.owner||mmhPersonalSessionCurrentR139(saving))return;
     const asset=catalog().assets.find(a=>a.id===get('mmhCustomAssetSelect')?.value&&a.typeId===type.id&&a.active!==false);
     if(!asset){await window.mmhEditDeleteUI.message('Cannot save investment','Choose an active asset for this type.');return;}
     if(get('invSideV336').value!=='BUY'){await window.mmhEditDeleteUI.message('Cannot save investment','Custom assets currently support Buy only.');return;}
     const amount=Number(get('invAmount').value),price=Number(get('invBuy').value);
     if(!(amount>0&&price>0)){await window.mmhEditDeleteUI.message('Cannot save investment','Enter an amount and a purchase-day price greater than zero.');return;}
-    const u=(await db.auth.getUser()).data.user;if(!u){await window.mmhEditDeleteUI.message('Cannot save investment','Please sign in first.');return;}
-    saving=true;const entryVisual=mmhEntryStartV2113(get('invForm'));
+    saving=stamp;let entryVisual=null;
     try{
+      const u=(await db.auth.getUser()).data.user;if(!mmhPersonalSessionCurrentR139(stamp)||u?.id!==stamp.owner)return;
+      entryVisual=mmhEntryStartV2113(get('invForm'));
       const row={user_id:u.id,type_id:type.id,asset_id:asset.id,type_name:type.name,asset_name:asset.name,
         inv_date:get('invDate').value,source_account:get('invSource').value,amount,fee:Number(get('invFee').value)||0,
         other_cost:Number(get('invOther').value)||0,buy_price:price,
@@ -12311,19 +12305,24 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
       const active=window.mmhInvestSourceAccount?.(row.source_account);
       if(!active)throw Error('Choose an active source account with a known currency.');
       await checkFunds(u,row);
+      if(!mmhPersonalSessionCurrentR139(stamp))return;
       const r=await db.from('custom_investments').insert(row).select('*').single();
-      if(r.error)throw r.error;
-      window.mmhCustomInvestRecords=[r.data,...window.mmhCustomInvestRecords];window.mmhCustomInvestLoaded=true;
+      if(!mmhPersonalSessionCurrentR139(stamp))return;
+      if(r.error)throw r.error;if(r.data?.user_id!==stamp.owner)throw Error('Unexpected record owner');
+      mmhPersonalMarkDataMutationR139();
+      window.mmhCustomInvestRecords=[r.data,...window.mmhCustomInvestRecords];
       let receiptError=null;const receipt=get('invReceipt')?.files?.[0];
       if(receipt)try{await window.mmhPortfolioSaveCustomReceipt(u,r.data.id,receipt);}catch(err){receiptError=err;}
+      if(!mmhPersonalSessionCurrentR139(stamp))return;
       showChange('custom-investment-created');
       get('invForm').reset();get('invDate').value=new Date().toLocaleDateString('en-CA');
       get('invAsset').value='custom:'+type.id;refreshAssets();updateInvestFields();
-      await reload();
+      await reload(stamp);
+      if(!mmhPersonalSessionCurrentR139(stamp))return;
       if(receiptError)await window.mmhEditDeleteUI.message('Investment saved; receipt failed',receiptError.message||String(receiptError));
       else window.mmhEditDeleteUI.toast('Custom investment saved.');
-    }catch(err){await window.mmhEditDeleteUI.message('Investment was not saved',err.message||String(err));}
-    finally{mmhEntryEndV2113(entryVisual);saving=false;}
+    }catch(err){if(mmhPersonalSessionCurrentR139(stamp))await window.mmhEditDeleteUI.message('Investment was not saved',err.message||String(err));}
+    finally{if(entryVisual)mmhEntryEndV2113(entryVisual);if(saving===stamp)saving=null;}
   }
   function init(){
     const form=get('invForm');if(!form)return;
@@ -12335,9 +12334,9 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     for(const id of ['invSource','invAmount','invFee','invOther'])get(id)?.addEventListener('input',preview);
     form.addEventListener('submit',submit,true);
     get('invAsset').addEventListener('change',()=>setTimeout(refreshAssets,0));
-    sync();reload();
+    sync();preview();
   }
-  window.addEventListener('mmhvault:data-loaded',reload);
+  window.addEventListener('mmhvault:data-loaded',preview);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
@@ -12588,8 +12587,9 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
 
   window.mmhRenderInvestHistoryV1=render;
   const deleting=new Set();
-  function confirmDelete(row,user){
-    const key=row.kind+':'+row.id;if(deleting.has(key))return;
+  function confirmDelete(row,user,stamp=mmhPersonalSessionStampR139()){
+    if(!mmhPersonalSessionCurrentR139(stamp)||user?.id!==stamp.owner)return;
+    const key=stamp.owner+':'+stamp.epoch+':'+row.kind+':'+row.id;if(deleting.has(key))return;
     const modal=document.createElement('dialog');modal.className='mmh-history-edit mmh-history-confirm';
     modal.innerHTML='<div class="mmh-history-confirm-body"><h2>Delete Investment</h2><p>Delete "'+esc(row.name||'Investment')+'"? This action cannot be undone.</p><div data-error role="alert" hidden></div><div class="mmh-history-dialog-actions"><button type="button" data-cancel>Cancel</button><button type="button" data-confirm>Confirm Delete</button></div></div>';
     document.body.append(modal);
@@ -12607,31 +12607,36 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     modal.querySelector('p').classList.add('mmh-r30-message');back.onclick=dismiss.onclick=close;
     modal.addEventListener('click',e=>{if(e.target===modal)close();});
     modal.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-    modal.addEventListener('close',()=>{modal.remove();deleting.delete(key);},{once:true});
+    const onOwnerChange=()=>{if(!mmhPersonalSessionCurrentR139(stamp)){modal.close();modal.remove();deleting.delete(key);window.removeEventListener('mmhvault:config-owner-changed',onOwnerChange);}};
+    window.addEventListener('mmhvault:config-owner-changed',onOwnerChange);
+    modal.addEventListener('close',()=>{modal.remove();deleting.delete(key);window.removeEventListener('mmhvault:config-owner-changed',onOwnerChange);},{once:true});
     deleting.add(key);
     modal.querySelector('[data-confirm]').onclick=async()=>{
-      if(busy)return;busy=true;
+      if(busy||!mmhPersonalSessionCurrentR139(stamp))return;busy=true;
       const ok=modal.querySelector('[data-confirm]'),cancel=modal.querySelector('[data-cancel]');ok.disabled=true;cancel.disabled=true;ok.textContent='Deleting…';
       try{
         if(!user)throw Error('Please sign in again.');
         const table=row.kind==='custom'?'custom_investments':'investments';
-        const result=await db.from(table).delete().eq('id',row.id).eq('user_id',user.id).select('id').single();
-        if(result.error)throw result.error;
+        const result=await db.from(table).delete().eq('id',row.id).eq('user_id',user.id).select('id,user_id').single();
+        if(!mmhPersonalSessionCurrentR139(stamp))return;
+        if(result.error)throw result.error;if(result.data?.user_id!==stamp.owner)throw Error('Unexpected record owner');
+        mmhPersonalMarkDataMutationR139();
         busy=false;modal.close();
         if(row.kind==='custom'){
           window.mmhCustomInvestRecords=window.mmhCustomInvestRecords.filter(x=>String(x.id)!==String(row.id));
           try{window.mmhCustomInvestChanged?.('custom-investment-deleted');}catch(e){console.warn('Custom investment repaint:',e);}
-          Promise.resolve().then(()=>removeCustomReceipt(user,row.id)).catch(e=>console.warn('Custom receipt cleanup:',e));
-          Promise.resolve().then(()=>window.mmhCustomInvestReload?.()).catch(e=>console.warn('Custom investment refresh:',e));
+          Promise.resolve().then(()=>mmhPersonalSessionCurrentR139(stamp)&&removeCustomReceipt(user,row.id)).catch(e=>console.warn('Custom receipt cleanup:',e));
+          Promise.resolve().then(()=>window.mmhCustomInvestReload?.(stamp)).catch(e=>console.warn('Custom investment refresh:',e));
         }else{
           investments=investments.filter(x=>String(x.id)!==String(row.id));window.investments=investments;
           try{window.dispatchEvent(new CustomEvent('mmhvault:data-change',{detail:{reason:'investment-delete'}}));}catch(e){console.warn('Investment repaint:',e);}
-          Promise.resolve().then(()=>removeInvestmentReceiptV3304(user.id,row.id)).catch(e=>console.warn('Investment receipt cleanup:',e));
-          Promise.resolve().then(()=>loadAll({force:true})).catch(e=>console.warn('Investment refresh:',e));
+          Promise.resolve().then(()=>mmhPersonalSessionCurrentR139(stamp)&&removeInvestmentReceiptV3304(user.id,row.id)).catch(e=>console.warn('Investment receipt cleanup:',e));
+          Promise.resolve().then(()=>mmhPersonalSessionCurrentR139(stamp)&&loadAll({force:true})).catch(e=>console.warn('Investment refresh:',e));
         }
         try{render();}catch(e){console.warn('Portfolio repaint:',e);}
         window.mmhEditDeleteUI.toast('Deleted '+(row.name||'investment')+'.');
       }catch(e){
+        if(!mmhPersonalSessionCurrentR139(stamp))return;
         if(!modal.isConnected){console.error('Post-delete refresh failed:',e);return;}
         const error=modal.querySelector('[data-error]');error.hidden=false;error.textContent='Delete failed: '+(e?.message||String(e))+' You can retry or cancel.';
         busy=false;ok.disabled=false;cancel.disabled=false;ok.textContent='Retry Delete';
@@ -12640,9 +12645,10 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     modal.showModal();
   }
   async function customAction(action,id){
-    const row=window.mmhCustomInvestRecords?.find(x=>String(x.id)===String(id));if(!row)return;
-    const user=(await db.auth.getUser()).data.user;if(!user){await window.mmhEditDeleteUI.message('Edit unavailable','Please sign in again.');return;}
-    if(action==='delete'){confirmDelete({kind:'custom',id:row.id,name:row.asset_name},user);return;}
+    const stamp=mmhPersonalSessionStampR139();
+    const row=window.mmhCustomInvestRecords?.find(x=>String(x.id)===String(id)&&x.user_id===stamp.owner);if(!row||!stamp.owner)return;
+    const user=(await db.auth.getUser()).data.user;if(!mmhPersonalSessionCurrentR139(stamp)||user?.id!==stamp.owner)return;
+    if(action==='delete'){confirmDelete({kind:'custom',id:row.id,name:row.asset_name},user,stamp);return;}
     const modal=document.createElement('dialog');modal.className='mmh-history-edit iw226-custom-edit';
     modal.innerHTML='<form method="dialog" class="mmh-history-edit-form"><h2>'+recordText("Edit ","编辑 ","ပြင်ဆင်ရန် ")+esc(row.asset_name||recordText("Investment","投资","ရင်းနှီးမြှုပ်နှံမှု"))+'</h2><div class="iw226-custom-edit-scroll"><div class="iw226-custom-edit-grid">'+
       '<label>'+recordText("Date","日期","ရက်စွဲ")+'<input name="date" type="date" required value="'+esc(row.inv_date||'')+'"></label>'+
@@ -12659,7 +12665,9 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     document.getElementById('invest').append(modal);
     modal.querySelector('[data-cancel]').onclick=()=>modal.close();
     modal.addEventListener('cancel',e=>{if(modal.querySelector('button[type="submit"]:disabled'))e.preventDefault();});
-    modal.addEventListener('close',()=>modal.remove(),{once:true});
+    const onOwnerChange=()=>{if(!mmhPersonalSessionCurrentR139(stamp)){modal.close();modal.remove();window.removeEventListener('mmhvault:config-owner-changed',onOwnerChange);}};
+    window.addEventListener('mmhvault:config-owner-changed',onOwnerChange);
+    modal.addEventListener('close',()=>{modal.remove();window.removeEventListener('mmhvault:config-owner-changed',onOwnerChange);},{once:true});
     const funds=()=>{const f=modal.querySelector('form'),fd=new FormData(f),a=window.mmhCustomInvestAccount?.(fd.get('account'));
       if(!a){f.querySelector('[data-funds]').textContent=recordText("Select an active account with a supported currency.","请选择币种受支持的有效账户。","ပံ့ပိုးထားသော ငွေကြေးအမျိုးအစားရှိသည့် အသုံးပြုနေသောအကောင့်ကို ရွေးပါ။");return;}
       const required=Number(fd.get('amount'))+Number(fd.get('fee'))+Number(fd.get('other'));
@@ -12668,7 +12676,7 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     for(const name of ['account','amount','fee','other'])modal.querySelector('[name="'+name+'"]').addEventListener('input',funds);
     funds();
     modal.querySelector('form').addEventListener('submit',async e=>{
-      e.preventDefault();const form=e.currentTarget,fd=new FormData(form),amount=Number(fd.get('amount')),price=Number(fd.get('price'));
+      e.preventDefault();if(!mmhPersonalSessionCurrentR139(stamp))return;const form=e.currentTarget,fd=new FormData(form),amount=Number(fd.get('amount')),price=Number(fd.get('price'));
       if(!(amount>0&&price>0)){window.mmhEditDeleteUI.inline('Amount and purchase price must be greater than zero.',form);return;}
       const update={inv_date:fd.get('date'),source_account:fd.get('account')||null,amount,buy_price:price,
         quantity:amount/price,fee:Number(fd.get('fee'))||0,other_cost:Number(fd.get('other'))||0,
@@ -12676,15 +12684,19 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
       const submit=form.querySelector('button[type="submit"]');submit.disabled=true;
       try{
         await window.mmhCustomInvestCheckFunds(user,update,row);
+        if(!mmhPersonalSessionCurrentR139(stamp))return;
         const result=await db.from('custom_investments').update(update).eq('id',row.id).eq('user_id',user.id).select('*').single();
-        if(result.error)throw result.error;
+        if(!mmhPersonalSessionCurrentR139(stamp))return;
+        if(result.error)throw result.error;if(result.data?.user_id!==stamp.owner)throw Error('Unexpected record owner');
+        mmhPersonalMarkDataMutationR139();
         window.mmhCustomInvestRecords=window.mmhCustomInvestRecords.map(x=>String(x.id)===String(row.id)?result.data:x);
         let receiptError=null;const receipt=form.querySelector('[name="receipt"]')?.files?.[0];
         if(receipt)try{await window.mmhPortfolioSaveCustomReceipt(user,row.id,receipt);}catch(err){receiptError=err;}
-        modal.close();window.mmhCustomInvestChanged?.('custom-investment-edited');render();await window.mmhCustomInvestReload?.();render();
+        if(!mmhPersonalSessionCurrentR139(stamp))return;
+        modal.close();window.mmhCustomInvestChanged?.('custom-investment-edited');render();await window.mmhCustomInvestReload?.(stamp);if(!mmhPersonalSessionCurrentR139(stamp))return;render();
         if(receiptError)await window.mmhEditDeleteUI.message('Investment saved; receipt failed',receiptError.message||String(receiptError));
         else window.mmhEditDeleteUI.toast('Investment changes saved.');
-      }catch(err){window.mmhEditDeleteUI.inline('Edit failed: '+(err?.message||err),form);submit.disabled=false;}
+      }catch(err){if(!mmhPersonalSessionCurrentR139(stamp))return;window.mmhEditDeleteUI.inline('Edit failed: '+(err?.message||err),form);submit.disabled=false;}
     });
     modal.showModal();
     window.MMHTransactionDialogLayoutV2?.();
@@ -12706,7 +12718,7 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     else if(b.dataset.historyAction==='edit')window.editInvestment?.(Number(id));
     else{
       const row=entries().find(x=>x.kind==='standard'&&String(x.id)===String(id));if(!row)return;
-      db.auth.getUser().then(r=>confirmDelete(row,r.data.user)).catch(err=>window.mmhEditDeleteUI.message('Delete unavailable',err?.message||String(err)));
+      const stamp=mmhPersonalSessionStampR139();db.auth.getUser().then(r=>confirmDelete(row,r.data.user,stamp)).catch(err=>{if(mmhPersonalSessionCurrentR139(stamp))window.mmhEditDeleteUI.message('Delete unavailable',err?.message||String(err));});
     }
   });
   window.addEventListener('mmhvault:data-loaded',render);
@@ -14687,10 +14699,10 @@ function applyUserProfile(user){
   currentSessionUser=user||null;
   const nextOwner=user?.id||'';
   if(priorOwner!==nextOwner)window.__mmhSessionEpochV1239=(Number(window.__mmhSessionEpochV1239)||0)+1;
-  if(MMHVAULT_CONFIG_OWNER!==nextOwner){
+  if(priorOwner!==nextOwner){window.__mmhCompleteLedgerR144=null;transactions=[];investments=[];window.transactions=[];window.investments=[];window.__mmhTransactionsMirror=[];window.__mmhInvestmentsMirror=[];window.mmhCustomInvestRecords=[];window.mmhCustomInvestLoaded=false;window.__mmhLastCloudLoadAtV1235=0;window.mmhGoldFxReadyV1=false;currentCustomerId='';rates={usd_mmk:4400,usd_thb:31.5,usd_cny:7.18};window.rates=rates;window.__mmhExchangeRawRatesV2=null;}
+  if(MMHVAULT_CONFIG_OWNER!==nextOwner||priorOwner!==nextOwner){
     MMHVAULT_CONFIG_OWNER=nextOwner;MMHVAULT_CONFIG=mmhVaultReadConfig(nextOwner);
     MMHVAULT_CONFIG.archivedCategories=MMHVAULT_CONFIG.archivedCategories||{};
-    if(priorOwner!==nextOwner){transactions=[];investments=[];window.transactions=[];window.investments=[];window.__mmhTransactionsMirror=[];window.__mmhInvestmentsMirror=[];window.mmhCustomInvestRecords=[];currentCustomerId='';rates={usd_mmk:4400,usd_thb:31.5,usd_cny:7.18};window.rates=rates;window.__mmhExchangeRawRatesV2=null;}
     mmhVaultRebuildConfigArrays();
     try{mmhVaultCloseDialogV449();window.mmhCloseManagerV1?.();mmhVaultRefreshAccountSelectors();mmhVaultRenderManager();}catch(_){ }
     window.dispatchEvent(new CustomEvent('mmhvault:config-owner-changed',{detail:{userId:nextOwner}}));
@@ -14989,6 +15001,7 @@ if(fromOff){$("fromAccount").value="";$("fromAmount").value="";}
 if(toOff){$("toAccount").value="";$("toAmount").value="";}
 }
 let loadAllPromiseV384=null;
+let mmhLoadFollowupR139=null;
 let loadAllPromiseOwnerV1239='',loadAllPromiseEpochV1239=-1;
 let lastLoadErrorV384="";
 // Personal V2.0.113: presentation only, never suppress first-paint or owner guard.
@@ -15073,11 +15086,26 @@ async function loadAll(opts={}){
   const requestedOwner=currentSessionUser?.id||'';
   const requestedEpoch=Number(window.__mmhSessionEpochV1239)||0;
   if(!requestedOwner)return {ok:false,errors:['Sign in required']};
-  if(loadAllPromiseV384&&loadAllPromiseOwnerV1239===requestedOwner&&loadAllPromiseEpochV1239===requestedEpoch)return loadAllPromiseV384;
+  if(loadAllPromiseV384&&loadAllPromiseOwnerV1239===requestedOwner&&loadAllPromiseEpochV1239===requestedEpoch){
+    const prior=loadAllPromiseV384;
+    if(!opts.force)return prior;
+    if(mmhLoadFollowupR139?.prior===prior)return mmhLoadFollowupR139.promise;
+    const stamp={owner:requestedOwner,epoch:requestedEpoch};
+    const followup={prior,promise:null};
+    followup.promise=(async()=>{
+      try{await prior;}catch(_){}
+      if(!mmhPersonalSessionCurrentR139(stamp))return {ok:false,errors:['Session changed']};
+      if(mmhLoadFollowupR139===followup)mmhLoadFollowupR139=null;
+      return loadAll({...opts,force:false});
+    })();
+    mmhLoadFollowupR139=followup;
+    followup.promise.finally(()=>{if(mmhLoadFollowupR139===followup)mmhLoadFollowupR139=null;}).catch(()=>{});
+    return followup.promise;
+  }
   const task=(async()=>{
-    const loadOwner=requestedOwner,loadEpoch=requestedEpoch;
+    const loadOwner=requestedOwner,loadEpoch=requestedEpoch,loadRevision=Number(window.__mmhPersonalLedgerRevisionR139)||0;
     window.__mmhReportInvestmentSourceV265=null;
-    const hadExisting=transactions.length>0||investments.length>0;
+    const hadExisting=mmhPersonalSessionCurrentR139(window.__mmhCompleteLedgerR144);
     const quietPresentation=opts.quietResume===true&&mmhVaultCanQuietVerifyV1239(loadOwner);
     const initialM004Boot=!quietPresentation&&document.documentElement.classList.contains("mmh-v2-first-paint");
     setDataErrorV384("");
@@ -15092,6 +15120,7 @@ async function loadAll(opts={}){
         mmhPersonalReadWalletV191(loadOwner).then(data=>({data,error:null})).catch(error=>({data:null,error})),read('custom_investments','inv_date')
       ]);
       if(currentSessionUser?.id!==loadOwner||Number(window.__mmhSessionEpochV1239)!==loadEpoch)return {ok:false,errors:['Session changed']};
+      if((Number(window.__mmhPersonalLedgerRevisionR139)||0)!==loadRevision)return {ok:false,superseded:true,errors:['Data changed during refresh']};
       const hardErrors=[];
       const optionalErrors=[];
       if(a.error){console.error("Transactions load failed",a.error);hardErrors.push("Transactions: "+a.error.message);}
@@ -15108,6 +15137,7 @@ async function loadAll(opts={}){
       window.mmhGoldFxReadyV1=!r.error&&!!r.data;
       if(r.error){console.warn("Exchange rates load skipped",r.error);optionalErrors.push("Exchange Rates: "+r.error.message);}else if(r.data)rates=r.data;window.rates=rates;
       if(!r.error){window.__mmhExchangeRawRatesV2={owner:loadOwner,row:r.data||null};try{window.MMHExchangeEffectiveFXV2?.recompute(false);}catch(_){}}
+      window.__mmhCompleteLedgerR144={owner:loadOwner,epoch:loadEpoch};
       try{loadRateInputs();}catch(e){console.warn("Rate input render skipped",e);}
       try{render();if(!quietPresentation&&!initialM004Boot)window.mmhV2LoadStage?.(100,'complete');}catch(e){console.error("MMHVAULT render failed after cloud load",e);}
       if(optionalErrors.length)console.warn("Optional cloud data warning",optionalErrors);
@@ -15123,13 +15153,14 @@ async function loadAll(opts={}){
       return {ok:hardErrors.length===0,errors:[...hardErrors,...optionalErrors]};
     }catch(err){
       if(currentSessionUser?.id!==loadOwner||Number(window.__mmhSessionEpochV1239)!==loadEpoch)return {ok:false,errors:['Session changed']};
+      if((Number(window.__mmhPersonalLedgerRevisionR139)||0)!==loadRevision)return {ok:false,superseded:true,errors:['Data changed during refresh']};
       console.error("loadAll failed",err);
-      let restored=false;
-      try{if(!hadExisting&&typeof window.mmhvaultRestoreCacheV336==='function'){restored=window.mmhvaultRestoreCacheV336();if(restored){try{transactions=window.transactions||transactions;investments=window.investments||investments;rates=Object.assign({},rates||{},window.rates||{});}catch(_e){}try{render();}catch(_e){}}}}catch(_e){}
-      const msg=restored?"Cloud is temporarily unavailable. Showing your last saved data. Reconnect to refresh.":(hadExisting?"Cloud refresh failed. Your last loaded data is still shown. Please check your connection and retry.":"Unable to load cloud data. Please check your connection and retry.");
+      // Never treat the old transactions/investments-only disk snapshot as a full ledger.
+      const retained=mmhPersonalSessionCurrentR139(window.__mmhCompleteLedgerR144);
+      const msg=retained?"Cloud refresh failed. Your last loaded data is still shown. Please check your connection and retry.":"Unable to load cloud data. Please check your connection and retry.";
       setDataErrorV384(msg);
-      try{window.dispatchEvent(new CustomEvent("mmhvault:data-loaded",{detail:{ok:false,restored,at:Date.now()}}));}catch(_e){}
-      return {ok:false,restored,errors:[err?.message||String(err)]};
+      try{window.dispatchEvent(new CustomEvent("mmhvault:data-loaded",{detail:{ok:false,restored:false,retained,at:Date.now()}}));}catch(_e){}
+      return {ok:false,restored:false,retained,errors:[err?.message||String(err)]};
     }finally{
       if(!quietPresentation&&loadAllPromiseOwnerV1239===loadOwner&&loadAllPromiseEpochV1239===loadEpoch)setDataLoadingV384(false);
     }
@@ -15145,6 +15176,8 @@ function mmhVaultEndBulkMutationV1235(){window.__mmhBulkMutationV1235=Math.max(0
 function scheduleRealtimeRefreshV384(reason="realtime-change"){
   if((Number(window.__mmhBulkMutationV1235)||0)>0)return;
   clearTimeout(realtimeRefreshTimerV384);
+  const stamp=mmhPersonalSessionStampR139();if(!stamp.owner)return;
+  mmhPersonalMarkDataMutationR139();
   const eventAt=Date.now();
   const since=eventAt-Number(window.__mmhLastCloudLoadAtV1235||0);
   const delay=Number.isFinite(since)&&since>=0&&since<700?Math.max(120,760-since):250;
@@ -15152,9 +15185,9 @@ function scheduleRealtimeRefreshV384(reason="realtime-change"){
     realtimeRefreshTimerV384=null;
     try{
       if((Number(window.__mmhBulkMutationV1235)||0)>0)return;
-      if(Number(window.__mmhLastCloudLoadAtV1235||0)>=eventAt)return;
+      if(!mmhPersonalSessionCurrentR139(stamp))return;
       if(typeof window.mmhvaultRequestRenderV332==='function') window.mmhvaultRequestRenderV332(reason);
-      if(typeof loadAll==='function') await loadAll();
+      if(typeof loadAll==='function') await loadAll({force:true});
     }catch(err){console.warn("MMHVAULT realtime refresh failed:",err);}
   },delay);
 }
@@ -15397,15 +15430,49 @@ function toMMK(a){
 }
 function isLinkedInvestmentTx(t){return t?.category==="Investment" && String(t?.note||"").startsWith("Investment:");}
 function mmhAccountNameEqV182(x,y){return String(x||'').trim().toLowerCase()===String(y||'').trim().toLowerCase();}
-function investmentCashOut(a){
- const legacy=investments.filter(x=>mmhAccountNameEqV182((x.source_account||(x.asset==="Gold"?"KPay":"OKX")),a))
-   .reduce((s,x)=>s+n(x.amount)+n(x.fee)+n(x.other_cost),0);
- // Custom investments are stored separately; each is deducted exactly once here.
- const custom=(window.mmhCustomInvestRecords||[]).filter(x=>mmhAccountNameEqV182(x.source_account,a))
-   .reduce((s,x)=>s+n(x.amount)+n(x.fee)+n(x.other_cost),0);
- return legacy+custom;
+function mmhLegacyInvestmentAccountR138(row){return row?.source_account||(row?.asset==="Gold"?"KPay":"OKX");}
+// One native-currency cash ledger for Overview, Accounts, historical cash and
+// investment balance verification. No FX conversion or asset valuation here.
+function mmhPersonalCashLedgerR138(account,txRows,legacyRows,customRows,options={}){
+ const amount=v=>Number(v||0);
+ const equal=v=>mmhAccountNameEqV182(v,account);
+ const sameId=(row,id)=>id!=null&&String(row?.id)===String(id);
+ const cost=row=>amount(row.amount)+amount(row.fee)+amount(row.other_cost);
+ let transactionIn=0,transactionOut=0,investmentIn=0,investmentOut=0;
+ const inPeriod=(row,field)=>!options.cutoff||String(row[field]||'')<=options.cutoff;
+ for(const row of txRows){
+  if(isLinkedInvestmentTx(row)||sameId(row,options.excludeTransactionId)||!inPeriod(row,'tx_date'))continue;
+  if(equal(row.to_account))transactionIn+=amount(row.to_amount);
+  if(equal(row.from_account))transactionOut+=amount(row.from_amount);
+ }
+ for(const [rows,legacy,exclude] of [[legacyRows,true,options.excludeLegacyId],[customRows,false,options.excludeCustomId]]){
+  for(const row of rows){
+   if(sameId(row,exclude)||!inPeriod(row,'inv_date')||!equal(legacy?mmhLegacyInvestmentAccountR138(row):row.source_account))continue;
+   const signed=cost(row);
+   if(!Number.isFinite(signed)){investmentOut=NaN;continue}
+   if(signed<0)investmentIn-=signed;
+   else investmentOut+=signed;
+  }
+ }
+ const incoming=transactionIn+investmentIn,outgoing=transactionOut+investmentOut;
+ return {transactionIn,transactionOut,investmentIn,investmentOut,incoming,outgoing,net:incoming-outgoing,investmentCashOut:investmentOut-investmentIn};
 }
-function balance(a){return transactions.reduce((s,t)=>{if(isLinkedInvestmentTx(t))return s;return s+(mmhAccountNameEqV182(t.to_account,a)?n(t.to_amount):0)-(mmhAccountNameEqV182(t.from_account,a)?n(t.from_amount):0);},0)-investmentCashOut(a);}
+function investmentCashOut(a){return mmhPersonalCashLedgerR138(a,[],investments,window.mmhCustomInvestRecords||[]).investmentCashOut;}
+function balance(a){return mmhPersonalCashLedgerR138(a,transactions,investments,window.mmhCustomInvestRecords||[]).net;}
+// Verification uses the same native ledger and the existing paginated reader;
+// never validate a partial or stale-owner response.
+async function mmhPersonalReadBalanceRowsR138(owner){
+ const epoch=Number(window.__mmhSessionEpochV1239)||0;
+ const active=()=>!!owner&&currentSessionUser?.id===owner&&(Number(window.__mmhSessionEpochV1239)||0)===epoch;
+ if(!active())throw Error('Account session changed.');
+ const [tx,legacy,custom]=await Promise.all([
+  mmhPersonalReadAllV191('transactions',owner,'id,user_id,from_account,from_amount,to_account,to_amount,category,note'),
+  mmhPersonalReadAllV191('investments',owner,'id,user_id,asset,source_account,amount,fee,other_cost'),
+  mmhPersonalReadAllV191('custom_investments',owner,'id,user_id,source_account,amount,fee,other_cost')
+ ]);
+ if(!active()||[tx,legacy,custom].some(rows=>!Array.isArray(rows)||rows.some(row=>row.user_id!==owner)))throw Error('Account session changed.');
+ return {tx,legacy,custom};
+}
 function totalAssetMMK(){
  const cashMMK=ACC.reduce((s,a)=>s+balance(a)*toMMK(a),0);
  return cashMMK+investmentValue();
@@ -16609,7 +16676,7 @@ function renderGoldTable(rows){
 
 async function editInvestment(id){
   const x=investments.find(i=>i.id===id);if(!x)return;
-  const defaultSource=x.source_account||(x.asset==="Gold"?"KPay":"OKX");
+  const defaultSource=mmhLegacyInvestmentAccountR138(x);
   openEditModal("Edit Investment",`<form id="editInvForm">
     <div class="iw222-edit-scroll"><div class="formgrid">
       <div class="mmh-form-section-v1 full"><span data-en="Basic information" data-zh="基本信息">Basic information</span></div>
@@ -17727,23 +17794,7 @@ function nwMonthEndKeyV371(offset){
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 }
 function nwBalanceAtV371(account,ym){
-  const cutoff=ym+'-31';
-  let balanceValue=0, investedBefore=0;
-  const txRows=window.transactions||[];
-  for(let i=0;i<txRows.length;i++){
-    const t=txRows[i];
-    if(String(t.tx_date||'')>cutoff || isLinkedInvestmentTx(t)) continue;
-    if(t.to_account===account) balanceValue+=n(t.to_amount);
-    if(t.from_account===account) balanceValue-=n(t.from_amount);
-  }
-  const invRows=window.investments||[];
-  for(let i=0;i<invRows.length;i++){
-    const x=invRows[i];
-    if(String(x.inv_date||'')>cutoff) continue;
-    const source=x.source_account || (x.asset==='Gold'?'KPay':'OKX');
-    if(source===account) investedBefore+=n(x.amount)+n(x.fee)+n(x.other_cost);
-  }
-  return balanceValue-investedBefore;
+ return mmhPersonalCashLedgerR138(account,window.transactions||[],window.investments||[],window.mmhCustomInvestRecords||[],{cutoff:ym+'-31'}).net;
 }
 function nwEstimateAtV371(ym){
   const cashAccounts=ACC;
@@ -18117,54 +18168,82 @@ function setBackupStatusV380(text,kind=''){
   const el=$('backupStatus');if(!el)return;el.className='data-center-status-v380 '+kind;el.textContent=text;
 }
 
-async function mmhPersonalReadAllV191(table,owner){
-  const out=[];for(let offset=0;;offset+=500){
-    if(currentSessionUser?.id!==owner)throw Error('Account session changed.');
-    const order=table==='budgets'?'budget_month':table==='exchange_rates'?'user_id':'id';
-    const r=await db.from(table).select('*').eq('user_id',owner).order(order,{ascending:true}).range(offset,offset+499);
-    if(r.error)throw r.error;if(currentSessionUser?.id!==owner)throw Error('Account session changed.');
-    out.push(...(r.data||[]));if((r.data||[]).length<500)return out;
+async function mmhPersonalReadAllV191(table,owner,columns='*',filter=null){
+  const stamp=mmhPersonalSessionStampR139();
+  if(!owner||stamp.owner!==owner)throw Error('Account session changed.');
+  const order=table==='budgets'?'budget_month':table==='exchange_rates'?'user_id':'id';
+  const projected=columns==='*'?'*':[...new Set([...columns.split(',').map(x=>x.trim()),'user_id',order])].join(',');
+  const out=[];let cursor=null,previous=null;
+  for(;;){
+    if(!mmhPersonalSessionCurrentR139(stamp))throw Error('Account session changed.');
+    let query=db.from(table).select(projected).eq('user_id',owner);
+    if(filter)query=filter(query);
+    if(cursor!==null)query=query.gt(order,cursor);
+    const r=await query.order(order,{ascending:true}).limit(500);
+    if(!mmhPersonalSessionCurrentR139(stamp))throw Error('Account session changed.');
+    if(r.error)throw r.error;
+    if(!Array.isArray(r.data))throw Error('Invalid cloud page.');
+    if(!r.data.length)return out;
+    for(const row of r.data){
+      if(row?.user_id!==owner)throw Error('Account session changed: unexpected record owner.');
+      const key=row[order], normalized=mmhPersonalPageKeyR139(key);
+      if(previous!==null&&(typeof previous!==typeof normalized||normalized<=previous))throw Error('Invalid cloud page: repeated or unordered cursor.');
+      previous=normalized;cursor=key;out.push(row);
+    }
   }
 }
+async function mmhPersonalReadSortedResultR139(table,owner,columns,field,ascending){
+  try{const data=await mmhPersonalReadAllV191(table,owner,columns);data.sort((a,b)=>{const av=String(a[field]||''),bv=String(b[field]||'');return ascending?av.localeCompare(bv):bv.localeCompare(av)});return {data,error:null};}catch(error){return {data:null,error};}
+}
+function mmhPersonalPageKeyR139(key){
+  if(typeof key==='number'){if(!Number.isSafeInteger(key))throw Error('Invalid cloud cursor: unsafe numeric ID.');return BigInt(key);}
+  if(typeof key!=='string'||!key.trim())throw Error('Invalid cloud cursor.');
+  return /^-?\d+$/.test(key)?BigInt(key):key;
+}
+function mmhPersonalSessionStampR139(){return {owner:currentSessionUser?.id||'',epoch:Number(window.__mmhSessionEpochV1239)||0};}
+function mmhPersonalSessionCurrentR139(stamp){return !!stamp?.owner&&stamp.owner===currentSessionUser?.id&&stamp.epoch===(Number(window.__mmhSessionEpochV1239)||0);}
+function mmhPersonalMarkDataMutationR139(){window.__mmhPersonalLedgerRevisionR139=(Number(window.__mmhPersonalLedgerRevisionR139)||0)+1;}
 let mmhWalletReadPendingV191=null;
 function mmhPersonalReadWalletV191(owner){
-  if(mmhWalletReadPendingV191?.owner===owner)return mmhWalletReadPendingV191.promise;
+  const stamp=mmhPersonalSessionStampR139();
+  if(mmhWalletReadPendingV191?.owner===owner&&mmhWalletReadPendingV191.epoch===stamp.epoch)return mmhWalletReadPendingV191.promise;
   const promise=mmhPersonalReadAllV191('crypto_wallet_movements',owner).then(rows=>rows.sort((a,b)=>String(b.movement_date).localeCompare(String(a.movement_date))||String(b.created_at).localeCompare(String(a.created_at))));
-  const pending={owner,promise};mmhWalletReadPendingV191=pending;promise.finally(()=>{if(mmhWalletReadPendingV191===pending)mmhWalletReadPendingV191=null}).catch(()=>{});return promise;
+  const pending={owner,epoch:stamp.epoch,promise};mmhWalletReadPendingV191=pending;promise.finally(()=>{if(mmhWalletReadPendingV191===pending)mmhWalletReadPendingV191=null}).catch(()=>{});return promise;
 }
 const mmhPersonalPreferenceKeysV191=['myfinance_ws_months_v315','myfinance_ws_mode_v315','mmhvault_wealth_rules_v326'];
 function mmhPersonalPreferencesV191(){const out={};for(const key of mmhPersonalPreferenceKeysV191){const value=window.mmhVaultLocalGetV12310?.(key);if(value!==null&&value!==undefined)out[key]=value}out.display=window.mmhSettingsDisplayPrefsV1237?.()||{};return out}
 window.addEventListener('mmhvault:config-owner-changed',()=>{
  mmhWalletReadPendingV191=null;window.__mmhReportInvestmentSourceV265=null;window.mmhWalletMovementsV174=[];window.mmhWalletDataOwnerV191='';window.restorePreviewV383=null;try{restorePreviewV383=null}catch(_){}
- document.getElementById('restorePreviewV383')?.classList.remove('show');document.getElementById('mmhDataHealthResultsV191')?.replaceChildren();const status=document.getElementById('mmhDataHealthStatusV191');if(status){status.textContent='Not checked / 尚未检查';status.style.color=''}
+ document.getElementById('restorePreviewV383')?.classList.remove('show');const healthButton=document.getElementById('mmhDataHealthRunV191');if(healthButton)healthButton.disabled=false;document.getElementById('mmhDataHealthResultsV191')?.replaceChildren();const status=document.getElementById('mmhDataHealthStatusV191');if(status){status.textContent='Not checked / 尚未检查';status.style.color=''}
  window.mmhVaultCloseDialogV449?.();
 });
 async function mmhRunDataHealthV191(){
   const button=document.getElementById('mmhDataHealthRunV191'),status=document.getElementById('mmhDataHealthStatusV191'),list=document.getElementById('mmhDataHealthResultsV191');
-  if(button.disabled)return;button.disabled=true;status.style.color='';status.textContent='Checking / 检查中…';list.replaceChildren();
-  try{const u=(await db.auth.getUser()).data.user;if(!u||currentSessionUser?.id!==u.id)throw Error('Please sign in again.');const r=await db.rpc('mmh_personal_data_health_v190');if(r.error)throw r.error;if(currentSessionUser?.id!==u.id)throw Error('Account session changed.');const h=r.data;if(!h||typeof h.healthy!=='boolean')throw Error('Invalid health response.');
+  const stamp=mmhPersonalSessionStampR139();if(!stamp.owner||button.disabled)return;button.disabled=true;status.style.color='';status.textContent='Checking / 检查中…';list.replaceChildren();
+  try{const u=(await db.auth.getUser()).data.user;if(!mmhPersonalSessionCurrentR139(stamp)||u?.id!==stamp.owner)return;const r=await db.rpc('mmh_personal_data_health_v190');if(r.error)throw r.error;if(!mmhPersonalSessionCurrentR139(stamp))return;const h=r.data;if(!h||typeof h.healthy!=='boolean')throw Error('Invalid health response.');
     const fields=[['Negative balances / 负余额','negative_accounts'],['Negative crypto holdings / 负持仓','negative_wallet_assets'],['Broken Wallet links / 钱包关联','wallet_link_issues'],['Duplicate wallet hashes / 重复 Hash','duplicate_wallet_hashes'],['Invalid investments / 无效投资','invalid_investments']];
     for(const [label,key] of fields){if(!Array.isArray(h[key]))throw Error('Incomplete health response.');const row=document.createElement('div');row.className='data-center-stat-v380';const text=document.createElement('span');text.textContent=label;const count=document.createElement('b');count.textContent=String(h[key].length);count.style.color=h[key].length?'#ffb96b':'#7dd7a5';row.append(text,count);list.append(row)}
     status.textContent=(h.healthy?'Healthy / 健康':'Needs review / 需要核对')+' · '+new Date(h.checked_at).toLocaleString();status.style.color=h.healthy?'#7dd7a5':'#ffb96b';
-  }catch(e){status.textContent='Check unavailable / 检查未完成: '+(e.message||e);status.style.color='#ffb96b';list.replaceChildren()}finally{button.disabled=false}
+  }catch(e){if(!mmhPersonalSessionCurrentR139(stamp))return;status.textContent='Check unavailable / 检查未完成: '+(e.message||e);status.style.color='#ffb96b';list.replaceChildren()}finally{if(mmhPersonalSessionCurrentR139(stamp))button.disabled=false}
 }
 
 async function exportMyFinanceBackupV380(){
+  const stamp=mmhPersonalSessionStampR139();
   try{
-    const u=(await db.auth.getUser()).data.user;if(!u){setBackupStatusV380('Please sign in again.','err');return;}
+    const u=(await db.auth.getUser()).data.user;if(!mmhPersonalSessionCurrentR139(stamp)||u?.id!==stamp.owner)return;
     const configuration=mmhVaultBackupConfigSnapshotV1236(u.id);
     const tables=['transactions','investments','crypto_wallet_movements','exchange_rates','budgets','financial_goals','recurring_transactions','custom_investments'];
     const datasets=await Promise.all(tables.map(table=>mmhPersonalReadAllV191(table,u.id)));
     const out={schema_version:2,scope:'personal',version:'Personal AI Candidate 1.10.0',exported_at:new Date().toISOString(),customer_id:$('accountUserIdV372')?.textContent||'',user_id:u.id,transactions:datasets[0],investments:datasets[1],wallet_movements:datasets[2],rates:datasets[3][0]||{},configuration,budgets:datasets[4],goals:datasets[5],recurring:datasets[6],custom_investments:datasets[7],settings:mmhPersonalPreferencesV191()};
     if(window.MMHExchangeBackupRequiredV2){if(!window.MMHExchangeBackupV2)throw Error('Personal rates backup is not ready.');out.manual_fx_pairs=await window.MMHExchangeBackupV2.read(u.id);}
     if(!window.MMHForecastBackupR4)throw Error('Future Assets backup is not ready.');out.future_assets_forecast=await window.MMHForecastBackupR4.read(u.id);
-    if(currentSessionUser?.id!==u.id)throw Error('Account session changed. Backup export stopped.');
+    if(!mmhPersonalSessionCurrentR139(stamp))return;
     const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');const filename=`MMHVAULT_Backup_${today()}.json`;a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
     window.mmhVaultLocalSetV12310?.('myfinance_last_backup_v380',new Date().toISOString());
     recordBackupHistoryV381({filename,tx:out.transactions.length,inv:out.investments.length,size:blob.size,customer_id:$('accountUserIdV372')?.textContent||''});
     setBackupStatusV380(`Backup exported: ${out.transactions.length} transactions + ${out.investments.length} investments + ${out.wallet_movements.length} wallet movements + Budget / Goals / Recurring / Settings.`,'ok');refreshDataCenterV380();
-  }catch(e){console.error(e);setBackupStatusV380('Backup export failed: '+(e?.message||e),'err');}
+  }catch(e){if(!mmhPersonalSessionCurrentR139(stamp))return;console.error(e);setBackupStatusV380('Backup export failed: '+(e?.message||e),'err');}
 }
 async function importMyFinanceBackupV380(file){
   if(!file)return;
@@ -19286,8 +19365,9 @@ window.mmHVaultOpenManagedReceiptV3309 = async function(id,kind){
     const base=window.loadAll;
     if(typeof base==='function'&&!base.__mmh332Wrapped){
       const wrapped=async function(){
+        const stamp=mmhPersonalSessionStampR139();
         const result=await base.apply(this,arguments);
-        request('cloud-refresh');
+        if(result?.ok===true&&mmhPersonalSessionCurrentR139(stamp))request('cloud-refresh');
         return result;
       };
       wrapped.__mmh332Wrapped=true;
@@ -19319,19 +19399,28 @@ window.mmHVaultOpenManagedReceiptV3309 = async function(id,kind){
   window.addEventListener('mmhvault:config-owner-changed',()=>{state.status='idle';state.lastReason='owner-change';state.lastLoadedAt=0;state.transactions=0;state.investments=0;publish('mmhvault:data-state',{reason:'owner-change'});});
   const base=window.loadAll;
   if(typeof base==='function'&&!base.__mmh334Wrapped){
+    let latestLoad=0;
     const wrapped=async function(){
+      const stamp=mmhPersonalSessionStampR139(),ticket=++latestLoad;
+      if(!stamp.owner)return base.apply(this,arguments);
+      const current=()=>ticket===latestLoad&&mmhPersonalSessionCurrentR139(stamp);
       state.status='loading';state.lastReason='cloud-refresh';publish('mmhvault:data-loading');
       try{
         const result=await base.apply(this,arguments);
-        state.status=result&&result.ok===false?'stale':'ready';if(result?.ok===true)state.lastLoadedAt=Date.now();
-        try{window.__mmhTransactionsMirror=Array.isArray(transactions)?transactions.slice():[];}catch(e){}
-        try{window.__mmhInvestmentsMirror=Array.isArray(investments)?investments.slice():[];}catch(e){}
+        if(!current())return result;
+        const complete=mmhPersonalSessionCurrentR139(window.__mmhCompleteLedgerR144);
+        state.status=result?.ok===true?'ready':(result?.superseded&&complete?'dirty':(complete?'stale':'error'));
+        if(result?.ok===true){
+          state.lastLoadedAt=Date.now();
+          try{window.__mmhTransactionsMirror=Array.isArray(transactions)?transactions.slice():[];}catch(e){}
+          try{window.__mmhInvestmentsMirror=Array.isArray(investments)?investments.slice():[];}catch(e){}
+        }
         // Base loadAll already emits mmhvault:data-loaded. Publish lifecycle state only,
         // otherwise every refresh fans out twice into Reports/Goals/Recurring/Analyze listeners.
         publish('mmhvault:data-state',{reason:'cloud-refresh',ok:result?.ok===true,result:result||null});
         return result;
       }catch(err){
-        state.status='error';state.lastReason='cloud-refresh-error';publish('mmhvault:data-error',{error:String(err?.message||err)});throw err;
+        if(current()){state.status=mmhPersonalSessionCurrentR139(window.__mmhCompleteLedgerR144)?'stale':'error';state.lastReason='cloud-refresh-error';publish('mmhvault:data-error',{error:String(err?.message||err)});}throw err;
       }
     };
     wrapped.__mmh334Wrapped=true;wrapped.__mmh334Original=base;
@@ -19370,39 +19459,18 @@ window.mmHVaultOpenManagedReceiptV3309 = async function(id,kind){
 @media(max-width:720px){.mmhvault-sync-status-v337{display:none}}
 </style>
 <script id="mmhvault-v336-offline-cache-kernel">
-/* MMHVAULT V4.3.0 · Local cache + offline recovery layer.
-   Non-destructive: Supabase remains authoritative whenever reachable. */
+/* R144: network lifecycle only. The legacy disk snapshot omits wallet and
+   custom investment data, so neither write nor restore it as a financial ledger. */
 (function(){
   if(window.__mmhV336OfflineInstalled)return;
   window.__mmhV336OfflineInstalled=true;
-  const KEY='mmhvault_data_snapshot_v336';
-  const owner=()=>currentSessionUser?.id||'';
-  const ownRows=(rows,id)=>Array.isArray(rows)&&rows.every(row=>row&&row.user_id===id);
-  const MAX_AGE=7*24*60*60*1000;
-  function safeRead(){try{const id=owner();if(!id)return null;const raw=localStorage.getItem(KEY+'_'+id);if(raw)return JSON.parse(raw);const legacy=localStorage.getItem(KEY);if(!legacy)return null;const snap=JSON.parse(legacy);if(!ownRows(snap.transactions,id)||!ownRows(snap.investments,id)||!(snap.transactions.length+snap.investments.length))return null;return {...snap,userId:id};}catch(e){return null;}}
-  function safeWrite(){try{
-    const id=owner();if(!id||!ownRows(window.transactions,id)||!ownRows(window.investments,id))return;
-    const payload={userId:id,savedAt:Date.now(),transactions:window.transactions,investments:window.investments,rates:(window.MMHExchangeEffectiveFXV2?(window.__mmhExchangeRawRatesV2?.owner===id?window.__mmhExchangeRawRatesV2.row:null):window.rates)||{}};
-    localStorage.setItem(KEY+'_'+id,JSON.stringify(payload));
-  }catch(e){console.warn('MMHVAULT cache write skipped:',e);}}
   function setNet(){document.documentElement.dataset.network=navigator.onLine?'online':'offline';}
   function dispatch(name,detail){try{window.dispatchEvent(new CustomEvent(name,{detail}));}catch(_e){}}
-  window.mmhvaultCacheSnapshotV336=safeWrite;
-  window.mmhvaultRestoreCacheV336=function(){
-    const snap=safeRead(); if(!snap)return false;
-    if(snap.userId!==owner()||!ownRows(snap.transactions,owner())||!ownRows(snap.investments,owner()))return false;
-    const age=Date.now()-Number(snap.savedAt);if(!Number.isFinite(age)||age<0||age>MAX_AGE)return false;
-    try{
-      window.transactions=snap.transactions;
-      window.investments=snap.investments;
-      if(!window.MMHExchangeEffectiveFXV2&&snap.rates&&typeof snap.rates==='object')window.rates=Object.assign({},window.rates||{},snap.rates);
-      dispatch('mmhvault:cache-restored',{savedAt:snap.savedAt});
-      return true;
-    }catch(e){console.warn('MMHVAULT cache restore failed:',e);return false;}
-  };
+  // Keep compatibility entry points without reading, writing or deleting legacy storage.
+  window.mmhvaultCacheSnapshotV336=()=>false;
+  window.mmhvaultRestoreCacheV336=()=>false;
   window.addEventListener('online',function(){setNet();dispatch('mmhvault:network-change',{online:true});setTimeout(()=>{try{window.mmhVaultHandleOnlineV1239?.();}catch(_e){}},120);});
   window.addEventListener('offline',function(){setNet();dispatch('mmhvault:network-change',{online:false});try{window.mmhVaultHandleOfflineV1239?.();}catch(_e){}});
-  window.addEventListener('mmhvault:data-loaded',function(e){if(e?.detail?.ok===true||e?.detail?.result?.ok===true)safeWrite();});
   setNet();
 })();
 </script>
@@ -24185,10 +24253,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const local=safeConfig(MMHVAULT_CONFIG),remote=safeConfig(cloud?.config);
     const missing=remote.accounts.filter(a=>!local.accounts.some(b=>sameAccount(a,b)));
     if(!missing.length)return true;
-    const result=await db.from('transactions').select('from_account,to_account').eq('user_id',owner);
-    if(result.error)throw result.error;
-    if(uid()!==owner||MMHVAULT_CONFIG_OWNER!==owner)return false;
-    const referenced=new Set((result.data||[]).flatMap(t=>[t.from_account,t.to_account]).filter(Boolean).map(v=>String(v).trim().toLowerCase()));
+    const stamp=mmhPersonalSessionStampR139();
+    const rows=await mmhPersonalReadAllV191('transactions',owner,'from_account,to_account');
+    if(!mmhPersonalSessionCurrentR139(stamp)||uid()!==owner||MMHVAULT_CONFIG_OWNER!==owner)return false;
+    const referenced=new Set(rows.flatMap(t=>[t.from_account,t.to_account]).filter(Boolean).map(v=>String(v).trim().toLowerCase()));
     const protectedAccounts=missing.filter(a=>a.id==='acc_bath'||referenced.has(String(a.name).trim().toLowerCase()));
     if(protectedAccounts.length){
       MMHVAULT_CONFIG.accounts=[...local.accounts,...protectedAccounts];
@@ -25102,13 +25170,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }return out;
   }
   async function loadPlanning(uid,month,force=false){
-    if(!force&&planningCache.uid===uid&&planningCache.month===month&&Date.now()-planningCache.at<60000)return planningCache;
+    const stamp=mmhPersonalSessionStampR139();if(stamp.owner!==uid)throw Error('Account session changed.');
+    if(!force&&planningCache.uid===uid&&planningCache.epoch===stamp.epoch&&planningCache.month===month&&Date.now()-planningCache.at<60000)return planningCache;
     const [budgetResult,recurringResult]=await Promise.all([
       db.from('budgets').select('user_id,budget_month,currency,monthly_amount,category_budgets,updated_at').eq('user_id',uid).eq('budget_month',month+'-01').maybeSingle(),
-      db.from('recurring_transactions').select('id,user_id,name,tx_type,tx_group,category,from_account,from_amount,to_account,to_amount,frequency,next_due_date,reminder_days,status,updated_at').eq('user_id',uid).eq('status','active').order('next_due_date',{ascending:true}).limit(100)
+      mmhPersonalReadAllV191('recurring_transactions',uid,'id,user_id,name,tx_type,tx_group,category,from_account,from_amount,to_account,to_amount,frequency,next_due_date,reminder_days,status,updated_at',q=>q.eq('status','active')).then(data=>({data:data.sort((a,b)=>String(a.next_due_date||'').localeCompare(String(b.next_due_date||''))),error:null})).catch(error=>({data:null,error}))
     ]);
     if(budgetResult.error)throw budgetResult.error;if(recurringResult.error)throw recurringResult.error;
-    planningCache={uid,month,at:Date.now(),budget:budgetResult.data||null,recurring:Array.isArray(recurringResult.data)?recurringResult.data:[]};return planningCache;
+    if(!mmhPersonalSessionCurrentR139(stamp)||budgetResult.data&&budgetResult.data.user_id!==uid)throw Error('Account session changed.');
+    planningCache={uid,epoch:stamp.epoch,month,at:Date.now(),budget:budgetResult.data||null,recurring:Array.isArray(recurringResult.data)?recurringResult.data:[]};return planningCache;
   }
   function monthlyBudgetSignal(budget,d){
     if(!budget)return null;const currency=String(budget.currency||'THB').toUpperCase(),unit=perUsd(currency),limit=num(budget.monthly_amount);if(!(unit>0&&limit>0))return null;const spent=d.curTotal*unit,usage=spent/limit*100;if(usage<80)return null;return{month:d.cur,currency,spent,budget:limit,usage,threshold:usage>=100?100:80};
@@ -26423,7 +26493,7 @@ html body #budget #mmhM004BudgetReference{display:none!important}
     if(!owner||typeof db==='undefined'){state.owner='';state.rows=[];state.loading=false;render();return}
     if(state.owner!==owner){state.owner=owner;state.rows=[];state.editingId=null;state.editingStatus='active'}
     state.loading=true;render();
-    try{const {data,error}=await db.from('financial_goals').select('id,user_id,goal_type,name,currency,target_amount,current_amount,target_date,status,note,created_at,updated_at').eq('user_id',owner).order('updated_at',{ascending:false});if(error)throw error;if(request!==state.request||user()?.id!==owner)return;state.rows=Array.isArray(data)?data:[]}
+    try{const data=(await mmhPersonalReadAllV191('financial_goals',owner,'id,user_id,goal_type,name,currency,target_amount,current_amount,target_date,status,note,created_at,updated_at')).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));if(request!==state.request||user()?.id!==owner)return;state.rows=Array.isArray(data)?data:[]}
     catch(err){if(request!==state.request||user()?.id!==owner)return;console.warn('[MMHVAULT] goals load failed',err);window.MMHUI?.message?.(goalNoticeTextV263(err?.message||'Unable to load your goals.'),goalNoticeTextV263('Financial Goals'),{type:'error'})}
     finally{if(request===state.request&&user()?.id===owner){state.loading=false;render()}}
   }
@@ -26680,7 +26750,7 @@ html body #budget #mmhM004BudgetReference{display:none!important}
     if(!owner||typeof db==='undefined'){state.owner='';state.rows=[];state.loading=false;render();return}
     if(state.owner!==owner){state.owner=owner;state.rows=[];state.pending=null;state.editingId=null;state.editingStatus='active'}
     state.loading=true;render();
-    try{const {data,error}=await db.from('recurring_transactions').select('id,user_id,name,tx_type,tx_group,category,from_account,from_amount,to_account,to_amount,frequency,next_due_date,reminder_days,status,note,last_completed_at,created_at,updated_at').eq('user_id',owner).order('next_due_date',{ascending:true});if(error)throw error;if(request!==state.request||signedUser()?.id!==owner)return;state.rows=Array.isArray(data)?data:[]}
+    try{const data=(await mmhPersonalReadAllV191('recurring_transactions',owner,'id,user_id,name,tx_type,tx_group,category,from_account,from_amount,to_account,to_amount,frequency,next_due_date,reminder_days,status,note,last_completed_at,created_at,updated_at')).sort((a,b)=>String(a.next_due_date||'').localeCompare(String(b.next_due_date||'')));if(request!==state.request||signedUser()?.id!==owner)return;state.rows=Array.isArray(data)?data:[]}
     catch(err){if(request!==state.request||signedUser()?.id!==owner)return;console.warn('[MMHVAULT] recurring load failed',err);window.MMHUI?.message?.(err?.message||notice('Unable to load recurring schedules.'),notice('Recurring'),{type:'error'})}
     finally{if(request===state.request&&signedUser()?.id===owner){state.loading=false;render()}}
   }
@@ -26689,8 +26759,8 @@ html body #budget #mmhM004BudgetReference{display:none!important}
     if(state.alertOwner!==owner){state.alertOwner=owner;state.lastAlertScan=0}
     const now=Date.now();if(!force&&now-state.lastAlertScan<300000)return;state.lastAlertScan=now;
     try{
-      const {data,error}=await db.from('recurring_transactions').select('id,next_due_date,reminder_days').eq('user_id',owner).eq('status','active');if(error)throw error;if(signedUser()?.id!==owner)return;
-      let created=false;for(const row of data||[]){if(signedUser()?.id!==owner)return;const d=dayDelta(row.next_due_date);if(!Number.isFinite(d)||d>Number(row.reminder_days||0))continue;const out=await db.rpc('mmh_recurring_alert',{p_recurring_id:row.id});if(signedUser()?.id!==owner)return;if(!out.error&&out.data?.created)created=true}
+      const stamp=mmhPersonalSessionStampR139();const data=await mmhPersonalReadAllV191('recurring_transactions',owner,'id,next_due_date,reminder_days',q=>q.eq('status','active'));if(!mmhPersonalSessionCurrentR139(stamp))return;
+      let created=false;for(const row of data||[]){if(!mmhPersonalSessionCurrentR139(stamp))return;const d=dayDelta(row.next_due_date);if(!Number.isFinite(d)||d>Number(row.reminder_days||0))continue;const out=await db.rpc('mmh_recurring_alert',{p_recurring_id:row.id});if(!mmhPersonalSessionCurrentR139(stamp))return;if(!out.error&&out.data?.created)created=true}
       if(created&&signedUser()?.id===owner)window.dispatchEvent(new CustomEvent('mmhvault:notifications-changed',{detail:{source:'recurring'}}));
     }catch(err){if(signedUser()?.id===owner)console.warn('[MMHVAULT] recurring reminder scan failed',err)}
   }
@@ -26984,7 +27054,7 @@ window.MMHBalanceBridgeV202=Object.freeze({current,kind,movements});
     const current=()=>request===state.request&&cloudKey()===key&&state.loadKey===key;
     try{
       if(!owner||typeof db==='undefined')throw new Error('Report source unavailable');
-      const [budget,goals,recurring]=await Promise.all([db.from('budgets').select('budget_month,currency,monthly_amount').eq('user_id',owner).eq('budget_month',month+'-01').maybeSingle(),db.from('financial_goals').select('id,name,goal_type,currency,target_amount,current_amount,target_date,status').eq('user_id',owner).order('updated_at',{ascending:false}),db.from('recurring_transactions').select('id,name,status,next_due_date,frequency').eq('user_id',owner).order('next_due_date',{ascending:true})]);
+      const [budget,goals,recurring]=await Promise.all([db.from('budgets').select('budget_month,currency,monthly_amount').eq('user_id',owner).eq('budget_month',month+'-01').maybeSingle(),mmhPersonalReadSortedResultR139('financial_goals',owner,'id,name,goal_type,currency,target_amount,current_amount,target_date,status,updated_at','updated_at',false),mmhPersonalReadSortedResultR139('recurring_transactions',owner,'id,name,status,next_due_date,frequency','next_due_date',true)]);
       if(!current())return;
       if(budget?.error)throw budget.error;if(goals?.error)throw goals.error;if(recurring?.error)throw recurring.error;
       if(!budget||!Object.prototype.hasOwnProperty.call(budget,'data')||(budget.data!==null&&(typeof budget.data!=='object'||Array.isArray(budget.data)||budget.data.budget_month!==month+'-01'))||!Array.isArray(goals?.data)||!Array.isArray(recurring?.data))throw new Error('Invalid report source response');
@@ -29133,19 +29203,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
     const a=account(candidate.source_account),reason=status(a,candidate.asset);if(reason)throw Error(reason);
     const amount=num(candidate.amount),fee=num(candidate.fee||0),other=num(candidate.other_cost||0);
     if(!Number.isFinite(amount)||amount===0||!Number.isFinite(fee)||!Number.isFinite(other)||fee<0||other<0)throw Error('Enter a valid amount, fee and other cost.');
-    const [tx,old,custom]=await Promise.all([
-      db.from('transactions').select('from_account,from_amount,to_account,to_amount,category,note').eq('user_id',user.id),
-      db.from('investments').select('id,asset,source_account,amount,fee,other_cost').eq('user_id',user.id),
-      db.from('custom_investments').select('id,source_account,amount,fee,other_cost').eq('user_id',user.id)
-    ]);
-    for(const result of [tx,old,custom])if(result.error)throw Error('Could not verify available balance: '+result.error.message);
-    const cost=x=>num(x.amount||0)+num(x.fee||0)+num(x.other_cost||0);
-    if(original){const live=old.data.find(x=>String(x.id)===String(original.id));if(!live)throw Error('The original record no longer exists. Refresh Portfolio.');
+    const {tx,legacy,custom}=await mmhPersonalReadBalanceRowsR138(user.id);
+    if(original){const live=legacy.find(x=>String(x.id)===String(original.id));if(!live)throw Error('The original record no longer exists. Refresh Portfolio.');
       if(['source_account','amount','fee','other_cost'].some(k=>String(live[k]??0)!==String(original[k]??0)))throw Error('The record changed elsewhere. Refresh Portfolio before editing.');}
-    const cash=tx.data.reduce((sum,t)=>t.category==='Investment'&&String(t.note||'').startsWith('Investment:')?sum:sum+(t.to_account===a.name?num(t.to_amount)||0:0)-(t.from_account===a.name?num(t.from_amount)||0:0),0);
-    const legacy=old.data.filter(x=>(x.source_account||(x.asset==='Gold'?'KPay':'OKX'))===a.name&&(!original||String(x.id)!==String(original.id))).reduce((sum,x)=>sum+cost(x),0);
-    const extra=custom.data.filter(x=>x.source_account===a.name).reduce((sum,x)=>sum+cost(x),0);
-    const available=cash-legacy-extra,required=amount+fee+other;
+    const available=mmhPersonalCashLedgerR138(a.name,tx,legacy,custom,{excludeLegacyId:original?.id}).net,required=amount+fee+other;
     if(!Number.isFinite(available)||available<required-1e-8)throw Error('Insufficient balance in '+a.name+': available '+mmhCurrencySymbolV194(a.currency)+' '+fmt(available)+'; required '+mmhCurrencySymbolV194(a.currency)+' '+fmt(required)+'.');
     return {available,required,currency:a.currency};
   }
@@ -33646,7 +33707,7 @@ body.light .mmh-account-detail-v830 .mmh-account-flow-v830>div,body.light .mmh-a
   const nativeBalance=a=>{try{return N(balance(a.name))}catch(_e){return 0}};
   function visualMeta(a){try{const uid=currentSessionUser?.id||'guest';const all=JSON.parse(localStorage.getItem('mmhvault_account_visuals_v1_'+uid)||'{}');return all?.[a.id]||{}}catch(_e){return {}}}
   function accountTx(a){return txs().filter(t=>mmhAccountNameEqV182(t?.from_account,a.name)||mmhAccountNameEqV182(t?.to_account,a.name)).slice().sort((x,y)=>String(y?.tx_date||'').localeCompare(String(x?.tx_date||''))||N(y?.id)-N(x?.id));}
-  function accountInvestments(a){return invs().filter(x=>mmhAccountNameEqV182((x?.source_account||(x?.asset==='Gold'?'KPay':'OKX')),a.name))}
+  function accountInvestments(a){return invs().filter(x=>mmhAccountNameEqV182(mmhLegacyInvestmentAccountR138(x),a.name))}
   function walletSnapshot(a){
     try{
       const rows=window.mmhWalletLedgerV174?.()||[];
@@ -33685,7 +33746,7 @@ body.light .mmh-account-detail-v830 .mmh-account-flow-v830>div,body.light .mmh-a
     return denom>0?contribution/denom*100:0;
   }
   const item=(label,value)=>'<div class="mmh-tx-detail-item-v800"><div class="mmh-tx-detail-label-v800">'+E(T(label))+'</div><div class="mmh-tx-detail-value-v800">'+E(value||'—')+'</div></div>';
-  function flow(rows,a){let incoming=0,outgoing=0;for(const t of rows){if(mmhAccountNameEqV182(t?.to_account,a.name))incoming+=N(t.to_amount);if(mmhAccountNameEqV182(t?.from_account,a.name))outgoing+=N(t.from_amount)}return {incoming,outgoing}}
+  function flow(rows,a,invRows,customRows){const {incoming,outgoing}=mmhPersonalCashLedgerR138(a.name,rows,invRows,customRows);return {incoming,outgoing}}
   function accountBalanceCardsHTML(a,bal,cashUSD,linkedUSD,flows,wallet,invRows,customRows){
     const flowNet=flows.incoming-flows.outgoing;
     const tokenCount=(wallet?.tokens||[]).length;
@@ -33741,7 +33802,7 @@ body.light .mmh-account-detail-v830 .mmh-account-flow-v830>div,body.light .mmh-a
     }catch{return ''}
   }
   function body(a){
-    const rows=accountTx(a),invRows=accountInvestments(a),customRows=customInvs().filter(x=>mmhAccountNameEqV182(x?.source_account,a.name)),f=usdFactor(a),bal=nativeBalance(a),cashUSD=bal*f,wallet=walletSnapshot(a),linkedUSD=a.type==='crypto'?N(wallet.total):investmentValueUSD(invRows),totalUSD=a.type==='crypto'?linkedUSD:cashUSD+linkedUSD,totalNative=f>0?totalUSD/f:bal,share=wealthShare(a,a.type==='crypto'?0:cashUSD,linkedUSD),flows=flow(rows,a),meta=visualMeta(a),symbols=a.type==='crypto'?(wallet.tokens||[]).map(x=>x.sym):[...new Set(invRows.map(x=>x?.asset==='Gold'?'Gold':String(x?.symbol||'').toUpperCase()).filter(Boolean))],walletRows=walletMoves(a);
+    const rows=accountTx(a).filter(t=>!isLinkedInvestmentTx(t)),invRows=accountInvestments(a),customRows=customInvs().filter(x=>mmhAccountNameEqV182(x?.source_account,a.name)),f=usdFactor(a),bal=nativeBalance(a),cashUSD=bal*f,wallet=walletSnapshot(a),linkedUSD=a.type==='crypto'?N(wallet.total):investmentValueUSD(invRows),totalUSD=a.type==='crypto'?linkedUSD:cashUSD+linkedUSD,totalNative=f>0?totalUSD/f:bal,share=wealthShare(a,a.type==='crypto'?0:cashUSD,linkedUSD),flows=flow(rows,a,invRows,customRows),meta=visualMeta(a),symbols=a.type==='crypto'?(wallet.tokens||[]).map(x=>x.sym):[...new Set(invRows.map(x=>x?.asset==='Gold'?'Gold':String(x?.symbol||'').toUpperCase()).filter(Boolean))],walletRows=walletMoves(a);
     const related=rows.length+invRows.length+customRows.length+walletRows.length,status=T(a.active===false?'Archived':'Active');
     return '<div class="mmh-tx-detail-v800 mmh-account-detail-v830 mmh-account-detail-v148">'+
       '<div class="mmh-tx-detail-hero-v800"><div><div class="mmh-tx-detail-eyebrow-v800">'+E(T("Account detail"))+'</div><div class="mmh-tx-detail-title-v800">'+E(a.name)+'</div><span class="mmh-tx-detail-chip-v800">'+E(code(a)+' · '+typeLabel(a)+' · '+status)+'</span></div><div class="mmh-tx-detail-amount-v800 mmh-hint-anchor-v195" data-mmh-hint="'+E(a.type==='crypto'?'Total · USDT '+usdMoney(cashUSD)+' + Other crypto '+usdMoney(Math.max(0,linkedUSD-cashUSD)):(f>0?usdMoney(cashUSD)+' '+T('converted'):T('Conversion unavailable')))+'">'+E(a.type==='crypto'?nativeMoney(totalNative,a):nativeMoney(bal,a))+'</div></div>'+
@@ -34383,8 +34444,8 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
     const request=++state.request;state.loading=true;render();
     try{
       const [goals,recurring]=await Promise.all([
-        db.from('financial_goals').select('id,name,target_amount,current_amount,target_date,status,updated_at').eq('user_id',u.id).order('updated_at',{ascending:false}),
-        db.from('recurring_transactions').select('id,name,frequency,next_due_date,status,updated_at').eq('user_id',u.id).order('next_due_date',{ascending:true})
+        mmhPersonalReadSortedResultR139('financial_goals',u.id,'id,name,target_amount,current_amount,target_date,status,updated_at','updated_at',false),
+        mmhPersonalReadSortedResultR139('recurring_transactions',u.id,'id,name,frequency,next_due_date,status,updated_at','next_due_date',true)
       ]);
       if(request!==state.request||user()?.id!==u.id)return;
       if(goals.error)console.warn('[MMHVAULT] dashboard goals snapshot skipped',goals.error);else state.goals=Array.isArray(goals.data)?goals.data:[];
@@ -36737,7 +36798,7 @@ window.confirmRestorePreviewV383=async function(){
  const N=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
  const T=(en,zh)=>{try{return (window.getMMHVAULTLanguage?.()==='zh'||document.documentElement.lang.toLowerCase().startsWith('zh'))?zh:en}catch(_){return en}};
  async function message(title,body){if(window.mmhEditDeleteUI?.message)return window.mmhEditDeleteUI.message(title,body);if(window.mmhVaultNoticeV930)return window.mmhVaultNoticeV930(`${title}: ${body}`);console.warn('[MMHVAULT]',title,body)}
- async function accountBalance(name){const u=(await db.auth.getUser()).data.user;if(!u)throw Error(T('Please sign in first.','请先登录。'));const r=await db.rpc('mmh_personal_account_balance',{p_user_id:u.id,p_account_name:name,p_exclude_transaction_id:null,p_exclude_investment_id:null});if(r.error)throw r.error;return N(r.data)}
+ async function accountBalance(name){const u=(await db.auth.getUser()).data.user;if(!u)throw Error(T('Please sign in first.','请先登录。'));const r=await db.rpc('mmh_personal_account_balance',{p_user_id:u.id,p_account_name:name,p_exclude_transaction_id:null,p_exclude_investment_id:null});if(r.error)throw r.error;const amount=Number(r.data);if(r.data==null||!Number.isFinite(amount))throw Error(T('Balance check unavailable','余额检查暂时不可用'));return amount}
  async function ensure(account,needed){account=String(account||'').trim();needed=N(needed);if(!account||needed<=0)return true;let available;try{available=await accountBalance(account)}catch(err){await message(T('Balance check unavailable','余额检查暂时不可用'),err?.message||T('Please try again.','请稍后再试。'));return false}if(needed>available+0.0000005){await message(T('Insufficient balance','余额不足'),T(`Account ${account} has ${available.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} available, but this action needs ${needed.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}.`,`账户 ${account} 当前可用 ${available.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}，本次操作需要 ${needed.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}。`));return false}return true}
  document.addEventListener('submit',async e=>{const f=e.target;if(!(f instanceof HTMLFormElement)||f.dataset.mmhBalanceGuardBypass==='1')return;
    if(f.id==='txForm'){
