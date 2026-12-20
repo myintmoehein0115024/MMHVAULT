@@ -12,7 +12,7 @@ function environment({tx=[],legacy=[],custom=[],data={},updateResponse=null}={})
  let currentSessionUser={id:owner};
  const window={transactions:tx,investments:legacy,mmhCustomInvestRecords:custom,__mmhSessionEpochV1239:1};
  const calls=[];
- const db={from(table){let requested;return {select(columns){assert.ok(columns.includes('user_id'));return this},eq(column,id){assert.equal(column,'user_id');assert.equal(id,owner);return this},order(col,opt){assert.equal(col,'id');assert.equal(opt.ascending,true);return this},async range(lo,hi){calls.push([table,lo,hi]);requested=data[table]||[];const response={data:requested.slice(lo,hi+1),error:null};return updateResponse?updateResponse(response,window,currentSessionUser,table,lo):response}}}};
+ const db={from(table){let requested,cursor=null;return {select(columns){assert.ok(columns.includes('user_id'));return this},eq(column,id){assert.equal(column,'user_id');assert.equal(id,owner);return this},order(col,opt){assert.equal(col,'id');assert.equal(opt.ascending,true);return this},gt(col,key){assert.equal(col,'id');cursor=key;return this},async limit(size){calls.push([table,cursor,size]);requested=data[table]||[];const response={data:requested.filter(x=>cursor===null||x.id>cursor).slice(0,size),error:null};return updateResponse?updateResponse(response,window,currentSessionUser,table,cursor):response}}}};
  const make=new Function('window','transactions','investments','db','currentSessionUser',app.slice(start,end)+app.slice(pagedStart,pagedEnd)+app.slice(historicalStart,historicalEnd)+';return {ledger:mmhPersonalCashLedgerR138,balance,investmentCashOut,history:nwBalanceAtV371,read:mmhPersonalReadBalanceRowsR138};');
  return {...make(window,tx,legacy,db,currentSessionUser),calls,window,currentSessionUser};
 }
@@ -53,7 +53,7 @@ const data={transactions:Array.from({length:1201},(_,i)=>({id:i+1,user_id:owner,
 const reader=environment({data});
 const fresh=await reader.read(owner);
 equal(fresh.tx.length,1201,'all pages loaded');
-equal(reader.calls.filter(c=>c[0]==='transactions').length,3,'three transaction pages');
+equal(reader.calls.filter(c=>c[0]==='transactions').length,4,'three transaction pages plus end marker');
 equal(reader.ledger('OKX',fresh.tx,fresh.legacy,fresh.custom).net,1200,'complete balance >1000 rows');
 const foreign=environment({data:{...data,investments:[{id:1,user_id:'foreign'}]}});
 await assert.rejects(foreign.read(owner),/Account session changed/);count++;

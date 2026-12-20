@@ -282,17 +282,17 @@ console.log('PASS: Transactions native amounts, reference FX, Settings-only refe
 /* Actual owner-scoped reader/provider contracts; no network or real records. */
 const readStart265=app.indexOf('async function mmhPersonalReadAllV191('),readEnd265=app.indexOf('let mmhWalletReadPendingV191',readStart265);
 assert(readStart265>=0&&readEnd265>readStart265);
-const readerFactory265=new Function('db','session','let currentSessionUser=session;'+app.slice(readStart265,readEnd265)+';return mmhPersonalReadAllV191');
+const readerFactory265=new Function('db','session','let currentSessionUser=session;const window={__mmhSessionEpochV1239:1};'+app.slice(readStart265,readEnd265)+';return mmhPersonalReadAllV191');
 const ownerSession265={id:'reader-a'}, calls265=[];
-const fakeDb265={from(table){return {select(cols){return {eq(key,owner){return {order(order){return {async range(start,end){calls265.push({table,cols,key,owner,order,start,end});return {data:start===0?Array.from({length:500},(_,i)=>({id:i,user_id:owner})): [{id:500,user_id:owner}]}}}}}}}}}}};
+const fakeDb265={from(table){let cols,key,owner,order,cursor=null;return {select(v){cols=v;return this},eq(k,v){key=k;owner=v;return this},gt(k,v){cursor=v;return this},order(v){order=v;return this},async limit(size){calls265.push({table,cols,key,owner,order,cursor,size});return {data:cursor===null?Array.from({length:500},(_,i)=>({id:i,user_id:owner})):cursor===499?[{id:500,user_id:owner}]:[]}}}}};
 const read265=readerFactory265(fakeDb265,ownerSession265);
 const records265=await read265('transactions','reader-a');
 assert.equal(records265.length,501);
 assert(records265.every(x=>x.user_id==='reader-a'));
-assert.deepEqual(calls265.map(c=>[c.cols,c.key,c.owner,c.start,c.end]),[['*','user_id','reader-a',0,499],['*','user_id','reader-a',500,999]]);
+assert.deepEqual(calls265.map(c=>[c.cols,c.key,c.owner,c.cursor,c.size]),[['*','user_id','reader-a',null,500],['*','user_id','reader-a',499,500],['*','user_id','reader-a',500,500]]);
 await assert.rejects(()=>read265('transactions','reader-b'),/session changed/i);
-assert.equal(calls265.length,2);
-const switchDb265={from(){return {select(){return {eq(){return {order(){return {async range(){ownerSession265.id='reader-b';return {data:[{user_id:'reader-a'}]}}}}}}}}}}};
+assert.equal(calls265.length,3);
+const switchDb265={from(){return {select(){return {eq(){return {order(){return {async limit(){ownerSession265.id='reader-b';return {data:[{user_id:'reader-a'}]}}}}}}}}}}};
 await assert.rejects(()=>readerFactory265(switchDb265,ownerSession265)('transactions','reader-a'),/session changed/i);
 assert(app.includes("(a.data||[]).some(x=>x.user_id!==loadOwner)||(b.data||[]).some(x=>x.user_id!==loadOwner)"));
 assert(app.includes("transactions=a.data||[];investments=b.data||[];window.transactions=transactions;"));
