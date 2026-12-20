@@ -13,8 +13,6 @@ function sessionStamp(s){
 root.MMH114=Object.freeze({sessionStamp});
 function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,clock=Date.now,set=setTimeout,clear=clearTimeout,period=60000}){
  let epoch=0,identity=undefined,ever=null,flight=null,timer=null,dead=false,phase='checking',last=0,terminal=false;
- let verifiedAt=0,verifiedUntil=0,paused=null,quietUntil=0;
- const quickWindow=30000;
  const cancel=()=>{clear(timer);timer=null};
  const output=next=>{phase=next;if(next!=='active'&&next!=='signed-out')revokeFiles();paint(next)};
  const schedule=(ms=period)=>{cancel();if(!dead&&!terminal&&identity!==null&&visible()&&online())timer=set(()=>check(),ms)};
@@ -27,11 +25,10 @@ function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,cl
   if(!next){output('signed-out');return}
   ever=next;output('checking');schedule(0);
  }
- function suspend(allowQuick=false){
-  if(allowQuick&&phase==='active'&&online()&&verifiedAt>0&&verifiedUntil>clock()+5000)
-   paused={identity,verifiedAt,at:clock()};
-  else if(!allowQuick)paused=null;
-  quietUntil=0;epoch++;cancel();if(ever&&!terminal)output('checking');
+ function suspend(){
+  // R143: cached financial content stays shielded across background/resume
+  // until this exact session passes a fresh server check.
+  epoch++;cancel();if(ever&&!terminal)output('checking');
  }
  async function check(){
   if(dead||terminal)return false;
@@ -60,7 +57,6 @@ function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,cl
      output('restricted');return false
     }
     if(result?.error||result?.data!=='active'){output('unavailable');return false}
-    verifiedAt=clock();verifiedUntil=Number(b.data?.session?.expires_at)*1000||0;
     output('active');return true;
    }catch(_){if(!dead&&started===epoch){last=clock();output('unavailable')}return false}
   })().finally(()=>{flight=null;schedule(started===epoch?period:0)});
@@ -77,17 +73,13 @@ function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,cl
  function wake(force=false){
   if(dead||terminal)return;
   if(!visible()||!online()){suspend();return}
-  const now=clock(),p=paused;paused=null;
-  if(p&&p.identity===identity&&p.verifiedAt===verifiedAt&&now>=p.at&&now-p.at<=quickWindow&&
-     now>=verifiedAt&&now-verifiedAt<=period&&verifiedUntil>now+5000){
-   // Recheck the same recently verified session in the background.
-   quietUntil=now+3000;output('active');schedule(0);return;
-  }
-  if(!force&&phase==='active'&&now-last<3000)return;
+  // A foreground transition never promotes checking to active on cached evidence.
+  // Only check() may lift the shield after its server and identity checks.
+  if(!force&&phase==='active'&&clock()-last<3000)return;
   schedule(0);
  }
  function stop(){dead=true;epoch++;cancel()}
- return {observe,suspend,check,beforeBoot,wake,stop,isQuietResume:()=>phase==='active'&&clock()<quietUntil,get phase(){return phase},get identity(){return identity}};
+ return {observe,suspend,check,beforeBoot,wake,stop,isQuietResume:()=>false,get phase(){return phase},get identity(){return identity}};
 }
 const copy={
  en:{checking:'Checking session…',unavailable:'Unable to verify your session.',restricted:'Access is restricted.',revoked:'This session has been signed out remotely.',reload:'Your sign-in has changed.',retry:'Retry',reenter:'Return to sign-in',refresh:'Reload securely'},
@@ -138,7 +130,7 @@ function attach({client,files,admin=false,language=()=>document.documentElement.
  monitor=createMonitor({stamp:sessionStamp,session:()=>client.auth.getSession(),status,visible:()=>!d.hidden,online:()=>root.navigator.onLine!==false,paint,revokeFiles:()=>files?.closeAll()});
  paint('checking');
  client.auth.onAuthStateChange((_,s)=>monitor.observe(s));
- d.addEventListener('visibilitychange',()=>d.hidden?monitor.suspend(true):monitor.wake(true));
+ d.addEventListener('visibilitychange',()=>d.hidden?monitor.suspend():monitor.wake(true));
  root.addEventListener('pagehide',()=>monitor.suspend());
  root.addEventListener('pageshow',()=>monitor.wake(true));
  root.addEventListener('offline',()=>monitor.suspend());
