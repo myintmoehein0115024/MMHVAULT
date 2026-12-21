@@ -36669,20 +36669,104 @@ body.light #settings .cs-panel-v1518{background:linear-gradient(160deg,#fff,#f3f
 'use strict';
 if(window.__mmhJsonWalletRestoreV173)return;window.__mmhJsonWalletRestoreV173=true;
 const number=v=>{const n=Number(v??0);if(!Number.isFinite(n))throw Error('Invalid number in backup.');return n};
+function rawWalletRows(data){
+ const a=data?.wallet_movements,b=data?.wallet_movement_reference;
+ if((a!=null&&!Array.isArray(a))||(b!=null&&!Array.isArray(b)))throw Error('Invalid wallet backup collection.');
+ if(a?.length&&b?.length&&JSON.stringify(a)!==JSON.stringify(b))throw Error('Conflicting wallet backup collections require review.');
+ const raw=a?.length?a:(b||a||[]);
+ if(raw.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw Error('Invalid Wallet Activity record.');
+ return raw;
+}
 function walletRows(data){
- const raw=Array.isArray(data?.wallet_movements)?data.wallet_movements:(Array.isArray(data?.wallet_movement_reference)?data.wallet_movement_reference:[]);
+ const raw=rawWalletRows(data);
  return raw.map(x=>{const row={movement_date:x.movement_date||x.date,movement_type:String(x.movement_type||'transfer').toLowerCase(),asset_symbol:String(x.asset_symbol||x.symbol||'').trim().toUpperCase(),fee_asset_symbol:String(x.fee_asset_symbol||x.asset_symbol||x.symbol||'').trim().toUpperCase(),network:String(x.network||'').trim(),from_wallet:String(x.from_wallet||x.from||'').trim(),to_wallet:String(x.to_wallet||x.to||'').trim(),quantity:number(x.quantity??x.quantity_received??x.transfer_quantity),fee_quantity:number(x.fee_quantity??x.network_fee),fee_unit_price_usd:number(x.fee_unit_price_usd??x.fee_price_usd??x.price_usd),tx_hash:String(x.tx_hash||x.transaction_id||x.reference_no||'').trim(),note:String(x.note||'').trim()};
  if(!/^\d{4}-\d{2}-\d{2}$/.test(row.movement_date||'')||!['gas','transfer'].includes(row.movement_type)||!row.from_wallet||!row.asset_symbol||!row.fee_asset_symbol||row.quantity<0||row.fee_quantity<0||row.fee_unit_price_usd<0)throw Error('Invalid Wallet Activity record.');
  if(row.movement_type==='transfer'&&(!(row.quantity>0)||!row.to_wallet||row.from_wallet.toLowerCase()===row.to_wallet.toLowerCase()))throw Error('Invalid wallet transfer route or quantity.');
  if(row.movement_type==='gas'&&!(row.fee_quantity>0))throw Error('Invalid network fee.');return row});
 }
-const fp=x=>[x.movement_date,x.movement_type,String(x.asset_symbol||'').trim().toUpperCase(),String(x.fee_asset_symbol||x.asset_symbol||'').trim().toUpperCase(),String(x.network||'').trim().toLowerCase(),String(x.from_wallet||'').trim().toLowerCase(),String(x.to_wallet||'').trim().toLowerCase(),String(number(x.quantity)),String(number(x.fee_quantity)),String(number(x.fee_unit_price_usd)),String(x.tx_hash||'').trim()].join('|');
-function originals(data){
+// R149: prove generated ledger links before excluding them from an import.
+// Ambiguous historical rows are rejected at preview, never silently dropped.
+const fp=x=>JSON.stringify([x.movement_date,x.movement_type,String(x.asset_symbol||'').trim().toUpperCase(),String(x.fee_asset_symbol||x.asset_symbol||'').trim().toUpperCase(),String(x.network||'').trim().toLowerCase(),String(x.from_wallet||'').trim().toLowerCase(),String(x.to_wallet||'').trim().toLowerCase(),number(x.quantity),number(x.fee_quantity),number(x.fee_unit_price_usd),String(x.tx_hash||'').trim()]);
+const eq=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
+const txMarker=x=>/^Crypto Wallet (?:USDT Transfer|Network Fee) · /i.test(String(x?.note||''));
+const invMarker=x=>/^Wallet (?:Gas|Network) Fee:/i.test(String(x?.note||''));
+const review=()=>{throw Error('Wallet-linked records need review before restoring. No records have been silently skipped.');};
+function safeLink(v){
+ if(v==null||v==='')return null;
+ if(typeof v==='number'&&!Number.isSafeInteger(v))review();
+ const key=String(v);if(!/^[1-9][0-9]*$/.test(key))review();return key;
+}
+function checkOwner(x,owner){if(!x||typeof x!=='object'||(x.user_id!=null&&String(x.user_id)!==String(owner)))review();}
+function near(a,b,tol){return Math.abs(number(a)-number(b))<=tol;}
+function rolesFor(row){
+ const roles=[];
+ if(row.movement_type==='transfer'&&row.asset_symbol==='USDT')roles.push({key:'linked_transfer_transaction_id',kind:'tx',match:x=>txMarker(x)&&/^Crypto Wallet USDT Transfer · /i.test(x.note||'')&&x.type==='Transfer'&&eq(x.from_account,row.from_wallet)&&eq(x.to_account,row.to_wallet)&&near(x.from_amount,row.quantity,0.00000051)&&near(x.to_amount,row.quantity,0.00000051)});
+ if(row.fee_quantity>0&&row.fee_asset_symbol==='USDT')roles.push({key:'linked_fee_transaction_id',kind:'tx',match:x=>txMarker(x)&&/^Crypto Wallet Network Fee · /i.test(x.note||'')&&x.type==='Expense'&&eq(x.from_account,row.from_wallet)&&!String(x.to_account||'').trim()&&near(x.from_amount,row.fee_quantity,0.00000051)&&number(x.to_amount)===0});
+ if(row.fee_quantity>0&&row.fee_asset_symbol!=='USDT')roles.push({key:'fee_investment_id',kind:'inv',match:x=>invMarker(x)&&eq(x.asset,'Crypto')&&eq(x.source_account,row.from_wallet)&&eq(x.symbol,row.fee_asset_symbol)&&near(x.quantity,-row.fee_quantity,0.0000000001)&&number(x.amount)===0&&number(x.fee)===0&&number(x.other_cost)===0&&near(x.buy_price,row.fee_unit_price_usd,0.00000051)});
+ return roles.map(r=>({...r,match:(match=>x=>String(x.tx_date||x.inv_date||x.date||'')===row.movement_date&&match(x))(r.match)}));
+}
+const linkKinds={linked_transfer_transaction_id:'tx',linked_fee_transaction_id:'tx',fee_investment_id:'inv'};
+function graph(raw,rows,tx,inv,owner,{legacy=false,selected=null}={}){
+ const ledgers={tx,inv},used={tx:new Set(),inv:new Set()},refs={tx:new Map(),inv:new Map()};
+ // All raw references are counted (including cloud movements not being imported).
+ for(const m of raw){checkOwner(m,owner);for(const [key,kind] of Object.entries(linkKinds)){const id=safeLink(m[key]);if(id)refs[kind].set(id,(refs[kind].get(id)||0)+1);}}
+ for(let i=0;i<raw.length;i++){
+  if(selected&&!selected.has(i))continue;
+  const m=raw[i],row=rows[i],roles=rolesFor(row),needed=new Set(roles.map(x=>x.key));
+  for(const key of Object.keys(linkKinds))if(safeLink(m[key])&&!needed.has(key))review();
+  for(const r of roles){
+   const list=ledgers[r.kind],id=safeLink(m[r.key]);
+   let matches=[];
+   if(id){if(refs[r.kind].get(id)!==1)review();matches=list.map((x,j)=>String(x.id??'')===id?j:-1).filter(j=>j!==-1);}
+   else if(legacy){matches=list.map((x,j)=>r.match(x)&&!used[r.kind].has(j)&&(!safeLink(x.id)||!refs[r.kind].has(safeLink(x.id)))?j:-1).filter(j=>j!==-1);}
+   if(matches.length!==1||used[r.kind].has(matches[0]))review();
+   const index=matches[0],entry=list[index];checkOwner(entry,owner);if(!r.match(entry))review();
+   if(id&&safeLink(entry.id)!==id)review();
+   used[r.kind].add(index);
+  }
+ }
+ return used;
+}
+function originals(data,u){
  if(data?.scope&&data.scope!=='personal')throw Error('Only Personal backups can be restored here.');
  if(data?.schema_version>2)throw Error('This backup requires a newer MMHVAULT version.');
- const raw=data.wallet_movements||data.wallet_movement_reference||[],linkedTx=new Set(),linkedInv=new Set();
- for(const row of raw){for(const id of [row.linked_transfer_transaction_id,row.linked_fee_transaction_id])if(id!=null)linkedTx.add(String(id));if(row.fee_investment_id!=null)linkedInv.add(String(row.fee_investment_id))}
- return {...data,transactions:(data.transactions||[]).filter(x=>!linkedTx.has(String(x.id))&&!(raw.length&&/^Crypto Wallet (?:USDT Transfer|Network Fee) · /i.test(String(x.note||'')))),investments:(data.investments||[]).filter(x=>!linkedInv.has(String(x.id))&&!(raw.length&&/^Wallet (?:Gas|Network) Fee:/i.test(String(x.note||''))))};
+ mmhVaultValidateBackupOwnerV1235(data,u);
+ const raw=rawWalletRows(data),rows=walletRows(data),tx=data.transactions??[],inv=data.investments??[];
+ if(!Array.isArray(tx)||!Array.isArray(inv))throw Error('Invalid backup ledger collection.');
+ tx.forEach(x=>checkOwner(x,u.id));inv.forEach(x=>checkOwner(x,u.id));
+ const used=graph(raw,rows,tx,inv,u.id,{legacy:true});
+ // Prefix-only or missing references are ambiguous; block rather than omit or recreate twice.
+ if(tx.some((x,i)=>txMarker(x)&&!used.tx.has(i))||inv.some((x,i)=>invMarker(x)&&!used.inv.has(i)))review();
+ return {...data,transactions:tx.filter((_,i)=>!used.tx.has(i)),investments:inv.filter((_,i)=>!used.inv.has(i))};
+}
+function planWalletRows(wallet,moves,tx,inv,u){
+ const normalizedMoves=walletRows({wallet_movements:moves}),cloudFp=new Map(),hashes=new Set(),cloudHashes=new Map(),seen=new Set(),nwallet=[],selected=new Set();
+ for(let i=0;i<normalizedMoves.length;i++){const x=normalizedMoves[i],key=fp(x);if(!cloudFp.has(key))cloudFp.set(key,[]);cloudFp.get(key).push(i);if(x.tx_hash){hashes.add(x.tx_hash);cloudHashes.set(x.tx_hash,(cloudHashes.get(x.tx_hash)||0)+1);}}
+ for(const row of wallet){
+  const key=fp(row);if(seen.has(key))review();seen.add(key);
+  const matches=cloudFp.get(key)||[];
+  if(matches.length>1||(row.tx_hash&&(cloudHashes.get(row.tx_hash)||0)>1))review();
+  if(matches.length===1){selected.add(matches[0]);continue;}
+  if(row.tx_hash&&hashes.has(row.tx_hash))throw Error('Wallet hash conflicts with an existing or repeated backup record.');
+  if(row.tx_hash)hashes.add(row.tx_hash);nwallet.push(row);
+ }
+ if(selected.size)graph(moves,normalizedMoves,tx,inv,u.id,{selected});
+ const linked={tx:new Set(),inv:new Set()};
+ for(const m of moves)for(const [key,kind] of Object.entries(linkKinds)){const id=safeLink(m[key]);if(id)linked[kind].add(id);}
+ for(const row of nwallet)for(const r of rolesFor(row)){
+  const list=r.kind==='tx'?tx:inv;
+  if(list.some(x=>{
+   if(linked[r.kind].has(String(x.id??'')))return false;
+   if(r.match(x))return true;
+   // An orphan of the same date/route/asset with an edited amount is also ambiguous.
+   if(String(x.tx_date||x.inv_date||x.date||'')!==row.movement_date)return false;
+   if(r.kind==='inv')return invMarker(x)&&eq(x.symbol,row.fee_asset_symbol)&&(!String(x.source_account||'').trim()||eq(x.source_account,row.from_wallet));
+   if(!txMarker(x)||(!eq(x.from_account,row.from_wallet)&&String(x.from_account||'').trim()))return false;
+   return r.key==='linked_transfer_transaction_id'&&x.type==='Transfer'&&eq(x.to_account,row.to_wallet)
+       ||r.key==='linked_fee_transaction_id'&&x.type==='Expense';
+  }))review();
+ }
+ return nwallet;
 }
 const specs=[
  {key:'custom_investments',table:'custom_investments',fields:['type_id','asset_id','type_name','asset_name','inv_date','source_account','amount','fee','other_cost','buy_price','market_price','quantity','note'],identity:x=>JSON.stringify([x.inv_date,x.type_id,x.asset_id,x.source_account,number(x.amount),number(x.quantity),x.note||''])},
@@ -36695,7 +36779,7 @@ function missingPlanning(spec,raw,cloud,u){
  for(const x of Array.isArray(raw)?raw:[]){if(x.user_id&&x.user_id!==u.id)throw Error('Backup planning data belongs to another account.');if(spec.key==='custom_investments'&&(!/^\d{4}-\d{2}-\d{2}$/.test(x.inv_date||'')||!String(x.source_account||'').trim()||!(number(x.amount)>0)||number(x.fee)<0||number(x.other_cost)<0||!(number(x.buy_price)>0)||number(x.quantity)<0))throw Error('Invalid custom investment in backup.');const key=spec.identity(x);if(seen.has(key)||(x.id&&ids.has(String(x.id))))continue;seen.add(key);if(x.id)ids.add(String(x.id));const payload={user_id:u.id};for(const field of spec.fields)if(x[field]!==undefined)payload[field]=x[field];if(payload.id&&!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(payload.id))delete payload.id;out.push(payload)}return out;
 }
 async function plan(data,u){
- const normalized=originals(data),normalizer=window.mmHVaultNormalizeImportV444||normalizeInvestmentImportV383;
+ const normalized=originals(data,u),normalizer=window.mmHVaultNormalizeImportV444||normalizeInvestmentImportV383;
  const allTx=normalized.transactions||[],allInv=(normalized.investments||[]).map(normalizer),wallet=walletRows(data);
  const invalid=allInv.map(validateInvestmentImportV383).find(Boolean);if(invalid)throw Error(invalid);
  const [tx,inv,moves,rate,...planning]=await Promise.all(['transactions','investments','crypto_wallet_movements','exchange_rates',...specs.map(s=>s.table)].map(t=>mmhPersonalReadAllV191(t,u.id)));
@@ -36705,16 +36789,7 @@ async function plan(data,u){
  const hasForecast=Object.hasOwn(data,'future_assets_forecast')&&data.future_assets_forecast!==null;
  if(hasForecast&&!window.MMHForecastBackupR4)throw Error('Future Assets backup is not ready.');
  const forecast=hasForecast?await window.MMHForecastBackupR4.plan(data,u.id):{status:'absent'};
- const ntx=mmhVaultMissingRowsV1235(allTx,tx,txFp),ninv=mmhVaultMissingRowsV1235(allInv,inv,invFp),seen=new Set(moves.map(fp)),hashes=new Set(moves.map(x=>String(x.tx_hash||'').trim()).filter(Boolean)),nwallet=[];
- for(const row of wallet){const key=fp(row);if(seen.has(key))continue;if(row.tx_hash&&hashes.has(row.tx_hash))throw Error('Wallet hash conflicts with an existing or repeated backup record.');seen.add(key);if(row.tx_hash)hashes.add(row.tx_hash);nwallet.push(row)}
- // Refuse orphaned legacy generated entries rather than silently double-debiting them.
- const linkedTxIds=new Set(moves.flatMap(x=>[x.linked_transfer_transaction_id,x.linked_fee_transaction_id]).filter(x=>x!=null).map(String)),linkedInvIds=new Set(moves.map(x=>x.fee_investment_id).filter(x=>x!=null).map(String));
- const eq=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
- for(const row of nwallet){
-  const orphanTx=tx.some(x=>!linkedTxIds.has(String(x.id))&&x.tx_date===row.movement_date&&/^Crypto Wallet (?:USDT Transfer|Network Fee) · /i.test(x.note||'')&&eq(x.from_account,row.from_wallet)&&((x.type==='Transfer'&&row.asset_symbol==='USDT'&&eq(x.to_account,row.to_wallet)&&Math.abs(number(x.from_amount)-row.quantity)<1e-8)||(x.type==='Expense'&&row.fee_asset_symbol==='USDT'&&Math.abs(number(x.from_amount)-row.fee_quantity)<1e-8)));
-  const orphanFee=inv.some(x=>!linkedInvIds.has(String(x.id))&&x.inv_date===row.movement_date&&/^Wallet (?:Gas|Network) Fee:/i.test(x.note||'')&&eq(x.source_account,row.from_wallet)&&eq(x.symbol,row.fee_asset_symbol)&&Math.abs(number(x.quantity)+row.fee_quantity)<1e-8);
-  if(orphanTx||orphanFee)throw Error('Existing Wallet-linked records need review before restoring this movement. No duplicate fee will be created.');
- }
+ const ntx=mmhVaultMissingRowsV1235(allTx,tx,txFp),ninv=mmhVaultMissingRowsV1235(allInv,inv,invFp),nwallet=planWalletRows(wallet,moves,tx,inv,u);
  return {data:normalized,ntx,ninv,nwallet,manual,forecast,planning:specs.map((spec,i)=>({...spec,rows:missingPlanning(spec,data[spec.key],planning[i],u)})),rate,duplicates:allTx.length-ntx.length+allInv.length-ninv.length+wallet.length-nwallet.length};
 }
 const basePreview=window.previewMyFinanceBackupDataV444||window.previewMyFinanceBackupDataV434;
@@ -36722,10 +36797,10 @@ let previewRequest=0,restoring=false;
 const preview=async function(file,data){
  if(restoring){setRestoreStatusV383('Restore is in progress. Wait before opening another backup.');return;}
  const request=++previewRequest;try{
- const normalized=originals(data);walletRows(data);const u=(await db.auth.getUser()).data.user;if(!u)throw Error('Please sign in again.');mmhVaultValidateBackupOwnerV1235(data,u);
+ const u=(await db.auth.getUser()).data.user;if(!u)throw Error('Please sign in again.');const normalized=originals(data,u);
  const result=await basePreview(file,normalized);const state=window.restorePreviewV383||(typeof restorePreviewV383!=='undefined'?restorePreviewV383:null);if(!state)return result;
- const button=document.getElementById('restoreConfirmV383');button.disabled=true;const p=await plan(normalized,u);if(request!==previewRequest||currentSessionUser?.id!==u.id||window.restorePreviewV383!==state)return;
- state.data=normalized;document.getElementById('restoreNewTxV383').textContent=p.ntx.length;document.getElementById('restoreNewInvV383').textContent=p.ninv.length;document.getElementById('restoreDuplicateV383').textContent=p.duplicates;
+ const button=document.getElementById('restoreConfirmV383');button.disabled=true;const p=await plan(data,u);if(request!==previewRequest||currentSessionUser?.id!==u.id||window.restorePreviewV383!==state)return;
+ state.data=data;document.getElementById('restoreNewTxV383').textContent=p.ntx.length;document.getElementById('restoreNewInvV383').textContent=p.ninv.length;document.getElementById('restoreDuplicateV383').textContent=p.duplicates;
  document.getElementById('restoreConflictV383').textContent=`Wallet Activity: ${p.nwallet.length} new. Custom investments: ${p.planning[0].rows.length}; Budget: ${p.planning[1].rows.length}; Goals: ${p.planning[2].rows.length}; Recurring: ${p.planning[3].rows.length}. Personal rates: ${p.manual.length} new. Future Assets: ${p.forecast.status==='create'?'1 new plan':p.forecast.status==='keep-cloud'||p.forecast.status==='keep-local'?'existing plan kept':'not in backup'}. Existing records and rates are kept; only missing settings are merged. Customer ID and login identity stay unchanged.`;
  button.disabled=false;setRestoreStatusV383('Preview ready. No data has been changed.','ok');return result;
  }catch(e){if(request!==previewRequest)return;window.restorePreviewV383=null;try{restorePreviewV383=null}catch(_){}document.getElementById('restoreConfirmV383').disabled=true;setRestoreStatusV383('Preview blocked: '+(e.message||e),'err');}
