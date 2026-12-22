@@ -11471,12 +11471,40 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     const time=getBirthTime(),at=y=>{const d=anniversary(y,birth.getMonth(),birth.getDate());if(time)d.setHours(Number(time.slice(0,2)),Number(time.slice(3)),0,0);return d;};
     let d=at(now.getFullYear());if(time?d<now:civil(d)<civil(now))d=at(now.getFullYear()+1);return d;
   }
-  // R159: show completed years from the existing owner-scoped birthday algorithm.
+  // R160: local calendar age to the second; no changes to Settings or finance age-day calculations.
+  function overviewAgePartsR160(now,birth,time){
+    if(!birth)return null;
+    // Birthday settings store local civil date and optional hour/minute, not a timezone or seconds.
+    const h=time?Number(time.slice(0,2)):0,mi=time?Number(time.slice(3)):0;
+    const civilTime=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds());
+    const nowMs=civilTime(now);
+    const at=(year,month,day)=>{
+      const d=anniversary(year,month,day);
+      return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),h,mi,0);
+    };
+    const born=at(birth.getFullYear(),birth.getMonth(),birth.getDate());
+    if(!Number.isFinite(nowMs)||nowMs<born)return null;
+    let years=now.getFullYear()-birth.getFullYear(),anchor=at(birth.getFullYear()+years,birth.getMonth(),birth.getDate());
+    if(nowMs<anchor){years--;anchor=at(birth.getFullYear()+years,birth.getMonth(),birth.getDate());}
+    const base=new Date(anchor);
+    const monthAt=m=>at(base.getUTCFullYear(),base.getUTCMonth()+m,base.getUTCDate());
+    let months=Math.min(11,(now.getFullYear()-base.getUTCFullYear())*12+now.getMonth()-base.getUTCMonth());
+    if(monthAt(months)>nowMs)months--;
+    const wholeSeconds=Math.floor((nowMs-monthAt(months))/1000);
+    return {years,months,days:Math.floor(wholeSeconds/86400),hours:Math.floor(wholeSeconds%86400/3600),minutes:Math.floor(wholeSeconds%3600/60),seconds:wholeSeconds%60};
+  }
   function renderOverviewBirthdayR157(){
     const badge=byId('mmhOverviewBirthdayR157'),value=byId('mmhOverviewBirthdayValueR157');if(!badge||!value)return;
-    const age=parts(new Date()),valid=age&&Number.isInteger(age.years)&&age.years>=0;
-    const formatted=valid?birthdayText(age.years===1?'1 year old':age.years+' years old',age.years+' 岁',age.years+' နှစ်'):'';
+    const time=getBirthTime(),age=overviewAgePartsR160(new Date(),getBirth(),time);
+    const valid=age&&Number.isInteger(age.years)&&age.years>=0;
+    let formatted='',title='';
+    if(valid){
+      const {years:y,months:m,days:d,hours:h,minutes:i,seconds:s}=age;
+      formatted=birthdayText(y+'y '+m+'m '+d+'d '+pad(h)+':'+pad(i)+':'+pad(s),y+'岁 '+m+'个月 '+d+'天 '+pad(h)+':'+pad(i)+':'+pad(s),y+' နှစ် '+m+' လ '+d+' ရက် '+pad(h)+':'+pad(i)+':'+pad(s));
+      title=birthdayText('Age (local time; '+(time?'birth seconds assumed 00':'birth time not set, midnight assumed')+')','年龄（本地时间；'+(time?'出生秒数默认为 00':'未设置出生时间，按零点计算')+'）','အသက် (ဒေသစံတော်ချိန်; '+(time?'မွေးဖွားချိန် စက္ကန့် 00':'မွေးချိန် မသတ်မှတ်ထား၍ သန်းခေါင်ချိန်မှ တွက်ချက်ထားသည်')+')');
+    }
     if(value.textContent!==formatted)value.textContent=formatted;
+    if(badge.title!==title)badge.title=title;
     badge.hidden=!valid;
   }
   window.mmhRenderOverviewBirthdayR157=renderOverviewBirthdayR157;
@@ -11532,14 +11560,14 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
       const settingsActive=visible&&document.getElementById('settings')?.classList.contains('active');
       const dashboardActive=visible&&document.getElementById('dashboard')?.classList.contains('active');
       if(settingsActive)tickSettings();
-      else if(dashboardActive)dispatchAgeDayIfChanged(false);
+      else if(dashboardActive){renderOverviewBirthdayR157();dispatchAgeDayIfChanged(false);}
       clearTimeout(timer);
-      timer=setTimeout(loop,settingsActive?1000:(dashboardActive?30000:5000));
+      timer=visible?setTimeout(loop,settingsActive||dashboardActive?1000-Date.now()%1000:5000):0;
     };
     dispatchAgeDayIfChanged(true);
     loop();
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){dispatchAgeDayIfChanged(false);loop()}},{passive:true});
-    window.addEventListener('mmhvault:page-visible',()=>{dispatchAgeDayIfChanged(false)},{passive:true});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dispatchAgeDayIfChanged(false);loop()},{passive:true});
+    window.addEventListener('mmhvault:page-visible',()=>{dispatchAgeDayIfChanged(false);loop()},{passive:true});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{bind();startAgeTickerV3435();},{once:true}); else {bind();startAgeTickerV3435();}
   function birthLanguageChanged(){render();if(byId('mmhBirthPickerV271')?.open)calendarRender();}
@@ -13406,7 +13434,7 @@ window.MMHPersonalDisplayCurrenciesV265=Object.freeze(["USD","THB","MMK","CNY","
 <div class="modal-backdrop" id="editModal" hidden onclick="if(event.target===this)closeEditModal()"><div class="modal"><div class="toolbar"><div class="modal-title" id="editModalTitle">Edit</div><button class="btn" onclick="closeEditModal()">Close</button></div><div id="editModalBody"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="js/mmh-r115-app-session-guard.js?v=r156-unified-loading"></script>
+<script src="js/mmh-r115-app-session-guard.js?v=r160-quiet-resume"></script>
 <script>if(!window.supabase){console.error("[MMHVAULT] Supabase SDK failed to load from the primary CDN; authentication will remain unavailable until reload.");}</script>
 <script id="mmhvault-v435-native-import-boot">
 /* V4.3.7: standalone iOS file-input bridge. Must not depend on the main app script booting first. */
@@ -13466,7 +13494,24 @@ if(!window.supabase){
   throw new Error("Supabase SDK failed to load.");
 }
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const mmhSessionR114=window.MMH108?.attach({client:db,language:()=>document.documentElement.lang||"en"})||null;
+const mmhSessionR114=window.MMH108?.attach({client:db,language:()=>document.documentElement.lang||"en",canQuietResume:identity=>{
+  // R160: only a fully initialized, owner-verified desktop browser tab.
+  // No relaxed path for mobile/PWA, BFCache, offline, startup or a pending data mask.
+  try{
+    return typeof identity==='string'&&!!currentSessionUser?.id&&identity.startsWith(currentSessionUser.id+':')&&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches&&
+      !window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches&&
+      navigator.standalone!==true&&
+      document.body.classList.contains('mmh-workspace-active')&&
+      !document.body.classList.contains('auth-page-active')&&
+      !document.documentElement.classList.contains('mmh-v2-first-paint')&&
+      !document.getElementById('settings')?.classList.contains('active')&&
+      !document.querySelector('dialog[open]:not(#mmh108Shield)')&&
+      !document.getElementById('dataLoadOverlayV384')?.classList.contains('show')&&
+      mmhVaultCanQuietVerifyV1239(currentSessionUser?.id)&&
+      mmhPersonalSessionCurrentR139(window.__mmhCompleteLedgerR144);
+  }catch(_){return false}
+}})||null;
 /* V4.3.0 clean auth boot: register the auth listener BEFORE app initialization.
    This prevents an exception in a later UI initializer from leaving the boot guard stuck forever. */
 let mmhvaultAuthBootSettledV3285=false;
@@ -43101,13 +43146,13 @@ html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div::after{
 }
 </style>
 <style id="mmh-r157-clean-workspace">
-/* R159: only completed years for the current account appear in the Overview toolbar. */
+/* R160: live calendar age, with stable digits and responsive wrapping. */
 html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 .pf-display-toolbar-v265{align-items:center!important;gap:14px!important;flex-wrap:wrap}
 html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 #mmhOverviewBirthdayR157{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:0;max-width:100%;margin:0;color:var(--uv-text,var(--wv-text,inherit));font:500 12px/1.45 var(--wv-font,system-ui,sans-serif);font-variant-numeric:tabular-nums}
 html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 #mmhOverviewBirthdayR157[hidden]{display:none!important}
 #mmhOverviewBirthdayR157::before{content:"";width:6px;height:6px;flex:0 0 6px;background:#45d6a0;border-radius:50%;box-shadow:0 0 8px #45d6a090}
 body.light #mmhOverviewBirthdayR157::before{background:#16895f;box-shadow:0 0 7px #16895f50}
-#mmhOverviewBirthdayValueR157{min-width:0;overflow-wrap:anywhere}
+#mmhOverviewBirthdayValueR157{min-width:0;overflow-wrap:anywhere;text-align:end}
 html body #header #mmhRailToggleR157{display:none!important}
 @media(min-width:1100px),(min-width:900px) and (hover:hover) and (pointer:fine){
  html body.mmh-workspace-active:not(.auth-page-active) #header#header#header#header#header#header #mmhRailToggleR157{display:grid!important;place-items:center;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important;padding:0!important;cursor:pointer}

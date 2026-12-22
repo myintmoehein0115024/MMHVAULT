@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const BUILD=Object.freeze({enabled:true});
-// R156: one workspace loader appearance; bounded retry and resumable secure boot.
+// R160: bounded desktop foreground resume; strict boot, offline and identity-change masks.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function sessionStamp(s){
  try{const p=s.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'),c=JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,'=')));
@@ -12,9 +12,15 @@ function sessionStamp(s){
 }
 
 root.MMH114=Object.freeze({sessionStamp});
-function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,clock=Date.now,set=setTimeout,clear=clearTimeout,period=60000}){
+function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,clock=Date.now,set=setTimeout,clear=clearTimeout,period=60000,quietAllowed=()=>false}){
  let epoch=0,identity=undefined,ever=null,flight=null,timer=null,dead=false,phase='checking',last=0,terminal=false,failures=0;
  const bootWaiters=new Set();
+ let lastVerified=0,resumeProof=null,quietTimer=null;
+ const quietMaxHidden=30000,quietMaxVerified=Math.min(period,60000),quietMaxPending=3000;
+ const quietCancel=()=>{clear(quietTimer);quietTimer=null;resumeProof=null};
+ const canQuiet=()=>{try{return quietAllowed(identity)===true}catch(_){return false}};
+ const recent=(at,limit)=>at>0&&clock()-at>=0&&clock()-at<limit;
+ const abortFlight=()=>{const old=flight;flight=null;old?.controller.abort()};
  function settleBoots(){
   for(const w of bootWaiters){
    const obsolete=dead||terminal||identity!==w.expected||!w.isCurrent();
@@ -23,55 +29,76 @@ function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,cl
   }
  }
  const cancel=()=>{clear(timer);timer=null};
- const output=next=>{phase=next;if(next!=='active'&&next!=='signed-out')revokeFiles();paint(next);settleBoots()};
+ const output=next=>{phase=next;if(next!=='quiet')quietCancel();if(next!=='active'&&next!=='quiet'&&next!=='signed-out')revokeFiles();paint(next);settleBoots()};
  // Brief network/visibility races remain masked; retry without calling them a sign-in change.
- const unavailable=()=>{failures++;output(failures<=2?'checking':'unavailable')};
+ const unavailable=()=>{lastVerified=0;failures++;output(failures<=2?'checking':'unavailable')};
  const schedule=(ms=period)=>{cancel();if(!dead&&!terminal&&identity!==null&&visible()&&online())timer=set(()=>check(),ms)};
  function observe(s){
   const next=s?stamp(s):null;
-  if(s&&!next){epoch++;cancel();output('unavailable');schedule();return}
+  if(s&&!next){epoch++;cancel();abortFlight();lastVerified=0;output('unavailable');schedule();return}
   if(next===identity)return;
-  epoch++;identity=next;terminal=false;failures=0;cancel();
+  epoch++;identity=next;terminal=false;failures=0;lastVerified=0;cancel();abortFlight();
   if(ever&&next!==ever){terminal=true;output('reload');return}
   if(!next){output('signed-out');return}
   ever=next;output('checking');schedule(0);
  }
- function suspend(){
-  // R143: cached financial content stays shielded across background/resume
-  // until this exact session passes a fresh server check.
-  epoch++;cancel();if(ever&&!terminal)output('checking');
+ function suspend(ordinaryTab=false){
+  // Preserve the synchronous background privacy mask in every case.
+  // Only a recently verified, already loaded desktop tab can create a short resume proof.
+  const proof=ordinaryTab&&!visible()&&online()&&!dead&&!terminal&&phase==='active'&&
+    !!identity&&bootWaiters.size===0&&recent(lastVerified,quietMaxVerified)&&canQuiet()
+    ?{identity,hiddenAt:clock(),verifiedAt:lastVerified}:null;
+  epoch++;cancel();abortFlight();quietCancel();
+  if(ever&&!terminal)output('checking');
+  resumeProof=proof;
+ }
+ function tryQuiet(s,expected){
+  const proof=resumeProof;resumeProof=null;
+  if(!proof||phase!=='checking'||bootWaiters.size||!visible()||!online()||!canQuiet()||
+     proof.identity!==expected||proof.verifiedAt!==lastVerified||
+     !recent(proof.hiddenAt,quietMaxHidden)||!recent(proof.verifiedAt,quietMaxVerified)||
+     !Number.isFinite(Number(s.expires_at))||Number(s.expires_at)*1000-clock()<=quietMaxPending)return;
+  const budget=Math.min(quietMaxPending,quietMaxVerified-(clock()-proof.verifiedAt));
+  if(budget<=0)return;
+  // This is not a new verification or boot authorization. The prior proof is
+  // bounded by the ordinary foreground polling interval and the fresh RPC starts now.
+  output('quiet');
+  quietTimer=set(()=>{quietTimer=null;if(phase==='quiet')output('checking')},budget);
  }
  async function check(){
   if(dead||terminal)return false;
   if(!visible()||!online()){suspend();return false}
-  if(flight)return flight;
-  cancel();const started=epoch;
-  flight=(async()=>{
+  if(flight)return flight.promise;
+  cancel();const started=epoch,request={controller:new AbortController(),promise:null};
+  flight=request;
+  request.promise=(async()=>{
    try{
-    const a=await session();if(dead||started!==epoch)return false;
+    const a=await session();if(dead||started!==epoch||!visible()||!online())return false;
     if(a.error)throw a.error;
     const s=a.data?.session,expected=s&&stamp(s);
-    if(s&&!expected){output('unavailable');return false}
+    if(s&&!expected){lastVerified=0;output('unavailable');return false}
     if(identity!==expected){observe(s);return false}
     if(!expected){output('signed-out');return false}
-    const result=await status();
+    tryQuiet(s,expected);
+    const result=await status(request.controller.signal);
     if(dead||started!==epoch||!visible()||!online())return false;
+    if(phase==='quiet'&&(result?.error||result?.data!=='active'))output('checking');
     const b=await session();
     if(dead||started!==epoch||!visible()||!online())return false;
     if(b.error)throw b.error;
     if(stamp(b.data?.session)!==expected){observe(b.data?.session);return false}
     last=clock();
     if(result?.error?.code==='PT401'&&result.error.message==='MMH_SESSION_REVOKED'){
-     terminal=true;output('revoked');return false
+     lastVerified=0;terminal=true;output('revoked');return false
     }
     if(result?.error?.code==='PT403'&&['MMH_SESSION_RESTRICTED','MMH_ADMIN_RESTRICTED'].includes(result.error.message)){
-     output('restricted');return false
+     lastVerified=0;output('restricted');return false
     }
     if(result?.error||result?.data!=='active'){unavailable();return false}
-    failures=0;output('active');return true;
+    lastVerified=last;failures=0;output('active');return true;
    }catch(_){if(!dead&&started===epoch){last=clock();unavailable()}return false}
-  })().finally(()=>{flight=null;schedule(started!==epoch?0:failures===1?1000:failures===2?3000:period)});
-  return flight;
+  })().finally(()=>{if(flight===request){flight=null;schedule(started!==epoch?0:failures===1?1000:failures===2?3000:period)}});
+  return request.promise;
  }
  async function beforeBoot(s,{waitForRecovery=false,isCurrent=()=>true}={}){
   const expected=stamp(s);
@@ -79,7 +106,7 @@ function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,cl
   observe(s);
   if(terminal||identity!==expected)return false;
   if(phase==='active'&&visible()&&online()&&clock()-last<3000)return isCurrent();
-  if(waitForRecovery&&phase==='active')output('checking');
+  if(phase==='quiet'||(waitForRecovery&&phase==='active'))output('checking');
   if(!waitForRecovery){
    let ok=await check();
    if(!ok&&!terminal&&phase==='checking'&&identity===expected)ok=await check();
@@ -95,12 +122,13 @@ function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,cl
  function wake(force=false){
   if(dead||terminal)return;
   if(!visible()||!online()){suspend();return}
-  // A foreground transition never promotes checking to active on cached evidence.
-  // Only check() may lift the shield after its server and identity checks.
+  // Coalesce visibility/focus and do not let a canceled hidden request delay resume.
+  if(flight)return;
   if(!force&&phase==='active'&&clock()-last<3000)return;
+  if(resumeProof){cancel();void check();return}
   schedule(0);
  }
- function stop(){dead=true;epoch++;cancel();settleBoots()}
+ function stop(){dead=true;epoch++;cancel();quietCancel();abortFlight();if(phase==='quiet')output('checking');settleBoots()}
  return {observe,suspend,check,beforeBoot,wake,stop,isQuietResume:()=>false,get phase(){return phase},get identity(){return identity}};
 }
 const copy={
@@ -108,11 +136,11 @@ const copy={
  zh:{checking:'正在验证会话…',unavailable:'暂时无法验证登录状态。',restricted:'当前会话访问受限。',revoked:'当前设备会话已被远程退出。',reload:'登录会话已变更。',retry:'重试',reenter:'返回登录',refresh:'安全刷新'},
  my:{checking:'ဝင်ရောက်မှုကို စစ်ဆေးနေသည်…',unavailable:'ဝင်ရောက်မှုကို အတည်မပြုနိုင်ပါ။',restricted:'ဝင်ရောက်ခွင့် ကန့်သတ်ထားသည်။',revoked:'ဤစက်၏ ဝင်ရောက်မှုကို အဝေးမှ ထွက်ထားပြီးဖြစ်သည်။',reload:'ဝင်ရောက်မှု ပြောင်းလဲသွားပါသည်။',retry:'ထပ်မံကြိုးစားပါ',reenter:'ပြန်လည်ဝင်ရောက်ရန်',refresh:'ပြန်ဖွင့်ရန်'}
 };
-function attach({client,files,admin=false,language=()=>document.documentElement.lang,login='login.html',logo='images/mmhvault-v2-auth-mark.webp'}){
+function attach({client,files,admin=false,language=()=>document.documentElement.lang,login='login.html',logo='images/mmhvault-v2-auth-mark.webp',canQuietResume=()=>false}){
  if(!BUILD.enabled)return null;
  const d=root.document;let dialog=null,style=null,monitor,leaving=false;
  function paint(phase){
-  if(phase==='active'||phase==='signed-out'){
+  if(phase==='active'||phase==='quiet'||phase==='signed-out'){
    if(dialog?.open)dialog.close();if(dialog)dialog.hidden=true;d.documentElement.removeAttribute('data-mmh108-shield');return;
   }
   d.documentElement.setAttribute('data-mmh108-shield','on');
@@ -144,14 +172,16 @@ function attach({client,files,admin=false,language=()=>document.documentElement.
   const button=dialog.querySelector('button');button.textContent=phase==='revoked'?words.reenter:phase==='reload'?words.refresh:words.retry;button.hidden=phase==='checking';
   dialog.hidden=false;if(!dialog.open){try{dialog.showModal()}catch(_){dialog.setAttribute('open','')}}
  }
- const status=async()=>{
-  const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),15000);
-  try{let q=client.rpc('mmh_r108_session_status',{p_admin:admin});if(q.abortSignal)q=q.abortSignal(abort.signal);return await q}finally{clearTimeout(timeout)}
+ const status=async(signal)=>{
+  const abort=new AbortController(),cancel=()=>abort.abort(),timeout=setTimeout(cancel,15000);
+  if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});
+  try{let q=client.rpc('mmh_r108_session_status',{p_admin:admin});if(q.abortSignal)q=q.abortSignal(abort.signal);return await q}
+  finally{clearTimeout(timeout);signal?.removeEventListener('abort',cancel)}
  };
- monitor=createMonitor({stamp:sessionStamp,session:()=>client.auth.getSession(),status,visible:()=>!d.hidden,online:()=>root.navigator.onLine!==false,paint,revokeFiles:()=>files?.closeAll()});
+ monitor=createMonitor({stamp:sessionStamp,session:()=>client.auth.getSession(),status,visible:()=>!d.hidden,online:()=>root.navigator.onLine!==false,paint,revokeFiles:()=>files?.closeAll(),quietAllowed:identity=>!admin&&canQuietResume(identity)===true});
  paint('checking');
  client.auth.onAuthStateChange((_,s)=>monitor.observe(s));
- d.addEventListener('visibilitychange',()=>d.hidden?monitor.suspend():monitor.wake(true));
+ d.addEventListener('visibilitychange',()=>d.hidden?monitor.suspend(true):monitor.wake(true));
  root.addEventListener('pagehide',()=>monitor.suspend());
  root.addEventListener('pageshow',()=>monitor.wake(true));
  root.addEventListener('offline',()=>monitor.suspend());
