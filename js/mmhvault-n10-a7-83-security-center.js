@@ -567,12 +567,15 @@ const historySourceVerified=false;
 currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);historyGroup.append(historyHeading,historyList);root.append(status,sessionsLoader,currentGroup,otherGroup,historyGroup,note);
 const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailNetwork=el('p','mmh-r52-note'),detailRevoke=el('p','mmh-r52-note'),detailSource=el('a','mmh-r52-note mmh-r64-source');
 const detailCityNote=el('p','mmh-r52-note mmh-r94-city-note');
+// R157: keep location qualifications on demand and required attribution visible.
+const detailMeta=el('div','mmh-r157-geo-meta'),detailDisclosure=el('details','mmh-r157-geo-details'),detailSummary=el('summary','mmh-r157-geo-summary'),detailNoteBody=el('div','mmh-r157-geo-notes');
+detailSummary.textContent='ⓘ';detailNoteBody.append(detailNetwork,detailCityNote);detailDisclosure.append(detailSummary,detailNoteBody);detailMeta.append(detailSource,detailDisclosure);
 const revokeControl=el('div','mmh-r110-controls'),revokeButton=el('button','mmh-r110-danger'),revokeConfirm=el('button','mmh-r110-danger'),revokeCancel=el('button','mmh-r110-cancel'),revokePrompt=el('p','mmh-r52-note');
 for(const b of [revokeButton,revokeConfirm,revokeCancel])b.type='button';
 revokePrompt.setAttribute('role','status');revokeControl.append(revokeButton,revokePrompt,revokeConfirm,revokeCancel);revokeControl.hidden=true;
 detailCityNote.hidden=true;detailCityNote.id='mmhR94CityNote';detailCityNote.setAttribute('role','status');detailCityNote.setAttribute('aria-live','polite');
 detailSource.href='https://db-ip.com';detailSource.target='_blank';detailSource.rel='noopener noreferrer';detailSource.referrerPolicy='no-referrer';detailSource.hidden=true;
-detailTitle.id='mmhR54DetailTitle';detailNetwork.id='mmhR58NetworkNote';dialog.setAttribute('aria-labelledby',detailTitle.id);dialog.setAttribute('aria-describedby',detailNetwork.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailNetwork,detailCityNote,detailSource,detailRevoke,revokeControl);root.append(dialog);
+detailTitle.id='mmhR54DetailTitle';detailNetwork.id='mmhR58NetworkNote';dialog.setAttribute('aria-labelledby',detailTitle.id);dialog.setAttribute('aria-describedby',detailNetwork.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailMeta,detailRevoke,revokeControl);root.append(dialog);
 const style=el('style');style.id='mmh-r52-sessions-style';style.textContent=`
 html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(74px,env(safe-area-inset-top,0px))!important;scroll-margin-top:84px}
 #mmhR52SessionsBody{display:grid;gap:20px;min-width:0;width:100%;box-sizing:border-box;color:var(--uv-text,inherit)}
@@ -612,6 +615,15 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r54-field dt{color:var(--uv-muted,inherit);font-size:13px}
 #mmhR52SessionsBody .mmh-r54-field dd{margin:0;text-align:end;font-size:13px;font-weight:550}
 #mmhR52SessionsBody .mmh-r54-dialog>.mmh-r52-note+.mmh-r52-note{margin-top:10px}
+#mmhR52SessionsBody .mmh-r157-geo-meta{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;flex-wrap:wrap;min-width:0;margin-top:2px}
+#mmhR52SessionsBody .mmh-r157-geo-meta>.mmh-r64-source{font-size:10.5px;line-height:1.45;align-self:center;margin:0;max-width:calc(100% - 42px);text-decoration:underline;text-underline-offset:2px}
+#mmhR52SessionsBody .mmh-r157-geo-details{margin-inline-start:auto;min-width:0}
+#mmhR52SessionsBody .mmh-r157-geo-details[open]{flex:1 1 100%}
+#mmhR52SessionsBody .mmh-r157-geo-summary{display:grid;place-items:center;width:32px;height:32px;margin-inline-start:auto;color:var(--uv-muted,inherit);font-size:18px;line-height:1;cursor:pointer;list-style:none;border-radius:6px}
+#mmhR52SessionsBody .mmh-r157-geo-summary::marker{content:''}#mmhR52SessionsBody .mmh-r157-geo-summary::-webkit-details-marker{display:none}
+#mmhR52SessionsBody .mmh-r157-geo-summary:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:2px}
+#mmhR52SessionsBody .mmh-r157-geo-notes{display:grid;gap:7px;margin:6px 0 0;padding:9px 10px;border:1px solid var(--uv-line,#344052);border-radius:8px}
+#mmhR52SessionsBody .mmh-r157-geo-details:not([open]) .mmh-r157-geo-notes{display:none!important}
 #mmhR52SessionsBody .mmh-r110-controls{display:grid;gap:8px;margin-top:16px}#mmhR52SessionsBody .mmh-r110-controls[hidden],#mmhR52SessionsBody .mmh-r110-controls [hidden]{display:none!important}#mmhR52SessionsBody .mmh-r110-controls button{min-height:44px;border-radius:12px;font:inherit;font-weight:650;cursor:pointer;padding:10px;border:1px solid var(--uv-line,#344052);background:var(--uv-card,transparent);color:inherit}#mmhR52SessionsBody .mmh-r110-controls .mmh-r110-danger{border-color:#d64b5e;color:#d64b5e}
 #mmhR52SessionsBody .mmh-r54-dialog{max-height:min(84dvh,calc(100dvh - max(16px,env(safe-area-inset-top,0px)) - max(16px,env(safe-area-inset-bottom,0px))));scrollbar-gutter:stable}
 #mmhR52SessionsBody .mmh-r54-close{flex:none;min-width:44px;min-height:44px}
@@ -644,7 +656,7 @@ function navLabel(id,title,desc){
 function safeName(value){return value&&value!=='Unknown'?value:t('unknown')}
 function sessionName(row){return safeName(row.device_os)+' · '+safeName(row.browser)}
 function resetCity(){detailCityState='idle';detailCityLocation=null;detailCityNote.hidden=true;detailCityNote.textContent=''}
-function scrubDetails(){revokeTicket++;revokeState='idle';revokeMessage='';revokeControl.hidden=true;detailCountryTicket++;detailCountryPending=false;detailLocalCountry=null;resetCity();selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailSource.textContent='';detailSource.hidden=true;detailRevoke.textContent='';detailRevoke.hidden=true}
+function scrubDetails(){detailDisclosure.open=false;revokeTicket++;revokeState='idle';revokeMessage='';revokeControl.hidden=true;detailCountryTicket++;detailCountryPending=false;detailLocalCountry=null;resetCity();selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailSource.textContent='';detailSource.hidden=true;detailRevoke.textContent='';detailRevoke.hidden=true}
 function detailIsCurrent(row,ticket,expectedVersion,expectedOwner){
  return ticket===detailCountryTicket&&expectedVersion===version&&!!expectedOwner&&expectedOwner===owner&&selected===row&&loaded&&visible()&&dialog.open&&rows.includes(row);
 }
@@ -654,6 +666,7 @@ function renderDetails(){
  if(!selected||!loaded||!visible()||!isDisplayedRow(selected)){closeDetails();return}
  const row=selected,historical=isHistoryRow(row),regionCode=row.country_code||detailLocalCountry;
  setText(detailTitle,t('details'));detailClose.setAttribute('aria-label',t('close'));detailClose.title=t('close');
+ const geoLabel=({en:'About location estimates',zh:'地区估算说明',my:'တည်နေရာ ခန့်မှန်းချက်အကြောင်း'})[lang()];detailSummary.setAttribute('aria-label',geoLabel);detailSummary.title=geoLabel;
  const glyph=el('span','mmh-r52-icon'),name=el('strong');glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);detailDevice.replaceChildren(glyph,name);detailFields.replaceChildren();
  const eligible=!historical&&cityEligible(row);
  const location=eligible&&detailCityLocation?.country===detailLocalCountry?detailCityLocation:null;

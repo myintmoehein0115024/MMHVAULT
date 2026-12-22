@@ -11471,7 +11471,20 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     const time=getBirthTime(),at=y=>{const d=anniversary(y,birth.getMonth(),birth.getDate());if(time)d.setHours(Number(time.slice(0,2)),Number(time.slice(3)),0,0);return d;};
     let d=at(now.getFullYear());if(time?d<now:civil(d)<civil(now))d=at(now.getFullYear()+1);return d;
   }
+  // R157: reuse owner-scoped birthday validation, without new storage or writes.
+  function renderOverviewBirthdayR157(){
+    const badge=byId('mmhOverviewBirthdayR157');if(!badge)return;
+    const iso=getBirthISO(),date=validBirth(iso),label=byId('mmhOverviewBirthdayLabelR157'),value=byId('mmhOverviewBirthdayValueR157');
+    if(!label||!value)return;
+    badge.hidden=!date;
+    const caption=date?birthdayText('Birthday','生日','မွေးနေ့'):'',formatted=date?formatBirthday(date):'';
+    if(label.textContent!==caption)label.textContent=caption;
+    if(value.textContent!==formatted)value.textContent=formatted;
+    if(date)value.dateTime=iso;else value.removeAttribute('datetime');
+  }
+  window.mmhRenderOverviewBirthdayR157=renderOverviewBirthdayR157;
   function render(){
+    renderOverviewBirthdayR157();
     const v=document.getElementById('mmhSettingsAgeValueV34215'), n=document.getElementById('mmhSettingsBirthdayValueV34215'), c=document.getElementById('mmhSettingsBirthdayCountdownV34215');
     const input=document.getElementById('mmhBirthDateInputV34215');
     const key=scopedKey(),iso=getBirthISO(),changed=renderedKey!==key;renderedKey=key;
@@ -21344,7 +21357,7 @@ function translateTextNode(n){
   if(parent.id==='mmhProfileFileNameV1'&&document.getElementById('mmhProfilePhotoV1')?.files?.length){mmhI18nTextStateV135.delete(n);return;}
   if(parent.closest('.fc-planning-nav-v263,#apCurrencyPickerV2,#apRowCurrencyPickerV2,#accounts-page .am-row[data-account-id] .am-row-copy b,#mmhNotifyPopoverV560,.wv-choice-menu-v2,.mmh-notification-dialog-v149,#dataLoadOverlayV384,#mmhBootWorkspaceTextV2,#welcomeScreen .welcome-title,#welcomeScreen .welcome-sub,#welcomeScreen .welcome-ready,#mmhP947AccountGuard'))return; // These surfaces own their translations and user content.
   // Never translate member-entered account/category names or machine-readable finance types in the new dashboard.
-  if(parent.closest('#mmhPremiumDashboardV500 .pf-tx-copy-v500,#mmhPremiumDashboardV500 .pf-tag-v500,#mmhPremiumDashboardV500 .pf-name-v500,#mmhPremiumDashboardV500 .pf-asset-v500,#mmhPremiumDashboardV500 .pf-signal-card-v150[data-signal-action-v150="category"] b,#header .wvLiveClockV2'))return;
+  if(parent.closest('#mmhPremiumDashboardV500 .pf-tx-copy-v500,#mmhPremiumDashboardV500 .pf-tag-v500,#mmhPremiumDashboardV500 .pf-name-v500,#mmhPremiumDashboardV500 .pf-asset-v500,#mmhPremiumDashboardV500 .pf-signal-card-v150[data-signal-action-v150="category"] b,#header .wvLiveClockV2,#mmhOverviewBirthdayR157'))return;
   let rec=mmhI18nTextStateV135.get(n);
   if(!rec){
     if(lang==='en'&&personalSettingsCopyV268(current,parent,lang)==null)return;
@@ -32439,6 +32452,19 @@ function addTopbar(){
  const header=$('header');if(!header||header.querySelector('.mmh-finance-topbar-v500'))return;
  const bar=document.createElement('div');bar.className='mmh-finance-topbar-v500';bar.innerHTML='<label class="mmh-global-search-v500"><input id="mmhGlobalSearchV500" type="search" autocomplete="off" placeholder="Search transactions, accounts, or pages…"><kbd>⌘ K</kbd></label><span class="mmh-topbar-date-v500" id="mmhTopDateV500"></span><button class="mmh-topbar-support-v1520" id="mmhTopSupportV1520" type="button" aria-label="Customer support" title="Customer support"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 13h2a2 2 0 0 1 2 2v3H6a2 2 0 0 1-2-2v-3Zm16 0h-2a2 2 0 0 0-2 2v3h2a2 2 0 0 0 2-2v-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16 21h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button class="mmh-topbar-bell-v500" id="mmhTopBellV500" type="button" aria-label="Notifications"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';header.prepend(bar);
  const crumb=document.createElement('div');crumb.className='wv-crumb';crumb.innerHTML='<span id="wvWorkspaceLabel">Workspace /</span> <strong id="wvCurrentPage">Overview</strong>';bar.prepend(crumb);
+ // R157: one accessible desktop sidebar control; retain existing navigation and routes.
+ const railToggle=document.createElement('button');railToggle.id='mmhRailToggleR157';railToggle.type='button';railToggle.className='wv-tool';railToggle.setAttribute('aria-controls','bottomNav');
+ railToggle.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 5v14"/><path class="mmh-rail-toggle-arrow-r157" d="m15.5 9-3 3 3 3"/></svg>';
+ bar.prepend(railToggle);
+ const railPref='mmhvault_rail_collapsed_r157';let railCollapsed=false;
+ try{railCollapsed=localStorage.getItem(railPref)==='1'}catch(_){}
+ function syncRailR157(){
+   document.body.toggleAttribute('data-mmh-rail-collapsed-r157',railCollapsed);
+   const language=String(document.documentElement.lang||'en').toLowerCase(),words=language.startsWith('zh')?['展开菜单','收起菜单']:language.startsWith('my')?['မီနူး ဖွင့်ရန်','မီနူး ခေါက်ရန်']:['Show sidebar','Hide sidebar'];
+   const label=words[railCollapsed?0:1];railToggle.setAttribute('aria-expanded',String(!railCollapsed));railToggle.setAttribute('aria-label',label);railToggle.title=label;
+ }
+ railToggle.addEventListener('click',()=>{railCollapsed=!railCollapsed;try{localStorage.setItem(railPref,railCollapsed?'1':'0')}catch(_){}syncRailR157()});
+ window.addEventListener('mmhvault-language-change',syncRailR157);window.addEventListener('languagechange',syncRailR157);syncRailR157();
  const controls=document.createElement('div');controls.className='wv-theme-language';controls.innerHTML='<button type="button" id="wvThemeToggle" class="wv-tool wv-theme-picker-v2" aria-haspopup="menu" aria-expanded="false"><span id="wvThemeIconV2" aria-hidden="true">◐</span></button><select hidden tabindex="-1" aria-hidden="true" id="wvThemeSelectV2" aria-label="Theme" title="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select><button type="button" class="wv-flag-wrap" aria-haspopup="menu" aria-expanded="false"><span id="wvLanguageFlag" aria-hidden="true">🇺🇸</span></button><select hidden tabindex="-1" aria-hidden="true" id="wvLanguageSelect" class="wv-tool" aria-label="Language" title="Language"><option value="en">🇺🇸 English</option><option value="zh">🇨🇳 中文</option><option value="my">🇲🇲 မြန်မာ</option></select>';bar.append(controls);
  const pickerLang=()=>localStorage.getItem('mmhvault_language_v3363')||'en';
  const pickerText=(en,zh,my)=>pickerLang()==='zh'?zh:pickerLang()==='my'?my:en;
@@ -32654,7 +32680,7 @@ function updateMarketPanelOnlyV157(){
 function overviewDateV2(){const code=localStorage.getItem('mmhvault_language_v3363');return new Date().toLocaleDateString(code==='zh'?'zh-CN':code==='my'?'my-MM':'en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});}
 function overviewPickerTextV265(en,zh,my){const l=String(document.documentElement.lang||'en').toLowerCase();return l.startsWith('zh')?zh:l.startsWith('my')||l.startsWith('bur')?my:en}
 function overviewPickerHTMLV265(){
- return '<div class="pf-display-toolbar-v265"><details id="pfDisplayPickerV265"><summary><span data-overview-current-v265></span><span aria-hidden="true">⌄</span></summary><div class="pf-display-menu-v265" role="group"><label for="pfDisplaySearchV265"></label><input id="pfDisplaySearchV265" type="search" autocomplete="off" spellcheck="false"><div class="ap-currency-list-v2"></div><select aria-label="Display currency"><option value="GLOBAL">Follow default</option>'+overviewCodesV265.map(c=>'<option value="'+c+'">'+c+'</option>').join('')+'</select></div></details></div>';
+ return '<div class="pf-display-toolbar-v265"><div id="mmhOverviewBirthdayR157" hidden><span id="mmhOverviewBirthdayLabelR157"></span><time id="mmhOverviewBirthdayValueR157"></time></div><details id="pfDisplayPickerV265"><summary><span data-overview-current-v265></span><span aria-hidden="true">⌄</span></summary><div class="pf-display-menu-v265" role="group"><label for="pfDisplaySearchV265"></label><input id="pfDisplaySearchV265" type="search" autocomplete="off" spellcheck="false"><div class="ap-currency-list-v2"></div><select aria-label="Display currency"><option value="GLOBAL">Follow default</option>'+overviewCodesV265.map(c=>'<option value="'+c+'">'+c+'</option>').join('')+'</select></div></details></div>';
 }
 function bindOverviewPickerV265(host){
  const p=host.querySelector('#pfDisplayPickerV265');if(!p)return;
@@ -32698,6 +32724,7 @@ function render(force=false){
    ${(()=>{const recentRows=recentTransactionRows(24);let loopRows=recentRows.slice();if(loopRows.length){const seed=recentRows.slice();while(loopRows.length<12)loopRows=loopRows.concat(seed);loopRows=loopRows.slice(0,Math.max(12,recentRows.length));}const rowHtml=txRows(loopRows.length||24,loopRows.length?loopRows:recentRows);const signature=recentRows.map(r=>String(r.id??'')+'@'+String(r.tx_date??'')).join('|');return `<article class="pf-card-v500 pf-recent-flow-v620"><div class="pf-card-head-v500"><div><h2 class="mmh-hint-anchor-v195 mmh-context-title-v199" data-mmh-hint-source="next" tabindex="0">Recent Transactions</h2><p class="mmh-context-desc-v199">Live flow · latest activity across recent months</p></div><button class="pf-link-v500" type="button" onclick="setPage('transactions')">View all →</button></div><div class="pf-transactions-v500"><div class="pf-tx-head-v500"><span>Date</span><span>Description</span><span>Type</span><span>Amount</span><span>Status</span></div><div class="pf-tx-viewport-v620"><div class="pf-tx-track-v620" data-flow-signature="${esc(signature)}"><div class="pf-tx-set-v620">${rowHtml}</div><div class="pf-tx-set-v620" aria-hidden="true">${rowHtml}</div></div></div></div></article>`})()}
  </section>`;
  bindOverviewPickerV265(host);
+ window.mmhRenderOverviewBirthdayR157?.();
  host.querySelectorAll('[data-pf-range]').forEach(btn=>btn.addEventListener('click',()=>{const next=btn.dataset.pfRange;if(!next||next===trendRange)return;trendRange=next;updateTrendPanelOnlyV157();}));
  host.querySelectorAll('[data-market-tab]').forEach(btn=>btn.addEventListener('click',()=>{const next=btn.dataset.marketTab;if(!next||next===marketTab)return;marketTab=next;updateMarketPanelOnlyV157();}));
  host.querySelectorAll('[data-allocation-target]').forEach(btn=>btn.addEventListener('click',()=>{const target=btn.dataset.allocationTarget;if(target&&typeof window.setPage==='function')window.setPage(target);}));
@@ -38496,7 +38523,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 #settings #mmhA783TotpReleaseNotice[hidden]{display:none!important}
 #settings #mmhA783TotpStart:disabled{cursor:not-allowed!important;opacity:.48!important}
 </style>
-<script src="js/mmhvault-n10-a7-83-security-center.js?v=10.790.9-active-sessions-r115-session-only"></script>
+<script src="js/mmhvault-n10-a7-83-security-center.js?v=r157-compact-session-details"></script>
 <script src="js/mmhvault-account-reference-fx-v1.js?v=1.0.1"></script>
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
@@ -43074,6 +43101,28 @@ html body #dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384#dataLoadO
 html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div::after{
  top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;width:70px!important;height:70px!important;margin:-35px 0 0 -35px!important;
  border-color:var(--mmh-r156-track)!important;border-top-color:var(--mmh-r156-accent)!important;border-right-color:var(--mmh-r156-accent)!important
+}
+</style>
+<style id="mmh-r157-clean-workspace">
+/* Only a valid date from this account is shown in the Overview toolbar. */
+html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 .pf-display-toolbar-v265{align-items:center!important;gap:14px!important;flex-wrap:wrap}
+html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 #mmhOverviewBirthdayR157{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:0;max-width:100%;margin:0;color:var(--uv-text,var(--wv-text,inherit));font:500 12px/1.45 var(--wv-font,system-ui,sans-serif);font-variant-numeric:tabular-nums}
+html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 #mmhOverviewBirthdayR157[hidden]{display:none!important}
+#mmhOverviewBirthdayR157::before{content:"";width:6px;height:6px;flex:0 0 6px;background:#45d6a0;border-radius:50%;box-shadow:0 0 8px #45d6a090}
+body.light #mmhOverviewBirthdayR157::before{background:#16895f;box-shadow:0 0 7px #16895f50}
+#mmhOverviewBirthdayLabelR157{color:var(--uv-muted,var(--wv-muted,inherit));white-space:nowrap}
+#mmhOverviewBirthdayValueR157{min-width:0;overflow-wrap:anywhere}
+html body #header #mmhRailToggleR157{display:none!important}
+@media(min-width:1100px),(min-width:900px) and (hover:hover) and (pointer:fine){
+ html body.mmh-workspace-active:not(.auth-page-active) #header#header#header#header#header#header #mmhRailToggleR157{display:grid!important;place-items:center;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important;padding:0!important;cursor:pointer}
+ html body.mmh-workspace-active:not(.auth-page-active)[data-mmh-rail-collapsed-r157]{--wv-shell-rail:0px;--wv-nav:0px}
+ html body.mmh-workspace-active:not(.auth-page-active)[data-mmh-rail-collapsed-r157] #bottomNav#bottomNav#bottomNav#bottomNav#bottomNav#bottomNav.bottom-nav{display:none!important}
+ html body.mmh-workspace-active:not(.auth-page-active)[data-mmh-rail-collapsed-r157] #header#header#header#header#header#header#header{left:0!important}
+ html body.mmh-workspace-active:not(.auth-page-active)[data-mmh-rail-collapsed-r157] #mmhRailToggleR157 .mmh-rail-toggle-arrow-r157{transform:rotate(180deg);transform-origin:14px 12px}
+}
+@media(max-width:479px){
+ html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 .pf-display-toolbar-v265{gap:8px!important}
+ html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 #mmhOverviewBirthdayR157{font-size:11px;gap:5px}
 }
 </style>
 <script>
