@@ -11471,16 +11471,13 @@ body.light .cfv2 .cf-bridge-row.plus b{color:#157c61}
     const time=getBirthTime(),at=y=>{const d=anniversary(y,birth.getMonth(),birth.getDate());if(time)d.setHours(Number(time.slice(0,2)),Number(time.slice(3)),0,0);return d;};
     let d=at(now.getFullYear());if(time?d<now:civil(d)<civil(now))d=at(now.getFullYear()+1);return d;
   }
-  // R157: reuse owner-scoped birthday validation, without new storage or writes.
+  // R159: show completed years from the existing owner-scoped birthday algorithm.
   function renderOverviewBirthdayR157(){
-    const badge=byId('mmhOverviewBirthdayR157');if(!badge)return;
-    const iso=getBirthISO(),date=validBirth(iso),label=byId('mmhOverviewBirthdayLabelR157'),value=byId('mmhOverviewBirthdayValueR157');
-    if(!label||!value)return;
-    badge.hidden=!date;
-    const caption=date?birthdayText('Birthday','生日','မွေးနေ့'):'',formatted=date?formatBirthday(date):'';
-    if(label.textContent!==caption)label.textContent=caption;
+    const badge=byId('mmhOverviewBirthdayR157'),value=byId('mmhOverviewBirthdayValueR157');if(!badge||!value)return;
+    const age=parts(new Date()),valid=age&&Number.isInteger(age.years)&&age.years>=0;
+    const formatted=valid?birthdayText(age.years===1?'1 year old':age.years+' years old',age.years+' 岁',age.years+' နှစ်'):'';
     if(value.textContent!==formatted)value.textContent=formatted;
-    if(date)value.dateTime=iso;else value.removeAttribute('datetime');
+    badge.hidden=!valid;
   }
   window.mmhRenderOverviewBirthdayR157=renderOverviewBirthdayR157;
   function render(){
@@ -32680,7 +32677,7 @@ function updateMarketPanelOnlyV157(){
 function overviewDateV2(){const code=localStorage.getItem('mmhvault_language_v3363');return new Date().toLocaleDateString(code==='zh'?'zh-CN':code==='my'?'my-MM':'en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});}
 function overviewPickerTextV265(en,zh,my){const l=String(document.documentElement.lang||'en').toLowerCase();return l.startsWith('zh')?zh:l.startsWith('my')||l.startsWith('bur')?my:en}
 function overviewPickerHTMLV265(){
- return '<div class="pf-display-toolbar-v265"><div id="mmhOverviewBirthdayR157" hidden><span id="mmhOverviewBirthdayLabelR157"></span><time id="mmhOverviewBirthdayValueR157"></time></div><details id="pfDisplayPickerV265"><summary><span data-overview-current-v265></span><span aria-hidden="true">⌄</span></summary><div class="pf-display-menu-v265" role="group"><label for="pfDisplaySearchV265"></label><input id="pfDisplaySearchV265" type="search" autocomplete="off" spellcheck="false"><div class="ap-currency-list-v2"></div><select aria-label="Display currency"><option value="GLOBAL">Follow default</option>'+overviewCodesV265.map(c=>'<option value="'+c+'">'+c+'</option>').join('')+'</select></div></details></div>';
+ return '<div class="pf-display-toolbar-v265"><div id="mmhOverviewBirthdayR157" hidden><span id="mmhOverviewBirthdayValueR157"></span></div><details id="pfDisplayPickerV265"><summary><span data-overview-current-v265></span><span aria-hidden="true">⌄</span></summary><div class="pf-display-menu-v265" role="group"><label for="pfDisplaySearchV265"></label><input id="pfDisplaySearchV265" type="search" autocomplete="off" spellcheck="false"><div class="ap-currency-list-v2"></div><select aria-label="Display currency"><option value="GLOBAL">Follow default</option>'+overviewCodesV265.map(c=>'<option value="'+c+'">'+c+'</option>').join('')+'</select></div></details></div>';
 }
 function bindOverviewPickerV265(host){
  const p=host.querySelector('#pfDisplayPickerV265');if(!p)return;
@@ -38523,7 +38520,7 @@ html body #settings.page.active #stPage_security #mmhA783SecurityCenter .mmh-a78
 #settings #mmhA783TotpReleaseNotice[hidden]{display:none!important}
 #settings #mmhA783TotpStart:disabled{cursor:not-allowed!important;opacity:.48!important}
 </style>
-<script src="js/mmhvault-n10-a7-83-security-center.js?v=r157-compact-session-details"></script>
+<script src="js/mmhvault-n10-a7-83-security-center.js?v=r159-confirm-age"></script>
 <script src="js/mmhvault-account-reference-fx-v1.js?v=1.0.1"></script>
 <!-- Auto MMK is loaded only by the explicit release gate below. -->
 <!-- APP V11.7: owner-linked Manage replaces the former field-layout loader.
@@ -43104,13 +43101,12 @@ html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div::after{
 }
 </style>
 <style id="mmh-r157-clean-workspace">
-/* Only a valid date from this account is shown in the Overview toolbar. */
+/* R159: only completed years for the current account appear in the Overview toolbar. */
 html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 .pf-display-toolbar-v265{align-items:center!important;gap:14px!important;flex-wrap:wrap}
 html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 #mmhOverviewBirthdayR157{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:0;max-width:100%;margin:0;color:var(--uv-text,var(--wv-text,inherit));font:500 12px/1.45 var(--wv-font,system-ui,sans-serif);font-variant-numeric:tabular-nums}
 html body #dashboard#dashboard #mmhPremiumDashboardV500#mmhPremiumDashboardV500 #mmhOverviewBirthdayR157[hidden]{display:none!important}
 #mmhOverviewBirthdayR157::before{content:"";width:6px;height:6px;flex:0 0 6px;background:#45d6a0;border-radius:50%;box-shadow:0 0 8px #45d6a090}
 body.light #mmhOverviewBirthdayR157::before{background:#16895f;box-shadow:0 0 7px #16895f50}
-#mmhOverviewBirthdayLabelR157{color:var(--uv-muted,var(--wv-muted,inherit));white-space:nowrap}
 #mmhOverviewBirthdayValueR157{min-width:0;overflow-wrap:anywhere}
 html body #header #mmhRailToggleR157{display:none!important}
 @media(min-width:1100px),(min-width:900px) and (hover:hover) and (pointer:fine){

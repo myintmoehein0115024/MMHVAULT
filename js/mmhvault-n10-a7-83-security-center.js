@@ -507,24 +507,20 @@ const strings={
  zh:{title:'登录会话',password:'密码',passwordDesc:'密码、登录方式与账户恢复',desc:'查看已登录会话',back:'‹ 返回',thisDevice:'当前设备',others:'其他活跃会话',current:'当前会话',login:'登录时间',last:'最近会话刷新',unknown:'未知',loading:'正在加载登录会话…',empty:'没有其他活跃会话。',error:'登录会话列表暂不可用，请重新进入此页面。',unverified:'请先登录并完成所需的双重验证。',note:'每项代表一次登录会话，不一定对应独立的实体设备。'},
  my:{title:'ဝင်ရောက်ထားသော စက်များ',password:'စကားဝှက်',passwordDesc:'စကားဝှက်၊ ဝင်ရောက်နည်းနှင့် အကောင့်ပြန်လည်ရယူခြင်း',desc:'ဝင်ရောက်ထားသော စက်များကို ကြည့်ရန်',back:'‹ နောက်သို့',thisDevice:'လက်ရှိစက်',others:'အခြားဝင်ရောက်မှုများ',current:'လက်ရှိဝင်ရောက်မှု',login:'ဝင်ရောက်ချိန်',last:'နောက်ဆုံး session အသစ်ပြုလုပ်ချိန်',unknown:'မသိရှိပါ',loading:'ဝင်ရောက်မှုစာရင်းကို ရယူနေသည်…',empty:'အခြားဝင်ရောက်မှု မရှိပါ။',error:'ဝင်ရောက်မှုစာရင်းကို ယာယီမရနိုင်ပါ။ ဤစာမျက်နှာကို ပြန်ဖွင့်ကြည့်ပါ။',unverified:'အကောင့်ဝင်ပြီး လိုအပ်သော နှစ်ဆင့်အတည်ပြုမှုကို ပြီးစီးပါ။',note:'စာရင်းတစ်ခုစီသည် ဝင်ရောက်မှုတစ်ခုဖြစ်ပြီး သီးခြားစက်တစ်လုံးစီဖြစ်ရန် မလိုပါ။'}
 };
-Object.assign(strings.en,{details:'Session details',openDetails:'View session details',os:'Operating system',browser:'Browser',ip:'Recorded session IP',region:'Country / region',unavailable:'Not available',networkNote:'The recorded session IP may change during refresh. It is not a live location. Country / region is not available yet.',sessionStatus:'Session status',otherSession:'Other active session',close:'Close',revokeNote:'Signing out an individual remote session is not available yet.'});
-Object.assign(strings.zh,{details:'登录会话详情',openDetails:'查看会话详情',os:'操作系统',browser:'浏览器',ip:'会话记录 IP',region:'国家 / 地区',unavailable:'暂不可用',networkNote:'会话记录 IP 可能随刷新更新，并非实时位置。国家及地区暂不可用。',sessionStatus:'会话状态',otherSession:'其他活跃会话',close:'关闭',revokeNote:'暂不支持单独退出远程会话。'});
-Object.assign(strings.my,{details:'ဝင်ရောက်မှု အသေးစိတ်',openDetails:'ဝင်ရောက်မှု အသေးစိတ်ကြည့်ရန်',os:'လည်ပတ်မှုစနစ်',browser:'ဘရောက်ဇာ',ip:'မှတ်တမ်းတင်ထားသော session IP',region:'နိုင်ငံ / ဒေသ',unavailable:'မရရှိနိုင်သေးပါ',networkNote:'မှတ်တမ်းတင်ထားသော session IP သည် refresh လုပ်စဉ် ပြောင်းလဲနိုင်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ နိုင်ငံ / ဒေသကို မရရှိနိုင်သေးပါ။',sessionStatus:'ဝင်ရောက်မှု အခြေအနေ',otherSession:'အခြား လက်ရှိဝင်ရောက်မှု',close:'ပိတ်ရန်',revokeNote:'အခြားစက်တစ်ခုကို သီးခြားထွက်ရန် မရနိုင်သေးပါ။'});
+Object.assign(strings.en,{details:'Session details',openDetails:'View session details',os:'Operating system',browser:'Browser',ip:'Recorded session IP',region:'Estimated country / region',unavailable:'Not available',sessionStatus:'Session status',otherSession:'Other active session',close:'Close',revokeNote:'Signing out an individual remote session is not available yet.'});
+Object.assign(strings.zh,{details:'登录会话详情',openDetails:'查看会话详情',os:'操作系统',browser:'浏览器',ip:'会话记录 IP',region:'估算国家 / 地区',unavailable:'暂不可用',sessionStatus:'会话状态',otherSession:'其他活跃会话',close:'关闭',revokeNote:'暂不支持单独退出远程会话。'});
+Object.assign(strings.my,{details:'ဝင်ရောက်မှု အသေးစိတ်',openDetails:'ဝင်ရောက်မှု အသေးစိတ်ကြည့်ရန်',os:'လည်ပတ်မှုစနစ်',browser:'ဘရောက်ဇာ',ip:'မှတ်တမ်းတင်ထားသော session IP',region:'ခန့်မှန်း နိုင်ငံ / ဒေသ',unavailable:'မရရှိနိုင်သေးပါ',sessionStatus:'ဝင်ရောက်မှု အခြေအနေ',otherSession:'အခြား လက်ရှိဝင်ရောက်မှု',close:'ပိတ်ရန်',revokeNote:'အခြားစက်တစ်ခုကို သီးခြားထွက်ရန် မရနိုင်သေးပါ။'});
 function lang(){let l=document.documentElement.lang||'en';try{l=localStorage.getItem('mmhvault_language_v3363')||l}catch{}return l.startsWith('zh')?'zh':/^(my|mm)/.test(l)?'my':'en'}
 const t=k=>strings[lang()][k]||strings.en[k];
 Object.assign(strings.en,{history:'Signed-out sessions',historyUnavailable:'Session history is not available yet.',historyEmpty:'No recorded signed-out sessions.',signedOut:'Signed out',endedAt:'Signed-out time'});
 Object.assign(strings.zh,{history:'已退出会话',historyUnavailable:'历史会话记录暂不可用。',historyEmpty:'暂无已退出会话记录。',signedOut:'已退出',endedAt:'退出时间'});
 Object.assign(strings.my,{history:'ထွက်ထားသော session များ',historyUnavailable:'ယခင် session မှတ်တမ်းကို မရရှိနိုင်သေးပါ။',historyEmpty:'ထွက်ထားသော session မှတ်တမ်း မရှိပါ။',signedOut:'ထွက်ပြီး',endedAt:'ထွက်ခဲ့သည့်အချိန်'});
-Object.assign(strings.en,{noIpNote:'Recorded IP and estimated country are not available for this session.',ipOnlyNote:'Recorded session IP may change during refresh. Country estimation is temporarily unavailable.'});
-Object.assign(strings.zh,{noIpNote:'此会话的记录 IP 和估算国家暂不可用。',ipOnlyNote:'会话记录 IP 可能随刷新更新，国家估算暂不可用。'});
-Object.assign(strings.my,{noIpNote:'ဤ session ၏ မှတ်တမ်း IP နှင့် ခန့်မှန်းနိုင်ငံကို မရရှိနိုင်သေးပါ။',ipOnlyNote:'မှတ်တမ်းတင်ထားသော IP သည် refresh လုပ်စဉ် ပြောင်းလဲနိုင်ပါသည်။ နိုင်ငံခန့်မှန်းချက်ကို ယာယီမရနိုင်ပါ။'});
-function networkNoteKey(row){return row.country_code?'countryNote':row.session_ip?'ipOnlyNote':'noIpNote'}
-Object.assign(strings.en,{countryChecking:'Estimating country…',countryNote:'Approximate location based on the recorded session IP, not a live location. VPNs and proxies may affect the result.',countrySource:'IP Geolocation by DB-IP'});
-Object.assign(strings.zh,{countryChecking:'正在估算国家…',countryNote:'根据会话记录 IP 估算地区，并非实时位置。VPN 或代理可能影响结果。',countrySource:'IP 地区数据由 DB-IP 提供'});
-Object.assign(strings.my,{countryChecking:'နိုင်ငံကို ခန့်မှန်းနေသည်…',countryNote:'မှတ်တမ်းတင်ထားသော IP အရ ခန့်မှန်းထားသည့် တည်နေရာဖြစ်ပြီး လက်ရှိတည်နေရာ မဟုတ်ပါ။ VPN သို့မဟုတ် proxy ကြောင့် ရလဒ် ပြောင်းလဲနိုင်ပါသည်။',countrySource:'IP တည်နေရာဒေတာ — DB-IP'});
-Object.assign(strings.en,{province:'Estimated province / state',city:'Estimated city',cityChecking:'Estimating city…',cityScope:'City estimates cover 11 Southeast Asian countries. Names may be in English.',cityOutside:'City estimates currently cover 11 Southeast Asian countries only.',cityUnavailable:'City estimate unavailable. Country and recorded IP are still shown.'});
-Object.assign(strings.zh,{province:'估算省 / 州',city:'估算城市',cityChecking:'正在估算城市…',cityScope:'城市估算覆盖东南亚 11 国，地名可能为英文。',cityOutside:'目前仅支持东南亚 11 国的城市估算。',cityUnavailable:'城市暂不可估算，国家及会话记录 IP 仍可查看。'});
-Object.assign(strings.my,{province:'ခန့်မှန်း ပြည်နယ် / ဒေသ',city:'ခန့်မှန်း မြို့',cityChecking:'မြို့ကို ခန့်မှန်းနေသည်…',cityScope:'အရှေ့တောင်အာရှ ၁၁ နိုင်ငံအတွက် မြို့ကို ခန့်မှန်းနိုင်သည်။ နေရာအမည်များသည် အင်္ဂလိပ်လို ဖြစ်နိုင်သည်။',cityOutside:'လက်ရှိတွင် အရှေ့တောင်အာရှ ၁၁ နိုင်ငံအတွက်သာ မြို့ကို ခန့်မှန်းနိုင်သည်။',cityUnavailable:'မြို့ကို ယာယီ မခန့်မှန်းနိုင်ပါ။ နိုင်ငံနှင့် မှတ်တမ်းတင်ထားသော IP ကို ကြည့်နိုင်သေးသည်။'});
+Object.assign(strings.en,{countryChecking:'Estimating country…',countrySource:'IP data: DB-IP'});
+Object.assign(strings.zh,{countryChecking:'正在估算国家…',countrySource:'IP 数据：DB-IP'});
+Object.assign(strings.my,{countryChecking:'နိုင်ငံကို ခန့်မှန်းနေသည်…',countrySource:'IP ဒေတာ — DB-IP'});
+Object.assign(strings.en,{province:'Estimated province / state',city:'Estimated city',cityChecking:'Estimating city…'});
+Object.assign(strings.zh,{province:'估算省 / 州',city:'估算城市',cityChecking:'正在估算城市…'});
+Object.assign(strings.my,{province:'ခန့်မှန်း ပြည်နယ် / ဒေသ',city:'ခန့်မှန်း မြို့',cityChecking:'မြို့ကို ခန့်မှန်းနေသည်…'});
 Object.assign(strings.en,{signOutDevice:'Sign out device',confirmDevice:'Sign out this session only? Other sessions stay signed in. Previously downloaded files and old cached links may remain accessible until expiry.',confirmRevoke:'Confirm sign out',cancelRevoke:'Cancel',revokePending:'Signing out…',revokeSuccess:'Selected session signed out.',revokeFailed:'Unable to verify the result. Reopen the session list to check.',revokeGone:'This session is no longer active.'});
 Object.assign(strings.zh,{signOutDevice:'退出设备',confirmDevice:'只退出此登录会话？其他设备仍保持登录。已下载的文件及旧缓存链接可能在失效前仍可访问。',confirmRevoke:'确认退出',cancelRevoke:'取消',revokePending:'正在退出…',revokeSuccess:'所选会话已退出。',revokeFailed:'无法确认退出结果，请重新进入列表检查。',revokeGone:'该会话已不再活跃。'});
 Object.assign(strings.my,{signOutDevice:'စက်မှ ထွက်ရန်',confirmDevice:'ဤဝင်ရောက်မှုတစ်ခုတည်းမှ ထွက်မလား။ အခြားစက်များ ဆက်လက်ဝင်ရောက်နေမည်။ ဒေါင်းလုဒ်လုပ်ထားသောဖိုင်များနှင့် ယခင်လင့်ခ်များကို သက်တမ်းမကုန်မီ ဝင်ရောက်နိုင်သေးသည်။',confirmRevoke:'အတည်ပြုထွက်ရန်',cancelRevoke:'မလုပ်တော့ပါ',revokePending:'ထွက်နေသည်…',revokeSuccess:'ရွေးချယ်ထားသော ဝင်ရောက်မှုမှ ထွက်ပြီးပါပြီ။',revokeFailed:'ရလဒ်ကို အတည်မပြုနိုင်ပါ။ စာရင်းကို ပြန်ဖွင့်ပါ။',revokeGone:'ဤဝင်ရောက်မှု မရှိတော့ပါ။'});
@@ -553,7 +549,9 @@ function deviceIcon(os){
 
 
 function el(tag,cls){const n=document.createElement(tag);if(cls)n.className=cls;return n}
-const status=el('p','mmh-r52-note'),note=el('p','mmh-r52-note');
+const status=el('p','mmh-r52-note'),note=el('p','mmh-r52-note'),sessionFooter=el('div','mmh-r159-session-footer'),geoCredit=el('a','mmh-r52-note mmh-r159-geo-credit');
+geoCredit.href='https://db-ip.com/';geoCredit.target='_blank';geoCredit.rel='noopener noreferrer';geoCredit.referrerPolicy='no-referrer';geoCredit.hidden=true;
+sessionFooter.append(note,geoCredit);
 // R100: use the very same 48px brand mark and 62px rotating ring as the private workspace loader.
 const sessionsLoader=el('div','mmh-r100-session-loader'),sessionsLoadRing=el('div','mmh-r100-session-ring'),sessionsLoadLogo=el('img','mmh-r100-session-logo');
 sessionsLoadLogo.src='images/mmhvault-v2-auth-mark.webp';sessionsLoadLogo.width=48;sessionsLoadLogo.height=48;sessionsLoadLogo.alt='';
@@ -564,18 +562,17 @@ const otherGroup=el('section','mmh-r52-group'),otherHeading=el('h3'),otherList=e
 const historyGroup=el('section','mmh-r52-group'),historyHeading=el('h3'),historyList=el('div','mmh-r52-list');
 // No authorized historical source exists yet. Never synthesize rows from active sessions or browser storage.
 const historySourceVerified=false;
-currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);historyGroup.append(historyHeading,historyList);root.append(status,sessionsLoader,currentGroup,otherGroup,historyGroup,note);
-const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailNetwork=el('p','mmh-r52-note'),detailRevoke=el('p','mmh-r52-note'),detailSource=el('a','mmh-r52-note mmh-r64-source');
-const detailCityNote=el('p','mmh-r52-note mmh-r94-city-note');
-// R157: keep location qualifications on demand and required attribution visible.
-const detailMeta=el('div','mmh-r157-geo-meta'),detailDisclosure=el('details','mmh-r157-geo-details'),detailSummary=el('summary','mmh-r157-geo-summary'),detailNoteBody=el('div','mmh-r157-geo-notes');
-detailSummary.textContent='ⓘ';detailNoteBody.append(detailNetwork,detailCityNote);detailDisclosure.append(detailSummary,detailNoteBody);detailMeta.append(detailSource,detailDisclosure);
-const revokeControl=el('div','mmh-r110-controls'),revokeButton=el('button','mmh-r110-danger'),revokeConfirm=el('button','mmh-r110-danger'),revokeCancel=el('button','mmh-r110-cancel'),revokePrompt=el('p','mmh-r52-note');
+currentGroup.append(currentHeading,currentList);otherGroup.append(otherHeading,otherList);historyGroup.append(historyHeading,historyList);root.append(status,sessionsLoader,currentGroup,otherGroup,historyGroup,sessionFooter);
+const dialog=el('dialog','mmh-r54-dialog'),detailHead=el('div','mmh-r54-head'),detailTitle=el('h3'),detailClose=el('button','mmh-r54-close'),detailDevice=el('div','mmh-r54-device'),detailFields=el('dl','mmh-r54-fields'),detailRevoke=el('p','mmh-r52-note');
+// R159: a compact confirmation above device details. Required attribution stays on the sessions screen, not inside the detail.
+const revokeControl=el('div','mmh-r110-controls'),revokeButton=el('button','mmh-r110-danger'),revokePrompt=el('p','mmh-r52-note');
+const revokeDialog=el('dialog','mmh-r159-revoke-dialog'),revokeTitle=el('h3'),revokeText=el('p','mmh-r159-revoke-text'),revokeActions=el('div','mmh-r159-revoke-actions'),revokeConfirm=el('button','mmh-r159-confirm'),revokeCancel=el('button','mmh-r159-cancel'),revokeProgress=el('p','mmh-r52-note');
 for(const b of [revokeButton,revokeConfirm,revokeCancel])b.type='button';
-revokePrompt.setAttribute('role','status');revokeControl.append(revokeButton,revokePrompt,revokeConfirm,revokeCancel);revokeControl.hidden=true;
-detailCityNote.hidden=true;detailCityNote.id='mmhR94CityNote';detailCityNote.setAttribute('role','status');detailCityNote.setAttribute('aria-live','polite');
-detailSource.href='https://db-ip.com';detailSource.target='_blank';detailSource.rel='noopener noreferrer';detailSource.referrerPolicy='no-referrer';detailSource.hidden=true;
-detailTitle.id='mmhR54DetailTitle';detailNetwork.id='mmhR58NetworkNote';dialog.setAttribute('aria-labelledby',detailTitle.id);dialog.setAttribute('aria-describedby',detailNetwork.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailMeta,detailRevoke,revokeControl);root.append(dialog);
+revokeTitle.id='mmhR159RevokeTitle';revokeText.id='mmhR159RevokeText';revokeDialog.setAttribute('role','alertdialog');revokeDialog.setAttribute('aria-labelledby',revokeTitle.id);revokeDialog.setAttribute('aria-describedby',revokeText.id);
+revokeCancel.autofocus=true;revokeProgress.setAttribute('role','status');revokeProgress.setAttribute('aria-live','polite');revokeProgress.hidden=true;
+revokeActions.append(revokeCancel,revokeConfirm);revokeDialog.append(revokeTitle,revokeText,revokeActions,revokeProgress);
+revokePrompt.setAttribute('role','status');revokeControl.append(revokeButton,revokePrompt);revokeControl.hidden=true;
+detailTitle.id='mmhR54DetailTitle';dialog.setAttribute('aria-labelledby',detailTitle.id);detailClose.type='button';detailClose.textContent='×';detailHead.append(detailTitle,detailClose);dialog.append(detailHead,detailDevice,detailFields,detailRevoke,revokeControl);root.append(dialog,revokeDialog);
 const style=el('style');style.id='mmh-r52-sessions-style';style.textContent=`
 html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-top:max(74px,env(safe-area-inset-top,0px))!important;scroll-margin-top:84px}
 #mmhR52SessionsBody{display:grid;gap:20px;min-width:0;width:100%;box-sizing:border-box;color:var(--uv-text,inherit)}
@@ -615,15 +612,20 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r54-field dt{color:var(--uv-muted,inherit);font-size:13px}
 #mmhR52SessionsBody .mmh-r54-field dd{margin:0;text-align:end;font-size:13px;font-weight:550}
 #mmhR52SessionsBody .mmh-r54-dialog>.mmh-r52-note+.mmh-r52-note{margin-top:10px}
-#mmhR52SessionsBody .mmh-r157-geo-meta{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;flex-wrap:wrap;min-width:0;margin-top:2px}
-#mmhR52SessionsBody .mmh-r157-geo-meta>.mmh-r64-source{font-size:10.5px;line-height:1.45;align-self:center;margin:0;max-width:calc(100% - 42px);text-decoration:underline;text-underline-offset:2px}
-#mmhR52SessionsBody .mmh-r157-geo-details{margin-inline-start:auto;min-width:0}
-#mmhR52SessionsBody .mmh-r157-geo-details[open]{flex:1 1 100%}
-#mmhR52SessionsBody .mmh-r157-geo-summary{display:grid;place-items:center;width:32px;height:32px;margin-inline-start:auto;color:var(--uv-muted,inherit);font-size:18px;line-height:1;cursor:pointer;list-style:none;border-radius:6px}
-#mmhR52SessionsBody .mmh-r157-geo-summary::marker{content:''}#mmhR52SessionsBody .mmh-r157-geo-summary::-webkit-details-marker{display:none}
-#mmhR52SessionsBody .mmh-r157-geo-summary:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:2px}
-#mmhR52SessionsBody .mmh-r157-geo-notes{display:grid;gap:7px;margin:6px 0 0;padding:9px 10px;border:1px solid var(--uv-line,#344052);border-radius:8px}
-#mmhR52SessionsBody .mmh-r157-geo-details:not([open]) .mmh-r157-geo-notes{display:none!important}
+#mmhR52SessionsBody .mmh-r159-session-footer{display:flex;align-items:baseline;justify-content:space-between;gap:6px 18px;flex-wrap:wrap;min-width:0}
+#mmhR52SessionsBody .mmh-r159-geo-credit{font-size:11px;text-decoration:underline;text-underline-offset:2px;color:var(--uv-muted,inherit);margin-inline-start:auto}
+#mmhR52SessionsBody .mmh-r159-revoke-dialog{position:fixed;inset:0;margin:auto;width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;padding:22px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--uv-line,#344052);border-radius:18px;background:var(--uv-card,Canvas);color:var(--uv-text,CanvasText);box-shadow:0 20px 64px #0006;text-align:center}
+#mmhR52SessionsBody .mmh-r159-revoke-dialog:not([open]){display:none!important}
+#mmhR52SessionsBody .mmh-r159-revoke-dialog::backdrop{background:rgba(0,0,0,.48)}
+#mmhR52SessionsBody .mmh-r159-revoke-dialog h3{font-size:18px;font-weight:650;margin:0 0 12px;overflow-wrap:anywhere}
+#mmhR52SessionsBody .mmh-r159-revoke-text{font-size:13px;line-height:1.6;margin:0 0 18px;color:var(--uv-muted,inherit);overflow-wrap:anywhere}
+#mmhR52SessionsBody .mmh-r159-revoke-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#mmhR52SessionsBody .mmh-r159-revoke-actions button{min-height:44px;min-width:0;border-radius:11px;border:1px solid var(--uv-line,#344052);padding:10px;font:inherit;font-weight:650;cursor:pointer;overflow-wrap:anywhere;color:var(--uv-text,inherit);background:var(--uv-raised,transparent)}
+#mmhR52SessionsBody .mmh-r159-revoke-actions .mmh-r159-confirm{background:#aa3347;color:#fff;border-color:#aa3347}
+#mmhR52SessionsBody .mmh-r159-revoke-actions button:disabled{opacity:.65;cursor:wait}
+#mmhR52SessionsBody .mmh-r159-revoke-actions button:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:3px}
+#mmhR52SessionsBody .mmh-r159-revoke-dialog>.mmh-r52-note{margin-top:12px}
+@media(max-width:400px){#mmhR52SessionsBody .mmh-r159-revoke-dialog{padding:17px}}
 #mmhR52SessionsBody .mmh-r110-controls{display:grid;gap:8px;margin-top:16px}#mmhR52SessionsBody .mmh-r110-controls[hidden],#mmhR52SessionsBody .mmh-r110-controls [hidden]{display:none!important}#mmhR52SessionsBody .mmh-r110-controls button{min-height:44px;border-radius:12px;font:inherit;font-weight:650;cursor:pointer;padding:10px;border:1px solid var(--uv-line,#344052);background:var(--uv-card,transparent);color:inherit}#mmhR52SessionsBody .mmh-r110-controls .mmh-r110-danger{border-color:#d64b5e;color:#d64b5e}
 #mmhR52SessionsBody .mmh-r54-dialog{max-height:min(84dvh,calc(100dvh - max(16px,env(safe-area-inset-top,0px)) - max(16px,env(safe-area-inset-bottom,0px))));scrollbar-gutter:stable}
 #mmhR52SessionsBody .mmh-r54-close{flex:none;min-width:44px;min-height:44px}
@@ -632,8 +634,6 @@ html body #settings#settings.page.active #stPage_sessions:not([hidden]){padding-
 #mmhR52SessionsBody .mmh-r54-close:focus-visible{outline:2px solid var(--uv-accent,#9bb7fb);outline-offset:2px}
 #mmhR52SessionsBody .mmh-r54-device strong{min-width:0;overflow-wrap:anywhere}
 #mmhR52SessionsBody .mmh-r54-field dt,#mmhR52SessionsBody .mmh-r54-field dd{min-width:0;overflow-wrap:anywhere;line-height:1.55}
-#mmhR52SessionsBody .mmh-r64-source{display:block;margin:8px 0 10px;text-decoration:underline;text-underline-offset:2px;color:var(--uv-muted,inherit)}
-#mmhR52SessionsBody .mmh-r94-city-note{margin-top:8px}
 #mmhR52SessionsBody .mmh-r58-ip dd{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
 @media(max-width:400px){#mmhR52SessionsBody .mmh-r54-dialog{width:calc(100% - 20px);padding:14px}#mmhR52SessionsBody .mmh-r54-field{grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 0}#mmhR52SessionsBody .mmh-r54-field dd{text-align:start}#mmhR52SessionsBody .mmh-r54-head{margin-bottom:12px}}
 @media(max-width:650px){#mmhR52SessionsBody button.mmh-r52-row{grid-template-columns:36px minmax(0,1fr) 16px}#mmhR52SessionsBody .mmh-r54-dialog{padding:16px}}
@@ -655,18 +655,17 @@ function navLabel(id,title,desc){
 }
 function safeName(value){return value&&value!=='Unknown'?value:t('unknown')}
 function sessionName(row){return safeName(row.device_os)+' · '+safeName(row.browser)}
-function resetCity(){detailCityState='idle';detailCityLocation=null;detailCityNote.hidden=true;detailCityNote.textContent=''}
-function scrubDetails(){detailDisclosure.open=false;revokeTicket++;revokeState='idle';revokeMessage='';revokeControl.hidden=true;detailCountryTicket++;detailCountryPending=false;detailLocalCountry=null;resetCity();selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailNetwork.textContent='';detailSource.textContent='';detailSource.hidden=true;detailRevoke.textContent='';detailRevoke.hidden=true}
+function resetCity(){detailCityState='idle';detailCityLocation=null}
+function scrubDetails(){revokeTicket++;revokeState='idle';revokeMessage='';if(revokeDialog.open)revokeDialog.close();revokeControl.hidden=true;detailCountryTicket++;detailCountryPending=false;detailLocalCountry=null;resetCity();selected=null;detailDevice.replaceChildren();detailFields.replaceChildren();detailRevoke.textContent='';detailRevoke.hidden=true;revokePrompt.textContent='';revokeProgress.hidden=true}
 function detailIsCurrent(row,ticket,expectedVersion,expectedOwner){
  return ticket===detailCountryTicket&&expectedVersion===version&&!!expectedOwner&&expectedOwner===owner&&selected===row&&loaded&&visible()&&dialog.open&&rows.includes(row);
 }
 function cityEligible(row){return !!owner&&rows.includes(row)&&!detailCountryPending&&cityPilotCountries.has(detailLocalCountry)&&typeof row.session_ip==='string'&&!!row.session_ip}
-function closeDetails(){if(dialog.open)dialog.close();scrubDetails()}
+function closeDetails(){scrubDetails();if(dialog.open)dialog.close()}
 function renderDetails(){
  if(!selected||!loaded||!visible()||!isDisplayedRow(selected)){closeDetails();return}
  const row=selected,historical=isHistoryRow(row),regionCode=row.country_code||detailLocalCountry;
  setText(detailTitle,t('details'));detailClose.setAttribute('aria-label',t('close'));detailClose.title=t('close');
- const geoLabel=({en:'About location estimates',zh:'地区估算说明',my:'တည်နေရာ ခန့်မှန်းချက်အကြောင်း'})[lang()];detailSummary.setAttribute('aria-label',geoLabel);detailSummary.title=geoLabel;
  const glyph=el('span','mmh-r52-icon'),name=el('strong');glyph.append(deviceIcon(row.device_os));name.textContent=sessionName(row);detailDevice.replaceChildren(glyph,name);detailFields.replaceChildren();
  const eligible=!historical&&cityEligible(row);
  const location=eligible&&detailCityLocation?.country===detailLocalCountry?detailCityLocation:null;
@@ -676,15 +675,14 @@ function renderDetails(){
  fields.push(['login',fmt(row.signed_in_at)],['last',fmt(row.last_refresh_at)]);
  if(historical)fields.push(['endedAt',fmt(row.signed_out_at)]);
  for(const [key,value] of fields){const field=el('div','mmh-r54-field'+(key==='ip'?' mmh-r58-ip':'')),label=el('dt'),data=el('dd');label.textContent=t(key);data.textContent=value;field.append(label,data);detailFields.append(field)}
- detailCityNote.hidden=historical||!regionCode||detailCountryPending;
- setText(detailCityNote,detailCityNote.hidden?'':t(!eligible?'cityOutside':detailCityState==='unavailable'?'cityUnavailable':detailCityState==='pending'?'cityChecking':'cityScope'));
- setText(detailNetwork,t(detailCountryPending?'countryNote':networkNoteKey({...row,country_code:regionCode})));detailSource.hidden=!regionCode;setText(detailSource,regionCode?t('countrySource'):'');setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=historical||row.current_device;
+ setText(detailRevoke,t('revokeNote'));detailRevoke.hidden=historical||row.current_device;
  const allowed=revokeEnabled&&revokeCapable&&!historical&&!row.current_device&&uuidR110.test(row.session_ref||'')&&!!loadedStamp&&row.session_ref!==sessionIdR110(loadedStamp);
  revokeControl.hidden=!allowed;detailRevoke.hidden=allowed||historical||row.current_device;
- revokeButton.textContent=t('signOutDevice');revokeConfirm.textContent=t('confirmRevoke');revokeCancel.textContent=t('cancelRevoke');
- revokeButton.hidden=revokeState!=='idle';revokeConfirm.hidden=revokeState!=='confirm';revokeCancel.hidden=revokeState!=='confirm';
- revokePrompt.textContent=revokeState==='confirm'?t('confirmDevice'):revokeState==='busy'?t('revokePending'):revokeMessage?t(revokeMessage):'';
- revokePrompt.hidden=!revokePrompt.textContent;
+ revokeButton.textContent=t('signOutDevice');revokeTitle.textContent=t('signOutDevice');revokeText.textContent=t('confirmDevice');revokeConfirm.textContent=t('confirmRevoke');revokeCancel.textContent=t('cancelRevoke');
+ revokeButton.disabled=revokeState!=='idle';revokeConfirm.disabled=revokeCancel.disabled=revokeState!=='confirm';
+ revokeProgress.textContent=revokeState==='busy'?t('revokePending'):'';revokeProgress.hidden=!revokeProgress.textContent;
+ revokePrompt.textContent=revokeMessage?t(revokeMessage):'';revokePrompt.hidden=!revokePrompt.textContent;
+ if((!allowed||revokeState==='idle')&&revokeDialog.open)revokeDialog.close();
 }
 async function resolveLocalDetailCountry(row,ticket,expectedVersion,expectedOwner){
  let code=null;
@@ -715,10 +713,17 @@ function openDetails(row){if(!loaded||!visible()||!isDisplayedRow(row)||typeof d
  const ticket=++detailCountryTicket;detailLocalCountry=null;resetCity();
  detailCountryPending=localCountryCandidate&&!!owner&&rows.includes(row)&&!row.country_code&&typeof row.session_ip==='string'&&!!row.session_ip;
  selected=row;renderDetails();try{dialog.showModal();detailClose.focus();if(detailCountryPending)void resolveLocalDetailCountry(row,ticket,version,owner)}catch{closeDetails()}}
-revokeButton.addEventListener('click',()=>{if(!revokeControl.hidden&&selected&&!selected.current_device&&revokeState==='idle'){revokeState='confirm';revokeMessage='';renderDetails();revokeCancel.focus()}});
-revokeCancel.addEventListener('click',()=>{if(revokeState==='confirm'){revokeState='idle';renderDetails();revokeButton.focus()}});
+function cancelRevoke(){if(revokeState!=='confirm')return;revokeState='idle';renderDetails();if(dialog.open&&!revokeControl.hidden)revokeButton.focus()}
+revokeButton.addEventListener('click',()=>{
+ if(revokeControl.hidden||!selected||selected.current_device||revokeState!=='idle'||!dialog.open||typeof revokeDialog.showModal!=='function')return;
+ revokeState='confirm';revokeMessage='';renderDetails();
+ try{if(revokeControl.hidden||!dialog.open)throw Error('unavailable');revokeDialog.showModal();revokeCancel.focus()}catch{cancelRevoke()}
+});
+revokeCancel.addEventListener('click',cancelRevoke);
+revokeDialog.addEventListener('cancel',event=>{event.preventDefault();cancelRevoke()});
+revokeDialog.addEventListener('close',()=>{if(!revokeDialog.open&&revokeState==='confirm')cancelRevoke()});
 revokeConfirm.addEventListener('click',async()=>{
- if(revokeControl.hidden||revokeState!=='confirm'||!selected||selected.current_device||!revokeCapable||!loadedStamp)return;
+ if(revokeControl.hidden||!revokeDialog.open||revokeState!=='confirm'||!selected||selected.current_device||!revokeCapable||!loadedStamp)return;
  const row=selected,ticket=++revokeTicket,v=version,stamp=loadedStamp,actor=sessionIdR110(stamp),target=row.session_ref;
  const current=()=>ticket===revokeTicket&&v===version&&selected===row&&dialog.open&&visible()&&loadedStamp===stamp;
  if(!uuidR110.test(actor||'')||!uuidR110.test(target||'')||actor===target)return;
@@ -742,7 +747,7 @@ function render(){
  sessionsLoader.hidden=!isLoading;
  status.classList.toggle('mmh-r100-session-status-sr',isLoading);
  // Keep translated status available to assistive technology; only the logo is visible while loading.
- note.hidden=!loaded;
+ sessionFooter.hidden=!loaded||!visible();geoCredit.hidden=sessionFooter.hidden||!rows.some(row=>!!row.session_ip||!!row.country_code);setText(geoCredit,t('countrySource'));
  navLabel('sessions','title','desc');navLabel('security','password','passwordDesc');setText(page.querySelector('.st-back'),t('back'));
  setText(currentHeading,t('thisDevice'));setText(otherHeading,t('others'));setText(historyHeading,t('history'));setText(note,t('note'));setText(status,state?t(state):'');status.hidden=!state;
  currentList.replaceChildren();otherList.replaceChildren();historyList.replaceChildren();currentGroup.hidden=!loaded;otherGroup.hidden=!loaded;historyGroup.hidden=!historySourceVerified||!loaded||!visible();
