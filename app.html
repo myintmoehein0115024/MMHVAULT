@@ -40,6 +40,9 @@ html body #cashflow-analyze#cashflow-analyze#cashflow-analyze > .cfa-shell[hidde
    through session verification and private data loading. Security masks remain independent. */
 html{--mmh-r156-bg:#111720;--mmh-r156-text:#eef1f6;--mmh-r156-track:#a3afbf;--mmh-r156-accent:#a9c0f1}
 html[data-mmh-first-theme="light"]{--mmh-r156-bg:#f4f7fb;--mmh-r156-text:#202b3d;--mmh-r156-track:#596778;--mmh-r156-accent:#315fba}
+/* Show the existing logo as soon as first-paint markup exists, before the SDK
+   loads; it remains beneath the modal shield and is removed by enter(). */
+html.mmh-v2-first-paint body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282{display:flex!important;pointer-events:auto!important}
 html[data-mmh108-shield="on"] body #mmh108Shield{background:var(--mmh-r156-bg)!important;color:var(--mmh-r156-text)!important;padding:0!important;box-sizing:border-box!important}
 html[data-mmh108-shield="on"] body #mmh108Shield::backdrop{background:var(--mmh-r156-bg)!important}
 html[data-mmh108-shield="on"] body #mmh108Shield[data-phase="checking"] .mmh108-mark{width:70px!important;height:70px!important;margin:0!important}
@@ -43015,7 +43018,7 @@ html body :is(#mmhvaultAppBootGuardV3282,#mmhP947AccountGuard[data-m004-r14-phas
 html.mmh-v2-first-paint body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384,
 html body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384,
 html body #mmhEntrySpinnerV2113{position:relative}
-html body #mmhvaultAppBootGuardV3282>div,
+html body #mmhvaultAppBootGuardV3282>div:has(>#mmhBootWorkspaceTextV2),
 html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div{
  position:relative!important;display:grid!important;place-items:center!important;
  width:72px!important;height:72px!important;max-width:72px!important;padding:0!important;overflow:visible!important
@@ -43025,7 +43028,7 @@ html body #mmhP947AccountGuard[data-m004-r14-phase="loading"] :is(#mmhP947Accoun
  position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important
 }
 html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div::after,
-html body #mmhvaultAppBootGuardV3282>div::after,
+html body #mmhvaultAppBootGuardV3282>div:has(>#mmhBootWorkspaceTextV2)::after,
 html body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384::after,
 html body #mmhEntrySpinnerV2113::after{
  content:""!important;display:block!important;position:absolute!important;
@@ -43050,7 +43053,7 @@ html body #dataLoadOverlayV384#dataLoadOverlayV384.show :is(.data-load-spinner-v
 }
 @media(prefers-reduced-motion:reduce){
  html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div::after,
- html body #mmhvaultAppBootGuardV3282>div::after,
+ html body #mmhvaultAppBootGuardV3282>div:has(>#mmhBootWorkspaceTextV2)::after,
  html body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384::after,
  html body #mmhEntrySpinnerV2113::after{animation:none!important}
 }
