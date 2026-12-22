@@ -1,5 +1,21 @@
-# MMHVAULT public crawl policy
+# MMHVAULT public crawl policy. Search crawlers share the same rules.
+# Signed-in HTML entry shells retain noindex; authentication protects actual records.
+# robots.txt is not access control. Do not place confidential material on public hosting.
+User-agent: OAI-SearchBot
+User-agent: Googlebot
+User-agent: Bingbot
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /rest/v1/
+Disallow: /auth/v1/
+Disallow: /functions/v1/
+Disallow: /docs/
+Disallow: /tests/
+Disallow: /tools/
+Disallow: /analytics-worker/src/
+Disallow: /analytics-worker/test/
+Disallow: /email-templates/
+Disallow: /security/
 
 Sitemap: https://mmhvault.com/sitemap.xml
