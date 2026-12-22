@@ -277,9 +277,31 @@ function verifyFxChange(event,head,baseSha){
  return mode;
 }
 
+
+// SEO & GEO R1: exact candidate scope, fail closed on changed base or merge tree.
+const seoR1Base='0f3c8e4df5c0dd5f5cd5e90dcd231c07320d223f';
+const seoR1Branch='personal/seo-geo-r1';
+const seoR1Paths=[".github/workflows/landing-release-check.yml","about/index.html","docs/PERSONAL_SEO_GEO_R1_HANDOFF.md","features/index.html","features/my/index.html","features/zh/index.html","index.html","landing-assets/personal-v271-release-scope.cjs","robots.txt","sitemap.xml","tests/personal-seo-geo-r1.cjs"];
+const seoR1Blobs={"index.html":"998c140903c19a4132eb1a1eaf74cf4ccbc0839d","about/index.html":"6db7eaa444956e1db4b4ed4ee8ade8db95235a0c","features/index.html":"fc55601852acbcfbc300fff0616b1d891db2c38c","features/zh/index.html":"36bbd0722b97f43954240c24d83bc74f6e369d3b","features/my/index.html":"0d7d36a781e79992187856811d25dee0479f15c0","robots.txt":"4238bba67bc95035c4037173160e6d594f9974d3","sitemap.xml":"af47befc35d3f969cf04c07d9617ee460bde5f00","tests/personal-seo-geo-r1.cjs":"d6d5b3de4e2ca0ee4a48c6e19be2627022380509"};
+function verifySeoR1(event,head,baseSha){
+ assert.equal(event,'pull_request');assert.equal(head,seoR1Branch);assert.equal(baseSha,seoR1Base,'SEO R1 base advanced: re-review required');
+ const headSha=process.env.MMH_GATE_PR_SHA||'';assert.match(headSha,/^[a-f0-9]{40}$/);
+ assert.deepEqual(git('rev-list','--parents','-n','1','HEAD').toString('utf8').trim().split(' ').slice(1),[baseSha,headSha],'Review actual PR merge tree');
+ const diff=(a,b)=>git('diff','--no-renames','--name-only','-z',a,b).toString('utf8').split('\0').filter(Boolean).sort();
+ assert.deepEqual(diff(baseSha,headSha),seoR1Paths,'Unexpected SEO R1 head scope');
+ assert.deepEqual(diff(baseSha,'HEAD'),seoR1Paths,'Unexpected SEO R1 merge scope');
+ for(const p of seoR1Paths){
+  assert.deepEqual(git('rev-parse','HEAD:'+p),git('rev-parse',headSha+':'+p),'Merge blob changed: '+p);
+  assert.match(git('ls-tree','HEAD','--',p).toString('utf8'),/^100644 blob /,'Expected normal file: '+p);
+ }
+ for(const [p,expected] of Object.entries(seoR1Blobs))assert.equal(blob(fs.readFileSync(p)),expected,'SEO R1 reviewed blob changed: '+p);
+ return 'personal-seo-geo-r1';
+}
+
 function verify(){
  const event=process.env.MMH_GATE_EVENT||'';
  const head=process.env.MMH_GATE_HEAD||'';
+ if(event==='pull_request'&&head===seoR1Branch)return verifySeoR1(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===fxChangeBranch)return verifyFxChange(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===timeBranch)return verifyTime(event,head,process.env.MMH_GATE_BASE||'');
  if(event==='pull_request'&&head===resilienceBranch)return verifyResilience(event,head,process.env.MMH_GATE_BASE||'');
