@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 const BUILD=Object.freeze({enabled:true});
+// R156: one workspace loader appearance; bounded retry and resumable secure boot.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function sessionStamp(s){
  try{const p=s.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'),c=JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,'=')));
@@ -12,15 +13,25 @@ function sessionStamp(s){
 
 root.MMH114=Object.freeze({sessionStamp});
 function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,clock=Date.now,set=setTimeout,clear=clearTimeout,period=60000}){
- let epoch=0,identity=undefined,ever=null,flight=null,timer=null,dead=false,phase='checking',last=0,terminal=false;
+ let epoch=0,identity=undefined,ever=null,flight=null,timer=null,dead=false,phase='checking',last=0,terminal=false,failures=0;
+ const bootWaiters=new Set();
+ function settleBoots(){
+  for(const w of bootWaiters){
+   const obsolete=dead||terminal||identity!==w.expected||!w.isCurrent();
+   const ready=!obsolete&&phase==='active'&&visible()&&online()&&clock()-last<3000;
+   if(obsolete||ready){bootWaiters.delete(w);w.resolve(ready)}
+  }
+ }
  const cancel=()=>{clear(timer);timer=null};
- const output=next=>{phase=next;if(next!=='active'&&next!=='signed-out')revokeFiles();paint(next)};
+ const output=next=>{phase=next;if(next!=='active'&&next!=='signed-out')revokeFiles();paint(next);settleBoots()};
+ // Brief network/visibility races remain masked; retry without calling them a sign-in change.
+ const unavailable=()=>{failures++;output(failures<=2?'checking':'unavailable')};
  const schedule=(ms=period)=>{cancel();if(!dead&&!terminal&&identity!==null&&visible()&&online())timer=set(()=>check(),ms)};
  function observe(s){
   const next=s?stamp(s):null;
   if(s&&!next){epoch++;cancel();output('unavailable');schedule();return}
   if(next===identity)return;
-  epoch++;identity=next;terminal=false;cancel();
+  epoch++;identity=next;terminal=false;failures=0;cancel();
   if(ever&&next!==ever){terminal=true;output('reload');return}
   if(!next){output('signed-out');return}
   ever=next;output('checking');schedule(0);
@@ -56,19 +67,30 @@ function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,cl
     if(result?.error?.code==='PT403'&&['MMH_SESSION_RESTRICTED','MMH_ADMIN_RESTRICTED'].includes(result.error.message)){
      output('restricted');return false
     }
-    if(result?.error||result?.data!=='active'){output('unavailable');return false}
-    output('active');return true;
-   }catch(_){if(!dead&&started===epoch){last=clock();output('unavailable')}return false}
-  })().finally(()=>{flight=null;schedule(started===epoch?period:0)});
+    if(result?.error||result?.data!=='active'){unavailable();return false}
+    failures=0;output('active');return true;
+   }catch(_){if(!dead&&started===epoch){last=clock();unavailable()}return false}
+  })().finally(()=>{flight=null;schedule(started!==epoch?0:failures===1?1000:failures===2?3000:period)});
   return flight;
  }
- async function beforeBoot(s){
+ async function beforeBoot(s,{waitForRecovery=false,isCurrent=()=>true}={}){
+  const expected=stamp(s);
+  if(!expected||!isCurrent())return false;
   observe(s);
-  if(terminal)return false;
-  if(phase==='active'&&identity===stamp(s)&&clock()-last<3000)return true;
-  let ok=await check();
-  if(!ok&&!terminal&&phase==='checking'&&identity===stamp(s))ok=await check();
-  return ok&&identity===stamp(s)&&!terminal;
+  if(terminal||identity!==expected)return false;
+  if(phase==='active'&&visible()&&online()&&clock()-last<3000)return isCurrent();
+  if(waitForRecovery&&phase==='active')output('checking');
+  if(!waitForRecovery){
+   let ok=await check();
+   if(!ok&&!terminal&&phase==='checking'&&identity===expected)ok=await check();
+   return ok&&identity===expected&&!terminal&&isCurrent();
+  }
+  // Initial entry may be suspended while a tab is backgrounded. Keep its
+  // secure boot pending instead of permanently converting recovery to reload.
+  return new Promise(resolve=>{
+   const w={expected,isCurrent,resolve};bootWaiters.add(w);settleBoots();
+   if(bootWaiters.has(w)&&!flight&&visible()&&online())schedule(0);
+  });
  }
  function wake(force=false){
   if(dead||terminal)return;
@@ -78,7 +100,7 @@ function createMonitor({stamp,session,status,visible,online,paint,revokeFiles,cl
   if(!force&&phase==='active'&&clock()-last<3000)return;
   schedule(0);
  }
- function stop(){dead=true;epoch++;cancel()}
+ function stop(){dead=true;epoch++;cancel();settleBoots()}
  return {observe,suspend,check,beforeBoot,wake,stop,isQuietResume:()=>false,get phase(){return phase},get identity(){return identity}};
 }
 const copy={
@@ -88,20 +110,19 @@ const copy={
 };
 function attach({client,files,admin=false,language=()=>document.documentElement.lang,login='login.html',logo='images/mmhvault-v2-auth-mark.webp'}){
  if(!BUILD.enabled)return null;
- const d=root.document;let dialog=null,style=null,monitor,bootBlocked=false,leaving=false;
+ const d=root.document;let dialog=null,style=null,monitor,leaving=false;
  function paint(phase){
-  if(phase==='active'&&bootBlocked)phase='reload';
   if(phase==='active'||phase==='signed-out'){
    if(dialog?.open)dialog.close();if(dialog)dialog.hidden=true;d.documentElement.removeAttribute('data-mmh108-shield');return;
   }
   d.documentElement.setAttribute('data-mmh108-shield','on');
   if(!dialog){
-   style=d.createElement('style');style.textContent='html[data-mmh108-shield="on"] body *{visibility:hidden!important} html[data-mmh108-shield="on"] #mmh108Shield,html[data-mmh108-shield="on"] #mmh108Shield *{visibility:visible!important} #mmh108Shield{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:var(--bg,#101d2b);color:var(--text,#e4ecf3);z-index:2147483647;text-align:center} #mmh108Shield::backdrop{background:var(--bg,#101d2b)} #mmh108Shield[open]{display:grid;place-content:center;gap:14px;justify-items:center} #mmh108Shield .mmh108-mark{position:relative;display:grid;place-items:center;width:84px;height:84px} #mmh108Shield img{width:64px;height:64px;object-fit:contain;animation:none!important;transform:none!important} #mmh108Shield[data-phase="checking"] .mmh108-mark::after{content:"";position:absolute;inset:0;border:2px solid #526176;border-top-color:#a9c0f1;border-right-color:#a9c0f1;border-radius:50%;box-sizing:border-box;pointer-events:none;animation:mmh108Spin 1.7s linear infinite} @keyframes mmh108Spin{to{transform:rotate(360deg)}} @media(prefers-reduced-motion:reduce){#mmh108Shield[data-phase="checking"] .mmh108-mark::after{animation:none!important}} #mmh108Shield button{padding:10px 18px;border-radius:12px;border:1px solid currentColor;color:inherit;background:transparent}';d.head.append(style);
+   style=d.createElement('style');style.textContent='html[data-mmh108-shield="on"] body *{visibility:hidden!important} html[data-mmh108-shield="on"] #mmh108Shield,html[data-mmh108-shield="on"] #mmh108Shield *{visibility:visible!important} #mmh108Shield{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:var(--mmh-r156-bg,#111720);color:var(--mmh-r156-text,#eef1f6);z-index:2147483647;text-align:center} #mmh108Shield::backdrop{background:var(--mmh-r156-bg,#111720)} #mmh108Shield[open]{display:grid;place-content:center;gap:14px;justify-items:center} #mmh108Shield .mmh108-mark{position:relative;display:grid;place-items:center;width:70px;height:70px} #mmh108Shield img{width:48px;height:48px;object-fit:contain;animation:none!important;transform:none!important} #mmh108Shield[data-phase="checking"] .mmh108-mark::after{content:"";position:absolute;inset:0;border:2px solid var(--mmh-r156-track,#526176);border-top-color:var(--mmh-r156-accent,#a9c0f1);border-right-color:var(--mmh-r156-accent,#a9c0f1);border-radius:50%;box-sizing:border-box;pointer-events:none;animation:mmh108Spin .95s linear infinite} #mmh108Shield[data-phase="checking"]{gap:0} #mmh108Shield[data-phase="checking"] p{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap} #mmh108Shield button[hidden]{display:none!important} @keyframes mmh108Spin{to{transform:rotate(360deg)}} @media(prefers-reduced-motion:reduce){#mmh108Shield[data-phase="checking"] .mmh108-mark::after{animation:none!important}} #mmh108Shield button{padding:10px 18px;border-radius:12px;border:1px solid currentColor;color:inherit;background:transparent}';d.head.append(style);
    dialog=d.createElement('dialog');dialog.id='mmh108Shield';dialog.setAttribute('aria-modal','true');dialog.addEventListener('cancel',e=>e.preventDefault());
    const img=d.createElement('img');img.src=logo;img.alt='MMHVAULT';const p=d.createElement('p');p.setAttribute('role','status');const button=d.createElement('button');button.type='button';
    button.addEventListener('click',async()=>{
     const now=monitor.phase;
-    if(now==='reload'||bootBlocked&&now!=='revoked'){root.location.reload();return}
+    if(now==='reload'){root.location.reload();return}
     if(now==='revoked'){
      if(leaving)return;leaving=true;button.disabled=true;
      try{
@@ -120,7 +141,7 @@ function attach({client,files,admin=false,language=()=>document.documentElement.
   }
   const words=copy[String(language()||'en').split('-')[0]]||copy.en;
   dialog.dataset.phase=phase;dialog.querySelector('p').textContent=words[phase]||words.unavailable;
-  const button=dialog.querySelector('button');button.textContent=phase==='revoked'?words.reenter:phase==='reload'||bootBlocked?words.refresh:words.retry;button.hidden=phase==='checking';
+  const button=dialog.querySelector('button');button.textContent=phase==='revoked'?words.reenter:phase==='reload'?words.refresh:words.retry;button.hidden=phase==='checking';
   dialog.hidden=false;if(!dialog.open){try{dialog.showModal()}catch(_){dialog.setAttribute('open','')}}
  }
  const status=async()=>{
@@ -137,7 +158,7 @@ function attach({client,files,admin=false,language=()=>document.documentElement.
  root.addEventListener('online',()=>monitor.wake(true));
  root.addEventListener('focus',()=>monitor.wake());
  monitor.wake(true);
- return {async beforeBoot(s){const ok=await monitor.beforeBoot(s);if(!ok){bootBlocked=true;if(monitor.phase!=='signed-out')paint(monitor.phase)}return ok},wake:()=>{monitor.suspend();monitor.wake(true)},isQuietResume:()=>monitor.isQuietResume(),get phase(){return monitor.phase}};
+ return {beforeBoot:(s,isCurrent)=>monitor.beforeBoot(s,{waitForRecovery:true,isCurrent}),wake:()=>{monitor.suspend();monitor.wake(true)},isQuietResume:()=>monitor.isQuietResume(),get phase(){return monitor.phase}};
 }
 const api=Object.freeze({BUILD,createMonitor,attach});root.MMH108=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -35,6 +35,16 @@ html body #dataErrorBannerV384#dataErrorBannerV384:not(.show),
 html body #dataErrorBannerV384#dataErrorBannerV384:has(>#dataErrorMsgV384:empty){display:none!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important}
 html body #cashflow-analyze#cashflow-analyze#cashflow-analyze > .cfa-shell[hidden][inert]{display:none!important}
 </style>
+<style id="mmh-r156-unified-session-loader">
+/* Keep the same opaque workspace palette and logo dimensions from first paint
+   through session verification and private data loading. Security masks remain independent. */
+html{--mmh-r156-bg:#111720;--mmh-r156-text:#eef1f6;--mmh-r156-track:#a3afbf;--mmh-r156-accent:#a9c0f1}
+html[data-mmh-first-theme="light"]{--mmh-r156-bg:#f4f7fb;--mmh-r156-text:#202b3d;--mmh-r156-track:#596778;--mmh-r156-accent:#315fba}
+html[data-mmh108-shield="on"] body #mmh108Shield{background:var(--mmh-r156-bg)!important;color:var(--mmh-r156-text)!important;padding:0!important;box-sizing:border-box!important}
+html[data-mmh108-shield="on"] body #mmh108Shield::backdrop{background:var(--mmh-r156-bg)!important}
+html[data-mmh108-shield="on"] body #mmh108Shield[data-phase="checking"] .mmh108-mark{width:70px!important;height:70px!important;margin:0!important}
+html[data-mmh108-shield="on"] body #mmh108Shield[data-phase="checking"] img{width:48px!important;height:48px!important;margin:0!important;filter:none!important;box-shadow:none!important}
+</style>
 <script id="mmh-v2-early-boot-language">
 (()=>{
  const root=document.documentElement;root.classList.add('mmh-v2-first-paint');
@@ -13383,7 +13393,7 @@ window.MMHPersonalDisplayCurrenciesV265=Object.freeze(["USD","THB","MMK","CNY","
 <div class="modal-backdrop" id="editModal" hidden onclick="if(event.target===this)closeEditModal()"><div class="modal"><div class="toolbar"><div class="modal-title" id="editModalTitle">Edit</div><button class="btn" onclick="closeEditModal()">Close</button></div><div id="editModalBody"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="js/mmh-r115-app-session-guard.js?v=r143-verified-resume"></script>
+<script src="js/mmh-r115-app-session-guard.js?v=r156-unified-loading"></script>
 <script>if(!window.supabase){console.error("[MMHVAULT] Supabase SDK failed to load from the primary CDN; authentication will remain unavailable until reload.");}</script>
 <script id="mmhvault-v435-native-import-boot">
 /* V4.3.7: standalone iOS file-input bridge. Must not depend on the main app script booting first. */
@@ -14876,7 +14886,7 @@ async function enter(session){
       return {ok:false,identityMismatch:true};
     }
   }
-  if(mmhSessionR114&&(!await mmhSessionR114.beforeBoot(session)||enterTicket!==mmhP947AuthGateTicket))return {ok:false,superseded:true};
+  if(mmhSessionR114&&(!await mmhSessionR114.beforeBoot(session,()=>enterTicket===mmhP947AuthGateTicket)||enterTicket!==mmhP947AuthGateTicket))return {ok:false,superseded:true};
   const bootGuard=$("mmhvaultAppBootGuardV3282");
   if(bootGuard)bootGuard.remove();
   if(activeEnterUserId===session.user.id) return;
@@ -43043,6 +43053,24 @@ html body #dataLoadOverlayV384#dataLoadOverlayV384.show :is(.data-load-spinner-v
  html body #mmhvaultAppBootGuardV3282>div::after,
  html body #dataLoadOverlayV384#dataLoadOverlayV384.show .data-load-card-v384::after,
  html body #mmhEntrySpinnerV2113::after{animation:none!important}
+}
+</style>
+<style id="mmh-r156-opaque-loader-handoff">
+html body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282:has(#mmhBootWorkspaceTextV2),
+html body #mmhP947AccountGuard#mmhP947AccountGuard[data-m004-r14-phase="loading"],
+html body #dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384.show:not(.mmh-entry-logo-v2113):not(.mmh-refresh-logo-v2115){
+ background:var(--mmh-r156-bg)!important;color:var(--mmh-r156-text)!important;box-sizing:border-box!important
+}
+html body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282>div:has(>#mmhBootWorkspaceTextV2),
+html body #dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384.show:not(.mmh-entry-logo-v2113):not(.mmh-refresh-logo-v2115) .data-load-card-v384,
+html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div{
+ width:70px!important;min-width:70px!important;max-width:70px!important;height:70px!important;box-sizing:border-box!important;margin:0!important;padding:0!important
+}
+html body #mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282#mmhvaultAppBootGuardV3282>div:has(>#mmhBootWorkspaceTextV2)::after,
+html body #dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384#dataLoadOverlayV384.show:not(.mmh-entry-logo-v2113):not(.mmh-refresh-logo-v2115) .data-load-card-v384::after,
+html body #mmhP947AccountGuard[data-m004-r14-phase="loading"]>div::after{
+ top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;width:70px!important;height:70px!important;margin:-35px 0 0 -35px!important;
+ border-color:var(--mmh-r156-track)!important;border-top-color:var(--mmh-r156-accent)!important;border-right-color:var(--mmh-r156-accent)!important
 }
 </style>
 <script>
