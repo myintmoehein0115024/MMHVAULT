@@ -158,7 +158,10 @@ function ensureUI(){const anchor=$('mmhInvestDailyV1');if(!anchor)return null;
  root.addEventListener('click',e=>{if(e.target?.closest('[data-ivg-refresh]')){root.querySelector('[data-ivg-refresh]').disabled=true;Promise.resolve(window.mmhInvestDailyV1?.load?.(true)).finally(()=>{const btn=$('mmhInvestGuidanceV12')?.querySelector('[data-ivg-refresh]');if(btn)btn.disabled=false;paint();});}});
  return root;
 }
-function paint(){const root=ensureUI();if(!root)return;
+function paint(){
+ clearIfOwnerMismatchR167();
+ if(!guidanceActiveR167())return;
+ const root=ensureUI();if(!root)return;
  root.querySelector('h2').textContent=T('智能仓位观察','Position Decision Support');
  root.querySelector('.ivg12-head p').textContent=T('用透明的价格趋势与持仓比例检查补仓、减仓和观望条件，不预测未来价格。','Review add, trim and wait conditions using transparent trend and concentration rules, not predictions.');
  root.querySelector('[data-ivg-refresh]').textContent=T('更新分析','Refresh analysis');
@@ -186,11 +189,32 @@ function paint(){const root=ensureUI();if(!root)return;
  result.innerHTML=pieces.join('');
 
 }
-let queued=0;function schedule(){if(queued)clearTimeout(queued);queued=setTimeout(()=>{queued=0;paint();},120)}
+let queued=0,ageTimerR167=0,suspendedR167=false;
+function guidanceActiveR167(){return !suspendedR167&&!document.hidden&&$('invest')?.classList.contains('active');}
+function clearGuidanceR167(){
+ lastOwner='';lastSignature='';
+ // Clear prior owner output synchronously, even on a hidden route.
+ $('mmhInvestGuidanceV12')?.querySelector('#ivg12Result')?.replaceChildren();
+}
+function clearIfOwnerMismatchR167(){if(lastOwner&&lastOwner!==currentUid())clearGuidanceR167();}
+function stopGuidanceR167(){
+ if(queued){clearTimeout(queued);queued=0;}
+ if(ageTimerR167){clearInterval(ageTimerR167);ageTimerR167=0;}
+}
+function schedule(){
+ clearIfOwnerMismatchR167();
+ if(!guidanceActiveR167()){stopGuidanceR167();return;}
+ if(!ageTimerR167)ageTimerR167=setInterval(()=>{if(guidanceActiveR167())paint();else stopGuidanceR167();},60000);
+ if(queued)return;
+ queued=setTimeout(()=>{queued=0;if(guidanceActiveR167())paint();else stopGuidanceR167();},120);
+}
+function guidanceOwnerChangedR167(){stopGuidanceR167();clearGuidanceR167();schedule();}
 window.addEventListener('mmhvault:invest-daily-ready',schedule,{passive:true});
-['mmhvault:page-visible','mmhvault:data-loaded','mmhvault:config-owner-changed','languagechange','mmhvault-language-change'].forEach(name=>window.addEventListener(name,schedule,{passive:true}));
-// Expire visible signals as the quote ages, even if the browser gets no new market events.
-setInterval(()=>{if(!document.hidden&&document.getElementById('invest')?.classList.contains('active'))paint();},60000);
+['mmhvault:page-visible','mmhvault:data-loaded','languagechange','mmhvault-language-change'].forEach(name=>window.addEventListener(name,schedule,{passive:true}));
+window.addEventListener('mmhvault:config-owner-changed',guidanceOwnerChangedR167,{passive:true});
+document.addEventListener('visibilitychange',schedule,{passive:true});
+window.addEventListener('pagehide',()=>{suspendedR167=true;stopGuidanceR167();},{passive:true});
+window.addEventListener('pageshow',()=>{suspendedR167=false;schedule();},{passive:true});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});else schedule();
 // Pure deterministic helper for regression tests; not an external AI model.
 window.mmhInvestGuidanceV12={analyzeSnapshot,positionSummary,checkHistory,paint};
