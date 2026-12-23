@@ -6,6 +6,21 @@
 <meta name="mmh-personal-font-bundle-v265" content="approved">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script id="mmhR162MobileViewport">
+/* First viewport declaration, identical to login on iPhone. Keep cover on
+   every other device. Desktop-site UA on a small touch iPhone is included. */
+(()=>{'use strict';
+ const ua=navigator.userAgent||'',s=window.screen;
+ const desktopPhone=/Macintosh/i.test(ua)&&/AppleWebKit/i.test(ua)&&navigator.maxTouchPoints>1&&
+  [s?.width,s?.height].every(n=>Number.isFinite(n)&&n>0)&&Math.min(s.width,s.height)<=500;
+ const phone=/iPhone|iPod/i.test(ua)||desktopPhone;
+ if(!phone){document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width,initial-scale=1,viewport-fit=cover');return;}
+ const root=document.documentElement;
+ root.classList.add('mmh-ios-mobile-r162');
+ if(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)root.classList.add('mmh-ios-standalone-r162');
+})();
+</script>
 <style id="mmh-v2-early-boot-palette">
 html.mmh-v2-first-paint{--mmh-first-bg:#111720;--mmh-first-text:#eef1f6;--mmh-first-muted:#a3afbf;--mmh-first-accent:#a9c0f1;--mmh-first-track:#344052;background:#111720!important;color-scheme:dark}
 html.mmh-v2-first-paint[data-mmh-first-theme="light"]{--mmh-first-bg:#f4f7fb;--mmh-first-text:#202b3d;--mmh-first-muted:#596778;--mmh-first-accent:#315fba;--mmh-first-track:#d8dfe9;background:#f4f7fb!important;color-scheme:light}
@@ -124,17 +139,7 @@ html.mmh-p960-quiet-loading body #dataLoadOverlayV384.show .data-load-sub-v384{f
 })();
 </script>
 
-<meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
-<script id="mmhR161IPhoneViewport">
-/* Match the login document's viewport policy only in iPhone/iPod standalone.
-   Let WebKit own the system safe area; no Android/Safari-tab changes. */
-(()=>{'use strict';
- if(!/iPhone|iPod/i.test(navigator.userAgent)||
-    !(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches))return;
- document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1.0');
- document.documentElement.classList.add('mmh-iphone-viewport-r161');
-})();
-</script>
+
 <link href="images/mmhvault-v2-auth-mark.webp" rel="icon" type="image/webp"/>
 <link rel="apple-touch-icon" sizes="180x180" href="/images/mmhvault-personal-v2-icon-180.png"/>
 
@@ -33329,7 +33334,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     moreGroup.append(groups);scroll.append(moreGroup);
     {
-      const check=document.createElement('button');check.type='button';check.className='mmh-more-item-v153';check.id='mmhIOSLayoutDiagnosticV2117';check.textContent=t('iOS layout check · 161','iOS 布局检查 · 161','iOS မျက်နှာပြင် စစ်ဆေးရန် · 161');check.onclick=()=>{close();window.dispatchEvent(new Event('mmh:ios-layout-diagnostic'));};scroll.append(check);
+      const check=document.createElement('button');check.type='button';check.className='mmh-more-item-v153';check.id='mmhIOSLayoutDiagnosticV2117';check.textContent=t('iOS layout check · 162','iOS 布局检查 · 162','iOS မျက်နှာပြင် စစ်ဆေးရန် · 162');check.onclick=()=>{close();window.dispatchEvent(new Event('mmh:ios-layout-diagnostic'));};scroll.append(check);
     }
     const profile=document.createElement('div');profile.className='wv-mobile-drawer-profile';const avatar=document.createElement('span');avatar.textContent=($('headerDisplayName')?.textContent||'M').trim().charAt(0)||'M';const copy=document.createElement('div');const name=document.createElement('b');name.textContent=($('headerDisplayName')?.textContent||'').trim()||t('Member workspace','会员工作区','အဖွဲ့ဝင် လုပ်ငန်းခွင်');const hint=document.createElement('small');hint.textContent=t('Member workspace','会员工作区','အဖွဲ့ဝင် လုပ်ငန်းခွင်');copy.append(name,hint);profile.append(avatar,copy);
     panel.append(head,scroll,profile);syncMobileDrawerProfile(panel);return panel;
@@ -41391,86 +41396,8 @@ html body.mmh-workspace-active:not(.auth-page-active) #bottomNav#bottomNav#botto
 }
 }
 
-/* R161: iPhone standalone only, one login-compatible dynamic viewport.
-   Safari tabs and non-iPhone layouts continue to use the existing rules. */
-@supports (height:100dvh){
-@media(max-width:899px) and (orientation:portrait){
-html.mmh-iphone-pwa-full-v2:has(body.mmh-workspace-active:not(.auth-page-active)){
- height:var(--mmh-ios-shell-height,100dvh)!important;
-}
-html.mmh-iphone-pwa-full-v2 body.mmh-workspace-active:not(.auth-page-active){
- position:relative!important;inset:auto!important;height:var(--mmh-ios-shell-height,100dvh)!important;
-}
-html.mmh-iphone-pwa-full-v2 body.mmh-workspace-active:not(.auth-page-active) #header#header#header#header#header#header#header#header{
- position:absolute!important;inset:0 0 auto 0!important;
-}
-html.mmh-iphone-pwa-full-v2 body.mmh-workspace-active:not(.auth-page-active) main.wrap.wrap.wrap.wrap.wrap.wrap{
- position:absolute!important;inset:var(--mmh-mobile-header-total) 0 var(--mmh-mobile-nav-total) 0!important;height:auto!important;
-}
-html.mmh-iphone-pwa-full-v2 body.mmh-workspace-active:not(.auth-page-active) #bottomNav#bottomNav#bottomNav#bottomNav#bottomNav#bottomNav#bottomNav.bottom-nav{
- position:absolute!important;inset:auto 0 0 0!important;
-}
-html.mmh-iphone-pwa-full-v2 body.mmh-workspace-active:not(.auth-page-active) #mmhContactLauncherV2#mmhContactLauncherV2{
- position:absolute!important;top:auto!important;bottom:calc(var(--mmh-mobile-nav-total) + 10px)!important;
-}
-html.mmh-iphone-pwa-full-v2 body.mmh-workspace-active:not(.auth-page-active) #moreNavMenu#moreNavMenu#moreNavMenu#moreNavMenu.more-nav-menu{
- position:absolute!important;inset:0!important;height:100%!important;max-height:none!important;
-}
-}
-}
 </style>
-<script id="mmhIPhoneStandaloneLayoutV2">
-(()=>{'use strict';
-const root=document.documentElement;
-if(!root.classList.contains('mmh-iphone-viewport-r161')||!CSS.supports('height','100dvh'))return;
-const flag='mmh-iphone-pwa-full-v2',heightVar='--mmh-ios-shell-height',mq=matchMedia('(max-width:899px) and (orientation:portrait)');
-const field='textarea,input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select,[contenteditable=true]';
-let raf=0;
-const dynamicProbe=document.createElement('div');dynamicProbe.setAttribute('aria-hidden','true');
-dynamicProbe.style.cssText='position:fixed;top:0;left:0;width:0;height:100dvh;visibility:hidden;pointer-events:none';document.body.append(dynamicProbe);
-const workspace=()=>document.body.classList.contains('mmh-workspace-active')&&!document.body.classList.contains('auth-page-active');
-function clear(){
- root.classList.remove(flag);
- if(root.style.getPropertyValue(heightVar))root.style.removeProperty(heightVar);
- root.removeAttribute('data-mmh-ios-layout-v2116');
-}
-function apply(){
- raf=0;
- const v=window.visualViewport,focused=document.activeElement?.matches?.(field);
- if(!workspace()||!mq.matches||focused||(v&&(Math.abs(v.scale-1)>=.02||Math.abs(v.offsetTop)>=2))){clear();return;}
- // All chrome shares the login-compatible dynamic viewport. Use a pixel
- // measurement only when both native viewport metrics agree. Do not guess
- // from screen.height or change modes because a security/modal layer is up.
- const dynamic=dynamicProbe.getBoundingClientRect().height;
- const reported=innerHeight,visible=v?.height;
- const reliable=[dynamic,reported,visible].every(n=>Number.isFinite(n)&&n>0)&&Math.abs(reported-visible)<=12;
- const visibleHeight=reliable?Math.floor(Math.min(reported,visible)):0;
- const delta=visibleHeight-dynamic;
- // Correct a bounded, corroborated WebKit viewport mismatch in either
- // direction, never extend past the reported visible/interactive viewport.
- const measured=reliable&&Math.abs(delta)>2&&Math.abs(delta)<=144;
- if(measured){
-  const value=visibleHeight+'px';
-  if(root.style.getPropertyValue(heightVar)!==value)root.style.setProperty(heightVar,value);
- }else if(root.style.getPropertyValue(heightVar))root.style.removeProperty(heightVar);
- const mode=measured?'r161-measured':'r161-dynamic';
- if(root.getAttribute('data-mmh-ios-layout-v2116')!==mode)root.setAttribute('data-mmh-ios-layout-v2116',mode);
- root.classList.add(flag);
-}
-function schedule(){if(!raf)raf=requestAnimationFrame(apply)}
-window.addEventListener('resize',schedule,{passive:true});
-window.visualViewport?.addEventListener('resize',schedule,{passive:true});
-window.visualViewport?.addEventListener('scroll',schedule,{passive:true});
-window.addEventListener('orientationchange',schedule,{passive:true});
-window.addEventListener('pageshow',schedule);
-window.addEventListener('mmhvault:page-visible',schedule);
-document.addEventListener('focusin',schedule);
-document.addEventListener('focusout',schedule);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});
-new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class']});
-schedule();
-})();
-</script>
+
 <script id="mmhIOSLayoutCheckV2">
 (()=>{'use strict';
 const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
@@ -41492,7 +41419,7 @@ const nav=document.getElementById('bottomNav'),main=document.querySelector('main
 const buttons=[...(nav?.querySelectorAll(':scope > button')||[])].filter(e=>e.getClientRects().length);
 const hits=buttons.map(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return hit&&e.contains(hit)?'Y':'N'}).join('');
 panel.textContent=[
-'MMH iOS layout check 161 (local only)',
+'MMH iOS layout check 162 (local only)',
 'PWA layout '+(root.getAttribute('data-mmh-ios-layout-v2116')||'native'),
 'mode '+(standalone()?'standalone':'browser')+' native '+String(navigator.standalone)+' media '+String(matchMedia('(display-mode: standalone)').matches)+' iOS UA '+String(/iPhone|iPod/i.test(navigator.userAgent)),
 'screen '+n(screen.width)+' x '+n(screen.height)+' DPR '+n(devicePixelRatio),
@@ -41500,12 +41427,12 @@ panel.textContent=[
 'viewport '+(document.querySelector('meta[name="viewport"]')?.content||'n/a')+' small '+getComputedStyle(smallProbe).height,
 'visual '+n(v?.height)+' offset '+n(v?.offsetTop)+' scale '+n(v?.scale),
 'safe '+getComputedStyle(probe).paddingBottom+' body '+rect(body),
-'root rect '+rect(root)+' body css '+getComputedStyle(body).height+' min '+getComputedStyle(body).minHeight+' bottom '+getComputedStyle(body).paddingBottom,
+'shell '+rect(document.getElementById('mmhIOSWorkspaceR162'))+' root rect '+rect(root)+' body css '+getComputedStyle(body).height+' min '+getComputedStyle(body).minHeight+' bottom '+getComputedStyle(body).paddingBottom,
 'drawer '+rect(document.querySelector('#moreNavMenu'))+' nav gap to screen '+n(nav?screen.height-nav.getBoundingClientRect().bottom:NaN),
 'header '+rect(head)+' main '+rect(main),
 'nav '+rect(nav)+' '+(cs?.position||'')+' pad '+(cs?.paddingBottom||''),
 'nav top/bottom '+(cs?.top||'')+'/'+(cs?.bottom||'')+' box '+(cs?.boxSizing||''),
-'nav gap to visual '+n(nav&&v?v.offsetTop+v.height-nav.getBoundingClientRect().bottom:NaN)+' to body '+n(nav?body.getBoundingClientRect().bottom-nav.getBoundingClientRect().bottom:NaN),
+'nav gap to visual '+n(nav&&v?v.offsetTop+v.height-nav.getBoundingClientRect().bottom:NaN)+' shell '+n(nav&&document.getElementById('mmhIOSWorkspaceR162')?document.getElementById('mmhIOSWorkspaceR162').getBoundingClientRect().bottom-nav.getBoundingClientRect().bottom:NaN),
 'first button '+rect(buttons[0])+' hit '+hits
 ].join('\n');
 }
@@ -43131,6 +43058,148 @@ html body #header #mmhRailToggleR157{display:none!important}
 </style>
 <script>
 window.addEventListener('mmhvault:cashflow-bridge-ready',()=>{if(document.getElementById('dashboard')?.classList.contains('active'))renderDashboard()});
+</script>
+<style id="mmhIOSWorkspaceR162Style">
+/* R162: an actual three-row document shell, rather than three independent
+   fixed boxes. Native Safari/PWA owns the safe area; one scrollport for content.
+   This style only becomes active after the original nodes are mounted. */
+html.mmh-ios-mobile-r162:has(body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162]){
+ height:100%!important;min-height:100%!important;max-height:none!important;overflow:hidden!important;overscroll-behavior:none!important;background:#19212e!important
+}
+html.mmh-ios-mobile-r162:has(body.light.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162]){background:#f2f5fa!important}
+html.mmh-ios-mobile-r162 body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162]{
+ position:static!important;inset:auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:hidden!important;overscroll-behavior:none!important;
+ --mmh-mobile-header-row:56px;--mmh-mobile-header-total:calc(var(--mmh-mobile-header-row) + env(safe-area-inset-top,0px));
+ --mmh-mobile-nav-row:52px;--mmh-mobile-nav-pad:var(--mmh-r162-nav-safe,0px);--mmh-mobile-nav-total:calc(var(--mmh-mobile-nav-row) + var(--mmh-mobile-nav-pad));
+ --wv-shell-top:var(--mmh-mobile-header-total);--wv-shell-rail:0px;--wv-nav:0px;
+ background:#19212e!important;background-image:none!important
+}
+html.mmh-ios-mobile-r162 body.light.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162]{background:#f2f5fa!important}
+html.mmh-ios-mobile-r162 body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162] > #mmhIOSWorkspaceR162{
+ display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;position:relative!important;inset:auto!important;box-sizing:border-box!important;
+ width:100%!important;max-width:none!important;min-width:0!important;height:100vh!important;height:var(--mmh-r162-visible-height,100dvh)!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;
+ overflow:visible!important;background:var(--wv-bg,#19212e)!important;isolation:auto!important;
+ --mmh-mobile-nav-pad:var(--mmh-r162-nav-safe,0px);--mmh-mobile-nav-total:calc(var(--mmh-mobile-nav-row) + var(--mmh-mobile-nav-pad))
+}
+html.mmh-ios-standalone-r162 body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162] > #mmhIOSWorkspaceR162{
+ height:100vh!important;height:var(--mmh-r162-visible-height,max(100%,100vh,100dvh))!important
+}
+html.mmh-ios-mobile-r162 body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162] #mmhIOSWorkspaceR162 > #header#header#header#header#header#header#header#header{
+ grid-area:1/1/2/2!important;position:relative!important;inset:auto!important;transform:none!important;
+ width:100%!important;max-width:none!important;margin:0!important;box-sizing:border-box!important;
+ height:var(--mmh-mobile-header-total)!important;min-height:var(--mmh-mobile-header-total)!important;max-height:none!important;
+ padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))!important
+}
+html.mmh-ios-mobile-r162 body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162] #mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162 > main.wrap.wrap.wrap.wrap.wrap.wrap.wrap.wrap.wrap.wrap{
+ grid-area:2/1/3/2!important;position:relative!important;inset:auto!important;transform:none!important;
+ width:100%!important;max-width:none!important;min-width:0!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;
+ padding:8px 0 12px!important;box-sizing:border-box!important;overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch;scroll-padding:8px 0 12px!important
+}
+html.mmh-ios-mobile-r162 body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162]:has(#transactions.active) #mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162#mmhIOSWorkspaceR162 > main.wrap.wrap.wrap.wrap.wrap.wrap.wrap.wrap.wrap.wrap{padding-top:0!important}
+html.mmh-ios-mobile-r162 body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162] #mmhIOSWorkspaceR162 > #bottomNav#bottomNav#bottomNav#bottomNav#bottomNav#bottomNav#bottomNav.bottom-nav{
+ grid-area:3/1/4/2!important;position:relative!important;inset:auto!important;transform:none!important;
+ width:100%!important;max-width:none!important;min-width:0!important;height:var(--mmh-mobile-nav-total)!important;min-height:var(--mmh-mobile-nav-total)!important;max-height:none!important;margin:0!important;
+ padding:0 env(safe-area-inset-right,0px) var(--mmh-mobile-nav-pad) env(safe-area-inset-left,0px)!important;box-sizing:border-box!important;
+ display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important;
+ background:var(--rail-bg,#19212e)!important
+}
+html.mmh-ios-mobile-r162 body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162] #mmhIOSWorkspaceR162 > #moreNavMenu#moreNavMenu#moreNavMenu#moreNavMenu.more-nav-menu{
+ position:absolute!important;inset:0!important;height:100%!important;max-height:none!important
+}
+html.mmh-ios-mobile-r162 body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162] #mmhIOSWorkspaceR162 > #mmhContactLauncherV2#mmhContactLauncherV2{
+ position:absolute!important;top:auto!important;bottom:calc(var(--mmh-mobile-nav-total) + 10px)!important;right:max(12px,env(safe-area-inset-right,0px))!important
+}
+</style>
+<script id="mmhIOSWorkspaceR162Script">
+(()=>{'use strict';
+const root=document.documentElement,body=document.body;
+if(!root.classList.contains('mmh-ios-mobile-r162'))return;
+const mobile=matchMedia('(max-width:899px), (max-width:1099px) and (hover:none), (max-width:1099px) and (pointer:coarse)');
+const standalone=root.classList.contains('mmh-ios-standalone-r162');
+const attr='data-mmh-ios-shell-r162',heightVar='--mmh-r162-visible-height',safeVar='--mmh-r162-nav-safe';
+const field='textarea,input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select,[contenteditable=true]';
+const nodes=new Map();let shell=null,raf=0,revision=0,clippedKey='',lastKey='',fullHeightBaseline=0;
+const workspace=()=>mobile.matches&&body.classList.contains('mmh-workspace-active')&&!body.classList.contains('auth-page-active');
+function move(el){
+ if(!el||!el.parentNode||el.parentNode===shell||nodes.has(el))return;
+ // Move the original element, retaining listeners, state, focus and IDs.
+ const mark=document.createComment('mmh-r162-original-position');el.parentNode.insertBefore(mark,el);nodes.set(el,mark);shell.append(el);
+}
+function mount(){
+ const header=document.getElementById('header'),main=document.querySelector('main.wrap'),nav=document.getElementById('bottomNav');
+ if(!header||!main||!nav)return false;
+ if(!shell){
+  if(header.parentNode!==body||main.parentNode!==body||nav.parentNode!==body)return false;
+  // The three tracked rows stay in normal grid flow. Overlay elements retain
+  // their existing stacking order; no new stacking context or security change.
+  shell=document.createElement('div');shell.id='mmhIOSWorkspaceR162';
+  body.insertBefore(shell,header);move(header);move(main);move(nav);body.setAttribute(attr,'mounted');
+ }
+ move(document.getElementById('moreNavMenu'));move(document.getElementById('mmhContactLauncherV2'));
+ return true;
+}
+function unmount(){
+ if(!shell)return;
+ body.removeAttribute(attr);
+ for(const [el,mark] of nodes){if(mark.parentNode){mark.parentNode.insertBefore(el,mark);mark.remove();}}
+ nodes.clear();shell.remove();shell=null;clippedKey='';lastKey='';fullHeightBaseline=0;revision++;
+ root.removeAttribute('data-mmh-ios-layout-v2116');
+}
+function write(k,v){if(shell.style.getPropertyValue(k)!==v){if(v)shell.style.setProperty(k,v);else shell.style.removeProperty(k);}}
+function safeToMeasure(v){return v&&Number.isFinite(v.height)&&v.height>0&&Number.isFinite(v.scale)&&Math.abs(v.scale-1)<.02&&Math.abs(v.offsetTop||0)<2;}
+function sizeKey(v){return [innerWidth,innerHeight,Math.round(v?.height||0),Math.round(v?.offsetTop||0),Math.round((v?.scale||1)*100)].join('/');}
+function blocked(){return document.hidden||root.hasAttribute('data-mmh108-shield')||[...document.querySelectorAll('.modal-backdrop.open,[aria-modal=true],#moreNavMenu.open,#mmhContactLayerV2.is-open,#mmhContactLayerV2.open,.mmh-hier-overlay,.mmh-onboard-stage-v1')].some(el=>el.getClientRects().length&&getComputedStyle(el).visibility==='visible');}
+function verify(token,key,visible){
+ if(token!==revision||!shell||!workspace()||blocked()||!standalone)return;
+ const nav=document.getElementById('bottomNav'),r=nav?.getBoundingClientRect();
+ if(!r||r.bottom<=visible+2)return; // no overshoot to check
+ const buttons=[...nav.querySelectorAll(':scope > button')].filter(e=>e.getClientRects().length);
+ if(buttons.length!==6)return;
+ const usable=buttons.every(el=>{const box=el.getBoundingClientRect();const hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);return box.width>0&&box.height>0&&hit&&el.contains(hit)});
+ // If WebKit paints a larger normal document but cannot target all six
+ // controls, never keep navigation outside its real interactive area.
+ if(!usable){clippedKey=key;schedule();}
+}
+function apply(){
+ raf=0;if(!workspace()){unmount();return;}if(!mount())return;
+ const token=++revision,v=window.visualViewport,key=sizeKey(v);
+ if(key!==lastKey){lastKey=key;clippedKey='';}
+ const focus=document.activeElement?.matches?.(field);
+ const valid=safeToMeasure(v),visible=valid?Math.floor(v.height):0;
+ if(!focus&&valid)fullHeightBaseline=visible;
+ const keyboard=focus&&valid&&Math.max(fullHeightBaseline,Number.isFinite(innerHeight)?innerHeight:0)-visible>100;
+ const nativeFallback=standalone&&clippedKey===key;
+ // In a browser, follow the actual toolbar/keyboard viewport. In standalone,
+ // keep the normal 100%/vh/dvh grid, unless its controls fail hit-testing.
+ // Never compute a position from screen.height or auth/user data.
+ const measured=valid&&(!standalone||keyboard||nativeFallback);
+ write(heightVar,measured?visible+'px':'');
+ root.setAttribute('data-mmh-ios-layout-v2116',keyboard?'r162-keyboard':nativeFallback?'r162-visible-fallback':standalone?'r162-pwa-grid':'r162-browser-grid');
+ // viewport-fit auto uses WebKit's native safe-area placement. If independent
+ // mode actually reaches the full display, reserve the Home indicator once
+ // inside the navigation row (not as an external blank margin).
+ const s=window.screen,r=shell.getBoundingClientRect(),full=standalone&&!keyboard&&valid&&s&&Math.abs(s.width-innerWidth)<=2&&Math.abs(s.height-r.height)<=2;
+ write(safeVar,full?'clamp(0px,env(safe-area-inset-bottom,0px),34px)':'0px');
+ if(standalone&&valid&&!measured)requestAnimationFrame(()=>requestAnimationFrame(()=>verify(token,key,visible)));
+}
+function schedule(){if(!raf)raf=requestAnimationFrame(apply);}
+function reset(){clippedKey='';lastKey='';fullHeightBaseline=0;schedule();}
+window.addEventListener('resize',schedule,{passive:true});
+window.visualViewport?.addEventListener('resize',schedule,{passive:true});
+window.visualViewport?.addEventListener('scroll',schedule,{passive:true});
+window.addEventListener('orientationchange',reset,{passive:true});
+window.addEventListener('pageshow',reset);
+window.addEventListener('mmhvault:page-visible',schedule);
+document.addEventListener('focusin',schedule);document.addEventListener('focusout',schedule);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reset();});
+document.addEventListener('click',schedule,true);
+document.addEventListener('close',schedule,true);
+mobile.addEventListener?.('change',schedule);
+new MutationObserver(schedule).observe(body,{attributes:true,attributeFilter:['class'],childList:true});
+new MutationObserver(schedule).observe(root,{attributes:true,attributeFilter:['data-mmh108-shield']});
+schedule();
+})();
 </script>
 </body>
 </html>
