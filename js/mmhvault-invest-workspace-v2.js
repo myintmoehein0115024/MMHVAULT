@@ -584,7 +584,7 @@ html body #invest#invest#invest#invest#invest#invest#invest#invest #mmhUnifiedAl
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize,{once:true});else initialize();
  // Recover after any original Invest render without changing its handlers.
  for(const event of ['mmhvault:page-visible','mmhvault:data-loaded','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:invest-daily-ready','mmhvault:config-owner-changed','languagechange','mmhvault-language-change']){
-  window.addEventListener(event,()=>{if(event.includes('language'))translate();if(event==='mmhvault:config-owner-changed'||(event==='mmhvault:page-visible'&&!root.classList.contains('active'))){closeToolDialogs();}if(!ownData(calcOwner))updateStrategy(null,[]);schedule();scheduleWatch();},{passive:true});
+  window.addEventListener(event,()=>{if(event.includes('language'))translate();if(event==='mmhvault:config-owner-changed'||(event==='mmhvault:page-visible'&&!root.classList.contains('active'))){closeToolDialogs();}if(!ownData(calcOwner))updateStrategy(null,[]);if(event==='mmhvault:page-visible'&&!root.classList.contains('active'))return;schedule();scheduleWatch();},{passive:true});
  }
  // The 5-page legacy navigation creates its sections on demand.
  // Wrapping is unnecessary and brittle; the root observer catches creation.
