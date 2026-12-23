@@ -1395,11 +1395,21 @@ html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange#exchan
 @media(min-width:851px){html body #exchange#exchange#exchange#exchange#exchange#exchange#exchange#exchange[data-market-v2-mounted] .mv2-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 `;
 document.head.append(style);head.after(nav,fxConvertHead,converter,savedRates,surface,goldCalc);page.dataset.marketV2Mounted='yes';
-for(const event of ['mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:asia-rates-updated','mmhvault:page-visible','mmhvault:config-owner-changed','mmhvault:data-loaded','languagechange'])window.addEventListener(event,paint);
-window.addEventListener('mmhvault:personal-fx-changed',()=>{if(historyKind==='personal')closeFx();paint()});
-window.addEventListener('mmhvault-language-change',paint);window.addEventListener('mmhvault:config-owner-changed',()=>{closeFx();closeBasePicker()});
+// Hidden market boards do not repaint on every workspace navigation.
+let marketPaintFrameR166=0;
+const paintActiveR166=()=>{
+ if(document.hidden||!page.classList.contains('active')||marketPaintFrameR166)return;
+ const run=()=>{marketPaintFrameR166=0;if(document.hidden||!page.classList.contains('active'))return;
+  if(window.mmhNavPaintPendingR165?.()){marketPaintFrameR166=requestAnimationFrame(run);return}paint()};
+ marketPaintFrameR166=requestAnimationFrame(run);
+};
+for(const event of ['mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:asia-rates-updated','mmhvault:page-visible','mmhvault:data-loaded','languagechange'])window.addEventListener(event,paintActiveR166);
+// Preserve synchronous owner-change cleanup and its repaint.
+window.addEventListener('mmhvault:config-owner-changed',paint);
+window.addEventListener('mmhvault:personal-fx-changed',()=>{if(historyKind==='personal')closeFx();paintActiveR166()});
+window.addEventListener('mmhvault-language-change',paintActiveR166);window.addEventListener('mmhvault:config-owner-changed',()=>{closeFx();closeBasePicker()});
 window.addEventListener('storage',e=>{if(e.key===null||e.key==='mmhvault-public-asia-fx-v10'||e.key===watchKey(watchOwner())||e.key===fxBaseKey(watchOwner())||e.key==='mmhvault_settings_display_v2_'+watchOwner())paint()});
-new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+new MutationObserver(paintActiveR166).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 select(active);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
