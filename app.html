@@ -14697,7 +14697,10 @@ function setPage(p,options){
   }
   const stillCurrent=()=>ticket===mmhPageSwitchEpochR164&&currentSessionUser?.id===owner&&target.classList.contains('active')&&!document.documentElement.hasAttribute('data-mmh108-shield');
   const refreshPage=()=>{
-    if(p==="accounts-page")window.mmhAccountsRefreshV1?.();
+    if(p==="accounts-page"){
+      if(fastSwitch&&typeof window.mmhAccountsEnterR166==='function')window.mmhAccountsEnterR166();
+      else window.mmhAccountsRefreshV1?.();
+    }
     if(p==="settings"){const se=$("settingsEmail");if(se)se.textContent=currentUserEmail||(mmhIsUsernameAccountV968(currentSessionUser)?'Username account':'—');setTimeout(()=>{if(!fastSwitch||stillCurrent())mmhVaultRenderManager();},0);}
     if(p==="transactions")setTimeout(()=>{if(fastSwitch&&!stillCurrent())return;try{mmhVaultSyncTransactionCategoriesV450();}catch(e){console.warn("[MMHVAULT] transaction category refresh failed",e);}},0);
     if(["dashboard","transactions","exchange","invest"].includes(p))scheduleRenderV3441();
@@ -15640,6 +15643,7 @@ function restoreTxTab(){showTxTab(sessionStorage.getItem('myfinance_tx_tab')||'a
 
 let mmhvaultRenderFrameV3441=0;
 const mmhvaultRenderReasonsV1534=new Set();
+function mmhCanonicalRenderQueuedR166(){return !!mmhvaultRenderFrameV3441;}
 function scheduleRenderV3441(reason='frame-render'){
   const normalizedReason=typeof reason==='string'&&reason?reason:'frame-render';
   mmhvaultRenderReasonsV1534.add(normalizedReason);
@@ -21551,13 +21555,19 @@ const mo=new MutationObserver(mutations=>{
   moQueued=true;
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(flushIncremental);else setTimeout(flushIncremental,0);
 });
-window.addEventListener('mmhvault:page-visible',()=>{if(typeof requestAnimationFrame==='function')requestAnimationFrame(applyActive);else setTimeout(applyActive,0)},{passive:true});
+let activeTranslationFrameR166=false;
+function scheduleActiveTranslationR166(){
+  if(activeTranslationFrameR166)return;activeTranslationFrameR166=true;
+  const run=()=>{activeTranslationFrameR166=false;if(!document.hidden)applyActive()};
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(run);else setTimeout(run,0);
+}
+window.addEventListener('mmhvault:page-visible',scheduleActiveTranslationR166,{passive:true});
 let moConnected=false;
 function syncTranslationObserver(){
   if(document.hidden||!document.body){if(moConnected){mo.disconnect();moConnected=false;}return;}
   if(!moConnected){mo.observe(document.body,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['placeholder','title','aria-label','data-mmh-hint']});moConnected=true;}
 }
-document.addEventListener('visibilitychange',()=>{syncTranslationObserver();if(!document.hidden){if(typeof requestAnimationFrame==='function')requestAnimationFrame(applyActive);else setTimeout(applyActive,0)}},{passive:true});
+document.addEventListener('visibilitychange',()=>{syncTranslationObserver();if(!document.hidden)scheduleActiveTranslationR166()},{passive:true});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',syncTranslationObserver,{once:true});else syncTranslationObserver();
 })();
 </script>
@@ -22764,7 +22774,7 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
   const $=id=>document.getElementById(id);
   let lastOrderKey=null,lastRowsKey=null;
   let lastMobileOrderKey=null,lastRowsCache=null,lastFilterCacheKey=null;
-  let queued=false;
+  let queued=false,queueTicketR166=0;
 
   const receiptHas=t=>{try{return !!window.mmHVaultHasReceiptV3302?.(t.id);}catch(_){return false;}};
   const txCurrencyV720=account=>{
@@ -22863,8 +22873,9 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
 
   function buildDesktop(list,rs){
     list.innerHTML=`<table><tr><th>Date</th><th>Type</th><th>Transaction</th><th>Category</th><th>From</th><th>From Amount</th><th>To</th><th>To Amount</th><th>Note</th><th>Receipt</th><th></th></tr>${rs.map(t=>`<tr data-mmh-tx-id="${esc(String(t.id))}"><td>${esc(t.tx_date||'')}</td><td>${esc(t.type||'')}</td><td>${esc(transactionGroupFor(t)||'')}</td><td>${esc(t.category||'')}</td><td>${esc(t.from_account||'—')}</td><td>${t.from_amount?esc(txDisplayMoneyV265(t,t.from_amount,t.from_account)):'—'}</td><td>${esc(t.to_account||'—')}</td><td>${t.to_amount?esc(txDisplayMoneyV265(t,t.to_amount,t.to_account)):'—'}</td><td>${esc(t.note||'')}</td><td>${receiptHas(t)?`<button class="btn" type="button" onclick="openTransactionReceiptV396(${Number(t.id)})">👁 View</button>`:''}</td><td class="icon-actions"><button class="btn" type="button" data-action="edit-tx" data-id="${esc(String(t.id))}">Edit</button><button class="btn danger" type="button">×</button></td></tr>`).join('')}</table>`;
+    const rowIndex=new Map([...list.querySelectorAll('tr[data-mmh-tx-id]')].map(row=>[row.dataset.mmhTxId,row]));
     rs.forEach(t=>{
-      const row=list.querySelector(`tr[data-mmh-tx-id="${CSS.escape(String(t.id))}"]`);
+      const row=rowIndex.get(String(t.id));
       if(!row)return;
       const edit=row.querySelector('[data-action="edit-tx"]');
       const del=row.querySelector('.danger');
@@ -22886,7 +22897,7 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
     if(card.dataset.mmhV34241Key===key)return;
     const open=card.classList.contains('open');
     card.innerHTML=mobileCardHTML(t);
-    card.dataset.mmhV34241Key=dataKey(t); card.dataset.txId=String(t.id);
+    card.dataset.mmhV34241Key=key; card.dataset.txId=String(t.id);
     if(open)card.classList.add('open'); else card.classList.remove('open');
     const rec=card.querySelector('[data-role="receipt"]'); if(rec)rec.onclick=e=>{e.stopPropagation();openTransactionReceiptV396(t.id);};
     const edit=card.querySelector('[data-role="edit"]'); if(edit)edit.onclick=e=>{e.stopPropagation();editTransaction(t.id);};
@@ -22917,7 +22928,7 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
     host.querySelector('.tx-mobile-empty-v371')?.remove();
     rs.forEach(t=>{
       let card=existing.get(String(t.id));
-      if(!card){card=document.createElement('div');card.className='tx-mobile-card-v371';card.dataset.txId=String(t.id);card.onclick=()=>card.classList.toggle('open');card.innerHTML=mobileCardHTML(t);host.appendChild(card);}
+      if(!card){card=document.createElement('div');card.className='tx-mobile-card-v371';card.dataset.txId=String(t.id);card.onclick=()=>card.classList.toggle('open');host.appendChild(card);existing.set(String(t.id),card);}
       card.dataset.visualGroup=t.category==='Data Adjustment'?'Data Adjustment':inferTxGroup(t);
       card.dataset.mmhHistoryDirection=t.category==='Data Adjustment'?'Adjustment':String(t.type||'');
       updateMobileCard(card,t);
@@ -22925,15 +22936,23 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
     const desired=[...rs].map(t=>String(t.id));
     const mobileOrderKey=desired.join('\x1e');
     if(mobileOrderKey!==lastMobileOrderKey){
-      desired.forEach(id=>{const card=existing.get(id)||host.querySelector(`.tx-mobile-card-v371[data-tx-id="${CSS.escape(id)}"]`);if(card)host.appendChild(card);});
+      desired.forEach(id=>{const card=existing.get(id);if(card)host.appendChild(card);});
       lastMobileOrderKey=mobileOrderKey;
     }
   }
 
   function renderPartial(){
     refreshTxFilters();
-    const rs=rows(), list=$('txList');
+    const list=$('txList');
     if(!$('txResultCount')||!list)return;
+    // The owner-verified paginated history owns the visible view. Do not build
+    // an entire hidden desktop table AND mobile card list behind it.
+    if(window.mmhHistoryProjectionReadyR166?.()===true){
+      if(list.firstChild)list.replaceChildren();
+      lastOrderKey=null;lastRowsKey=null;lastMobileOrderKey=null;
+      return;
+    }
+    const rs=rows();
     $('txResultCount').textContent=`${rs.length} of ${transactions.length} records`;
     const ord=rs.map(t=>String(t?.id??'')).join('\x1e'), val=valueOf(rs);
     const table=list.querySelector('table');
@@ -22955,10 +22974,19 @@ body.mmhvault-scroll-active #invest .invest-top>.panel{box-shadow:inset 0 1px 0 
   function publishTransactionListRenderedV1534(reason='render'){
     try{window.dispatchEvent(new CustomEvent('mmhvault:list-rendered',{detail:{page:'transactions',section:'transactions',reason}}));}catch(_e){}
   }
-  window.renderTransactions=function(){renderPartial();publishTransactionListRenderedV1534('canonical-render');};
+  window.renderTransactions=function(){queued=false;queueTicketR166++;renderPartial();publishTransactionListRenderedV1534('canonical-render');};
   window.renderTransactionsV28=window.renderTransactions;
   window.mmhvaultInvalidateTransactionRenderV34241=function(){lastOrderKey=null;lastRowsKey=null;};
-  window.mmhvaultScheduleTransactionRenderV34241=function(){if(queued)return;queued=true;const cb=()=>{if(mmhNavPaintPendingR165()&&typeof requestAnimationFrame==='function'){requestAnimationFrame(cb);return;}queued=false;try{renderPartial();publishTransactionListRenderedV1534('scheduled-render');}catch(e){console.warn('[MMHVAULT] tx partial render',e);}};requestAnimationFrame?requestAnimationFrame(cb):setTimeout(cb,0);};
+  window.mmhvaultScheduleTransactionRenderV34241=function(){
+    if(queued)return;queued=true;const ticket=++queueTicketR166;
+    const cb=()=>{
+      if(ticket!==queueTicketR166)return;
+      if(document.hidden||!$('transactions')?.classList.contains('active')){queued=false;return;}
+      if((mmhNavPaintPendingR165()||mmhCanonicalRenderQueuedR166())&&typeof requestAnimationFrame==='function'){requestAnimationFrame(cb);return;}
+      queued=false;try{renderPartial();publishTransactionListRenderedV1534('scheduled-render');}catch(e){console.warn('[MMHVAULT] tx partial render',e);}
+    };
+    if(typeof requestAnimationFrame==='function')requestAnimationFrame(cb);else setTimeout(cb,0);
+  };
   for(const event of ['mmhvault:personal-display-currency-changed','mmhvault:config-owner-changed','mmhvault:exchange-reference-updated','mmhvault:account-reference-fx-updated','mmhvault-language-change','mmhvault:page-visible'])window.addEventListener(event,()=>{
     if($('transactions')?.classList.contains('active'))window.mmhvaultScheduleTransactionRenderV34241?.();
   });
@@ -29935,7 +29963,7 @@ html,body{max-width:100%;overflow-x:clip}
     year.addEventListener('change',e=>{state.year=Number(e.target.value)||now;periodChanged()});
     $('cfaOpenBudgetV112')?.addEventListener('click',openBudget);
     const visibleActive=()=>!document.hidden&&page.classList.contains('active');
-    const refreshVisible=()=>{if(!visibleActive())return;render();if(state.budgetKey!==budgetContextKey())void loadBudget()};
+    const refreshVisible=()=>{if(!visibleActive()||$('mmhCashflowV2ReleaseRoot')?.dataset.cfv2Installed==='true')return;render();if(state.budgetKey!==budgetContextKey())void loadBudget()};
     ['mmhvault:data-loaded','mmhvault:data-change','mmhvault:cache-restored','mmhvault:market-updated','mmhvault:exchange-reference-updated','mmhvault:category-config-changed','mmhvault:page-visible'].forEach(ev=>window.addEventListener(ev,refreshVisible,{passive:true}));
     window.addEventListener('mmhvault:budget-changed',()=>{state.budgetKey='';state.budget=null;if(visibleActive())periodChanged()},{passive:true});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisible()},{passive:true});
@@ -30890,8 +30918,16 @@ const accountsActiveV159=()=>!!$('accounts-page')?.classList.contains('active');
 function scheduleAccountsRenderV159(){
   if(!accountsActiveV159()){accountsRenderDirtyV159=true;return}
   if(accountsRenderRafV159)return;
-  accountsRenderRafV159=requestAnimationFrame(()=>{accountsRenderRafV159=0;if(!accountsActiveV159()){accountsRenderDirtyV159=true;return}accountsRenderDirtyV159=false;renderHome()});
+  const run=()=>{if(!accountsActiveV159()){accountsRenderRafV159=0;accountsRenderDirtyV159=true;return}
+    if(mmhNavPaintPendingR165()){accountsRenderRafV159=requestAnimationFrame(run);return}
+    accountsRenderRafV159=0;accountsRenderDirtyV159=false;renderHome()};
+  accountsRenderRafV159=requestAnimationFrame(run);
 }
+window.mmhAccountsEnterR166=()=>{
+  if(!accountsActiveV159())return;
+  if(accountsRenderRafV159)cancelAnimationFrame(accountsRenderRafV159);
+  accountsRenderRafV159=0;accountsRenderDirtyV159=false;renderHome();
+};
 window.mmhAccountsRefreshV1=renderHome;window.mmhAccountsHomeV1=home;
 const totalPicker=$('apCurrencyPickerV2'),rowPicker=totalPicker.cloneNode(true);rowPicker.id='apRowCurrencyPickerV2';rowPicker.querySelector('#apCurrencyCurrentV2').id='apRowCurrencyCurrentV2';rowPicker.querySelector('#apCurrencySearchV2').id='apRowCurrencySearchV2';rowPicker.querySelector('label').htmlFor='apRowCurrencySearchV2';rowPicker.querySelector('#apCurrencyListV2').id='apRowCurrencyListV2';rowPicker.querySelector('#apCurrency').id='apRowCurrency';rowPicker.querySelector('#apRowCurrency').insertBefore(new Option('Account currency','NATIVE'),rowPicker.querySelector('#apRowCurrency').firstChild);totalPicker.after(rowPicker);
 for(const p of [totalPicker,rowPicker]){const select=p.querySelector('select');select.prepend(new Option('Follow default','GLOBAL'));for(const code of mmhAccountDisplayCodesV926){if(![...select.options].some(o=>o.value===code))select.append(new Option(code,code))}}
@@ -30925,10 +30961,10 @@ function syncCurrencyPickerV2(){
 const lang=String(document.documentElement.lang||'en').toLowerCase(),zh=lang.startsWith('zh'),my=lang.startsWith('my')||lang.startsWith('bur'),label=isRows?(zh?'余额':my?'လက်ကျန်':'Balance'):(zh?'显示币种':my?'ပြသမည့် ငွေကြေး':'Display currency'),native=zh?'账户原币':my?'အကောင့် မူရင်းငွေကြေး':'Account currency';
 const effective=isRows?rowDisplayCurrency:displayCurrency;current.textContent=pickerSelect.value==='GLOBAL'?sharedCurrencyFlagV3(effective)+effective+' · '+(zh?'默认':my?'မူလ':'Default'):pickerSelect.value==='NATIVE'?(isRows?label:native):sharedCurrencyFlagV3(pickerSelect.value)+pickerSelect.value;
 picker.querySelector('summary').setAttribute('aria-label',label+': '+current.textContent);
-renderSharedCurrencyV3({select:pickerSelect,search,list,group:picker.querySelector('.ap-currency-choices-v2'),label,includeNative:isRows});
+if(picker.open)renderSharedCurrencyV3({select:pickerSelect,search,list,group:picker.querySelector('.ap-currency-choices-v2'),label,includeNative:isRows});
 }
 picker.addEventListener('click',e=>{const btn=e.target.closest('[data-ap-currency]');if(!btn)return;const value=btn.dataset.apCurrency;if(!allowed(value))return;if(pickerSelect.value!==value){pickerSelect.value=value;pickerSelect.dispatchEvent(new Event('change',{bubbles:true}))}picker.open=false;picker.querySelector('summary').focus({preventScroll:true})});
-pickerSelect.addEventListener('change',syncCurrencyPickerV2);window.addEventListener('mmhvault:personal-display-currency-changed',syncCurrencyPickerV2);window.addEventListener('mmhvault-language-change',syncCurrencyPickerV2);window.addEventListener('mmhvault:config-owner-changed',()=>{picker.open=false;queueMicrotask(syncCurrencyPickerV2)});window.addEventListener('mmhvault:page-visible',()=>{picker.open=false;syncCurrencyPickerV2()});document.addEventListener('pointerdown',e=>{if(picker.open&&!picker.contains(e.target))picker.open=false},{passive:true});picker.addEventListener('toggle',()=>{if(picker.open){search.value='';syncCurrencyPickerV2();list.scrollTop=0}else{search.value=''}});picker.addEventListener('keydown',e=>{if(e.key==='Escape'){picker.open=false;picker.querySelector('summary').focus({preventScroll:true})}});syncCurrencyPickerV2();
+pickerSelect.addEventListener('change',syncCurrencyPickerV2);window.addEventListener('mmhvault:personal-display-currency-changed',syncCurrencyPickerV2);window.addEventListener('mmhvault-language-change',syncCurrencyPickerV2);window.addEventListener('mmhvault:config-owner-changed',()=>{picker.open=false;queueMicrotask(syncCurrencyPickerV2)});window.addEventListener('mmhvault:page-visible',()=>{if(picker.open)picker.open=false;if(accountsActiveV159())syncCurrencyPickerV2()});document.addEventListener('pointerdown',e=>{if(picker.open&&!picker.contains(e.target))picker.open=false},{passive:true});picker.addEventListener('toggle',()=>{if(picker.open){search.value='';syncCurrencyPickerV2();list.scrollTop=0}else{search.value=''}});picker.addEventListener('keydown',e=>{if(e.key==='Escape'){picker.open=false;picker.querySelector('summary').focus({preventScroll:true})}});syncCurrencyPickerV2();
 
 }
 window.addEventListener('mmhvault:personal-display-currency-changed',()=>{mmhAccountDisplayRestoreV926();scheduleAccountsRenderV159()});
@@ -38001,7 +38037,7 @@ html body.mmh-workspace-active #moreNavMenu .mmh-more-list-v153:focus-visible{ou
 <script src="js/mmhvault-invest-auto-v19.js?v=1.9.1-r1-cleanup-r30" defer></script>
 <script src="js/mmhvault-invest-auto-pnl-v110.js?v=1.10.1" defer></script>
 <script src="js/mmhvault-invest-auto-pnl-v111.js?v=1.11.0-cleanup-r30" defer></script>
-<script src="js/mmhvault-invest-workspace-v2.js?v=2.0.21-r1" defer></script>
+<script src="js/mmhvault-invest-workspace-v2.js?v=r166-active-invest" defer></script>
 
 <!-- MMHVAULT Liquid Glass v2 · loaded AFTER legacy inline styles so the premium dashboard wins the cascade. -->
 <link rel="stylesheet" href="css/mmhvault-liquid-dashboard-v2.css?v=9.7.0" data-mmh-liquid-dashboard="v2">
@@ -38636,7 +38672,7 @@ html body.mmh-workspace-active #budget.page.active[data-b28-build="candidate"] #
 #mmhBudgetB28Host .b28-actual-income{color:var(--uv-positive,#2bbfa8)}#mmhBudgetB28Host .b28-actual-expense{color:var(--uv-negative,#e46b91)}
 @media(max-width:520px){#mmhBudgetB28Host .b28-confirm-dialog .b28-actions .btn{flex:1 1 0}#mmhBudgetB28Host .b28-actual-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=b29-r58-cleanup-r30-budget"></script>
+<script type="module" src="js/mmhvault-v11-manage-hierarchy-live.mjs?v=r166-history-render"></script>
 <link rel="stylesheet" href="css/mmhvault-transaction-onboarding-v1.css?v=2.1.0">
 <script type="module" src="js/mmhvault-transaction-onboarding-live-v1.mjs?v=2.2.0"></script>
 
@@ -38667,7 +38703,7 @@ if ((isStaging || (isProduction && release.exchangeV2)) && typeof db !== 'undefi
       const market=createMarketReader({allowPublic:isProduction,allowCash:isProduction&&release.autoMmk,getSession:async()=>{const r=await db.auth.getSession();return r.error?null:r.data?.session},onChange:()=>changed()});
       function recompute(paint=true){
         const uid=currentSessionUser?.id,raw=window.__mmhExchangeRawRatesV2;
-        if(!uid||pairOwner!==uid||raw?.owner!==uid){effective=null;signature='';return}
+        if(!uid||pairOwner!==uid||raw?.owner!==uid){effective=null;signature='';return false}
         const next=effectiveCoreRates({uid,legacy:raw.row,pairs,market:market.getRates()});
         const sig=JSON.stringify(next);
         const changed=sig!==signature;
@@ -38678,11 +38714,15 @@ if ((isStaging || (isProduction && release.exchangeV2)) && typeof db !== 'undefi
           try{window.mmhRefreshGoldSpotConversionV1?.();window.mmhAccountsRefreshV1?.();}catch(_){}
           window.dispatchEvent(new CustomEvent('mmhvault:exchange-reference-updated'));
         }
+        return changed;
       }
       window.MMHExchangeMarketReferenceV2=market;
       window.MMHExchangeEffectiveFXV2={recompute,getUsdRate:code=>effective?.user_id===currentSessionUser?.id&&Number(effective.fxUsdRates?.[code])>0?Number(effective.fxUsdRates[code]):null,getPersonalPairs:expectedUid=>expectedUid&&expectedUid===currentSessionUser?.id&&pairOwner===expectedUid?pairs.filter(row=>row.user_id===expectedUid&&row.source==='manual').map(row=>({user_id:row.user_id,base_code:row.base_code,quote_code:row.quote_code,rate:row.rate,source:row.source,updated_at:row.updated_at})):[]};
       const getLegacyRates=()=>effective?.user_id===currentSessionUser?.id?effective:null;
-      const changed=()=>{recompute(true);window.dispatchEvent(new CustomEvent('mmhvault:exchange-reference-updated'));};
+      const changed=()=>{if(!recompute(true))window.dispatchEvent(new CustomEvent('mmhvault:exchange-reference-updated'));};
+      // Lifecycle checks may discover a new effective rate but do not publish
+      // an artificial source-change event every time a menu item is clicked.
+      const resumeReferenceR166=()=>{recompute(true);void market.refresh()};
       mountExchangeV2V1({root,db,getLegacyRates,getPreviousRates:()=>{const raw=window.__mmhExchangeRawRatesV2,uid=currentSessionUser?.id;return uid&&raw?.owner===uid&&pairOwner===uid?raw.row:null},getMarketRates:market.getRates,integrated:true,onPairsChanged:(uid,rows)=>{
         pairOwner=uid;pairs=rows;
         if(!uid&&currentSessionUser?.id===window.__mmhExchangeRawRatesV2?.owner){
@@ -38701,9 +38741,9 @@ if ((isStaging || (isProduction && release.exchangeV2)) && typeof db !== 'undefi
       label(heading,'Personal rates first, otherwise market references.','个人汇率优先，未设置时使用市场参考。');label(badge,'Effective exchange rates','当前有效汇率');
       window.addEventListener('mmhvault:asia-rates-updated',changed);
       window.addEventListener('mmhvault:account-reference-fx-updated',changed);
-      window.addEventListener('mmhvault:page-visible',()=>{changed();void market.refresh()});
-      window.addEventListener('focus',()=>{changed();void market.refresh()});
-      document.addEventListener('visibilitychange',()=>{if(!document.hidden){changed();void market.refresh()}});
+      window.addEventListener('mmhvault:page-visible',resumeReferenceR166);
+      window.addEventListener('focus',resumeReferenceR166);
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeReferenceR166()});
       if(isProduction){window.dispatchEvent(new CustomEvent('mmhvault:page-visible'));setInterval(()=>{if(!document.hidden&&currentSessionUser?.id){recompute(true);void market.refresh()}},300000);}
       void market.refresh();
     } catch (error) {
@@ -41858,7 +41898,7 @@ html body #invest#invest #mmhUnifiedHistoryV1 #mmhHistoryRowsV1 .iw226-ledger-fo
  #invest #mmhHistoryRowsV1 .iw226-record-chevron{grid-column:3;grid-row:1/4}
 }
 </style>
-<script src="js/mmhvault-market-workspace-v2.js?v=2.0.106-personal-fx" defer></script>
+<script src="js/mmhvault-market-workspace-v2.js?v=r166-active-market" defer></script>
 <link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=compact-trend-r137">
 <script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=compact-trend-r137"></script>
 <style id="mmhInvestUiPolishV227">
