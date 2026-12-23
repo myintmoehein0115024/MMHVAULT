@@ -43201,5 +43201,117 @@ new MutationObserver(schedule).observe(root,{attributes:true,attributeFilter:['d
 schedule();
 })();
 </script>
+<style id="mmhR163MobileOverviewAndHomeSafe">
+/* Only the phone/tablet mobile workspace: keep the existing navy theme behind
+   Overview's transparent card grid. No change to the palette of other pages. */
+@media(max-width:899px),(max-width:1099px) and (hover:none),(max-width:1099px) and (pointer:coarse){
+html body.mmh-workspace-active:not(.light):not(.auth-page-active) main.wrap.wrap.wrap.wrap:has(>#dashboard#dashboard#dashboard.page.active){
+ background:#19212e!important;background-image:none!important
+}
+html.mmh-ios-mobile-r162 body.mmh-workspace-active:not(.light):not(.auth-page-active)[data-mmh-ios-shell-r162] > #mmhIOSWorkspaceR162:has(>main.wrap>#dashboard#dashboard.page.active){
+ background:#19212e!important;background-image:none!important
+}
+/* A small internal touch buffer, never a second exterior safe-area gap.
+   The existing grid automatically assigns the extra space to the nav row. */
+html.mmh-ios-standalone-r162:not([data-mmh-ios-layout-v2116="r162-keyboard"]) body.mmh-workspace-active:not(.auth-page-active)[data-mmh-ios-shell-r162] > #mmhIOSWorkspaceR162{
+ --mmh-mobile-nav-pad:max(10px,var(--mmh-r162-nav-safe,0px));
+ --mmh-mobile-nav-total:calc(var(--mmh-mobile-nav-row) + var(--mmh-mobile-nav-pad))
+}
+}
+</style>
+<script id="mmhR163MobilePageSwipe">
+(()=>{'use strict';
+ const root=document.documentElement,body=document.body;
+ const mobile=matchMedia('(max-width:899px), (max-width:1099px) and (hover:none), (max-width:1099px) and (pointer:coarse)');
+ const coarse=matchMedia('(any-pointer:coarse)');
+ const pages=['dashboard','accounts-page','transactions','invest','cashflow-analyze'];
+ const entryForms='#txForm,#invForm,#mmhWalletFormV172';
+ const field='input:not([type=hidden]):not([type=button]):not([type=submit]),textarea,select,[contenteditable=true]';
+ const excluded='input,textarea,select,button,a,label,summary,form,[contenteditable=true],[role=button],[role=link],[role=tab],[role=tablist],[role=slider],[role=listbox],[role=combobox],[data-no-swipe],canvas,svg,[class*="chart-area"],[class*="chart-wrap"],[class*="chart-shell"],.pf-trend-card-v620,.cfa-trend,.cfa-trend-panel,.portfolio-activity-chart-v310,.savings-trend-chart,.networth-trend-v371';
+ const overlays='dialog[open],.modal-backdrop.open,[aria-modal="true"],#moreNavMenu.open,#mmhContactLayerV2.open,#mmhContactLayerV2.is-open,.mmh-hier-overlay,.mmh-onboard-stage-v1,.mmh-v4-modal-backdrop,#mmhVaultDialogV449.show,#mmhCategoryPickerV2:not([hidden]),#mmhResetConfirmV49.show,#dataLoadOverlayV384.show,#mmhvaultAppBootGuardV3282,#mmhP947AccountGuard:not([hidden]),#mmhPullRefreshV2:not([hidden])';
+ let gesture=null;
+ const dirty=new WeakSet();
+ const visible=el=>!!el?.getClientRects().length&&getComputedStyle(el).visibility==='visible';
+ const current=()=>document.querySelector('main.wrap > .page.active');
+ const fieldFocus=()=>!!document.activeElement?.matches?.(field);
+ function phone(){
+  const s=window.screen;
+  return mobile.matches&&(coarse.matches||navigator.maxTouchPoints>0)&&
+   (root.classList.contains('mmh-ios-mobile-r162')||!s||Math.min(s.width,s.height)<=600);
+ }
+ function workspace(){
+  return phone()&&!document.hidden&&body.classList.contains('mmh-workspace-active')&&!body.classList.contains('auth-page-active')&&
+   !root.hasAttribute('data-mmh108-shield')&&!root.classList.contains('mmh-v2-first-paint')&&!body.hasAttribute('data-mmh-entry-saving-v2113')&&
+   !(Number(window.__mmhBulkMutationV1235||0)>0);
+ }
+ function blocked(page){
+  if(!workspace()||fieldFocus()||[...document.querySelectorAll(overlays)].some(visible))return true;
+  if(window.visualViewport&&Math.abs(window.visualViewport.scale-1)>.02)return true;
+  const selected=window.getSelection?.();if(selected&&(selected.type==='Range'||selected.isCollapsed===false))return true;
+  return [...page.querySelectorAll(entryForms)].some(form=>visible(form)&&[...form.querySelectorAll(field)].some(f=>dirty.has(f)&&visible(f)));
+ }
+ function interactive(target){
+  if(!target?.closest||target.closest(excluded))return true;
+  const page=current(),main=page?.parentElement;
+  for(let el=target;el&&el!==page&&el!==main;el=el.parentElement){
+   const style=getComputedStyle(el);
+   if(el.scrollWidth>el.clientWidth+4&&/auto|scroll|overlay/.test(style.overflowX))return true;
+  }
+  return false;
+ }
+ function mark(e){const el=e.target;if(e.isTrusted&&el?.matches?.(field)&&el.closest(entryForms))dirty.add(el);}
+ function clean(e){if(e.target?.matches?.(entryForms))e.target.querySelectorAll(field).forEach(el=>dirty.delete(el));}
+ document.addEventListener('input',mark,true);document.addEventListener('change',mark,true);document.addEventListener('reset',clean,true);
+ const clear=()=>{gesture=null;};
+ function start(e){
+  clear();
+  if(!e.isTrusted||e.touches.length!==1||e.defaultPrevented)return;
+  const page=current(),index=pages.indexOf(page?.id);
+  if(index<0||!page.contains(e.target)||blocked(page)||interactive(e.target))return;
+  const t=e.touches[0],w=window.visualViewport?.width||innerWidth;
+  if(!Number.isFinite(w)||t.clientX<=24||t.clientX>=w-24)return;
+  gesture={page,index,id:t.identifier,x:t.clientX,y:t.clientY,w,started:performance.now(),direction:0};
+ }
+ function move(e){
+  const g=gesture;if(!g)return;
+  if(!e.isTrusted||e.touches.length!==1||!workspace()||current()!==g.page||fieldFocus()||e.defaultPrevented){clear();return;}
+  const t=e.touches[0];if(t.identifier!==g.id){clear();return;}
+  const dx=t.clientX-g.x,dy=t.clientY-g.y,ax=Math.abs(dx),ay=Math.abs(dy);
+  if(!g.direction){
+   // Let vertical scrolling and the existing pull-to-refresh own vertical
+   // movement. Do not claim ambiguous or tiny diagonal gestures.
+   if(ay>=14&&ay>=ax*.85){clear();return;}
+   if(ax<18||ax<ay*1.6)return;
+   const step=dx<0?1:-1;
+   if(g.index+step<0||g.index+step>=pages.length||blocked(g.page)||!e.cancelable){clear();return;}
+   g.direction=step;
+  }
+  if(!e.cancelable||performance.now()-g.started>1000||ay>Math.max(36,ax*.62)){clear();return;}
+  // Once locked, suppress only this horizontal pan; never vertical scroll.
+  e.preventDefault();
+ }
+ function end(e){
+  const g=gesture;clear();if(!g||!g.direction||!e.isTrusted||e.defaultPrevented||e.touches.length!==0||current()!==g.page||blocked(g.page))return;
+  const t=Array.from(e.changedTouches).find(x=>x.identifier===g.id);if(!t)return;
+  const dx=t.clientX-g.x,dy=t.clientY-g.y,ax=Math.abs(dx),ay=Math.abs(dy),step=dx<0?1:-1;
+  const minimum=Math.min(112,Math.max(66,g.w*.18));
+  if(step!==g.direction||ax<minimum||ax<ay*1.6||performance.now()-g.started>1000)return;
+  const next=pages[g.index+step],nav=document.getElementById('bottomNav');
+  const button=next&&nav?.querySelector('button[data-page="'+next+'"]');
+  if(!button||button.disabled||!visible(button)||!document.getElementById(next))return;
+  if(e.cancelable)e.preventDefault();
+  // Use the existing navigation click path (same active state, scroll reset,
+  // persistence, rendering and security checks as a normal tap).
+  button.click();
+ }
+ document.addEventListener('touchstart',start,{capture:true,passive:true});
+ document.addEventListener('touchmove',move,{capture:true,passive:false});
+ document.addEventListener('touchend',end,{capture:true,passive:false});
+ document.addEventListener('touchcancel',clear,{capture:true,passive:true});
+ window.addEventListener('pagehide',clear);window.addEventListener('mmhvault:page-visible',clear);
+ document.addEventListener('visibilitychange',clear);
+ mobile.addEventListener?.('change',clear);
+})();
+</script>
 </body>
 </html>
