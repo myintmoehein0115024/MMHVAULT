@@ -14644,7 +14644,24 @@ function mmhWorkspaceScrollHostV2(){
 }
 function mmhWorkspaceScrollYV2(){return mmhWorkspaceScrollHostV2()?.scrollTop??window.scrollY}
 function mmhWorkspaceScrollToV2(options){const host=mmhWorkspaceScrollHostV2();if(host)host.scrollTo(options);else window.scrollTo(options)}
-function setPage(p){
+// R164: a user-driven mobile route paints its destination before running
+// the existing page-only refresh work. Auth/startup and desktop keep their
+// original timing; no account, data access or authorization changes.
+let mmhPageSwitchEpochR164=0;
+function mmhFastMobileNavR164(p,options){
+  return options?.mmhBottomNavR164===true&&['dashboard','accounts-page','transactions','invest','cashflow-analyze'].includes(p)&&
+    !!currentSessionUser?.id&&!!mmhWorkspaceScrollHostV2()&&
+    (matchMedia('(any-pointer:coarse)').matches||navigator.maxTouchPoints>0)&&
+    !document.hidden&&!document.documentElement.hasAttribute('data-mmh108-shield')&&
+    !document.documentElement.classList.contains('mmh-v2-first-paint')&&
+    !document.body.hasAttribute('data-mmh-entry-saving-v2113')&&!(Number(window.__mmhBulkMutationV1235||0)>0)&&
+    !document.querySelector('#mmhP947AccountGuard:not([hidden]),#dataLoadOverlayV384.show');
+}
+function mmhAfterPagePaintR164(fn){
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(fn));
+  else setTimeout(fn,0);
+}
+function setPage(p,options){
   if(["analyze","wealth-planning"].includes(p))p="dashboard";
   let target=$(p);
   if(!target){
@@ -14655,6 +14672,8 @@ function setPage(p){
   try{window.MMHUI?.dismissPopovers?.();}catch(_e){}
   const activePages=document.querySelectorAll(".page.active");
   const pageChanged=activePages.length!==1||activePages[0]!==target;
+  const fastSwitch=pageChanged&&mmhFastMobileNavR164(p,options);
+  const ticket=++mmhPageSwitchEpochR164,owner=fastSwitch?currentSessionUser?.id:null;
   if(pageChanged){
     activePages.forEach(x=>{if(x!==target)x.classList.remove("active")});
     if(!target.classList.contains("active"))target.classList.add("active");
@@ -14666,10 +14685,14 @@ function setPage(p){
   if(p!=="login"&&MMHVAULT_PERSISTENT_PAGES_V136.has(p)){
     try{sessionStorage.setItem(mmhVaultPageKeyV136(),p);sessionStorage.removeItem("myfinance_page");}catch(_e){}
   }
-  if(p==="accounts-page")window.mmhAccountsRefreshV1?.();
-  if(p==="settings"){const se=$("settingsEmail");if(se)se.textContent=currentUserEmail||(mmhIsUsernameAccountV968(currentSessionUser)?'Username account':'—');setTimeout(()=>mmhVaultRenderManager(),0);}
-  if(p==="transactions")setTimeout(()=>{try{mmhVaultSyncTransactionCategoriesV450();}catch(e){console.warn("[MMHVAULT] transaction category refresh failed",e);}},0);
-  if(["dashboard","transactions","exchange","invest"].includes(p))scheduleRenderV3441();
+  const stillCurrent=()=>ticket===mmhPageSwitchEpochR164&&currentSessionUser?.id===owner&&target.classList.contains('active')&&!document.documentElement.hasAttribute('data-mmh108-shield');
+  const refreshPage=()=>{
+    if(p==="accounts-page")window.mmhAccountsRefreshV1?.();
+    if(p==="settings"){const se=$("settingsEmail");if(se)se.textContent=currentUserEmail||(mmhIsUsernameAccountV968(currentSessionUser)?'Username account':'—');setTimeout(()=>mmhVaultRenderManager(),0);}
+    if(p==="transactions")setTimeout(()=>{if(fastSwitch&&!stillCurrent())return;try{mmhVaultSyncTransactionCategoriesV450();}catch(e){console.warn("[MMHVAULT] transaction category refresh failed",e);}},0);
+    if(["dashboard","transactions","exchange","invest"].includes(p))scheduleRenderV3441();
+  };
+  if(fastSwitch)mmhAfterPagePaintR164(()=>{if(stillCurrent())refreshPage();});else refreshPage();
   return p;
 }
 function applyTheme(theme){const mode=['system','light','dark'].includes(theme)?theme:'system',light=mode==='light'||(mode==='system'&&window.matchMedia('(prefers-color-scheme: light)').matches),previous=document.body.dataset.mmhThemeMode,wasLight=document.body.classList.contains('light');document.body.dataset.mmhThemeMode=mode;document.body.classList.toggle('light',light);document.documentElement.dataset.mmhFirstTheme=light?'light':'dark';document.querySelectorAll('input[name="theme"]').forEach(r=>r.checked=r.value===mode);try{localStorage.setItem('myfinance_theme',mode)}catch(_e){}if(previous!==mode||wasLight!==light)window.dispatchEvent(new Event('mmhvault:theme-mode-changed'));}
@@ -14723,7 +14746,7 @@ mmhVaultRefreshAccountSelectors();
 $("txType").onchange=()=>{syncTransactionGroup();updateCategories();};$("txGroup").onchange=updateCategories;updateCategories();
 if($("authForm"))$("authForm").onsubmit=auth;if($("txForm"))$("txForm").onsubmit=addTransaction;if($("invForm"))$("invForm").onsubmit=addInvestment;if($("month"))$("month").onchange=scheduleRenderV3441;
 document.addEventListener("click",e=>{const b=e.target.closest?.("#bottomNav [data-page]");if(!b)return; if(b.dataset.page==="transactions") setTimeout(()=>window.mmhVaultSyncTransactionCategoriesV450?.(),0);},{capture:false});
-document.addEventListener("click",e=>{const b=e.target.closest?.("#bottomNav [data-page]");if(!b)return;e.preventDefault();e.stopPropagation();setPage(b.dataset.page);},{capture:true});
+document.addEventListener("click",e=>{const b=e.target.closest?.("#bottomNav [data-page]");if(!b)return;e.preventDefault();e.stopPropagation();setPage(b.dataset.page,{mmhBottomNavR164:true});},{capture:true});
 }
 let mmhvaultAuthMode="signin";
 function setAuthMode(mode){
@@ -22040,6 +22063,7 @@ html body #invest .invest-subtabs-v371{display:grid!important;grid-template-colu
   };
   const wrapped={};
   let pendingVisiblePageV1534='',pendingRequestedPageV1534='',pageVisibleSeqV1534=0;
+  let pendingSignalFastR164=false,signalTicketR164=0,pendingSignalR164=false;
   const canRender=(pageId)=>document.visibilityState!=='hidden' && document.getElementById(pageId)?.classList.contains('active');
   const wrapOne=(name,pageId)=>{
     const fn=window[name];
@@ -22059,17 +22083,25 @@ html body #invest .invest-subtabs-v371{display:grid!important;grid-template-colu
     if(typeof sp==='function' && !sp.__mmhV34243Wrapped){
       const next=function(){
         const requested=String(arguments[0]??'');
+        const fast=typeof mmhFastMobileNavR164==='function'&&mmhFastMobileNavR164(requested,arguments[1])&&document.querySelector('.page.active')?.id!==requested;
         const r=sp.apply(this,arguments);
         pendingRequestedPageV1534=requested;
         pendingVisiblePageV1534=typeof r==='string'&&r?r:(document.querySelector('.page.active')?.id||'');
+        pendingSignalFastR164=fast;pendingSignalR164=true;const ticket=++signalTicketR164;
         const signal=()=>{
+          if(!pendingSignalR164)return;
+          pendingSignalR164=false;
           const page=pendingVisiblePageV1534||document.querySelector('.page.active')?.id||'';
           const requestedPage=pendingRequestedPageV1534;
           pendingVisiblePageV1534='';pendingRequestedPageV1534='';pageVisibleSeqV1534++;
           window.dispatchEvent(new CustomEvent('mmhvault:page-visible',{detail:{page,requestedPage,reason:'set-page',seq:pageVisibleSeqV1534}}));
         };
-        if(typeof window.mmhvaultScheduleFrameV34244==='function')window.mmhvaultScheduleFrameV34244('page-visible-signal',signal);
-        else requestAnimationFrame(signal);
+        if(fast)mmhAfterPagePaintR164(()=>{if(ticket===signalTicketR164)signal();});
+        else{
+          const normalSignal=()=>{if(!pendingSignalFastR164)signal();};
+          if(typeof window.mmhvaultScheduleFrameV34244==='function')window.mmhvaultScheduleFrameV34244('page-visible-signal',normalSignal);
+          else requestAnimationFrame(normalSignal);
+        }
         return r;
       };
       next.__mmhV34243Wrapped=true;
@@ -27422,6 +27454,8 @@ window.MMHBalanceBridgeV202=Object.freeze({current,kind,movements});
   document.addEventListener('click',function(e){
     const b=e.target.closest('.bottom-nav button,.more-nav-menu button');
     if(!b || scheduled)return;
+    // The mobile destination is shown directly: no two-frame class rewrite.
+    if(matchMedia('(max-width:899px), (max-width:1099px) and (hover:none), (max-width:1099px) and (pointer:coarse)').matches)return;
     scheduled=true;
     requestAnimationFrame(apply);
   },true);
@@ -43219,98 +43253,128 @@ html.mmh-ios-standalone-r162:not([data-mmh-ios-layout-v2116="r162-keyboard"]) bo
 }
 }
 </style>
-<script id="mmhR163MobilePageSwipe">
+<style id="mmhR164MobileFastNavigation">
+@media(max-width:899px),(max-width:1099px) and (hover:none),(max-width:1099px) and (pointer:coarse){
+/* Native vertical scroll/pinch zoom continue. Nested horizontal scrollers
+   retain their own touch action; the JS excludes their targets and charts. */
+html body.mmh-workspace-active:not(.auth-page-active) main.wrap:has(>.page.active:is(#dashboard,#accounts-page,#transactions,#invest,#cashflow-analyze)){
+ touch-action:pan-y pinch-zoom!important;
+}
+html body.mmh-workspace-active:not(.auth-page-active) main.wrap>.page.page-enter-v34424{
+ animation:none!important;
+}
+html body.mmh-workspace-active:not(.auth-page-active) #bottomNav#bottomNav>button{
+ touch-action:manipulation!important;
+}
+}
+</style>
+<script id="mmhR164MobilePageSwipe">
 (()=>{'use strict';
  const root=document.documentElement,body=document.body;
  const mobile=matchMedia('(max-width:899px), (max-width:1099px) and (hover:none), (max-width:1099px) and (pointer:coarse)');
- const coarse=matchMedia('(any-pointer:coarse)');
  const pages=['dashboard','accounts-page','transactions','invest','cashflow-analyze'];
  const entryForms='#txForm,#invForm,#mmhWalletFormV172';
  const field='input:not([type=hidden]):not([type=button]):not([type=submit]),textarea,select,[contenteditable=true]';
- const excluded='input,textarea,select,button,a,label,summary,form,[contenteditable=true],[role=button],[role=link],[role=tab],[role=tablist],[role=slider],[role=listbox],[role=combobox],[data-no-swipe],canvas,svg,[class*="chart-area"],[class*="chart-wrap"],[class*="chart-shell"],.pf-trend-card-v620,.cfa-trend,.cfa-trend-panel,.portfolio-activity-chart-v310,.savings-trend-chart,.networth-trend-v371';
- const overlays='dialog[open],.modal-backdrop.open,[aria-modal="true"],#moreNavMenu.open,#mmhContactLayerV2.open,#mmhContactLayerV2.is-open,.mmh-hier-overlay,.mmh-onboard-stage-v1,.mmh-v4-modal-backdrop,#mmhVaultDialogV449.show,#mmhCategoryPickerV2:not([hidden]),#mmhResetConfirmV49.show,#dataLoadOverlayV384.show,#mmhvaultAppBootGuardV3282,#mmhP947AccountGuard:not([hidden]),#mmhPullRefreshV2:not([hidden])';
- let gesture=null;
+ const excluded='input,textarea,select,button,a,label,summary,[contenteditable=true],[role=button],[role=link],[role=tab],[role=tablist],[role=slider],[role=listbox],[role=combobox],[role=menu],[role=menuitem],[data-no-swipe],[onclick],canvas,svg,[class*="chart-area"],[class*="chart-wrap"],[class*="chart-shell"],.pf-chart-v500,.cfa-trend,.cfa-trend-panel,.portfolio-activity-chart-v310,.savings-trend-chart,.networth-trend-v371';
+ const explicitOverlays='dialog[open],.modal-backdrop.open,#gettingStarted.open,#mmhManageOverlayV1.open,#receiptViewerModalV3297.show,#moreNavMenu.open,#mmhContactLayerV2.open,#mmhContactLayerV2.is-open,.mmh-hier-overlay,.mmh-onboard-stage-v1,.mmh-v4-modal-backdrop,#mmhVaultDialogV449.show,#mmhCategoryPickerV2:not([hidden]),#mmhResetConfirmV49.show,#dataLoadOverlayV384.show,#mmhvaultAppBootGuardV3282,#mmhP947AccountGuard:not([hidden]),#mmhPullRefreshV2[data-busy="true"]:not([hidden])';
+ const overlays=explicitOverlays+',[aria-modal="true"]';
  const dirty=new WeakSet();
  const visible=el=>!!el?.getClientRects().length&&getComputedStyle(el).visibility==='visible';
+ // Closed dialog descendants can retain aria-modal=true; only an actually
+ // exposed dialog blocks navigation. Explicit auth guards remain unconditional.
+ const overlayOpen=el=>visible(el)&&(el.matches(explicitOverlays)||!el.closest('[aria-hidden="true"],[hidden],[inert]'));
  const current=()=>document.querySelector('main.wrap > .page.active');
  const fieldFocus=()=>!!document.activeElement?.matches?.(field);
- function phone(){
-  const s=window.screen;
-  return mobile.matches&&(coarse.matches||navigator.maxTouchPoints>0)&&
-   (root.classList.contains('mmh-ios-mobile-r162')||!s||Math.min(s.width,s.height)<=600);
- }
- function workspace(){
-  return phone()&&!document.hidden&&body.classList.contains('mmh-workspace-active')&&!body.classList.contains('auth-page-active')&&
-   !root.hasAttribute('data-mmh108-shield')&&!root.classList.contains('mmh-v2-first-paint')&&!body.hasAttribute('data-mmh-entry-saving-v2113')&&
-   !(Number(window.__mmhBulkMutationV1235||0)>0);
- }
+ const workspace=()=>mobile.matches&&!document.hidden&&body.classList.contains('mmh-workspace-active')&&!body.classList.contains('auth-page-active')&&
+  !root.hasAttribute('data-mmh108-shield')&&!root.classList.contains('mmh-v2-first-paint')&&!body.hasAttribute('data-mmh-entry-saving-v2113')&&!(Number(window.__mmhBulkMutationV1235||0)>0);
  function blocked(page){
-  if(!workspace()||fieldFocus()||[...document.querySelectorAll(overlays)].some(visible))return true;
-  if(window.visualViewport&&Math.abs(window.visualViewport.scale-1)>.02)return true;
+  if(!workspace()||fieldFocus()||Array.from(document.querySelectorAll(overlays)).some(overlayOpen))return true;
+  const scale=window.visualViewport?.scale;if(Number.isFinite(scale)&&Math.abs(scale-1)>.02)return true;
   const selected=window.getSelection?.();if(selected&&(selected.type==='Range'||selected.isCollapsed===false))return true;
-  return [...page.querySelectorAll(entryForms)].some(form=>visible(form)&&[...form.querySelectorAll(field)].some(f=>dirty.has(f)&&visible(f)));
+  return Array.from(page.querySelectorAll(entryForms)).some(form=>visible(form)&&Array.from(form.querySelectorAll(field)).some(f=>dirty.has(f)&&visible(f)));
  }
- function interactive(target){
+ function interactive(target,page,main){
   if(!target?.closest||target.closest(excluded))return true;
-  const page=current(),main=page?.parentElement;
   for(let el=target;el&&el!==page&&el!==main;el=el.parentElement){
-   const style=getComputedStyle(el);
-   if(el.scrollWidth>el.clientWidth+4&&/auto|scroll|overlay/.test(style.overflowX))return true;
+   if(el.scrollWidth>el.clientWidth+4&&/auto|scroll|overlay/.test(getComputedStyle(el).overflowX))return true;
   }
   return false;
  }
  function mark(e){const el=e.target;if(e.isTrusted&&el?.matches?.(field)&&el.closest(entryForms))dirty.add(el);}
- function clean(e){if(e.target?.matches?.(entryForms))e.target.querySelectorAll(field).forEach(el=>dirty.delete(el));}
- document.addEventListener('input',mark,true);document.addEventListener('change',mark,true);document.addEventListener('reset',clean,true);
+ document.addEventListener('input',mark,true);document.addEventListener('change',mark,true);
+ document.addEventListener('reset',e=>{if(e.target?.matches?.(entryForms))e.target.querySelectorAll(field).forEach(el=>dirty.delete(el));},true);
+ let gesture=null,suppress=null;
  const clear=()=>{gesture=null;};
- function start(e){
-  clear();
-  if(!e.isTrusted||e.touches.length!==1||e.defaultPrevented)return;
-  const page=current(),index=pages.indexOf(page?.id);
-  if(index<0||!page.contains(e.target)||blocked(page)||interactive(e.target))return;
-  const t=e.touches[0],w=window.visualViewport?.width||innerWidth;
-  if(!Number.isFinite(w)||t.clientX<=24||t.clientX>=w-24)return;
-  gesture={page,index,id:t.identifier,x:t.clientX,y:t.clientY,w,started:performance.now(),direction:0};
+ function begin(e,t,id){
+  clear();suppress=null;
+  if(!e.isTrusted||e.defaultPrevented||!workspace())return;
+  const page=current(),index=pages.indexOf(page?.id),main=page?.parentElement;
+  if(index<0||!(page.contains(e.target)||e.target===main)||interactive(e.target,page,main)||blocked(page))return;
+  const w=window.visualViewport?.width||innerWidth;
+  if(!Number.isFinite(w)||t.clientX<=22||t.clientX>=w-22)return;
+  gesture={page,main,index,id,x:t.clientX,y:t.clientY,w,top:main.scrollTop,started:performance.now(),direction:0};
  }
- function move(e){
-  const g=gesture;if(!g)return;
-  if(!e.isTrusted||e.touches.length!==1||!workspace()||current()!==g.page||fieldFocus()||e.defaultPrevented){clear();return;}
-  const t=e.touches[0];if(t.identifier!==g.id){clear();return;}
+ function update(e,t,id){
+  const g=gesture;if(!g)return false;
+  if(!e.isTrusted||g.id!==id||!workspace()||current()!==g.page||fieldFocus()||e.defaultPrevented||Math.abs(g.main.scrollTop-g.top)>8){clear();return false;}
   const dx=t.clientX-g.x,dy=t.clientY-g.y,ax=Math.abs(dx),ay=Math.abs(dy);
   if(!g.direction){
-   // Let vertical scrolling and the existing pull-to-refresh own vertical
-   // movement. Do not claim ambiguous or tiny diagonal gestures.
-   if(ay>=14&&ay>=ax*.85){clear();return;}
-   if(ax<18||ax<ay*1.6)return;
+   if(ay>=10&&ay>=ax*.9){clear();return false;}
+   if(ax<10||ax<ay*1.35)return false;
    const step=dx<0?1:-1;
-   if(g.index+step<0||g.index+step>=pages.length||blocked(g.page)||!e.cancelable){clear();return;}
+   if(g.index+step<0||g.index+step>=pages.length){clear();return false;}
    g.direction=step;
   }
-  if(!e.cancelable||performance.now()-g.started>1000||ay>Math.max(36,ax*.62)){clear();return;}
-  // Once locked, suppress only this horizontal pan; never vertical scroll.
-  e.preventDefault();
+  if(performance.now()-g.started>1400||ay>Math.max(42,ax*.74)){clear();return false;}
+  return true;
  }
- function end(e){
-  const g=gesture;clear();if(!g||!g.direction||!e.isTrusted||e.defaultPrevented||e.touches.length!==0||current()!==g.page||blocked(g.page))return;
-  const t=Array.from(e.changedTouches).find(x=>x.identifier===g.id);if(!t)return;
+ function finish(e,t,id){
+  const g=gesture;clear();
+  if(!g||!e.isTrusted||e.defaultPrevented||g.id!==id||current()!==g.page||Math.abs(g.main.scrollTop-g.top)>8||blocked(g.page))return;
   const dx=t.clientX-g.x,dy=t.clientY-g.y,ax=Math.abs(dx),ay=Math.abs(dy),step=dx<0?1:-1;
-  const minimum=Math.min(112,Math.max(66,g.w*.18));
-  if(step!==g.direction||ax<minimum||ax<ay*1.6||performance.now()-g.started>1000)return;
+  // Some WebKit touch streams omit the intermediate move. A complete,
+  // unambiguously horizontal displacement still qualifies unless cancelled.
+  const minimum=Math.min(85,Math.max(48,g.w*.14));
+  if((g.direction&&step!==g.direction)||ax<minimum||ax<ay*1.4||performance.now()-g.started>1400)return;
   const next=pages[g.index+step],nav=document.getElementById('bottomNav');
   const button=next&&nav?.querySelector('button[data-page="'+next+'"]');
   if(!button||button.disabled||!visible(button)||!document.getElementById(next))return;
   if(e.cancelable)e.preventDefault();
-  // Use the existing navigation click path (same active state, scroll reset,
-  // persistence, rendering and security checks as a normal tap).
+  suppress={until:performance.now()+400,main:g.main,x:t.clientX,y:t.clientY};
+  // Exactly the existing nav handler; no independent router or reload.
   button.click();
  }
- document.addEventListener('touchstart',start,{capture:true,passive:true});
- document.addEventListener('touchmove',move,{capture:true,passive:false});
- document.addEventListener('touchend',end,{capture:true,passive:false});
- document.addEventListener('touchcancel',clear,{capture:true,passive:true});
- window.addEventListener('pagehide',clear);window.addEventListener('mmhvault:page-visible',clear);
- document.addEventListener('visibilitychange',clear);
- mobile.addEventListener?.('change',clear);
+ // A touch swipe may generate a trusted compatibility click. Cancel only
+ // that trailing hit, never a fresh tap or the synthetic navigation click.
+ window.addEventListener('click',e=>{
+  const s=suppress;if(!s||!e.isTrusted)return;
+  suppress=null;
+  if(performance.now()<=s.until&&s.main.contains(e.target)&&Math.abs(e.clientX-s.x)<=30&&Math.abs(e.clientY-s.y)<=30){
+   e.preventDefault();e.stopImmediatePropagation();
+  }
+ },{capture:true});
+ if(typeof window.PointerEvent==='function'&&window.CSS?.supports?.('touch-action','pan-y pinch-zoom')){
+  document.addEventListener('pointerdown',e=>{
+   suppress=null;if(e.pointerType!=='touch'){clear();return;}if(!e.isPrimary){clear();return;}
+   begin(e,e,e.pointerId);
+  },{capture:true,passive:true});
+  document.addEventListener('pointermove',e=>{if(gesture&&e.pointerType==='touch')update(e,e,e.pointerId);},{capture:true,passive:true});
+  document.addEventListener('pointerup',e=>{if(gesture&&e.pointerType==='touch')finish(e,e,e.pointerId);},{capture:true,passive:false});
+  document.addEventListener('pointercancel',clear,{capture:true,passive:true});
+ }else{
+  // Older Safari: non-passive movement is bound only during this gesture.
+  const options={capture:true,passive:false};
+  function detach(){document.removeEventListener('touchmove',move,options);}
+  function move(e){if(!gesture||e.touches.length!==1){clear();detach();return;}const t=e.touches[0];if(update(e,t,t.identifier)&&e.cancelable)e.preventDefault();if(!gesture)detach();}
+  document.addEventListener('touchstart',e=>{
+   detach();clear();suppress=null;if(e.touches.length!==1)return;
+   const t=e.touches[0];begin(e,t,t.identifier);if(gesture)document.addEventListener('touchmove',move,options);
+  },{capture:true,passive:true});
+  document.addEventListener('touchend',e=>{detach();if(!gesture||e.touches.length!==0){clear();return;}const t=Array.from(e.changedTouches).find(x=>x.identifier===gesture.id);if(t)finish(e,t,t.identifier);else clear();},{capture:true,passive:false});
+  document.addEventListener('touchcancel',()=>{clear();detach();},{capture:true,passive:true});
+ }
+ window.addEventListener('pagehide',clear);window.addEventListener('mmhvault:page-visible',()=>{if(gesture&&current()!==gesture.page)clear();});
+ document.addEventListener('visibilitychange',clear);mobile.addEventListener?.('change',clear);
 })();
 </script>
 </body>
