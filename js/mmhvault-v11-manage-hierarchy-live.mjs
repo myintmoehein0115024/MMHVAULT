@@ -1472,7 +1472,9 @@ function refreshOverviewHistoryR27(clear=false){
 }
 function installOverviewHistoryR27(){
  const root=$('dashboard');if(!root)return;
- const render=()=>refreshOverviewHistoryR27();
+ let overviewFrameR166=0;
+ const render=()=>{if(document.hidden||!root.classList.contains('active')||overviewFrameR166)return;
+  overviewFrameR166=requestAnimationFrame(()=>{overviewFrameR166=0;if(!document.hidden&&root.classList.contains('active'))refreshOverviewHistoryR27()})};
  for(const event of ['mmhvault:rendered','mmhvault:list-rendered','mmhvault:data-change','mmhvault:page-visible','mmhvault:m004-config-state','mmhvault-language-change'])window.addEventListener(event,render);
  window.addEventListener('mmhvault:data-loaded',e=>{overviewHistorySuspendedR27=e.detail?.ok!==true;render()});
  for(const event of ['mmhvault:data-loading','mmhvault:config-owner-changed'])window.addEventListener(event,()=>{overviewHistorySuspendedR27=true;refreshOverviewHistoryR27(true)});
@@ -2049,7 +2051,23 @@ function syncHistoryFilterLabel(){
   if(button.textContent!==text)button.textContent=text;
 }
 const historyPageSizesR1=Object.freeze([8,20,40,100,200,500,1000]);
-let historyPageV2=0,historyKeyV2='',historyPageSizeR1=8,historyPageOwnerR1='';
+let historyPageV2=0,historyKeyV2='',historyPageSizeR1=8,historyPageOwnerR1='',historyProjectionFailedR166=false;
+const historyWorkspaceActiveR166=()=>!document.hidden&&!!$('transactions')?.classList.contains('active');
+const historyTabActiveR166=()=>historyWorkspaceActiveR166()&&!!$('txTabHistory')?.classList.contains('active');
+// Only replace the legacy projection when the original owner/readiness checks
+// and the existing detached detail bridge are available. Older app versions
+// and unverified states still use their original renderer.
+window.mmhHistoryProjectionReadyR166=()=>{
+  try{
+    const uid=owner(),records=window.transactions;
+    return !historyProjectionFailedR166&&historyWorkspaceActiveR166()&&ready()&&!!uid&&Array.isArray(records)&&
+      window.mmhWalletDataOwnerV191===uid&&records.every(t=>t?.user_id===uid)&&
+      ['ready','dirty'].includes(window.mmhvaultDataStateV334?.status)&&
+      !document.documentElement.hasAttribute('data-mmh108-shield')&&
+      typeof v28FilteredTx==='function'&&typeof window.mmhOpenLoanLedgerDetailR3==='function'&&typeof window.mmhBuildLoanLedgerCardR3==='function'&&
+      !!$('txHistoryPanel')&&!!$('txList');
+  }catch(_){return false;}
+};
 function renderHistoryReference(){
   const list=$('txList');if(!list)return;
   $('mmhHistoryPageSizeR1')?.parentElement?._mhClosePageMenuR2?.();
@@ -2062,6 +2080,8 @@ function renderHistoryReference(){
   const filteredRows=safe(()=>v28FilteredTx(),null);
   if(!Array.isArray(filteredRows)||filteredRows.some(t=>t?.user_id!==current)){view.hidden=true;view.replaceChildren();list.classList.remove('mmh-history-projection-ready');return;}
   const rows=filteredRows.slice().sort((a,b)=>String(b.tx_date||'').localeCompare(String(a.tx_date||''))||String(b.created_at||'').localeCompare(String(a.created_at||''))||String(b.id||'').localeCompare(String(a.id||''),undefined,{numeric:true}));
+  const count=$('txResultCount'),countText=rows.length+' of '+records.length+' records';if(count&&count.textContent!==countText)count.textContent=countText;
+  const detailEpochR166=Number(window.__mmhSessionEpochV1239||0);
   const key=[current,...rows.map(t=>t.id)].join('|');if(key!==historyKeyV2){historyPageV2=0;historyKeyV2=key;}
   if(historyPageOwnerR1!==current){historyPageOwnerR1=current;historyPageSizeR1=8;historyPageV2=0;}
   const pageSize=historyPageSizesR1.includes(historyPageSizeR1)?historyPageSizeR1:8,pages=Math.max(1,Math.ceil(rows.length/pageSize));historyPageV2=Math.min(historyPageV2,pages-1);
@@ -2079,7 +2099,11 @@ function renderHistoryReference(){
     const account=income?t.to_account:expense?t.from_account:[t.from_account,t.to_account].filter(Boolean).join(' → ');
     const type=income?tr('Income','收入','ဝင်ငွေ'):expense?tr('Expense','支出','အသုံးစရိတ်'):t.type==='Transfer'?tr('Transfer','转账','ငွေလွှဲ'):String(t.type||'—');
     const button=btn('',()=>{
-      if(owner()!==current||window.mmhWalletDataOwnerV191!==current)return;
+      if(!historyTabActiveR166()||!ready()||owner()!==current||window.mmhWalletDataOwnerV191!==current||Number(window.__mmhSessionEpochV1239||0)!==detailEpochR166)return;
+      // Reuse the reviewed owner/epoch-bound detached card builder instead of
+      // depending on every hidden native row being mounted.
+      if(window.mmhOpenLoanLedgerDetailR3?.(t.id,current,detailEpochR166)===true)return;
+      if(!window.transactions?.some(row=>row.user_id===current&&String(row.id)===String(t.id)))return;
       const nativeCard=$('txMobileListV371')?.querySelector('[data-tx-id="'+CSS.escape(String(t.id))+'"]');
       if(nativeCard){nativeCard.click();return;}
       const nativeEdit=list.querySelector('[data-action="edit-tx"][data-id="'+CSS.escape(String(t.id))+'"]');nativeEdit?.click();
@@ -2122,8 +2146,28 @@ function renderHistoryReference(){
   footer.append(total,picker,nav);view.append(footer);
   view.hidden=false;list.classList.add('mmh-history-projection-ready');
 }
+let historyFrameR166=0;
+function scheduleHistoryPresentationR166(event){
+  if(!historyTabActiveR166()||historyFrameR166)return;
+  if(event?.type==='mmhvault:list-rendered'&&event.detail?.page&&event.detail.page!=='transactions')return;
+  if(event?.type==='mmhvault:rendered'&&event.detail?.page&&event.detail.page!=='transactions')return;
+  const run=()=>{
+    historyFrameR166=0;if(!historyTabActiveR166())return;
+    if(window.mmhNavPaintPendingR165?.()||window.mmhCanonicalRenderQueuedR166?.()){historyFrameR166=requestAnimationFrame(run);return}
+    if(historyProjectionFailedR166)return;
+    try{decorateHistoryPresentation()}catch(error){
+      // A presentation failure never removes access to the existing fallback.
+      historyProjectionFailedR166=true;
+      const view=$('mmhHistoryRecordsV2');if(view){view.hidden=true;view.replaceChildren()}
+      $('txList')?.classList.remove('mmh-history-projection-ready');
+      console.warn('[MMHVAULT] history projection fallback',error);
+      window.renderTransactions?.();
+    }
+  };
+  historyFrameR166=requestAnimationFrame(run);
+}
 function decorateHistoryPresentation(){
-  if(!$('txTabHistory')?.classList.contains('active'))return;
+  if(!historyTabActiveR166())return;
   installHistoryPresentation();
   const records=window.transactions;
   renderHistoryReference();
@@ -2670,12 +2714,12 @@ function boot(){
     const historyPanel=$('txHistoryPanel')?.querySelector('.panel');
     const historyTab=$('txTabHistory');
     if(historyPanel)new MutationObserver(installHistoryPresentation).observe(historyPanel,{childList:true});
-    if(historyTab)new MutationObserver(decorateHistoryPresentation).observe(historyTab,{attributes:true,attributeFilter:['class']});
+    if(historyTab)new MutationObserver(()=>scheduleHistoryPresentationR166()).observe(historyTab,{attributes:true,attributeFilter:['class']});
   }
   for(const event of ['mmhvault:rendered','mmhvault:list-rendered','mmhvault:data-loaded','mmhvault:page-visible','mmhvault-language-change','mmhvault:config-owner-changed'])
-    window.addEventListener(event,decorateHistoryPresentation);
+    window.addEventListener(event,scheduleHistoryPresentationR166);
   window.addEventListener('mmhvault:config-owner-changed',()=>{nestedNativeHost.dispose();nestedM004.reset();m004Live.reset()});
-  window.addEventListener('mmhvault:config-owner-changed',()=>{const view=$('mmhHistoryRecordsV2');if(view){view.hidden=true;view.replaceChildren();}historyKeyV2='';historyPageV2=0;historyPageSizeR1=8;historyPageOwnerR1='';});
+  window.addEventListener('mmhvault:config-owner-changed',()=>{const view=$('mmhHistoryRecordsV2');if(view){view.hidden=true;view.replaceChildren();}historyKeyV2='';historyPageV2=0;historyPageSizeR1=8;historyPageOwnerR1='';historyProjectionFailedR166=false;});
   // Update after existing ledger rendering; never fetch or mutate transactions here.
   for(const event of ['mmhvault:data-change','mmhvault:rendered','mmhvault:list-rendered'])
     window.addEventListener(event,renderRecentEntry);
