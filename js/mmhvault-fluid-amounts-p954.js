@@ -32,7 +32,8 @@
   ].join(',');
   // Match formatted amount / percentage outputs only. Never touch notes, labels, user inputs.
   const looksNumeric=s=>/(?:[$฿¥￥]|\b(?:USD|THB|MMK|RMB|CNY|K)\b|\d[\d,.]*\s?%)/i.test(s)||/^[+−\-]?\s*[\d,.]+(?:\s*[A-Z]{0,3})?$/.test(s);
-  const tracked=new Set();const pending=new Set();const trackedByParent=new WeakMap();let scheduled=false;
+  const tracked=new Set();const pending=new Set();const trackedByParent=new WeakMap(),parentByElement=new WeakMap();
+  const routeScopes=new Set();let scheduled=false,fullRescan=false;
   const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');
   if(!ctx)return;
   const visible=el=>el.isConnected&&el.getClientRects().length>0&&el.getBoundingClientRect().width>0;
@@ -98,7 +99,7 @@
           ?'mmh-p954-expanded':'mmh-p955-single-column';
         if(!grid.classList.contains(klass)){
           grid.classList.add(klass);
-          grid.querySelectorAll('b').forEach(x=>pending.add(x));
+          grid.querySelectorAll('b').forEach(x=>register(x,true));
           plan();
         }
       }
@@ -107,73 +108,145 @@
       const grid=el.closest('.report-kpis-v115');
       if(grid&&!grid.classList.contains('mmh-p955-single-column')){
         grid.classList.add('mmh-p955-single-column');
-        grid.querySelectorAll('.report-kpi-v115>strong').forEach(x=>pending.add(x));
+        grid.querySelectorAll('.report-kpi-v115>strong').forEach(x=>register(x,true));
         plan();
       }
     }
   }
-  function plan(){if(scheduled)return;scheduled=true;
-    requestAnimationFrame(()=>{scheduled=false;
-      const todo=Array.from(pending);pending.clear();for(const el of todo)try{fit(el)}catch(e){/* malformed widget should not interrupt the page */}
-    });
+  // R167: keep only connected, eligible amount controls. Weak parent mappings
+  // do not replace explicit ResizeObserver teardown when a group becomes empty.
+  const live=el=>!!el?.isConnected&&!!document.body?.contains(el)&&!!el.matches?.(SELECTORS);
+  function unlinkParent(el){
+    const p=parentByElement.get(el);if(!p)return;
+    parentByElement.delete(el);
+    const group=trackedByParent.get(p);if(!group)return;
+    group.delete(el);
+    if(!group.size){trackedByParent.delete(p);resize.unobserve(p);}
+  }
+  function unregister(el){pending.delete(el);tracked.delete(el);unlinkParent(el);}
+  function register(el,refit=false){
+    if(!live(el)){if(tracked.has(el))unregister(el);return false;}
+    const wasTracked=tracked.has(el),p=el.parentElement,old=parentByElement.get(el);
+    const moved=p!==old;
+    if(moved){
+      unlinkParent(el);
+      if(p){
+        let group=trackedByParent.get(p);
+        if(!group){group=new Set();trackedByParent.set(p,group);resize.observe(p);}
+        group.add(el);parentByElement.set(el,p);
+      }
+    }
+    tracked.add(el);
+    if(!wasTracked||moved||refit)pending.add(el);
+    return true;
+  }
+  function scan(root,refit=false){
+    if(!root)return;
+    if(root.nodeType===1&&(tracked.has(root)||root.matches?.(SELECTORS)))register(root,refit);
+    root.querySelectorAll?.(SELECTORS).forEach(el=>register(el,refit));
+  }
+  function retireRemoved(root){
+    if(!tracked.size||root.nodeType!==1)return;
+    // A DOM move yields removal and addition records in the same batch. Check
+    // final connectivity and parent at delivery; do not tear down a live move.
+    const reconcile=el=>{if(tracked.has(el)){if(live(el))register(el,true);else unregister(el);}};
+    reconcile(root);
+    // Selectors containing page ancestors no longer match detached subtrees.
+    // Inspect removed descendants by identity, not by their old selector path.
+    root.querySelectorAll?.('*').forEach(reconcile);
   }
   const resize=new ResizeObserver(entries=>{
-    for(const e of entries){for(const el of trackedByParent.get(e.target)||[])pending.add(el)}plan();
-  });
-  const seenParents=new WeakSet();
-  function register(el){if(!el||tracked.has(el))return;
-    tracked.add(el);pending.add(el);
-    const p=el.parentElement;if(p){let group=trackedByParent.get(p);if(!group){group=new Set();trackedByParent.set(p,group)}group.add(el);if(!seenParents.has(p)){seenParents.add(p);resize.observe(p)}}
-  }
-  function scan(root){if(!root)return;
-    if(root.nodeType===1&&root.matches?.(SELECTORS))register(root);
-    root.querySelectorAll?.(SELECTORS).forEach(register);
+    for(const e of entries)for(const el of [...(trackedByParent.get(e.target)||[])]){
+      if(!live(el)){unregister(el);continue;}
+      register(el,true);
+    }
     plan();
+  });
+  function resetGrid(grid){
+    grid.classList.remove('mmh-p954-expanded','mmh-p955-single-column');
+    const selector=grid.matches('.cfa-budget-comparison')?'b':'.report-kpi-v115>strong';
+    grid.querySelectorAll(selector).forEach(el=>register(el,true));
+  }
+  function rescanNow(){
+    for(const el of tracked)if(!live(el))unregister(el);
+    document.querySelectorAll('.cfa-budget-comparison.mmh-p954-expanded,.cfa-budget-comparison.mmh-p955-single-column,.report-kpis-v115.mmh-p955-single-column').forEach(resetGrid);
+    scan(document,true);
+  }
+  function plan(){
+    if(scheduled||document.hidden||(!pending.size&&!fullRescan&&!routeScopes.size))return;
+    scheduled=true;
+    requestAnimationFrame(()=>{
+      try{
+        if(document.hidden)return;
+        // Do not measure/write font layouts before the R165 navigation first paint.
+        if(typeof mmhNavPaintPendingR165==='function'&&mmhNavPaintPendingR165())return;
+        if(fullRescan){fullRescan=false;rescanNow();routeScopes.clear();}
+        else{
+          for(const page of routeScopes)if(page.isConnected&&(page.classList.contains('active')||getComputedStyle(page).display!=='none'))scan(page,true);
+          routeScopes.clear();
+        }
+        const todo=Array.from(pending);pending.clear();
+        const pageVisibility=new WeakMap();
+        for(const el of todo)try{
+          if(!live(el)){unregister(el);continue;}
+          if(parentByElement.get(el)!==el.parentElement)register(el);
+          const page=el.closest('.page');
+          if(page){
+            if(!pageVisibility.has(page))pageVisibility.set(page,page.classList.contains('active')||getComputedStyle(page).display!=='none');
+            if(!pageVisibility.get(page))continue;
+          }
+          fit(el);
+        }catch(e){/* malformed widget should not interrupt the page */}
+      }finally{scheduled=false;plan();}
+    });
   }
   function start(){if(document.body?.classList.contains('business-app'))document.body.classList.add('mmh-p954-business');
     if(document.querySelector('.business-shell,.business-app,#businessDashboard'))document.body.classList.add('mmh-p954-business');
-    scan(document);
-    function resetValueLayout(el){
-      if(!el?.matches?.(SELECTORS))return;
+    scan(document);plan();
+    function resetValueLayout(el,grids){
+      if(!live(el))return;
       const budget=el.closest('.cfa-budget-comparison');
-      if(budget)budget.classList.remove('mmh-p954-expanded','mmh-p955-single-column');
+      if(budget)grids.add(budget);
       const report=el.closest('.report-kpis-v115');
-      if(report)report.classList.remove('mmh-p955-single-column');
-      pending.add(el);
-      if(budget)budget.querySelectorAll('b').forEach(x=>pending.add(x));
-      if(report)report.querySelectorAll('.report-kpi-v115>strong').forEach(x=>pending.add(x));
+      if(report)grids.add(report);
+      register(el,true);
     }
     const observer=new MutationObserver(records=>{
+      const removed=new Set(),added=new Set(),grids=new Set();
       for(const m of records){
         if(m.type==='characterData'){
           let p=m.target.parentElement;
           while(p&&p!==document.body&&!p.matches?.(SELECTORS))p=p.parentElement;
-          if(p?.matches?.(SELECTORS))resetValueLayout(p);
+          if(p?.matches?.(SELECTORS))resetValueLayout(p,grids);
         }else{
-          if(m.target.matches?.(SELECTORS))resetValueLayout(m.target);
+          if(m.target.matches?.(SELECTORS))resetValueLayout(m.target,grids);
+          for(const n of m.removedNodes)if(n.nodeType===1)removed.add(n);
           for(const n of m.addedNodes){
-            if(n.nodeType===1)scan(n);
-            else if(n.nodeType===3&&n.parentElement?.matches?.(SELECTORS))resetValueLayout(n.parentElement);
+            if(n.nodeType===1)added.add(n);
+            else if(n.nodeType===3&&n.parentElement?.matches?.(SELECTORS))resetValueLayout(n.parentElement,grids);
           }
         }
       }
+      removed.forEach(retireRemoved);
+      if(removed.size)for(const page of routeScopes)if(!page.isConnected)routeScopes.delete(page);
+      added.forEach(n=>{if(n.isConnected&&document.body.contains(n))scan(n);});
+      grids.forEach(grid=>{if(grid.isConnected)resetGrid(grid);});
       plan();
     });
     observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-    // Inactive pages have display:none: refit existing amounts when a route becomes visible.
-    const routeObserver=new MutationObserver(records=>{for(const m of records){if(m.target.classList.contains('active')||getComputedStyle(m.target).display!=='none')scan(m.target)}});
+    // Existing controls that were hidden are refit when their route is shown.
+    const routeObserver=new MutationObserver(records=>{
+      for(const m of records)if(m.target.isConnected)routeScopes.add(m.target);
+      plan();
+    });
     document.querySelectorAll('.page').forEach(page=>routeObserver.observe(page,{attributes:true,attributeFilter:['class','hidden']}));
-    const rescan=()=>{
-      document.querySelectorAll('.cfa-budget-comparison.mmh-p954-expanded,.cfa-budget-comparison.mmh-p955-single-column,.report-kpis-v115.mmh-p955-single-column')
-        .forEach(grid=>grid.classList.remove('mmh-p954-expanded','mmh-p955-single-column'));
-      for(const el of tracked){if(el.isConnected)pending.add(el);else tracked.delete(el)}
-      scan(document);plan();
-    };
+    const rescan=()=>{fullRescan=true;plan();};
     window.addEventListener('resize',rescan,{passive:true});
     window.addEventListener('orientationchange',rescan,{passive:true});
     window.addEventListener('mmhvault-language-change',rescan);
     window.addEventListener('languagechange',rescan);
     document.addEventListener('change',event=>{if(event.target.matches?.('select,[type=number],[type=month]'))rescan()},true);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)plan()},{passive:true});
     // Diagnostic entry for read-only responsive QA, not a finance API.
     window.mmhRefitAmountsP954=rescan;
   }
