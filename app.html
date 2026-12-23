@@ -32169,21 +32169,28 @@ base.addEventListener('change',draw);$('asiaSearchV10').addEventListener('input'
   const zh=()=>document.documentElement.lang.startsWith('zh')||document.body.dataset.lang==='zh'||(typeof lang!=='undefined'&&lang==='zh');
   const tr=(en,cn)=>zh()?cn:en;
   const normalizeCode=text=>String(text||'').includes('CNY')?'CNY':String(text||'').trim().split(/\s|·/)[0];
+  let previewSignatureR167='';
   const refreshPreview=()=>{
     const rows=[...list.querySelectorAll('.asia-row')];
     const byCode=new Map(rows.map(row=>[normalizeCode(row.querySelector('.asia-name b')?.textContent),row]));
-    const preferred=['USD','THB','MMK'];
-    preview.replaceChildren();
-    preferred.forEach(code=>{
-      const source=byCode.get(code),card=document.createElement('div');card.className='ex-asia-mini-v130';
-      const label=document.createElement('span');label.textContent=code;
-      const value=document.createElement('b');value.textContent=source?.querySelector('.asia-value strong')?.textContent||'—';
-      const unit=document.createElement('small');unit.textContent=source?.querySelector('.asia-value small')?.textContent||tr('Loading reference rate…','正在获取参考汇率…');
-      card.append(label,value,unit);preview.append(card);
+    const values=['USD','THB','MMK'].map(code=>{
+      const source=byCode.get(code);
+      return [code,source?.querySelector('.asia-value strong')?.textContent||'—',source?.querySelector('.asia-value small')?.textContent||tr('Loading reference rate…','正在获取参考汇率…')];
     });
     const ref=base?.value==='CNY'?'RMB':(base?.value||'—');
     const raw=String(status?.textContent||'').trim();
-    previewStatus.textContent=raw?`${ref} · ${raw}`:tr(`${ref} reference market`,`${ref} 参考市场`);
+    const statusText=raw?`${ref} · ${raw}`:tr(`${ref} reference market`,`${ref} 参考市场`);
+    const signature=JSON.stringify([values,statusText]);
+    if(signature===previewSignatureR167&&preview.childElementCount===values.length&&previewStatus.textContent===statusText)return;
+    preview.replaceChildren();
+    values.forEach(([code,amount,unitText])=>{
+      const card=document.createElement('div');card.className='ex-asia-mini-v130';
+      const label=document.createElement('span');label.textContent=code;
+      const value=document.createElement('b');value.textContent=amount;
+      const unit=document.createElement('small');unit.textContent=unitText;
+      card.append(label,value,unit);preview.append(card);
+    });
+    previewStatus.textContent=statusText;previewSignatureR167=signature;
   };
   const ensureTopLevel=()=>{
     const host=exchange.parentElement;
@@ -32205,8 +32212,15 @@ base.addEventListener('change',draw);$('asiaSearchV10').addEventListener('input'
   const previewActive=()=>!document.hidden&&exchange.classList.contains('active');
   const schedulePreview=()=>{if(previewRaf||!previewActive())return;previewRaf=requestAnimationFrame(()=>{previewRaf=0;if(previewActive())refreshPreview()})};
   const disconnectPreview=()=>{previewObservers.forEach(obs=>obs.disconnect());previewObservers=[];if(previewRaf){cancelAnimationFrame(previewRaf);previewRaf=0}};
-  const syncPreviewObservers=()=>{disconnectPreview();if(!previewActive())return;refreshPreview();const listObserver=new MutationObserver(schedulePreview);listObserver.observe(list,{childList:true,subtree:true,characterData:true});previewObservers.push(listObserver);if(status){const statusObserver=new MutationObserver(schedulePreview);statusObserver.observe(status,{childList:true,subtree:true,characterData:true});previewObservers.push(statusObserver)}};
-  const syncDetailState=()=>{const active=detail.classList.contains('active');detail.setAttribute('aria-hidden',String(!active));if(!active)refreshPreview();};
+  const syncPreviewObservers=()=>{
+    if(!previewActive()){disconnectPreview();return;}
+    if(!previewObservers.length){
+      const listObserver=new MutationObserver(schedulePreview);listObserver.observe(list,{childList:true,subtree:true,characterData:true});previewObservers.push(listObserver);
+      if(status){const statusObserver=new MutationObserver(schedulePreview);statusObserver.observe(status,{childList:true,subtree:true,characterData:true});previewObservers.push(statusObserver)}
+    }
+    schedulePreview();
+  };
+  const syncDetailState=()=>{const hidden=String(!detail.classList.contains('active'));if(detail.getAttribute('aria-hidden')!==hidden)detail.setAttribute('aria-hidden',hidden);};
   base?.addEventListener('change',schedulePreview);
   ['mmhvault-language-change','languagechange'].forEach(name=>window.addEventListener(name,()=>{if(previewActive())schedulePreview()}));
   window.addEventListener('mmhvault:page-visible',()=>{syncDetailState();syncPreviewObservers()},{passive:true});
@@ -38028,7 +38042,7 @@ html body.mmh-workspace-active #moreNavMenu .mmh-more-list-v153:focus-visible{ou
 @media(max-width:620px){#mmhInvestSnapshotsV18 .is18-head,#mmhInvestAutoV19 .iv19-head{flex-wrap:wrap}#mmhInvestSnapshotsV18 .is18-head>[data-is18-reload],#mmhInvestAutoV19 .iv19-head>[data-iv19-refresh]{margin-top:4px}}
 </style>
 <script src="js/mmhvault-invest-daily-v1.js?v=2.0.16" defer></script>
-<script src="js/mmhvault-invest-guidance-v12.js?v=2.0.14-r1" defer></script>
+<script src="js/mmhvault-invest-guidance-v12.js?v=r167-active-guidance" defer></script>
 <script src="js/mmhvault-invest-watch-v13.js?v=2.0.16-r1" defer></script>
 <script src="js/mmhvault-invest-risk-v14.js?v=2.0.14-r1" defer></script>
 <script src="js/mmhvault-invest-plans-v15.js?v=2.0.14-r3" defer></script>
@@ -38252,7 +38266,7 @@ html body[data-mmh-username-only="true"] #settings.page.active .account-security
 </style>
 <!-- P9.54: Full-workspace responsive monetary typography. Loaded last. -->
 <link rel="stylesheet" href="css/mmhvault-fluid-amounts-p954.css?v=9.56.0" data-mmh-fluid-values="p9.56">
-<script defer src="js/mmhvault-fluid-amounts-p954.js?v=9.56.0" data-mmh-fluid-values="p9.56"></script>
+<script defer src="js/mmhvault-fluid-amounts-p954.js?v=r167-node-lifecycle" data-mmh-fluid-values="p9.56"></script>
 <!-- P9.57: Mobile / tablet dialog viewport hardening (CSS only). -->
 <link rel="stylesheet" href="css/mmhvault-dialog-viewport-p957.css?v=9.57.0-cleanup-r30" data-mmh-mobile-dialogs="p9.57">
 
