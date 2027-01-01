@@ -4,6 +4,7 @@ import {readFileSync,existsSync} from 'node:fs';
 import {projectIndependentBudgetB29} from '../js/mmhvault-budget-b29-r2-independent-currency.mjs';
 import {budgetCurrencyIconB25,buildBudgetPreviewB25} from '../js/mmhvault-budget-b25-preview.mjs';
 import {createIndependentCurrencyDraftB29,mountIndependentCurrencyB29} from '../js/mmhvault-budget-b29-r6-currency-ui-candidate.mjs';
+import './personal-budget-r169-local.mjs';
 const app=readFileSync('app.html','utf8');
 const start=app.indexOf('<section class="page" id="budget"'),end=app.indexOf('<section class="page" id="goals"',start);
 assert.ok(start>=0&&end>start);
@@ -104,7 +105,9 @@ try{
      const draft=createIndependentCurrencyDraftB29({...input,current:()=>true,locale:lang});
      if(!draft)return false;
      const translate=(en,zh,my)=>lang==='zh'?(zh??en):lang==='my'?(my??en):en;
-     const ui=mountIndependentCurrencyB29({host,draft,translate,externalDisplay:true,showCandidateNotice:false});
+     let groupConfig={version:1,groups:[{id:'personal',name:null},{id:'fixed',name:null},{id:'family',name:null}],assignments:{}};
+     const groupPreferences={read:()=>groupConfig,write:next=>{groupConfig=next;return true}};
+     const ui=mountIndependentCurrencyB29({host,draft,translate,externalDisplay:true,showCandidateNotice:false,groupPreferences});
      window.fixtureB29={draft,ui};return !!ui;`);
     return run(input,lang,host);
    },{source,input,lang});
@@ -130,10 +133,37 @@ try{
    const toggle=page.locator('.b25-toggle');await toggle.click();assert.equal(await page.locator('.b25-row').count(),2);await toggle.click();assert.equal(await page.locator('.b25-row').count(),3);
    // Read-only parent total; real leaf input changes only the isolated draft, never persistence.
    const field=page.locator('tr[data-b25-node]').filter({hasText:'Taxi'}).locator('.b25-input');
-   await field.fill('21000');await field.press('Tab');
+   await field.fill('21000');
    const edited=await page.evaluate(()=>({monthly:window.fixtureB29.draft.read().view.monthly.budget,dirty:window.fixtureB29.draft.read().dirty,writeEnabled:window.fixtureB29.draft.read().writeEnabled}));
    assert.deepEqual(edited,{monthly:23500,dirty:true,writeEnabled:false});
+   assert.ok(await page.locator('.b169-draft-hint').isVisible());assert.equal(await page.locator('.b169-edit-total strong').textContent(),await page.evaluate(()=>window.fixtureB29.draft.read().view.monthly.amountText));
+   if(width===393&&!light){
+    await page.locator('.b169-group-editor summary').click();await page.locator('.b169-group-controls select').nth(0).selectOption(key(eids));await page.locator('.b169-group-controls select').nth(1).selectOption('fixed');await page.locator('.b169-group-controls button').nth(0).click();
+    const expected=await page.evaluate(()=>window.fixtureB29.draft.read().view.formatAmount(21000).replace(/ THB$/,''));assert.equal(await page.locator('.b169-group-card strong').nth(1).textContent(),expected);
+    await page.locator('.b169-group-controls input').fill('Travel');await page.locator('.b169-group-controls button').nth(1).click();assert.equal(await page.locator('.b169-group-card').count(),5);
+    assert.equal(await page.evaluate(()=>window.fixtureB29.draft.read().view.monthly.budget),23500);assert.ok(await page.locator('.b169-group-editor').evaluate(e=>e.open));
+   }
    console.log('PASS isolated current B29 Budget fixture',width,lang,light?'light':'dark');
   }finally{await page.close()}
  }
+ // Actual page adapter, draft cache, UI model and browser storage in a fully intercepted origin.
+ // The transport and saved snapshot are synthetic; no actual authentication, network or save.
+ const integration=await browser.newPage({viewport:{width:768,height:844}});
+ try{
+  const allowed=new Set(['mmhvault-budget-b29-r21-page-candidate.mjs','mmhvault-budget-b29-r6-currency-ui-candidate.mjs','mmhvault-budget-b29-r2-independent-currency.mjs','mmhvault-budget-b25-preview.mjs','mmhvault-budget-b24-leaf-rollup-candidate.mjs','mmhvault-budget-r169-local.mjs']);
+  await integration.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin!=='https://budget-fixture.test')return route.abort();if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!DOCTYPE html><html><body><select id="currency"><option>THB</option><option>USD</option></select><div id="host"></div></body></html>'});const leaf=u.pathname.split('/').pop();if(u.pathname.startsWith('/js/')&&allowed.has(leaf))return route.fulfill({contentType:'text/javascript',body:readFileSync('js/'+leaf,'utf8')});return route.abort()});
+  const mount=async token=>{await integration.evaluate(async({input,token,expenseId})=>{
+   const p=structuredClone(input.projection);p.status='set';p.groups[0].rows[0].name='Transport';p.groups[1].rows[0].name='Food';for(const g of p.groups)for(const row of g.rows)for(const root of row.roots){root.archived=false;for(const child of root.children){child.archived=false;child.name='Taxi'}}
+   const budget={user_id:p.owner,budget_month:p.month+'-01',currency:p.currency,budget_write_token:token,budget_expected_token:null,budget_rollup_mode:'leaf-rollup-v1',monthly_amount:20000,category_budgets:{Transport:20000},personal_category_budgets:{Food:2500},m004_child_budget:{version:1,owner:p.owner,month:p.month,currency:p.currency,parentToken:token,categoryRevision:p.revision,revision:1,allocations:{[expenseId]:2000000}},budget_originals_b29:null};
+   const {mountBudgetPageB29}=await import('/js/mmhvault-budget-b29-r21-page-candidate.mjs');const host=document.querySelector('#host'),displayPicker=document.querySelector('#currency');
+   window.mountR169=()=>mountBudgetPageB29({host,controller:{readPreview:()=>({projection:p,budget,current:()=>true}),dispose(){}},transport:{read:async()=>({status:'ready',row:budget}),dispose(){},cancel(){}},current:()=>true,scope:()=>({owner:p.owner,month:p.month,currency:p.currency}),displayPicker,codes:input.codes,displayRates:()=>input.rates,readSavedRates:()=>{throw Error('No save allowed')},initialDisplay:localStorage.getItem('fixtureCurrency'),onDisplayChange:(next,explicit)=>{if(explicit)localStorage.setItem('fixtureCurrency',next)}});
+   window.pageR169=window.mountR169();
+  },{input,token,expenseId});await integration.locator('.b25-input').first().waitFor()};
+  await integration.goto('https://budget-fixture.test/');await mount(scope.token);await integration.locator('.b25-input').first().fill('21000');
+  assert.equal(await integration.evaluate(()=>window.pageR169.previewCurrency('USD')),true);assert.equal(await integration.locator('#currency').inputValue(),'USD');
+  await integration.evaluate(()=>window.pageR169.dispose());await integration.reload();await mount(scope.token);
+  assert.equal(await integration.locator('.b25-input').first().inputValue(),'21000');assert.equal(await integration.locator('#currency').inputValue(),'USD');assert.ok(await integration.locator('.b169-draft-hint').isVisible());
+  await integration.evaluate(()=>window.pageR169.dispose());await mount('44444444-4444-4444-8444-444444444444');assert.equal(await integration.locator('.b25-input').first().inputValue(),'20000');assert.equal(await integration.locator('#currency').inputValue(),'USD');assert.equal(await integration.locator('.b169-draft-hint').isVisible(),false);
+  console.log('PASS R169 actual page mount and reload with session draft, remembered display currency and stale-token isolation');
+ }finally{await integration.close()}
 }finally{await browser.close()}

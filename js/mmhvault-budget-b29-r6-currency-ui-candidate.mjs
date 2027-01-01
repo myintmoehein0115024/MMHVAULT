@@ -1,7 +1,7 @@
 /* B29 R6 isolated UI candidate. No automatic mount or save dispatch. Reuses B25 view metrics and R2 original-currency projection. */
 import {projectIndependentBudgetB29} from './mmhvault-budget-b29-r2-independent-currency.mjs?v=b29-r22';
 import {buildBudgetPreviewB25,budgetCurrencyIconB25} from './mmhvault-budget-b25-preview.mjs?v=b28-r83';
-export function createIndependentCurrencyDraftB29({scope,rollup,projection,metadata=null,codes,rates,current,locale='en'}={}){
+export function createIndependentCurrencyDraftB29({scope,rollup,projection,metadata=null,codes,rates,current,locale='en',onDraftChange=()=>{}}={}){
  const clone=x=>JSON.parse(JSON.stringify(x));
  const live=()=>{try{return !disposed&&current?.()===true}catch{return false}};
  let disposed=false,edits=new Map(),display=scope?.accountingCurrency;
@@ -24,7 +24,8 @@ export function createIndependentCurrencyDraftB29({scope,rollup,projection,metad
    const projectionView={...p,currency:target,income:spent(p.income),spent:spent(p.spent),groups:p.groups.map(g=>({...g,spent:spent(g.spent),rows:g.rows.map(r=>({...r,spent:spent(r.spent),roots:r.roots.map(actualNode)}))}))};
    const rollupView={...ctx.rollup,monthlyMinor:model.displayMinor,groups:ctx.rollup.groups.map(g=>({...g,amountMinor:model.groups.find(x=>x.group===g.group).displayMinor,rows:g.rows.map(node)}))};
    const view=buildBudgetPreviewB25({projection:projectionView,rollup:rollupView,locale});
-   return view.status==='preview-ready'&&live()?{view,originals:model.metadata.leaves}:null;
+   const displayMinorByLeaf=Object.fromEntries([...byId].filter(([,n])=>n.original!==null).map(([id,n])=>[id,n.displayMinor]));
+   return view.status==='preview-ready'&&live()?{view,originals:model.metadata.leaves,displayMinorByLeaf}:null;
   }catch{return null}
  }
  const initial=derive(display,edits);if(!initial)return null;
@@ -37,16 +38,22 @@ export function createIndependentCurrencyDraftB29({scope,rollup,projection,metad
  }
  function editOriginal(id,amountMinor,currency){
   if(!live()||!Object.hasOwn(baseline,id)||!Number.isSafeInteger(amountMinor)||amountMinor<0||!ctx.codes.includes(currency))return false;
+  const prev=edits.get(id)||baseline[id];if(prev.amountMinor===amountMinor&&prev.currency===currency)return true;
   const next=new Map(edits),entry={id,amountMinor,currency},old=baseline[id];
   if(old.amountMinor===amountMinor&&old.currency===currency)next.delete(id);else next.set(id,entry);
   const candidate=derive(display,next);if(!candidate)return false;
-  edits=next;result=candidate;return true;
+  edits=next;result=candidate;try{onDraftChange(clone([...edits.values()]))}catch{}return true;
  }
- return Object.freeze({selectDisplay,editOriginal,read:()=>live()?{display,view:result.view,originals:clone(result.originals),codes:[...ctx.codes],dirty:edits.size>0,writeEnabled:false}:null,readDraft:()=>live()?clone([...edits.values()]):null,dispose(){disposed=true;edits.clear();result=null}});
+ function restoreDraft(entries){
+  if(!live()||!Array.isArray(entries)||entries.length>2200)return false;
+  const next=new Map(),seen=new Set();for(const e of entries){if(!e||!Object.hasOwn(baseline,e.id)||seen.has(e.id)||!Number.isSafeInteger(e.amountMinor)||e.amountMinor<0||!ctx.codes.includes(e.currency))return false;seen.add(e.id);const old=baseline[e.id];if(old.amountMinor!==e.amountMinor||old.currency!==e.currency)next.set(e.id,{id:e.id,amountMinor:e.amountMinor,currency:e.currency})}
+  const candidate=derive(display,next);if(!candidate)return false;edits=next;result=candidate;return true;
+ }
+ return Object.freeze({selectDisplay,editOriginal,restoreDraft,read:()=>live()?{display,view:result.view,originals:clone(result.originals),displayMinorByLeaf:clone(result.displayMinorByLeaf),codes:[...ctx.codes],dirty:edits.size>0,writeEnabled:false}:null,readDraft:()=>live()?clone([...edits.values()]):null,dispose(){disposed=true;edits.clear();result=null}});
 }
-export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,externalDisplay=false,showCandidateNotice=true}={}){
+export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,externalDisplay=false,showCandidateNotice=true,groupPreferences=null,onDiscardDraft=null}={}){
  if(!host?.ownerDocument||!draft?.read())return null;
- const doc=host.ownerDocument,t=translate,expanded=new Set();let disposed=false,initialized=false,controls=[],invalid=false,closePicker=()=>{},focusPicker=null;
+ const doc=host.ownerDocument,t=translate,expanded=new Set();let disposed=false,initialized=false,controls=[],invalid=false,closePicker=()=>{},focusPicker=null,groups=groupPreferences?.read()??null,groupsOpen=false;
  const add=(parent,tag,cls,txt)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;parent.append(el);return el};
  const render=()=>{
   if(disposed)return false;const state=draft.read();if(!state){host.replaceChildren();return false}
@@ -100,9 +107,34 @@ export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,exter
   const warn=()=>{status.hidden=false;status.textContent=t('Amount or exchange rate unavailable. Original values unchanged.','金额或汇率不可用，原始预算未改变。','မူလ ဘတ်ဂျက် မပြောင်းပါ။')};
   select?.addEventListener('change',()=>{if(flush()&&draft.selectDisplay(select.value))render();else{select.value=display;syncPicker(select);warn()}});
   const total=add(summary,'strong','b25-total',moneyText(view.monthly.amountText));metricUpdates.push(v=>{total.textContent=moneyText(v.monthly.amountText)});
+  const draftHint=add(summary,'div','b169-draft-hint');
+  const draftLabel=add(draftHint,'span','b25-muted');const discard=typeof onDiscardDraft==='function'?add(draftHint,'button','btn',t('Discard edits','放弃编辑','ပြင်ဆင်ချက် ပယ်ဖျက်ရန်')):null;
+  if(discard){discard.type='button';discard.addEventListener('click',()=>{if(doc.defaultView.confirm(t('Discard unsaved edits for this month?','放弃本月未保存的修改？','မသိမ်းရသေးသော ပြင်ဆင်ချက် ပယ်ဖျက်မလား။'))&&draft.restoreDraft([])){onDiscardDraft();render()}})}
+  const syncDraft=next=>{draftHint.hidden=!next.dirty;draftLabel.textContent=next.dirty?t('Unsaved budget · current edited total','未保存 · 当前编辑预算合计','မသိမ်းရသေးသော ဘတ်ဂျက် စုစုပေါင်း'):''};syncDraft(state);
   const stats=add(summary,'div','b25-stats');
   for(const [label,key] of [[t('Spent','已支出'),'spentText'],[t('Remaining','剩余'),'remainingText'],[t('Used','已使用'),'usageText']]){const s=add(stats,'div');add(s,'span','b25-muted',label);const value=add(s,'strong',key==='usageText'?null:'b25-stat-value',moneyText(view.monthly[key]));metricUpdates.push(v=>{value.textContent=moneyText(v.monthly[key])})}
   const bar=add(summary,'div','b25-track'),fill=add(bar,'div','b25-fill '+view.monthly.tone);fill.style.width=view.monthly.progress+'%';metricUpdates.push(v=>{fill.className='b25-fill '+v.monthly.tone;fill.style.width=v.monthly.progress+'%'});
+  if(groups){
+   const label=g=>g.name??({personal:t('Personal spending','个人消费','ကိုယ်ပိုင် အသုံးစရိတ်'),fixed:t('Fixed spending','固定消费','ပုံသေ အသုံးစရိတ်'),family:t('Family spending','家庭消费','မိသားစု အသုံးစရိတ်')}[g.id]||g.id);
+   const unassigned=t('Unassigned','未分组','အုပ်စု မသတ်မှတ်ရသေးပါ');
+   const block=add(summary,'section','b169-groups');add(block,'h3','',t('Planned spending by group','分组计划支出','အုပ်စုအလိုက် စီစဉ်ထားသော အသုံးစရိတ်'));
+   const grid=add(block,'div','b169-group-grid'),values=new Map();
+   for(const g of [...groups.groups,{id:'',name:unassigned}]){const card=add(grid,'div','b169-group-card');add(card,'span','b25-muted',label(g));values.set(g.id,add(card,'strong','b25-stat-value'))}
+   const syncGroups=next=>{const totals=new Map([...values.keys()].map(k=>[k,0]));for(const [id,minor] of Object.entries(next.displayMinorByLeaf)){const raw=Object.hasOwn(groups.assignments,id)?groups.assignments[id]:'';const k=totals.has(raw)?raw:'';totals.set(k,totals.get(k)+minor)}for(const [id,el] of values)el.textContent=moneyText(next.view.formatAmount(totals.get(id)/100))};syncGroups(state);
+   const details=add(block,'details','b169-group-editor');details.open=groupsOpen;details.addEventListener('toggle',()=>{groupsOpen=details.open});add(details,'summary','',t('Manage spending groups','管理消费分组','အသုံးစရိတ် အုပ်စု စီမံရန်'));
+   const controlsBox=add(details,'div','b169-group-controls');const field=(parent,labelText,tag)=>{const l=add(parent,'label','',labelText);return add(l,tag)};
+   const category=field(controlsBox,t('Budget category','预算分类','ဘတ်ဂျက် အမျိုးအစား'),'select'),assignment=field(controlsBox,t('Spending group','消费分组','အသုံးစရိတ် အုပ်စု'),'select');
+   const option=(target,value,name)=>{const o=add(target,'option','',name);o.value=value;return o};
+   const targets=new Map();const leaves=n=>n.editable&&Object.hasOwn(state.originals,n.id)?[n.id]:n.children.flatMap(leaves);
+   const visit=(n,path)=>{const p=[...path,n.name],ids=leaves(n);if(ids.length){targets.set(n.id,ids);option(category,n.id,[n.group,...p].join(' / ')+(n.children.length?' · '+t('All subcategories','全部子分类','အမျိုးအစားခွဲ အားလုံး'):''))}n.children.forEach(c=>visit(c,p))};view.rows.forEach(n=>visit(n,[]));
+   const mixed=option(assignment,'__mixed',t('Mixed groups — select one','多个分组 — 请选择','အုပ်စု မတူပါ — ရွေးပါ'));mixed.disabled=true;option(assignment,'',unassigned);groups.groups.forEach(g=>option(assignment,g.id,label(g)));const selectGroup=()=>{const ids=targets.get(category.value)||[],selected=new Set(ids.map(id=>Object.hasOwn(groups.assignments,id)?groups.assignments[id]:''));assignment.value=selected.size>1?'__mixed':([...selected][0]||'')};selectGroup();category.addEventListener('change',selectGroup);
+   const persist=next=>{if(!draft.read()||!groupPreferences.write(next)){warn();return false}groups=next;groupsOpen=true;return true};
+   const applyGroup=add(controlsBox,'button','btn',t('Assign group','设置分组','အုပ်စု သတ်မှတ်ရန်'));applyGroup.type='button';applyGroup.disabled=!category.options.length;applyGroup.addEventListener('click',()=>{if(!flush()||assignment.value==='__mixed')return;const current=draft.read(),ids=targets.get(category.value);if(!current||!ids?.length||!ids.every(id=>Object.hasOwn(current.originals,id)))return;const pairs={...groups.assignments};for(const id of ids){if(assignment.value)pairs[id]=assignment.value;else delete pairs[id]}if(persist({...groups,assignments:pairs}))render()});
+   const newName=field(controlsBox,t('New group name','新分组名称','အုပ်စု အမည်သစ်'),'input');newName.type='text';newName.maxLength=48;
+   const create=add(controlsBox,'button','btn',t('Add group','添加分组','အုပ်စု ထည့်ရန်'));create.type='button';create.addEventListener('click',()=>{const name=newName.value.trim();if(!name||groups.groups.length>=24||groups.groups.some(g=>label(g)===name)||!flush())return;let i=1;while(groups.groups.some(g=>g.id==='custom-'+i))i++;if(persist({...groups,groups:[...groups.groups,{id:'custom-'+i,name}]}))render()});
+   const custom=groups.groups.filter(g=>g.name!==null);if(custom.length){const remove=field(controlsBox,t('Custom group','自定义分组','စိတ်ကြိုက် အုပ်စု'),'select');custom.forEach(g=>option(remove,g.id,label(g)));const del=add(controlsBox,'button','btn',t('Remove group','删除分组','အုပ်စု ဖယ်ရှားရန်'));del.type='button';del.addEventListener('click',()=>{if(!flush()||!doc.defaultView.confirm(t('Remove this group? Its categories become unassigned.','删除此分组？其中分类将变为未分组。','ဤအုပ်စုကို ဖယ်ရှားမလား။')))return;const next={...groups,groups:groups.groups.filter(g=>g.id!==remove.value),assignments:Object.fromEntries(Object.entries(groups.assignments).filter(([,g])=>g!==remove.value))};if(persist(next))render()})}
+   metricUpdates.push((_v,_nodes,next)=>syncGroups(next));
+  }
   const actual=add(summary,'section','b28-actual-summary'),actualHead=add(actual,'div','b25-head');
   add(actualHead,'h2','b25-title',t('Actual monthly cash flow','本月实际收支','လစဉ် အမှန်တကယ် ဝင်ငွေ နှင့် အသုံးစရိတ်'));
   add(actualHead,'span','b25-muted',t('Net income / income','结余 / 收入','အသားတင် ဝင်ငွေ / ဝင်ငွေ'));
@@ -111,11 +143,12 @@ export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,exter
   const shareRow=add(actual,'div','b28-actual-share');add(shareRow,'span','b25-muted',t('Remaining income / income','实际剩余收入比例','ကျန်ရှိ ဝင်ငွေ / ဝင်ငွေ အချိုး'));add(shareRow,'strong',view.actual.remainingShare===null?'b25-muted':view.actual.remainingShare<0?'b28-actual-expense':'b28-actual-income',view.actual.remainingShareText);
   const actualTrack=add(actual,'div','b25-track'),actualFill=add(actualTrack,'div','b25-fill '+(view.actual.remainingShare!==null&&view.actual.remainingShare<0?'over':'good'));actualFill.style.width=(view.actual.remainingShare===null?0:Math.min(100,Math.max(0,view.actual.remainingShare*100)))+'%';
   const group=add(panel,'section','b25-group'),gh=add(group,'div','b25-head');titleWithCurrency(gh,'h3',t('Category Budgets','分类预算','အမျိုးအစား ဘတ်ဂျက်'));add(gh,'span','b25-muted',String(view.rows.length)+' '+t('categories','个分类','အမျိုးအစား'));
+  const editTotal=add(group,'div','b169-edit-total');add(editTotal,'span','b25-muted',t('Current planned total','当前计划预算合计','လက်ရှိ စီစဉ်ထားသော ဘတ်ဂျက် စုစုပေါင်း'));const editAmount=add(editTotal,'strong','b25-stat-value',view.monthly.amountText);metricUpdates.push(v=>{editAmount.textContent=v.monthly.amountText});
   const wrap=add(group,'div','b25-table-wrap'),table=add(wrap,'table','b25-table'),thead=add(table,'thead'),hr=add(thead,'tr');
   for(const label of [t('Category','分类'),t('Spent','已支出'),t('Budget','预算'),t('Remaining','剩余'),t('Used %','使用比例'),t('Budget / income','预算 / 收入'),t('Daily guide','每日额度')]){const th=add(hr,'th',null,label);th.scope='col'}
   const body=add(table,'tbody');
   const money=(parent,value)=>add(parent,'span','b25-money',moneyText(value));
-  function syncMetrics(){const next=draft.read();if(!next||next.display!==display)return false;const nodes=new Map();const index=n=>{nodes.set(n.id,n);n.children.forEach(index)};next.view.rows.forEach(index);for(const update of metricUpdates)update(next.view,nodes);return true}
+  function syncMetrics(){const next=draft.read();if(!next||next.display!==display)return false;const nodes=new Map();const index=n=>{nodes.set(n.id,n);n.children.forEach(index)};next.view.rows.forEach(index);for(const update of metricUpdates)update(next.view,nodes,next);syncDraft(next);return true}
   function row(n){
    const branch=n.children.length>0,tr=add(body,'tr','b25-row b25-'+(branch?'branch':'leaf')+' b25-tier-'+(n.depth%3));tr.dataset.b25Node=n.id;
    const label=add(add(tr,'td'),'div','b25-label');label.style.paddingInlineStart=Math.min(n.depth,12)*16+'px';
@@ -128,7 +161,7 @@ export function mountIndependentCurrencyB29({host,draft,translate=(en)=>en,exter
     const controlBox=add(cell,'div','b29-original-controls'),input=add(controlBox,'input','b25-input');input.type='number';input.min='0';input.step='0.01';input.inputMode='decimal';input.value=String(o.amountMinor/100);input.setAttribute('aria-label',n.name+' '+t('Original budget','原始预算'));
     const picker=currencySelect(controlBox,o.currency,n.name+' '+t('Original currency','原始币种'),n.id);
     const apply=()=>{const v=input.value===''?0:input.valueAsNumber;if(!input.validity.valid||!Number.isFinite(v)||v<0||Math.abs(Math.round(v*100)/100-v)>1e-8||!draft.editOriginal(n.id,Math.round(v*100),picker.value)){warn();return false}return true};
-    controls.push(apply);input.addEventListener('change',()=>{invalid=!apply();if(!invalid)syncMetrics()});picker.addEventListener('change',()=>{const next=picker.value,previous=draft.read()?.originals[n.id]?.currency;if(!previous)return;picker.value=previous;if(!flush()){syncPicker(picker);syncMetrics();return}picker.value=next;if(apply()){render()}else{picker.value=previous;syncPicker(picker);syncMetrics()}});
+    controls.push(apply);const onInput=()=>{invalid=!apply();if(!invalid){status.hidden=true;syncMetrics()}};input.addEventListener('input',onInput);input.addEventListener('change',onInput);picker.addEventListener('change',()=>{const next=picker.value,previous=draft.read()?.originals[n.id]?.currency;if(!previous)return;picker.value=previous;if(!flush()){syncPicker(picker);syncMetrics();return}picker.value=next;if(apply()){render()}else{picker.value=previous;syncPicker(picker);syncMetrics()}});
     if(o.currency!==display)converted=add(cell,'span','b25-muted b29-converted',n.metrics.amountText);
    }else{amount=money(cell,n.metrics.amountText);if(branch)add(cell,'span','b25-auto',t('Auto total','自动汇总'))}
    const remainCell=add(tr,'td',n.metrics.remaining!==null&&n.metrics.remaining<0?'b25-negative':null),remaining=money(remainCell,n.metrics.remainingText),usage=add(tr,'td','b25-'+n.metrics.tone),usageLabel=add(usage,'span',null,n.metrics.usageText),usageTrack=add(usage,'div','b25-track'),usageFill=add(usageTrack,'div','b25-fill '+n.metrics.tone),income=add(tr,'td',null,n.metrics.incomeText),daily=money(add(tr,'td'),n.metrics.dailyText);usageFill.style.width=n.metrics.progress+'%';
