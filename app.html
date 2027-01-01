@@ -41914,7 +41914,7 @@ html body #invest#invest #mmhUnifiedHistoryV1 #mmhHistoryRowsV1 .iw226-ledger-fo
 </style>
 <script src="js/mmhvault-market-workspace-v2.js?v=r166-active-market" defer></script>
 <link rel="stylesheet" href="css/mmhvault-cashflow-v2.css?v=compact-trend-r137">
-<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=compact-trend-r137"></script>
+<script type="module" src="js/mmhvault-cashflow-v2-release.mjs?v=visible-work-r168"></script>
 <style id="mmhInvestUiPolishV227">
 /* Scoped UI-only: use the shared Transaction palette, preserve form actions. */
 html body #editModal#editModal#editModal#editModal #editInvForm#editInvForm :is(#eiSource,label:has(#eiSource) button,.mmh-shared-trigger-v217,.mmh-receipt-cta-p22){
@@ -42556,14 +42556,14 @@ html body.mmh-workspace-active:not(.auth-page-active) #stComboV272 button:focus-
 <script id="mmhvault-personal-settings-combo-v272-js">
 (function(){
  const ids=['stPref_currency','stPref_fontV265'];
- const controls=new Map();let dialog=null,active=null,trigger=null,group=null,search=null,list=null,heading=null,closeButton=null,label=null;
+ const controls=new Map(),cleanups=new WeakMap();let dialog=null,active=null,trigger=null,group=null,search=null,list=null,heading=null,closeButton=null,label=null;
  const $=id=>document.getElementById(id);
  const T=(en,zh,my)=>/^zh/i.test(document.documentElement.lang)?zh:/^(my|mm|bur)/i.test(document.documentElement.lang)?my:en;
  function text(el,value){if(el.textContent!==value)el.textContent=value}
  function caption(select){return select.selectedOptions[0]?.textContent||select.value}
  function refresh(){
   for(const [select,b] of controls){
-   if(!select.isConnected){controls.delete(select);b.remove();continue}
+   if(!select.isConnected){cleanups.get(select)?.();cleanups.delete(select);controls.delete(select);b.remove();continue}
    const value=caption(select),ariaLabel=(select.parentElement.children[1]?.textContent||'')+': '+value;
    text(b.firstElementChild,value);if(b.disabled!==select.disabled)b.disabled=select.disabled;
    if(b.getAttribute('aria-label')!==ariaLabel)b.setAttribute('aria-label',ariaLabel);
@@ -42624,7 +42624,9 @@ html body.mmh-workspace-active:not(.auth-page-active) #stComboV272 button:focus-
    b.addEventListener('click',e=>{e.preventDefault();open(select,b)});
    select.after(b);select.dataset.mmhComboV272='1';select.hidden=true;select.tabIndex=-1;controls.set(select,b);
    select.addEventListener('change',refresh);
-   new MutationObserver(()=>{refresh();if(dialog?.open&&active===select)draw()}).observe(select,{attributes:true,attributeFilter:['disabled'],childList:true,characterData:true,subtree:true});
+   const observer=new MutationObserver(()=>{refresh();if(dialog?.open&&active===select)draw()});
+   observer.observe(select,{attributes:true,attributeFilter:['disabled'],childList:true,characterData:true,subtree:true});
+   cleanups.set(select,()=>{observer.disconnect();select.removeEventListener('change',refresh)});
   }
   refresh();
  }

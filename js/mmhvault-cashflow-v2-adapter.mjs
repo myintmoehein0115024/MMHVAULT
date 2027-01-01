@@ -35,7 +35,7 @@ function buildAdapter(ports){
   const accountRate=a=>{if(!same())return null;const found=accountFor(a);if(!found)return null;return {currency:found.currency,perUsd:found.currency==='USD'?1:found.fxPerUSD??displayRate(found.currency)}};
   const canonical=v=>accountFor(v)?.name??v;
   const rows=state.rows.map(t=>({...t,from_account:canonical(t.from_account),to_account:canonical(t.to_account)}));
-  const dates=rows.map(t=>key(t.tx_date)).filter(validDate).sort();
+  let earliest='';for(const t of rows){const date=key(t.tx_date);if(validDate(date)&&(!earliest||date<earliest))earliest=date;}
   const balances=scope=>{
    if(!same()||scope.categories?.length||scope.originalCurrencies?.length||scope.accounts?.length||!validDate(scope.start)||!validDate(scope.end))return {};
    const factor=displayRate(scope.currency);
@@ -69,7 +69,7 @@ function buildAdapter(ports){
    return p.data??null;
   };
   if(!same())return null;
-  const result={owner:uid,ready:true,isCurrent:same,rows,earliest:dates[0]||ports.today(),currencies:[...currencySet],accounts:[...new Set(accounts.map(a=>a.name).filter(Boolean))],categories:[...new Set([...state.categories,...rows.map(r=>r.category)].filter(c=>typeof c==='string'&&c))],accountRate,displayRate,groupOf:t=>same()?ports.groupOf(t):'',isLinkedInvestment:t=>!same()||ports.isLinkedInvestment(t),balances,currentAssets,currentCashBalance,planning,configured,investmentSource,reconciliation,verifiedHistory,healthInputs,fixedOf:r=>same()?ports.fixedOf?.(r,uid):null};
+  const result={owner:uid,ready:true,isCurrent:same,rows,earliest:earliest||ports.today(),currencies:[...currencySet],accounts:[...new Set(accounts.map(a=>a.name).filter(Boolean))],categories:[...new Set([...state.categories,...rows.map(r=>r.category)].filter(c=>typeof c==='string'&&c))],accountRate,displayRate,groupOf:t=>same()?ports.groupOf(t):'',isLinkedInvestment:t=>!same()||ports.isLinkedInvestment(t),balances,currentAssets,currentCashBalance,planning,configured,investmentSource,reconciliation,verifiedHistory,healthInputs,fixedOf:r=>same()?ports.fixedOf?.(r,uid):null};
   return result;
  }
  return {owner:ports.owner,today:ports.today,language:ports.language,read,releaseReadOnly:ports.releaseReadOnly===true,...(ports.openModule?{openModule:k=>{const s=read();if(s)ports.openModule(k,s.owner)}}:{})};
