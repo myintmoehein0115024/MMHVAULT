@@ -7,6 +7,8 @@ const engine=process.env.MMH_SETTINGS_BROWSER||'chromium';
 assert(['chromium','webkit'].includes(engine),'supported Settings fixture engine');
 const browserType=engine==='webkit'?webkit:chromium;
 
+const currentBaselineR168='aa716bc9833001b7114104a0e0c7b1741bca85f9',personalBaselineR168=process.env.MMH_PERSONAL_BASELINE||currentBaselineR168;
+const currentHomeReverseR168='f235ee29b0ee2e95bc49178173ce8b430bd43e7b';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
 const script=app.match(/<script id="mmhvault-settings-control-feedback-v4">([\s\S]*?)<\/script>/)?.[1];
 assert(script,'actual installation script required');
@@ -146,12 +148,13 @@ try{
  const css=app.match(/<style id="mmhvault-v34216-birthday-settings-css">([\s\S]*?)<\/style>/)?.[1];
  const profileCss=app.match(/<style id="mmhvault-personal-profile-v271">([\s\S]*?)<\/style>/)?.[1];
  const v2=readFileSync(new URL('../css/mmhvault-settings-life-p928.css',import.meta.url),'utf8');
- assert(birthday&&code&&css&&profileCss,'actual birthday markup/runtime/CSS required');
+ const currentPickerCss=app.match(/<style id="mmhvault-settings-birthday-r6">([\s\S]*?)<\/style>/)?.[1];
+ assert(birthday&&code&&css&&profileCss&&currentPickerCss,'actual birthday markup/runtime/CSS required');
  const instance=await browserType.launch({headless:true});
  try{
   const context=await instance.newContext({viewport:{width:360,height:800},timezoneId:'UTC'});
   const origin='https://mmh-settings-birthday-fixture.invalid',unexpected=[],errors=[];
-  const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui;margin:8px}*,*::before,*::after{box-sizing:border-box}</style><style>'+css+'</style><style>'+v2+'</style><style>'+profileCss+'</style></head><body class="mmh-workspace-active"><main id="settings" class="page active"><section class="st-page" id="stPage_profile"><div id="mmhProfileCardV271"><form id="mmhProfileFormV1">'+birthday+'</form></div></section></main></body></html>';
+  const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui;margin:8px}*,*::before,*::after{box-sizing:border-box}</style><style>'+css+'</style><style>'+v2+'</style><style>'+profileCss+'</style><style>'+currentPickerCss+'</style></head><body class="mmh-workspace-active"><main id="settings" class="page active"><section class="st-page" id="stPage_profile"><div id="mmhProfileCardV271"><form id="mmhProfileFormV1">'+birthday+'</form></div></section></main></body></html>';
   await context.route('**/*',route=>route.request().url()===origin+'/'?route.fulfill({status:200,contentType:'text/html',body:html}):route.request().url()===origin+'/images/mmhvault-v2-auth-mark.webp'?route.fulfill({status:200,contentType:'image/webp',body:readFileSync(new URL('../images/mmhvault-v2-auth-mark.webp',import.meta.url))}):(unexpected.push(route.request().url()),route.abort()));
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));
@@ -175,7 +178,15 @@ try{
    }
    assert.equal(await picker.evaluate(el=>el.open),true);
   };
-  const choose=async(y,m,d)=>{await page.locator('#mmhBirthYearV271').selectOption(String(y));await page.locator('#mmhBirthMonthV271').selectOption(String(m-1));await page.locator('#mmhBirthDaysV271 button').filter({hasText:new RegExp('^'+d+'$')}).click();};
+  // Exercise the current accessible visible selector, not its hidden native control.
+ const selectBirthPart=async(kind,value)=>{
+  const native=page.locator('#mmhBirth'+kind+'V271'),trigger=page.locator('#mmhBirth'+kind+'TriggerR1'),choices=page.locator('#mmhBirthChoicesR1');
+  assert(await native.isHidden());const label=await native.locator('option[value="'+value+'"]').textContent();
+  await trigger.click();await choices.waitFor({state:'visible'});assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+  await choices.getByRole('button',{name:label,exact:true}).click();
+  await choices.waitFor({state:'hidden'});assert.equal(await native.inputValue(),String(value));assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+ };
+   const choose=async(y,m,d)=>{await selectBirthPart('Year',y);await selectBirthPart('Month',m-1);await page.locator('#mmhBirthDaysV271 button').filter({hasText:new RegExp('^'+d+'$')}).click();};
   const confirm=()=>page.locator('#mmhBirthConfirmV271').click();
   await blank();await open();await choose(2000,11,29);await confirm();
   assert.equal(await stored('fixture-a'),'2000-11-29');
@@ -203,13 +214,13 @@ try{
   }
   await open();await choose(2002,1,1);await owner('fixture-b');await blank();
   assert(!(await picker.isVisible()));assert.equal(await stored('fixture-b'),null);assert.equal(await stored('fixture-a'),'2000-11-29');
-  await open();await choose(2004,2,29);await page.locator('#mmhBirthTimeV271').fill('09:15');await confirm();
+  await open();await choose(2004,2,29);await page.locator('#mmhBirthTimeTriggerR1').click();const timeChoices=page.locator('#mmhBirthChoicesR1');await timeChoices.waitFor({state:'visible'});await timeChoices.locator('.mmh-birth-time-list-r2').nth(0).locator('button[data-value="9"]').click();assert(await timeChoices.locator('.mmh-birth-time-done-r3').isDisabled(),'partial time cannot complete');await timeChoices.locator('.mmh-birth-time-list-r2').nth(1).locator('button[data-value="15"]').click();await timeChoices.locator('.mmh-birth-time-done-r3').click();assert.equal(await page.locator('#mmhBirthTimeV271').inputValue(),'09:15');await confirm();
   assert.equal(await stored('fixture-b'),'2004-02-29T09:15');
   await open();await page.locator('#mmhBirthClearV271').click();await confirm();assert.equal(await stored('fixture-b'),'');await blank();
   await owner('guest');assert.equal(await input.isDisabled(),true);await blank();
   await owner('fixture-a');assert.equal(await input.isDisabled(),false);
-  await open();await page.locator('#mmhBirthYearV271').selectOption('2026');await page.locator('#mmhBirthMonthV271').selectOption('11');
-  assert(await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^31$/}).isDisabled());
+  await open();await selectBirthPart('Year',2026);await selectBirthPart('Month',10);
+  assert.equal(await page.locator('#mmhBirthMonthV271 option[value="11"]').count(),0,'future month unavailable');assert(await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^30$/}).isDisabled(),'future day disabled');
   await page.locator('#mmhBirthCancelV271').click();assert.equal(await stored('fixture-a'),'2000-11-29');
   await owner(null);await blank();assert.equal(await input.isDisabled(),true);
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
@@ -227,11 +238,12 @@ try{
  // Compare against the exact released V2.0.70 Git blobs, not the obsolete L1.70 Landing template.
  // Revert only two approved PWA references per file; everything else must be byte-identical.
  const gitBlobHash=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+ if(personalBaselineR168===currentBaselineR168)assert.equal(gitBlobHash(readFileSync(new URL('../index.html',import.meta.url))),'998c140903c19a4132eb1a1eaf74cf4ccbc0839d','exact current main homepage');
  if(process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581')assert.equal(gitBlobHash(readFileSync(new URL('../index.html',import.meta.url))),'61e9c4bfb7a81f2560c07d70f6ac87464e75f6c3','exact released V2.0.111 homepage');
  const baseline=[
    [
      "index.html",
-     process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?"503998df5c095fb094461e25e9d5ee6975826e1e":"b33125d3c107319506347b8dcdedb76813a61a76",
+     personalBaselineR168===currentBaselineR168?currentHomeReverseR168:(process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?"503998df5c095fb094461e25e9d5ee6975826e1e":"b33125d3c107319506347b8dcdedb76813a61a76"),
      [
        [
          "/images/mmhvault-personal-v2-icon-180.png",
@@ -245,7 +257,7 @@ try{
    ],
    [
      "login.html",
-     "8ec382edfa3241d394cb5ec92e41011ea22bfba8",
+     personalBaselineR168===currentBaselineR168?'1d0ca1cb2cac26b2b30ee18784100ed70895ed3b':"8ec382edfa3241d394cb5ec92e41011ea22bfba8",
      [
        [
          "/images/mmhvault-personal-v2-icon-180.png",
@@ -323,10 +335,10 @@ try{
  const baseline=candidate.replace('/images/mmhvault-personal-v2-icon-180.png','/apple-touch-icon.png?v=pwa24-20261029').replace('./mmh-manifest-v2.webmanifest?v=personal-v271','./mmh-manifest-v2.webmanifest');
  const {createHash}=await import('node:crypto');
  const bytes=Buffer.from(baseline);
- assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),(process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'503998df5c095fb094461e25e9d5ee6975826e1e':'b33125d3c107319506347b8dcdedb76813a61a76'),'exact pinned reverse-PWA homepage');
+ assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),(personalBaselineR168===currentBaselineR168?currentHomeReverseR168:(process.env.MMH_PERSONAL_BASELINE === 'dce63f245bb23b313d208f4986e64d7a362a2581'?'503998df5c095fb094461e25e9d5ee6975826e1e':'b33125d3c107319506347b8dcdedb76813a61a76')),'exact pinned reverse-PWA homepage');
  const instance=await browserType.launch({headless:true});
  const origin='https://mmh-public-v271.invalid';
- const assets={'/images/mmhvault-v2-auth-mark.webp':'image/webp','/favicon.png':'image/png','/apple-touch-icon.png':'image/png','/images/mmhvault-personal-v2-icon-180.png':'image/png','/mmh-manifest-v2.webmanifest':'application/manifest+json'};
+ const assets={'/images/mmhvault-v2-auth-mark.webp':'image/webp','/favicon.png':'image/png','/apple-touch-icon.png':'image/png','/images/mmhvault-personal-v2-icon-180.png':'image/png','/mmh-manifest-v2.webmanifest':'application/manifest+json','/landing-assets/public-gold-reuse-v2112.mjs':'application/javascript','/landing-assets/public-fx-crypto-reference-v2112.mjs':'application/javascript'};
  try{
   for(const width of [360,390,768,1024,1280,1440]){
    const samples=[];
@@ -341,6 +353,8 @@ try{
       if(label==='baseline'&&url.pathname==='/mmh-manifest-v2.webmanifest')body=Buffer.from(body.toString().replace('./images/mmhvault-personal-v2-icon-192.png','./images/icon-192.png?v=pwa26-20261029').replace('./images/mmhvault-personal-v2-icon-512.png','./images/icon-512.png?v=pwa26-20261029'));
       return route.fulfill({status:200,contentType:assets[url.pathname],body});
      }
+     // All current Landing quote requests are intercepted offline; never use real market API calls.
+     if((url.origin==='https://api.gold-api.com'&&/^\/price\/(XAU|BTC|ETH)$/.test(url.pathname))||(url.origin==='https://api.frankfurter.dev'&&url.pathname==='/v2/rates'&&url.searchParams.get('base')==='USD'))return route.fulfill({status:503,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"error":"offline fixture"}'});
      if(url.href==='https://static.cloudflareinsights.com/beacon.min.js')return route.fulfill({status:200,contentType:'application/javascript',body:''});
      unexpected.push(url.href);return route.abort();
     });

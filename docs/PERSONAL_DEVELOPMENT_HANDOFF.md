@@ -1,5 +1,12 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R168 CI compatibility checkpoint — 2027-01-02
+
+- Main remains R167 `aa716bc9833001b7114104a0e0c7b1741bca85f9`. PR #307, branch `personal/r168-visible-work-efficiency`, initial candidate `156abe07eca4e6e72ee93c047ff72cd91892bc02`; this follow-up is test/handoff-only. Final candidate SHA is the PR head.
+- Original CI run 53165965441 failed in three legacy fixtures, including an obsolete Future Assets dirty-state test and hidden native birthday selectors. Updated fixtures use current public UI controls and current isolated interfaces; keep account/epoch guards, draft/confirmation/cache checks, date constraints, layout and shared-file protections. Exact current-main Git blob guards and historical explicit baseline are retained. Landing browser fixture serves existing market modules but intercepts quote endpoints offline, with no real quote requests.
+- Local synthetic settings/currency regression: 39 passing groups; R168 targeted: 18 equivalent synthetic render states, reduced redundant classification work; all three changed test files parse. Browser CI is still required: local real browser binaries unavailable. No claim of physical iPhone testing or real-member performance measurement.
+- Scope: unchanged R168 runtime files; only 3 legacy test files and handoff added. No production deploy, DB write, auth/MFA/RLS, financial formula, Market/Landing/Business runtime change, new software or paid service. Review latest main and CI before seeking explicit release approval.
+
 ## Latest checkpoint — 2027-01-02 / Personal R168 visible-work efficiency (candidate)
 
 - Latest checked main: R167, `aa716bc9833001b7114104a0e0c7b1741bca85f9`; R168 is a separate Personal candidate, not production. Branch: `personal/r168-visible-work-efficiency`; review the branch head for the candidate SHA. No merge or deployment authorized.

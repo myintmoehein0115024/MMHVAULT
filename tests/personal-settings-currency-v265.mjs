@@ -2,8 +2,9 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
 // M001: pin the approved main baseline; keep legacy explicit baseline modes.
-const personalBaselineM001=process.env.MMH_PERSONAL_BASELINE??'8f4b2a2cf926a5a930a99e660149980b94af4f6c';
-const reportBaselineM001=process.env.MMH_PERSONAL_REPORT_BASELINE??(personalBaselineM001==='8f4b2a2cf926a5a930a99e660149980b94af4f6c'?'474a046913ac82a1d2750ae84341a39181593339':'');
+const currentBaselineR168='aa716bc9833001b7114104a0e0c7b1741bca85f9';
+const personalBaselineM001=process.env.MMH_PERSONAL_BASELINE||currentBaselineR168;
+const reportBaselineM001=process.env.MMH_PERSONAL_REPORT_BASELINE||(personalBaselineM001===currentBaselineR168||personalBaselineM001==='8f4b2a2cf926a5a930a99e660149980b94af4f6c'?'474a046913ac82a1d2750ae84341a39181593339':'');
 const start=app.indexOf('  const cashflowCurrenciesV918=');
 const end=app.indexOf('  window.mmhRestoreAnalyzeCurrencyV918=restoreCurrencyV918;',start);
 assert(start>=0&&end>start,'source anchors');
@@ -97,21 +98,31 @@ new Function(forecast);
 const fcStart=forecast.indexOf(' const viewCodes='),fcEnd=forecast.indexOf('  const customToField=',fcStart);
 assert(fcStart>=0&&fcEnd>fcStart);
 const fcCodes=forecast.match(/const CURRENCIES=(\[[^\n]+\]);/)[1];
+// Actual owner guard, draft save, snapshot and confirmed cache helpers.
+// Network boundary is synthetic: a draft must not change confirmed storage.
+const fcExtract=(a,b)=>{const i=forecast.indexOf(a),j=forecast.indexOf(b,i);assert(i>=0&&j>i,a);return forecast.slice(i,j)};
 let fcOwner='forecast-a';
-const fcAPI=new Function('localStorage','owner','const CURRENCIES='+fcCodes+';const validCcy=c=>CURRENCIES.includes(c);const localKey=id=>"mmhvault_forecast_plan_v1_"+id;let activeOwner="",state={};'+forecast.slice(fcStart,fcEnd)+';return {readViewChoice,resolveViewCurrency,setViewChoice,activate:id=>{activeOwner=id;viewChoice=readViewChoice(id);state.viewCurrency=resolveViewCurrency(id,viewChoice)},get:()=>state.viewCurrency}')(storage,()=>fcOwner);
+const fcAPI=new Function('localStorage','owner','const CURRENCIES='+fcCodes+';const validCcy=c=>CURRENCIES.includes(c);const localKey=id=>"mmhvault_forecast_plan_v1_"+id;let activeOwner="",state={},dirty=false,autoSaves=0;const updateSaveStatus=()=>{};const persist=manual=>{if(manual===false)autoSaves++;};'+forecast.slice(fcStart,fcEnd)+fcExtract(' function localRaw(id)',' function statusText()')+fcExtract(' function save(){',' function missingAccount(')+';return {readViewChoice,resolveViewCurrency,setViewChoice,activate:id=>{activeOwner=id;cloud={id,rev:undefined,busy:false,conflict:false};dirty=false;viewChoice=readViewChoice(id);state={base:{salary:123},viewCurrency:resolveViewCurrency(id,viewChoice)}},refresh:()=>{state.viewCurrency=resolveViewCurrency(activeOwner,viewChoice)},get:()=>state.viewCurrency,isDirty:()=>dirty,autoSaves:()=>autoSaves,cloud:patch=>Object.assign(cloud,patch),confirm:revision=>{const c=cloud;cacheConfirmed(c,JSON.parse(JSON.stringify(snapshot())),revision);if(currentCloud(c)){c.rev=revision;dirty=false}},receipt:()=>{const c=cloud,raw=JSON.parse(JSON.stringify(snapshot()));return revision=>cacheConfirmed(c,raw,revision)}}')(storage,()=>fcOwner);
 global(fcOwner,'THB');fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'THB');
-assert(fcAPI.setViewChoice('JPY'));assert.equal(fcAPI.get(),'JPY');
-global(fcOwner,'MMK');fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'JPY');
-assert(fcAPI.setViewChoice('GLOBAL'));assert.equal(fcAPI.get(),'MMK');
-const fcPlanKey='mmhvault_forecast_plan_v1_'+fcOwner;
-const savedPlan=JSON.stringify({version:3,viewCurrency:'USD',base:{salary:123}});
-data.set(fcPlanKey,savedPlan);fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'MMK');
-assert(fcAPI.setViewChoice('MMK'));global(fcOwner,'THB');fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'MMK');
+const fcPlanKey='mmhvault_forecast_plan_v1_'+fcOwner,fcViewKey='mmhvault_forecast_display_currency_v265_'+fcOwner;
+assert(fcAPI.setViewChoice('JPY'));assert.equal(fcAPI.get(),'JPY');assert(fcAPI.isDirty());
+assert.equal(data.has(fcViewKey),false,'unconfirmed draft does not write preference cache');
+assert.equal(fcAPI.autoSaves(),0,'unverified cloud revision cannot autosave');
+global(fcOwner,'MMK');fcAPI.refresh();assert.equal(fcAPI.get(),'JPY');
+fcAPI.confirm('fixture-r1');assert.equal(data.get(fcViewKey),'JPY');assert(!fcAPI.isDirty());
+fcAPI.activate(fcOwner);fcAPI.cloud({rev:'fixture-r1'});assert.equal(fcAPI.get(),'JPY');
+assert(fcAPI.setViewChoice('GLOBAL'));assert.equal(fcAPI.get(),'MMK');assert.equal(fcAPI.autoSaves(),1);
+assert.equal(data.get(fcViewKey),'JPY','pending autosave must not change confirmed cache');
+assert(fcAPI.setViewChoice('MMK'));assert.equal(fcAPI.autoSaves(),1,'dirty plan must not autosave again');
+global(fcOwner,'THB');fcAPI.refresh();assert.equal(fcAPI.get(),'MMK');
+fcAPI.confirm('fixture-r2');assert.equal(data.get(fcViewKey),'MMK');
+const confirmedPlan=data.get(fcPlanKey);assert.equal(JSON.parse(confirmedPlan).base.salary,123);
+fcAPI.cloud({conflict:true});assert(fcAPI.setViewChoice('JPY'));assert.equal(fcAPI.autoSaves(),1,'conflict blocks autosave');const staleReceipt=fcAPI.receipt();
 fcOwner='forecast-b';global(fcOwner,'CNY');assert(!fcAPI.setViewChoice('USD'));fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'CNY');
+staleReceipt('fixture-stale');assert.equal(data.get(fcPlanKey),confirmedPlan,'stale owner receipt cannot change confirmed cache');
 assert(!fcAPI.setViewChoice('ZZZ'));assert.equal(fcAPI.readViewChoice(''),'GLOBAL');assert.equal(fcAPI.resolveViewCurrency('','JPY'),'USD');
-assert.equal(data.get(fcPlanKey),savedPlan);
 data.set('mmhvault_forecast_plan_v1_'+fcOwner,JSON.stringify({version:3,viewCurrency:'SGD'}));fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'SGD');
-assert(fcAPI.setViewChoice('GLOBAL'));fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'CNY');
+assert(fcAPI.setViewChoice('GLOBAL'));fcAPI.confirm('fixture-r3');fcAPI.activate(fcOwner);assert.equal(fcAPI.get(),'CNY');
 assert(forecast.includes('viewCurrency:validViewCcy(viewChoice)?viewChoice:undefined'));
 assert(forecast.includes("currencyPickerHTML('view',state.viewCurrency,['GLOBAL',...viewCodes()]"));
 console.log('PASS: Future Assets owner-scoped immediate display preference, legacy fallback and scenario isolation (synthetic storage)');
@@ -201,20 +212,23 @@ const obStart=app.indexOf('<script id="mmhvault-budget-dashboard-v112-js">'),obE
 assert(obStart>=0&&obEnd>obStart);
 const obScript=app.slice(obStart,obEnd);
 new Function(obScript.slice(obScript.indexOf('>')+1));
-const obA=obScript.indexOf('  function fmtOverviewBudgetV265('),obB=obScript.indexOf('  function group(t)',obA);
+const obA=obScript.indexOf('  function fmtOverviewBudgetV265('),obB=obScript.indexOf('  function level(',obA);
 assert(obA>=0&&obB>obA);
-const makeBudgetFormatter=new Function('window','rate','fmt',obScript.slice(obA,obB)+';return fmtOverviewBudgetV265;');
+const makeBudgetFormatter=new Function('window','fmt',obScript.slice(obA,obB)+';return fmtOverviewBudgetV265;');
 const budgetRate=c=>({USD:1,THB:35,MMK:0}[c]||0),nativeBudgetFmt=(v,c)=>c+' '+v;
-const budgetDisplay=makeBudgetFormatter({mmhOverviewDisplayCurrencyV265:()=> 'USD',mmhOverviewDisplayMoneyV265:v=>'USD '+v},budgetRate,nativeBudgetFmt);
-assert.equal(budgetDisplay(350,'THB'),'USD 10');
-assert.equal(budgetDisplay(0,'THB'),'USD 0');
-assert.equal(budgetDisplay(-70,'THB'),'USD -2');
-assert.equal(budgetDisplay(100,'MMK'),'—');
-assert.equal(budgetDisplay(NaN,'THB'),'—');
-assert.equal(makeBudgetFormatter({},budgetRate,nativeBudgetFmt)(350,'THB'),'—');
-assert.equal(makeBudgetFormatter({mmhOverviewDisplayCurrencyV265:()=> 'MMK'},budgetRate,nativeBudgetFmt)(50,'MMK'),'MMK 50');
-assert.equal(makeBudgetFormatter({mmhOverviewDisplayCurrencyV265:()=> 'USD',mmhOverviewDisplayMoneyV265:()=>{throw Error('FX')}},budgetRate,nativeBudgetFmt)(350,'THB'),'—');
-assert(obScript.includes('used=spent(currency),remaining=budget-used,usage=used/budget*100'));
+const budgetDisplay=makeBudgetFormatter({mmhOverviewDisplayCurrencyV265:()=> 'USD'},nativeBudgetFmt);
+assert.equal(budgetDisplay(350,'THB',budgetRate),'USD 10');
+assert.equal(budgetDisplay(0,'THB',budgetRate),'USD 0');
+assert.equal(budgetDisplay(-70,'THB',budgetRate),'USD -2');
+assert.equal(budgetDisplay(100,'MMK',budgetRate),'—');
+assert.equal(budgetDisplay(NaN,'THB',budgetRate),'—');
+assert.equal(makeBudgetFormatter({},nativeBudgetFmt)(350,'THB',budgetRate),'—');
+assert.equal(makeBudgetFormatter({mmhOverviewDisplayCurrencyV265:()=> 'MMK'},nativeBudgetFmt)(50,'MMK',budgetRate),'MMK 50');
+assert.equal(budgetDisplay(350,'THB',undefined),'—');
+assert.equal(budgetDisplay(350,'THB',()=>Infinity),'—');
+assert.equal(makeBudgetFormatter({mmhOverviewDisplayCurrencyV265:()=> 'JPY'},nativeBudgetFmt)(350,'THB',budgetRate),'—');
+assert(obScript.includes('remaining=hasSourceFX?budget-used:null,usage=hasSourceFX?used/budget*100:null'));
+assert(obScript.includes('actual.complete&&source.isCurrent()&&Number.isFinite(actual.totals.expense)'));
 assert(obScript.includes("budget>0&&hasSourceFX?usage.toFixed(2)+'%':'—'"));
 assert(obScript.includes("['mmhvault:personal-display-currency-changed','mmhvault:market-updated','mmhvault:account-reference-fx-updated']"));
 assert(sigScript.includes("const tone=usage==='—'?'':"));
@@ -460,7 +474,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  let uid='fc-expanded-a';const values=new Map(),store={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)};
  const win={MMHPersonalDisplayCurrenciesV265:display,MMHExchangeEffectiveFXV2:{getUsdRate:c=>({AUD:1.5,EGP:0})[c]}};
  const rate=forecast.slice(forecast.indexOf('const displayRate='),forecast.indexOf('const displayMoney='));
- const api=new Function('window','localStorage','owner','CURRENCIES','let activeOwner="",state={};const validCcy=c=>CURRENCIES.includes(c);const localKey=id=>"plan_"+id;'+rate+forecast.slice(fcStart,fcEnd)+';return {validCcy,validViewCcy,displayRate,validDisplayRate,activate:id=>{activeOwner=id;viewChoice=readViewChoice(id);state.viewCurrency=resolveViewCurrency(id,viewChoice)},setViewChoice,get:()=>state.viewCurrency}')(win,store,()=>uid,scenario);
+ const api=new Function('window','localStorage','owner','CURRENCIES','let activeOwner="",state={},dirty=false;const updateSaveStatus=()=>{};const persist=()=>{throw Error("unverified fixture must not attempt cloud save")};const validCcy=c=>CURRENCIES.includes(c);const localKey=id=>"plan_"+id;'+rate+forecast.slice(fcStart,fcEnd)+fcExtract(' function save(){',' function missingAccount(')+';return {validCcy,validViewCcy,displayRate,validDisplayRate,activate:id=>{activeOwner=id;dirty=false;viewChoice=readViewChoice(id);state.viewCurrency=resolveViewCurrency(id,viewChoice)},setViewChoice,get:()=>state.viewCurrency}')(win,store,()=>uid,scenario);
  values.set('mmhvault_settings_display_v2_'+uid,JSON.stringify({currency:'AUD'}));
  api.activate(uid);assert.equal(api.get(),'AUD');assert(!api.validCcy('AUD'));assert(api.validViewCcy('AUD'));
  assert.equal(api.displayRate({AUD:99}),1.5);assert(api.setViewChoice('EGP'));assert(!api.validDisplayRate({EGP:999}));
@@ -480,7 +494,8 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert.deepEqual(display,accountCodes);
  let uid='cf-fx-a',epoch=1;
  const row={user_id:uid,id:'fixture',type:'Income',tx_date:'2026-11-01',to_account:'Fixture',to_amount:12,category:'Test'};
- const adapter=buildAdapter({owner:()=>uid,epoch:()=>epoch,guard:()=>true,configOwner:()=>uid,data:()=>({owner:'cf-fx-a',ready:true,rows:[row],accounts:[{name:'Fixture',currency:'USD'}],categories:[],currencies:accountCodes}),rate:c=>({JPY:150,EGP:0,AUD:-1})[c],today:()=>'2026-11-28',groupOf:t=>t.type,isLinkedInvestment:()=>false});
+ const fixtureData={owner:'cf-fx-a',ready:true,rows:[row],accounts:[{name:'Fixture',currency:'USD'}],categories:[],currencies:accountCodes};
+ const adapter=buildAdapter({owner:()=>uid,epoch:()=>epoch,guard:()=>true,configOwner:()=>uid,data:()=>fixtureData,rate:c=>({JPY:150,EGP:0,AUD:-1})[c],today:()=>'2026-11-28',groupOf:t=>t.type,isLinkedInvestment:()=>false});
  const source=adapter.read();
  assert(display.length===53&&display.every(c=>source.currencies.includes(c)));
  assert(['GBP','CAD','CHF','NZD'].every(c=>source.currencies.includes(c)));
@@ -603,7 +618,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  let uid='a',timer=0,sourcesReady=true;const jobs=new Map(),requests=[],w={};
  const state={month:'2026-01',currency:'USD',request:0,loading:false,cloudDirty:true,loadTimer:0,pendingLoad:false,lastCloudKey:'',lastCloudAt:0,loadKey:'',budget:null,goals:[],recurring:[]};
  const db={from(table){return{select(){return this},eq(k,v){this[k]=v;return this},maybeSingle(){return this.run()},order(){return this.run()},run(){return new Promise(resolve=>requests.push({table,owner:this.user_id,month:this.budget_month,resolve}))}}}};
- const api=new Function('state','reportOwnerV265','currentSessionUser','db','window','document','byId','render','setTimeout','clearTimeout','console','monthlySourcesReadyV265',piece+';return {load,scheduleCloudLoad,invalidateCloudV265,cloudDataReadyV265};')(state,()=>uid,{get id(){return uid}},db,w,{documentElement:{lang:'en'}},id=>({value:id==='reportMonthV115'?state.month:state.currency}),()=>{},fn=>{jobs.set(++timer,fn);return timer},id=>jobs.delete(id),{warn(){}},()=>sourcesReady);
+ const api=new Function('state','reportOwnerV265','currentSessionUser','db','window','document','byId','render','setTimeout','clearTimeout','console','monthlySourcesReadyV265','mmhPersonalReadSortedResultR139',piece+';return {load,scheduleCloudLoad,invalidateCloudV265,cloudDataReadyV265};')(state,()=>uid,{get id(){return uid}},db,w,{documentElement:{lang:'en'}},id=>({value:id==='reportMonthV115'?state.month:state.currency}),()=>{},fn=>{jobs.set(++timer,fn);return timer},id=>jobs.delete(id),{warn(){}},()=>sourcesReady,(table,owner)=>new Promise(resolve=>requests.push({table,owner,resolve})));
  function finish(i,month,value){requests[i].resolve({data:{budget_month:month+'-01',currency:'USD',monthly_amount:value}});requests[i+1].resolve({data:[]});requests[i+2].resolve({data:[]})}
  const a=api.load(true);state.month='2026-02';api.scheduleCloudLoad(true,0);assert(!api.cloudDataReadyV265());assert.equal(state.budget,null);jobs.delete(state.loadTimer);state.loadTimer=0;
  const b=api.load(true);state.month='2026-01';api.scheduleCloudLoad(true,0);jobs.delete(state.loadTimer);state.loadTimer=0;const c=api.load(true);
@@ -762,7 +777,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  const attrs=new Map(),styles=new Map(),store=new Map();
  const elements=Object.fromEntries(['stPref_fontV265','stFontLabelV265','stFontPreviewV265','stFontNoteV265','stFontStatusV265'].map(id=>[id,{textContent:'',style:{},options:Array.from({length:7},()=>({textContent:''}))}]));
  let owner='a';
- const doc={documentElement:{lang:'en'},body:{setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),style:{setProperty:(k,v)=>styles.set(k,v),removeProperty:k=>styles.delete(k)}}};
+ const doc={documentElement:{lang:'en'},body:{hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k)??null,setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),style:{getPropertyValue:k=>styles.get(k)??'',getPropertyPriority:()=>'',setProperty:(k,v)=>styles.set(k,v),removeProperty:k=>styles.delete(k)}}};
  let comboRefreshes=0;const win={mmhRefreshSettingsCombosV272:()=>comboRefreshes++};
  const api=new Function('document','$','prefOwner','lsGet','window',app.slice(a,b)+'return {fontStylesV265,fontChoiceV265,fontLanguageV265,fontStackV265,fontKeyV265,applyFontV265};')(doc,id=>elements[id],()=>owner,k=>store.get(k)??null,win);
  const attr='data-mmh-personal-font-v265',property='--mmh-personal-font-v265',select=elements.stPref_fontV265;
@@ -882,7 +897,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert.equal(registered[1].content,groups[1]);assert(mainRemoved);
  assert(!app.includes('stLanguage'),'duplicate language control removed');
  assert(app.includes("['Preferences','偏好设置',['general']]"));
- assert(app.includes("['Personal & security','个人与安全',['security','data']]"));
+ assert(app.includes("['Personal & security','个人与安全',['security','sessions','data']]"));
  assert(app.includes("rows.append(iconRow);iconButton.remove()"));
  assert(app.includes("logo.onclick=()=>window.mmhOpenInstallGuideV270?.(logo)"));
  assert(app.includes("preview.hidden=true"));
@@ -897,7 +912,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  const nav=extract('mmhvault-settings-template-groups-v7'),guide=extract('mmhvault-settings-control-feedback-v4');
  new Function(nav);new Function(guide);
  const myCopy=new Function(nav.match(/const myCopy=(\{[^;]+\});/)[0]+'return myCopy')();
- assert.equal(Object.keys(myCopy).length,7);assert(Object.values(myCopy).every(x=>/[\u1000-\u109f]/.test(x)));
+ assert.equal(Object.keys(myCopy).length,10);assert(myCopy['View signed-in sessions']&&myCopy['Help & guide']);assert(Object.values(myCopy).every(x=>/[\u1000-\u109f]/.test(x)));
  const draw=guide.slice(guide.indexOf('  function drawGuide'),guide.indexOf('  let activeGuideTrigger=button;'));
  const build=new Function('document','T','matchMedia','navigator','guide','androidCustomTab','illustration','captions','let selectedDevice=null,installPrompt=null;'+draw+'return drawGuide');
  function elem(tag){return {tag,children:[],append(...items){this.children.push(...items)},replaceChildren(){this.children=[]},setAttribute(){},textContent:'',className:'',hidden:false,value:''}}
@@ -953,7 +968,29 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
 // this supplements, never disables or replaces, the shared Landing release gate.
 {
  const {createHash}=await import('node:crypto');
- const pinned={
+ const pinned=personalBaselineM001===currentBaselineR168?{
+  'business.html':'dc0cab8d122b4ce68ef56e49bfb2e4ad54437b0c',
+  'business/index.html':'61cc407a88dad7c694951d07e86b93afa6a7c9a3',
+  'robots.txt':'4238bba67bc95035c4037173160e6d594f9974d3',
+  'sitemap.xml':'af47befc35d3f969cf04c07d9617ee460bde5f00',
+  'register/index.html':'c500207084e3dad6a880866a56f5f1f61a48423f',
+  'features/index.html':'fc55601852acbcfbc300fff0616b1d891db2c38c',
+  'about/index.html':'6db7eaa444956e1db4b4ed4ee8ade8db95235a0c',
+  'privacy.html':'8098d5471abbedd9db4639584c4abd6279b635ca',
+  'terms.html':'2f935927de5238129976cee82d5631abd88c3db0',
+  'security.html':'40d185fdfa2fe760e19512eebb99d79a877831fe',
+  'landing-assets/landing-browser-check.cjs':'12a1200c4891bb060f2fee6337c76c415884aa86',
+  'landing-assets/landing-webkit-check.cjs':'1af0ce4402e673bb7edb605d41552af098fe9d19',
+  'landing-assets/landing-release-check.cjs':'f8b6af9a4adfb882a126a1f5599f07ede9dfd856',
+  '.github/workflows/landing-release-check.yml':'93419f5c35225ba11dcc04bac2f114b0fa3ea3d6',
+  'landing-assets/personal-v271-release-scope.cjs':'d220facf3ec8a03843a9eba9a5cae5c7334ea125',
+  'landing-assets/personal-v271-public-browser.cjs':'b57f9b1e5f0afcb6d0f78f9bf2bd3e23820d63fa',
+  'index.html':'998c140903c19a4132eb1a1eaf74cf4ccbc0839d',
+  'login.html':'1d56c76d61a85a8b514dddecf19459d0675ed503',
+  'mmh-manifest-v2.webmanifest':'c588aca45517051e4c4b51877917d44faec9d4fb',
+  'features/zh/index.html':'36bbd0722b97f43954240c24d83bc74f6e369d3b',
+  'features/my/index.html':'0d7d36a781e79992187856811d25dee0479f15c0'
+ }:{
   'business.html':'eb1ff3646f3bc67beba9495db9934866be8c27a6',
   'business/index.html':'61cc407a88dad7c694951d07e86b93afa6a7c9a3',
   'robots.txt':'39efeb5eb71cbfbd5477a0ff3fa10a1b83e30731',
@@ -985,7 +1022,7 @@ console.log('PASS: 53-code shared display registry, additional FX, missing rates
  assert(!noindex(landing),'public home indexable');
  assert.equal((head(landing).match(/<link\b[^>]*\brel\s*=\s*["']canonical["'][^>]*>/gi)||[]).length,1,'unique public canonical');
  assert.match(head(landing),/<link\b[^>]*\brel\s*=\s*["']canonical["'][^>]*\bhref\s*=\s*["']https:\/\/mmhvault\.com\/["'][^>]*>/i);
- console.log('PASS: V2.0.71 Personal scope guard: 16 protected public/Business/gate blobs, private noindex and public canonical');
+ console.log('PASS: Personal scope guard: '+Object.keys(pinned).length+' protected public/Business/gate blobs, private noindex and public canonical');
 }
 
  // V2.0.98: read-only allocation uses existing verified totals.

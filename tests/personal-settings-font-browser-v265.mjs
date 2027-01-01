@@ -154,6 +154,7 @@ try{
   const cssTag=id=>{const tag='<style id="'+id+'">';return extract(tag,'</style>').slice(tag.length)};
   const originalCss=cssTag('mmhvault-v34216-birthday-settings-css');
   const profileCss=cssTag('mmhvault-personal-profile-v271');
+   const currentPickerCss=cssTag('mmhvault-settings-birthday-r6');
   const selectCss=cssTag('mmhvault-personal-settings-select-v271');
   const themeCss=readFileSync(new URL('../css/mmhvault-settings-life-p928.css',import.meta.url),'utf8');
   const ageCode=extract('<script id="mmhvault-v34216-age-js">','</script>').replace('<script id="mmhvault-v34216-age-js">','');
@@ -161,15 +162,23 @@ try{
   const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="mmh-workspace-active"><main id="settings" class="page active"><section id="stPage_profile" class="st-page"><div id="mmhProfileCardV271">'+form+birthday+'</form></div></section></main></body></html>';
   await bdContext.route('**/*',route=>route.request().url()===origin?route.fulfill({contentType:'text/html; charset=utf-8',body:html}):route.request().url()===origin+'images/mmhvault-v2-auth-mark.webp'?route.fulfill({contentType:'image/webp',body:readFileSync(new URL('../images/mmhvault-v2-auth-mark.webp',import.meta.url))}):route.abort());
   const p=await bdContext.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));await p.goto(origin);assert.equal(await p.evaluate(()=>document.characterSet),'UTF-8');
-  await p.addStyleTag({content:'*{box-sizing:border-box}body{margin:0;padding:12px;font:14px system-ui,sans-serif;--text:#eef1ff;--muted:#9da6d2}body.light{--text:#17213a;--muted:#5f6f8e}.panel{width:100%;padding:15px}.mmh-profile-edit-v1 input{max-width:100%}'+originalCss+'\n'+themeCss+'\n'+selectCss+'\n'+profileCss});
+  await p.addStyleTag({content:'*{box-sizing:border-box}body{margin:0;padding:12px;font:14px system-ui,sans-serif;--text:#eef1ff;--muted:#9da6d2}body.light{--text:#17213a;--muted:#5f6f8e}.panel{width:100%;padding:15px}.mmh-profile-edit-v1 input{max-width:100%}'+originalCss+'\n'+themeCss+'\n'+selectCss+'\n'+profileCss+'\n'+currentPickerCss});
   await p.addScriptTag({content:'let currentSessionUser={id:"synthetic-a"};window.birthdayFixture={owner:id=>{currentSessionUser={id};dispatchEvent(new Event("mmhvault:config-owner-changed"))},lang:l=>{document.documentElement.lang=l;dispatchEvent(new Event("mmhvault-language-change"))}};'+ageCode});
   const input=p.locator('#mmhBirthDateInputV34215'),panel=p.locator('#mmhBirthdaySettingsV34215'),open=p.locator('#mmhBirthOpenV271'),picker=p.locator('#mmhBirthPickerV271'),details=p.locator('#mmhBirthDetailsV271');
   const age=p.locator('#mmhSettingsAgeValueV34215'),stored=id=>p.evaluate(id=>localStorage.getItem('mmhvault_birth_date_v34216_'+id),id);
-  const choose=async(y,m,d)=>{await open.click();await p.locator('#mmhBirthYearV271').selectOption(String(y));await p.locator('#mmhBirthMonthV271').selectOption(String(m-1));await p.locator('#mmhBirthDaysV271 button').filter({hasText:new RegExp('^'+d+'$')}).click();await p.locator('#mmhBirthConfirmV271').click();};
+  // Exercise the current accessible visible selector, not its hidden native control.
+ const selectBirthPart=async(kind,value)=>{
+  const native=p.locator('#mmhBirth'+kind+'V271'),trigger=p.locator('#mmhBirth'+kind+'TriggerR1'),choices=p.locator('#mmhBirthChoicesR1');
+  assert(await native.isHidden());const label=await native.locator('option[value="'+value+'"]').textContent();
+  await trigger.click();await choices.waitFor({state:'visible'});assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+  await choices.getByRole('button',{name:label,exact:true}).click();
+  await choices.waitFor({state:'hidden'});assert.equal(await native.inputValue(),String(value));assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+ };
+   const choose=async(y,m,d)=>{await open.click();await picker.waitFor({state:'visible'});await selectBirthPart('Year',y);await selectBirthPart('Month',m-1);await p.locator('#mmhBirthDaysV271 button').filter({hasText:new RegExp('^'+d+'$')}).click();await p.locator('#mmhBirthConfirmV271').click();};
   assert.equal(await panel.count(),1);assert.equal(await input.inputValue(),'');assert(await input.isHidden());assert.equal(await input.getAttribute('min'),'1900-01-01');assert.match(await input.getAttribute('max'),/^\d{4}-\d{2}-\d{2}$/);
   assert(await panel.evaluate(el=>el.closest('form')?.id==='mmhProfileFormV1'));assert.equal(await age.textContent(),'0');
   await choose(2000,2,20);assert.equal(await stored('synthetic-a'),'2000-02-20');assert.match(await age.textContent(),/years/);
-  await open.click();await p.locator('#mmhBirthYearV271').selectOption('2026');await p.locator('#mmhBirthMonthV271').selectOption('11');assert(await p.locator('#mmhBirthDaysV271 button').filter({hasText:/^31$/}).isDisabled());await p.locator('#mmhBirthCancelV271').click();
+  await open.click();await picker.waitFor({state:'visible'});await selectBirthPart('Year',2026);await selectBirthPart('Month',10);assert.equal(await p.locator('#mmhBirthMonthV271 option[value="11"]').count(),0,'future month unavailable');assert(await p.locator('#mmhBirthDaysV271 button').filter({hasText:/^30$/}).isDisabled(),'future day disabled');await p.locator('#mmhBirthCancelV271').click();
   await p.evaluate(()=>birthdayFixture.owner('synthetic-b'));assert.equal(await input.inputValue(),'');assert.equal(await age.textContent(),'0');
   await choose(2001,3,4);assert.equal(await stored('synthetic-b'),'2001-03-04');
   await p.evaluate(()=>birthdayFixture.owner('guest'));assert(await open.isDisabled());assert.equal(await input.inputValue(),'');
