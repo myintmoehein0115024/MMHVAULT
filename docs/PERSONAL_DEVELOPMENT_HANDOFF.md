@@ -1,5 +1,11 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R171 Budget group manager visual polish — 2027-01-02
+
+- R170 released via approved PR #309, candidate `8159dc9a863886ea13fcb9b20eff49d7375dda94`, main merge `86da472c7c2f5855641e0c680b3f5c211afe563a`, CI 53205239792 all three jobs passed, Pages 53206463766 all steps succeeded. User supplied real production screenshots showing R170 Manage groups entry and modal opening; this confirms UI delivery, not yet real-account assignment/save testing. Old isolated Cloudflare worker failure was accepted for R170 and remains outside scope.
+- R171 independent branch `personal/r171-budget-group-visual-polish`, based on exact R170 main. After the user continued, polished visible legacy styling in the Budget group modal: consistent existing notice theme surface for header/body/footer, neutral raised action/input surfaces without old gradients or golden disabled primary; blue-accent enabled assignment button and selected state; V2 native-accessible checkbox with decorative aria-hidden checked/indeterminate mark; aligned tree caret, checkbox, name and group badge. No changes to selection, assignment, draft, currency, calculation, storage or save behavior. App and loader cache markers only; no Business, Market, Landing, auth/MFA/RLS, production DB/configuration or additional fees.
+- Local Node syntax checks and unchanged R169 synthetic draft/storage suite passed. Existing R170 browser fixture extended to verify computed theme colors, no legacy gradients, disabled/enabled action, custom native checkbox semantics and checked indicator in the established 24 layouts. CI pending; no physical iPhone or real-account test. Exact candidate release approval required.
+
 ## R170 Budget spending group manager — 2027-01-02
 
 - R169 released on approved PR #308, candidate `8b436a039168301e2425440ccdb81ba9d0e08056`, main merge `de09ca7783b755c50f74dbefef515293d7fd7695`. CI 53201870956 three GitHub Actions jobs passed; Pages run 53203336302 build/deploy/report all passed. Direct automated asset check was browser-restricted, but user subsequently provided actual production Budget screenshots showing R169 group summary and planned totals. Pre-existing isolated Cloudflare Worker failure accepted for R169; unchanged and no worker config work.

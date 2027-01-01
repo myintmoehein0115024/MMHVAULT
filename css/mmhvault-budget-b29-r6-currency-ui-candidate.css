@@ -132,3 +132,60 @@ html body #budget #mmhBudgetB28Host .b29-independent-candidate .b25-label{min-wi
  #mmhBudgetB28Host .b170-dialog-footer{padding:10px}
  #mmhBudgetB28Host .b170-dialog-footer .btn{flex:1}
 }
+
+/* R171: actual production screenshot polish. Reuse the existing workspace notice
+   palette; neutralize historical global header / button / input gradients only
+   inside the Budget group manager. The underlying native checkbox remains
+   keyboard-focusable and exposes its checked / indeterminate semantics. */
+html body #budget #mmhBudgetB28Host .b29-independent-candidate{
+ --b171-surface:var(--mmh-notice-bg,var(--b58-card));
+ --b171-raised:var(--mmh-notice-raised,var(--b29-control));
+ --b171-border:var(--mmh-notice-border,var(--b29-border));
+ --b171-text:var(--mmh-notice-text,var(--b58-text));
+ --b171-muted:var(--mmh-notice-muted,var(--b58-muted));
+ --b171-accent:var(--mmh-notice-accent,var(--b58-accent));
+ --b171-active:var(--mmh-notice-active,var(--b58-selected));
+ --b171-on-accent:#172235;
+}
+html body.light #budget #mmhBudgetB28Host .b29-independent-candidate{--b171-on-accent:#fff}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b170-group-dialog,.b170-dialog-head,.b170-dialog-footer){
+ background:var(--b171-surface)!important;background-image:none!important;color:var(--b171-text)!important;border-color:var(--b171-border)!important
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b170-dialog-head,.b170-dialog-footer){box-shadow:none!important;text-shadow:none!important}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-dialog-head{padding-block:10px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-dialog-head h3{color:var(--b171-text)!important;line-height:1.4}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b170-manage,.b170-close,.b170-name-row .btn,.b170-dialog-footer .btn,.b170-search,.b170-group-choice){
+ box-sizing:border-box;background:var(--b171-raised)!important;background-image:none!important;border:1px solid var(--b171-border)!important;border-radius:8px!important;color:var(--b171-text)!important;box-shadow:none!important;text-shadow:none!important
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-search{padding-inline:10px;font-size:16px!important}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-search::placeholder{color:var(--b171-muted)!important;opacity:1}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b170-manage,.b170-close,.b170-name-row .btn,.b170-dialog-footer .btn,.b170-group-choice):not(:disabled):hover{
+ background:var(--b171-active)!important;color:var(--b171-accent)!important
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-group-choice[aria-pressed=true]{background:var(--b171-active)!important;color:var(--b171-accent)!important;border-color:var(--b171-accent)!important}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-dialog-footer .btn.primary:not(:disabled){
+ background:var(--b171-accent)!important;color:var(--b171-on-accent)!important;border-color:var(--b171-accent)!important;opacity:1
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-dialog-footer .btn.primary:disabled{
+ background:var(--b171-raised)!important;background-image:none!important;color:var(--b171-muted)!important;border-color:var(--b171-border)!important;opacity:.62;cursor:not-allowed
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree{background:var(--b171-surface)!important;border-color:var(--b171-border)}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-row{align-items:start;border-color:var(--b171-border);padding-block:4px;min-height:36px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-toggle{align-self:start;width:20px;height:26px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-checkbox{grid-template-columns:19px minmax(0,1fr);grid-template-rows:minmax(26px,auto) auto;column-gap:7px;align-items:center;position:relative}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-checkbox input{
+ grid-area:1/1;box-sizing:border-box;position:relative;width:19px;height:19px;min-width:19px;min-height:19px;max-width:19px;max-height:19px;margin:0!important;padding:0!important;opacity:0;z-index:1;cursor:pointer
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b171-checkmark{
+ grid-area:1/1;box-sizing:border-box;display:grid;place-items:center;width:18px;height:18px;border:1px solid var(--b171-border);border-radius:5px;background:var(--b171-raised);color:var(--b171-on-accent);pointer-events:none
+}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-checkbox input:is(:checked,:indeterminate)+.b171-checkmark{background:var(--b171-accent);border-color:var(--b171-accent)}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-checkbox input:checked+.b171-checkmark::after{content:"";box-sizing:border-box;display:block;width:6px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-checkbox input:indeterminate+.b171-checkmark::after{content:"";display:block;width:9px;height:2px;background:currentColor;border:0;transform:none}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-checkbox input:focus-visible+.b171-checkmark{outline:2px solid var(--b171-accent);outline-offset:2px}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-name{grid-area:1/2;min-width:0;font-weight:500}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-checkbox small{grid-area:2/2;margin-top:-2px;color:var(--b171-muted);font-weight:400}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-row>.b170-group-badge{align-self:start;margin-top:3px;background:var(--b171-raised);color:var(--b171-muted);border-color:var(--b171-border)}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-tree-row>.b170-group-badge[data-group]:not([data-group=""]):not([data-group=mixed]){color:var(--b171-accent)}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate .b170-group-badge[data-group=mixed]{border-style:dashed}
+html body #budget #mmhBudgetB28Host .b29-independent-candidate :is(.b170-manage,.b170-close,.b170-name-row .btn,.b170-dialog-footer .btn,.b170-group-choice,.b170-search):focus-visible{outline:2px solid var(--b171-accent)!important;outline-offset:1px}
