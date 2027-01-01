@@ -10,8 +10,7 @@ assert.ok(start>=0&&end>start);
 const markup=app.slice(start,end).trim();
 assert.match(app,/sharedIds=\["budgetCurrencyV110"/);
 assert.match(app,/if\(!ok\|\|user\(\)\?\.id!==owner\|\|state\.month!==targetMonth\|\|state\.request!==request\|\|state\.persistedToken!==expectedToken\|\|state\.currencyDraft\|\|state\.saveBusy\)return/,'stale currency preference receipt must retain all current guards');
-const quick=app.match(/row\.className='budget-quick-v147';\s*row\.innerHTML='([^']+)'/);
-assert.ok(quick,'actual quick review source');
+assert.match(app,/if\(page\?\.dataset\.b28Build==='candidate'\)\{page\.querySelector\('\.budget-quick-v147'\)\?\.remove\(\);return\}/,'current renderer removes old quick review instead of mounting it');
 const css=[...app.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>|<link\b[^>]*href=["']([^"']+)["'][^>]*>/gi)].flatMap(m=>{
  if(m[1])return [m[1]];
  const file=m[2].split('?')[0].replace(/^\.\//,'');
@@ -96,10 +95,8 @@ try{
   try{
    await page.setContent('<html lang="'+lang+'"><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"')+'</main></body></html>');
    for(const content of css)await page.addStyleTag({content});
-   const mounted=await page.evaluate(({source,input,lang,quick})=>{
+   const mounted=await page.evaluate(({source,input,lang})=>{
     const root=document.querySelector('#budget'),host=root.querySelector('#mmhBudgetB28Host');
-    // Recreate the legacy row only to assert that the current release never displays it.
-    const legacy=document.createElement('div');legacy.className='budget-quick-v147';legacy.innerHTML=quick;root.querySelector('.budget-kpis-v110').after(legacy);
     const run=new Function('input','lang','host',source+`
      const draft=createIndependentCurrencyDraftB29({...input,current:()=>true,locale:lang});
      if(!draft)return false;
@@ -107,19 +104,19 @@ try{
      const ui=mountIndependentCurrencyB29({host,draft,translate,externalDisplay:true,showCandidateNotice:false});
      window.fixtureB29={draft,ui};return !!ui;`);
     return run(input,lang,host);
-   },{source,input,lang,quick:quick[1]});
+   },{source,input,lang});
    assert.equal(mounted,true,'actual B29 UI mounted');
    const result=await page.evaluate(()=>{
     const root=document.querySelector('#budget'),host=root.querySelector('#mmhBudgetB28Host'),rect=e=>e.getBoundingClientRect();
     const wrap=host.querySelector('.b25-table-wrap'),metrics=[...host.querySelectorAll('.b25-stats>div')];
     const available=e=>{const r=rect(e);return r.width>0&&r.height>0};
     return {root:rect(root).width,overflow:root.scrollWidth-root.clientWidth,host:rect(host).width,hostOverflow:host.scrollWidth-host.clientWidth,summary:available(host.querySelector('.b25-summary')),metrics:metrics.map(e=>available(e)),table:available(wrap),tableScroll:wrap.scrollWidth-wrap.clientWidth,tableContained:rect(wrap).right<=rect(host).right+2,
-     legacy:[...root.querySelectorAll('.budget-kpis-v110,.budget-quick-v147')].map(e=>getComputedStyle(e).display),legacyCards:root.querySelectorAll('.budget-kpi-v110').length,rows:host.querySelectorAll('.b25-row').length,inputs:host.querySelectorAll('.b25-input').length,title:host.querySelector('.b25-summary h2').textContent,writeEnabled:window.fixtureB29.draft.read().writeEnabled};
+     legacy:getComputedStyle(root.querySelector('.budget-kpis-v110')).display,quickCount:root.querySelectorAll('.budget-quick-v147').length,legacyCards:root.querySelectorAll('.budget-kpi-v110').length,rows:host.querySelectorAll('.b25-row').length,inputs:host.querySelectorAll('.b25-input').length,title:host.querySelector('.b25-summary h2').textContent,writeEnabled:window.fixtureB29.draft.read().writeEnabled};
    });
    assert.ok(result.root>0&&result.overflow<=2&&result.host>0&&result.hostOverflow<=2&&result.tableContained,JSON.stringify(result));
    assert.equal(result.summary,true);assert.equal(result.metrics.length,6);assert.ok(result.metrics.every(Boolean),JSON.stringify(result));
    assert.ok(result.table);assert.equal(result.rows,3);assert.equal(result.inputs,2);assert.equal(result.legacyCards,4);
-   assert.deepEqual(result.legacy,['none','none'],'obsolete cards and quick links stay hidden');
+   assert.equal(result.legacy,'none','obsolete cards stay hidden');assert.equal(result.quickCount,0,'obsolete quick links are not mounted');
    assert.ok(result.title.startsWith({en:'Monthly Budget',zh:'月度预算',my:'လစဉ် ဘတ်ဂျက်'}[lang]));assert.equal(result.writeEnabled,false);
    const toggle=page.locator('.b25-toggle');await toggle.click();assert.equal(await page.locator('.b25-row').count(),2);await toggle.click();assert.equal(await page.locator('.b25-row').count(),3);
    // Read-only parent total; real leaf input changes only the isolated draft, never persistence.

@@ -1,5 +1,11 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R168 CI run 53169589933 — pending follow-up 2027-01-02
+
+- PR head `b14b88d678ebe233d86b274e26337054d40ba616` on main R167 `aa716bc9833001b7114104a0e0c7b1741bca85f9`. CI actual: Budget seven translation states passed, actual B29 320px first render passed its summary/metrics/table containment/overflow checks and failed only at an artificial legacy quick row which the test had injected; current release explicitly removes the legacy quick row. WebKit install/birthday/public layout passed again; Settings home and font jobs still running when this checkpoint was prepared.
+- Prepared test-only follow-up: no artificial quick review insertion; assert current release removal guard, verify old KPI cards remain hidden and old quick row is absent in current fixture. Node syntax and removal guard passed. No runtime change. Do not claim current full fixture pass until actual CI. Preserve prior completed font-browser success as evidence, no bypass or duplicate manual rerun. Recheck current jobs before advancing PR so active runner is not needlessly cancelled.
+- No production deploy, data, financial formula, auth, Business, Landing or market config change. Approval required after final CI and latest main recheck.
+
 ## R168 CI run 53168822721 follow-up — 2027-01-02
 
 - Candidate `5c7de869a0750ea2578a4e68cc6b423e3b86a4ba`, PR #307. Main checked at R167 `aa716bc9833001b7114104a0e0c7b1741bca85f9`. Actual CI: font-browser complete success, including current birthday and all enabled font/browser checks; synthetic Settings/Currency passed; Budget translation engine seven states passed. Settings WebKit install/birthday/public layout test passed. Full CI still failed: legacy Budget visual fixture incorrectly expected four intentionally hidden legacy cards to be visible; Settings home Myanmar narrow layout failed its old fixed 260px group height assertion.
