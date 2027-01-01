@@ -146,13 +146,32 @@ try{
    const geom=await dialog.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.querySelector('.b170-dialog-content'),tree=e.querySelector('.b170-tree');return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,w:innerWidth,h:innerHeight,dialog:e.scrollWidth-e.clientWidth,content:c.scrollWidth-c.clientWidth,tree:tree.scrollWidth-tree.clientWidth}});
    assert.ok(geom.left>=-1&&geom.right<=geom.w+1&&geom.top>=-1&&geom.bottom<=geom.h+1&&geom.dialog<=2&&geom.content<=2&&geom.tree<=2,JSON.stringify(geom));
    assert.equal(await dialog.locator('.b170-dialog-footer button').last().isDisabled(),true);
+   // R171: actual computed V2 palette; header/footer no longer inherit black
+   // legacy chrome and controls no longer inherit global gradients.
+   const chrome=await dialog.evaluate(e=>{
+    const css=el=>{const c=getComputedStyle(el);return {bg:c.backgroundColor,image:c.backgroundImage,color:c.color}};
+    const input=e.querySelector('.b170-tree-checkbox input'),mark=input.nextElementSibling;
+    return {panel:css(e),head:css(e.querySelector('.b170-dialog-head')),foot:css(e.querySelector('.b170-dialog-footer')),search:css(e.querySelector('.b170-search')),action:css(e.querySelector('.b170-dialog-footer .primary')),add:css(e.querySelector('.b170-name-row .btn')),clear:css(e.querySelector('.b170-close')),input:{opacity:getComputedStyle(input).opacity,type:input.type,aria:input.getAttribute('aria-label')},mark:{hidden:mark.getAttribute('aria-hidden'),pointer:getComputedStyle(mark).pointerEvents,bg:getComputedStyle(mark).backgroundColor,width:mark.getBoundingClientRect().width}};
+   });
+   assert.equal(chrome.panel.bg,chrome.head.bg);assert.equal(chrome.panel.bg,chrome.foot.bg);
+   for(const k of ['panel','head','foot','search','action','add','clear'])assert.equal(chrome[k].image,'none',k+' must be neutral');
+   assert.equal(chrome.action.bg,chrome.search.bg,'disabled assignment uses raised surface, not gold');
+   assert.equal(chrome.panel.bg,light?'rgb(255, 255, 255)':'rgb(28, 37, 49)');
+   assert.equal(chrome.input.type,'checkbox');assert.equal(chrome.input.opacity,'0');assert.ok(chrome.input.aria);
+   assert.equal(chrome.mark.hidden,'true');assert.equal(chrome.mark.pointer,'none');assert.equal(chrome.mark.width,18);assert.equal(chrome.mark.bg,chrome.search.bg);
+
    if(width===393&&!light){
     const parent=byNode('input',key(eids)),child=byNode('input',expenseId),food=byNode('input',personalId);
     await byNode('button',key(eids)).click();await parent.check();assert.equal(await child.isChecked(),true);
     await child.uncheck();assert.equal(await parent.isChecked(),false);await child.check();await food.check();
+    const markStyle=await child.evaluate(e=>{const v=e.nextElementSibling,c=getComputedStyle(v);return {bg:c.backgroundColor,content:getComputedStyle(v,'::after').content}});
+    assert.notEqual(markStyle.bg,chrome.mark.bg);assert.equal(markStyle.content,'""','checked box paints its tick');
+
     const search=dialog.locator('input[type=search]');await search.fill('Taxi');assert.equal(await food.count(),0);assert.equal(await child.isChecked(),true);
     await search.fill('');assert.equal(await food.isChecked(),true);
-    await dialog.locator('.b170-group-choice[data-group=fixed]').click();await dialog.locator('.b170-dialog-footer button').last().click();assert.equal(await dialog.evaluate(e=>e.open),false);
+    await dialog.locator('.b170-group-choice[data-group=fixed]').click();const enabled=await dialog.locator('.b170-dialog-footer button').last().evaluate(e=>{const c=getComputedStyle(e);return {disabled:e.disabled,bg:c.backgroundColor,image:c.backgroundImage}});
+    assert.equal(enabled.disabled,false);assert.equal(enabled.bg,markStyle.bg);assert.equal(enabled.image,'none');
+    await dialog.locator('.b170-dialog-footer button').last().click();assert.equal(await dialog.evaluate(e=>e.open),false);
     const expectedAll=await page.evaluate(()=>window.fixtureB29.draft.read().view.formatAmount(23500).replace(/ THB$/,''));assert.equal(await page.locator('.b169-group-card[data-group=fixed] strong').textContent(),expectedAll);
     const badge=page.locator('tr[data-b25-node]').filter({hasText:'Food'}).locator('.b170-row-group');assert.equal(await badge.getAttribute('data-group'),'fixed');
     await badge.click();assert.equal(await food.isChecked(),true);await dialog.locator('.b170-group-choice[data-group=personal]').click();await dialog.locator('.b170-dialog-footer button').last().click();
