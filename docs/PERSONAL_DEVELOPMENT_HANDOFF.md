@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R168 CI run 53169589933 — additional WebKit result 2027-01-02
+
+- Actual WebKit: Settings home 24 locale/theme/viewport cases, automatic device detection 16, selector/avatar 24, welcome 24 and Market legacy layout 24 passed. Later Market current-workspace regression expected synchronous data-loaded DOM update (JPY to MMK) but current main R166 explicitly coalesces visible-page repaint via requestAnimationFrame. Existing Market code is untouched. Updated only synthetic browser fixture to allow two animation frame boundaries after controlled data/quote events before asserting expected values; preserved all quote, source, owner, expiry and currency assertions, kept synchronous owner-change checks. Actual main scheduler extracted under synthetic visible/hidden fixture: duplicate events coalesced one repaint and hidden work skipped. Test file syntax passes; fresh browser run required. 
+- Prepared sequential commit on top of Budget quick-review correction; PR current head remains `b14b88d678ebe233d86b274e26337054d40ba616` until advanced. No forced update; recheck CI and latest main. No changes to application runtime, production data, Market services, auth, Business or cost. Do not merge without approval.
+
 ## R168 CI run 53169589933 — pending follow-up 2027-01-02
 
 - PR head `b14b88d678ebe233d86b274e26337054d40ba616` on main R167 `aa716bc9833001b7114104a0e0c7b1741bca85f9`. CI actual: Budget seven translation states passed, actual B29 320px first render passed its summary/metrics/table containment/overflow checks and failed only at an artificial legacy quick row which the test had injected; current release explicitly removes the legacy quick row. WebKit install/birthday/public layout passed again; Settings home and font jobs still running when this checkpoint was prepared.
