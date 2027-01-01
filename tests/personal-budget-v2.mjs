@@ -106,11 +106,16 @@ try{
     return run(input,lang,host);
    },{source,input,lang});
    assert.equal(mounted,true,'actual B29 UI mounted');
+   // Measure settled layout, not the intermediate font/paint frame. No fixed sleeps,
+   // no retries and no relaxed overflow bounds.
+   await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))});
    const result=await page.evaluate(()=>{
     const root=document.querySelector('#budget'),host=root.querySelector('#mmhBudgetB28Host'),rect=e=>e.getBoundingClientRect();
     const wrap=host.querySelector('.b25-table-wrap'),metrics=[...host.querySelectorAll('.b25-stats>div')];
     const available=e=>{const r=rect(e);return r.width>0&&r.height>0};
-    return {root:rect(root).width,overflow:root.scrollWidth-root.clientWidth,host:rect(host).width,hostOverflow:host.scrollWidth-host.clientWidth,summary:available(host.querySelector('.b25-summary')),metrics:metrics.map(e=>available(e)),table:available(wrap),tableScroll:wrap.scrollWidth-wrap.clientWidth,tableContained:rect(wrap).right<=rect(host).right+2,
+    const boundary=rect(host);
+    const protruding=[...host.querySelectorAll('*')].filter(e=>{const r=rect(e);return r.width>0&&r.height>0&&(!e.closest('.b25-table-wrap')||e===wrap)&&(r.right>boundary.right+2||r.left<boundary.left-2||e.scrollWidth-e.clientWidth>2&&getComputedStyle(e).overflowX==='visible')}).map(e=>{const r=rect(e),style=getComputedStyle(e);return {tag:e.tagName,className:String(e.className),width:r.width,left:r.left,right:r.right,clientWidth:e.clientWidth,scrollWidth:e.scrollWidth,overflowX:style.overflowX,font:style.fontFamily}}).slice(0,15);
+    return {viewport:innerWidth,fontStatus:document.fonts.status,root:rect(root).width,overflow:root.scrollWidth-root.clientWidth,host:rect(host).width,hostOverflow:host.scrollWidth-host.clientWidth,protruding,summary:available(host.querySelector('.b25-summary')),metrics:metrics.map(e=>available(e)),table:available(wrap),tableScroll:wrap.scrollWidth-wrap.clientWidth,tableContained:rect(wrap).right<=rect(host).right+2,
      legacy:getComputedStyle(root.querySelector('.budget-kpis-v110')).display,quickCount:root.querySelectorAll('.budget-quick-v147').length,legacyCards:root.querySelectorAll('.budget-kpi-v110').length,rows:host.querySelectorAll('.b25-row').length,inputs:host.querySelectorAll('.b25-input').length,title:host.querySelector('.b25-summary h2').textContent,writeEnabled:window.fixtureB29.draft.read().writeEnabled};
    });
    assert.ok(result.root>0&&result.overflow<=2&&result.host>0&&result.hostOverflow<=2&&result.tableContained,JSON.stringify(result));

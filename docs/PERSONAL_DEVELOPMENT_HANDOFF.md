@@ -1,5 +1,11 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R168 CI run 53171309398 — nondeterministic Budget layout result
+
+- Candidate `704d3504c75954899b6dfab56adcdf32a7783de1`, previous CI 53170331182 passed all 24 current B29 Budget browser cases using exactly identical app and test blobs (app 5643839c2349637fa9e60f609ac86b859b560c17, test 6257e3aa1d562b8759952f3d1d52e51f8979d04d). Latest synthetic-browser run failed 768px Chinese light case: root scroll overflow 11px and host overflow 27px; table remains confined. This may indicate unstable initial measurement or genuine layout overflow; not waived or classified as confirmed fixture-only issue. Recurring and Details new changes still awaiting complete browser verification.
+- Prepared test-only follow-up: await actual document font readiness and two animation frame boundaries once before measuring. Retain exact original overflow thresholds, no retry, no relaxed assertions. Log visible protruding elements and their bounds/font/overflow styles (excluding intended internal table scroll descendants). Node syntax passed; browser evidence pending. If settled layout still overflows, investigate and correct confirmed runtime layout cause rather than waive it. 
+- No runtime, data, market, auth, Business or fee changes. Current existing CI jobs run to completion where possible before updating candidate so we do not needlessly cancel them. No release approval. Recheck latest main.
+
 ## R168 CI run 53170331182 — 2027-01-02
 
 - PR #307 current head `d87991615ec0919af4c1066bfe46ca71a74440c4`; main R167 `aa716bc9833001b7114104a0e0c7b1741bca85f9`. Actual CI: font-browser complete success; synthetic Settings/Currency passed; current B29 Budget 24 browser layout/branch/leaf cases and 7 translation states passed; planning navigation 8 locale matrix cases incl isolated Business canvas, Goals 24 layout cases with additional actual detail/picker/translation checks passed. WebKit install/birthday/PWA/public page and complete Settings-home + Market browser suite passed (including 36 mounted Market cases, 24 converter cases, shared-source/cooldown and owner/quote safety). Remaining failures: Recurring old fixture selected next removed life-planner section; Settings details isolated copy helper omitted actual new Data Health dependency.
