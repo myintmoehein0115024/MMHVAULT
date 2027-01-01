@@ -1,7 +1,10 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-const app=readFileSync('app.html','utf8'),path='css/mmhvault-liquid-budget-p910.css';
+import {projectIndependentBudgetB29} from '../js/mmhvault-budget-b29-r2-independent-currency.mjs';
+import {budgetCurrencyIconB25,buildBudgetPreviewB25} from '../js/mmhvault-budget-b25-preview.mjs';
+import {createIndependentCurrencyDraftB29,mountIndependentCurrencyB29} from '../js/mmhvault-budget-b29-r6-currency-ui-candidate.mjs';
+const app=readFileSync('app.html','utf8');
 const start=app.indexOf('<section class="page" id="budget"'),end=app.indexOf('<section class="page" id="goals"',start);
 assert.ok(start>=0&&end>start);
 const markup=app.slice(start,end).trim();
@@ -32,7 +35,6 @@ for(const lang of ['en','zh','my']){
  assert.equal(translator('Spent',categoryEl,lang),'Spent','member category name preserved');
  assert.equal(translator('Spent',{closest:()=>null},lang),'Spent','other pages untouched');
 }
-const labels=Object.fromEntries(['en','zh','my'].map(lang=>[lang,['MONTHLY BUDGET','SPENT','REMAINING','UTILIZATION','Analyze spending','Transaction history'].map(base=>translator(base,fixtureEl,lang))]));
 try{
  // Run the actual app text/attribute engine in Chromium, without booting auth,
  // finance services or the unrelated Invest/Transactions translation surfaces.
@@ -66,29 +68,66 @@ try{
   }
   console.log('PASS isolated Budget actual translation-engine switch and dynamic refresh: 7 states');
  }finally{await switchPage.close();}
+ // Current B28/B29 explicitly hides the legacy KPI strip and quick review.
+ // Exercise actual production B29 renderer with verified, synthetic leaf rollup; no auth, API or save dispatch.
+ const scope={owner:'11111111-1111-4111-8111-111111111111',token:'22222222-2222-4222-8222-222222222222',month:'2027-01',categoryRevision:1,accountingCurrency:'THB'};
+ const eids={type:'expense',transaction:'expense-tx',category:'transport'},pids={type:'personal',transaction:'personal-tx',category:'food'};
+ const key=(ids,child)=>JSON.stringify([ids.type,ids.transaction,ids.category,...(child===undefined?[]:[child])]);
+ const expenseId=key(eids,'taxi'),personalId=key(pids);
+ const leaf=(id,name,amountMinor)=>({id,name,amountMinor,archived:false,editable:true,children:[]});
+ const rollup={status:'preview-ready',writeEnabled:false,monthlyMinor:2250000,review:[],groups:[
+  {group:'Expense',amountMinor:2000000,rows:[{id:key(eids),name:'Transport',amountMinor:2000000,archived:false,editable:false,children:[leaf(expenseId,'Taxi',2000000)]}]},
+  {group:'Personal',amountMinor:250000,rows:[leaf(personalId,'Food',250000)]}
+ ]};
+ const projection={owner:scope.owner,revision:1,month:scope.month,currency:'THB',income:45000,spent:32831.11,groups:[
+  {group:'Expense',spent:30100,rows:[{spent:30100,roots:[{ids:eids,spent:30100,children:[{id:'taxi',spent:30100,children:[]}]}]}]},
+  {group:'Personal',spent:2731.11,rows:[{spent:2731.11,roots:[{ids:pids,spent:2731.11,children:[]}]}]}
+ ]};
+ const input={scope,rollup,projection,codes:['THB','USD'],rates:{THB:35}};
+ const source=[projectIndependentBudgetB29,budgetCurrencyIconB25,buildBudgetPreviewB25,createIndependentCurrencyDraftB29,mountIndependentCurrencyB29].map(fn=>fn.toString()).join('\n');
+ const sample=createIndependentCurrencyDraftB29({...input,current:()=>true,locale:'en'});
+ assert.ok(sample,'actual current B29 draft accepts synthetic leaf projection');
+ assert.equal(sample.read().view.monthly.budget,22500);assert.equal(sample.read().view.monthly.spent,32831.11);
+ assert.equal(sample.read().view.monthly.remaining,22500-32831.11);assert.equal(sample.read().writeEnabled,false);
+ sample.dispose();
  for(const width of [320,393,768,1440])for(const lang of ['en','zh','my'])for(const light of [false,true]){
- const page=await browser.newPage({viewport:{width,height:844}});await page.route('**/*',r=>r.abort());
- await page.setContent('<html lang="'+lang+'"><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"')+'</main></body></html>');
- await page.evaluate(({quick,labels})=>{
- const root=document.querySelector('#budget'),kpis=root.querySelector('.budget-kpis-v110');
- const row=document.createElement('div');row.className='budget-quick-v147';row.innerHTML=quick;kpis.after(row);
- [...kpis.children].forEach((e,i)=>{e.querySelector('span').textContent=labels[i];e.querySelector('strong').textContent=['฿ 22,500.00','฿ 32,831.11','฿ −10,331.11','145.92%'][i]});
- root.querySelector('#budgetRemainingV110').className='over';
- root.querySelector('#budgetUsageV110').className='over';
- [...row.querySelectorAll('button b')].forEach((e,i)=>e.textContent=labels[i+4]);
- const select=root.querySelector('#budgetCurrencyV110');select.hidden=true;select.classList.add('mmh-shared-native-v217');const btn=document.createElement('button');btn.type='button';btn.className='mmh-cat-trigger-v2 mmh-shared-trigger-v217';btn.textContent='฿ THB';select.after(btn);
- const host=root.querySelector('#budgetCategoryListV110');host.innerHTML='<div class="budget-category-row-v110 over"><div class="budget-category-copy-v110"><div class="budget-category-name-v110"><span>Transport</span></div><div class="budget-category-meta-v110"><span>Spent <b>฿ 1,607.00</b></span><span>133.92% used</span></div></div><label class="budget-category-input-v110"><span>฿</span><input type="number" value="1200"></label><div class="budget-category-bar-v110"><span style="width:100%"></span></div></div>';
- },{quick:quick[1],labels:labels[lang]});
- for(const content of css)await page.addStyleTag({content});
- const result=await page.evaluate(()=>{
- const root=document.querySelector('#budget'),rect=e=>e.getBoundingClientRect(),cards=[...root.querySelectorAll('.budget-kpi-v110')],month=root.querySelector('#budgetMonthV110'),picker=root.querySelector('.mmh-shared-trigger-v217'),head=root.querySelector('.budget-head-v110'),row=root.querySelector('.budget-quick-v147');
- return {root:rect(root).width,overflow:root.scrollWidth-root.clientWidth,cards:cards.map(e=>({width:rect(e).width,height:rect(e).height,bg:getComputedStyle(e).backgroundImage,color:getComputedStyle(e.querySelector('strong')).color})),head:getComputedStyle(head).backgroundImage,month:rect(month).height,picker:rect(picker).height,quick:getComputedStyle(row).backgroundImage,category:rect(root.querySelector('.budget-category-row-v110')).width};
- });
- assert.ok(result.root>0&&result.overflow<=2,JSON.stringify(result));assert.equal(result.cards.length,4);assert.ok(result.cards.every(c=>c.width>0&&c.height>0&&c.bg.includes('linear-gradient')),JSON.stringify(result));
- assert.equal(result.head,'none');assert.equal(result.quick,'none');assert.ok(Math.abs(result.month-result.picker)<=3,JSON.stringify(result));
- assert.ok(result.category>0);
- const quickButtons=page.locator('.budget-quick-v147 button');assert.equal(await quickButtons.count(),2);
- for(const b of await quickButtons.all()){await b.evaluate(e=>e.onclick=()=>e.dataset.testClicked='yes');await b.click({timeout:5000});assert.equal(await b.getAttribute('data-test-clicked'),'yes');}
- console.log('PASS isolated Budget fixture',width,lang,light?'light':'dark');await page.close();
+  const page=await browser.newPage({viewport:{width,height:844}});
+  await page.route('**/*',r=>r.abort());
+  try{
+   await page.setContent('<html lang="'+lang+'"><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"')+'</main></body></html>');
+   for(const content of css)await page.addStyleTag({content});
+   const mounted=await page.evaluate(({source,input,lang,quick})=>{
+    const root=document.querySelector('#budget'),host=root.querySelector('#mmhBudgetB28Host');
+    // Recreate the legacy row only to assert that the current release never displays it.
+    const legacy=document.createElement('div');legacy.className='budget-quick-v147';legacy.innerHTML=quick;root.querySelector('.budget-kpis-v110').after(legacy);
+    const run=new Function('input','lang','host',source+`
+     const draft=createIndependentCurrencyDraftB29({...input,current:()=>true,locale:lang});
+     if(!draft)return false;
+     const translate=(en,zh,my)=>lang==='zh'?(zh??en):lang==='my'?(my??en):en;
+     const ui=mountIndependentCurrencyB29({host,draft,translate,externalDisplay:true,showCandidateNotice:false});
+     window.fixtureB29={draft,ui};return !!ui;`);
+    return run(input,lang,host);
+   },{source,input,lang,quick:quick[1]});
+   assert.equal(mounted,true,'actual B29 UI mounted');
+   const result=await page.evaluate(()=>{
+    const root=document.querySelector('#budget'),host=root.querySelector('#mmhBudgetB28Host'),rect=e=>e.getBoundingClientRect();
+    const wrap=host.querySelector('.b25-table-wrap'),metrics=[...host.querySelectorAll('.b25-stats>div')];
+    const available=e=>{const r=rect(e);return r.width>0&&r.height>0};
+    return {root:rect(root).width,overflow:root.scrollWidth-root.clientWidth,host:rect(host).width,hostOverflow:host.scrollWidth-host.clientWidth,summary:available(host.querySelector('.b25-summary')),metrics:metrics.map(e=>available(e)),table:available(wrap),tableScroll:wrap.scrollWidth-wrap.clientWidth,tableContained:rect(wrap).right<=rect(host).right+2,
+     legacy:[...root.querySelectorAll('.budget-kpis-v110,.budget-quick-v147')].map(e=>getComputedStyle(e).display),legacyCards:root.querySelectorAll('.budget-kpi-v110').length,rows:host.querySelectorAll('.b25-row').length,inputs:host.querySelectorAll('.b25-input').length,title:host.querySelector('.b25-summary h2').textContent,writeEnabled:window.fixtureB29.draft.read().writeEnabled};
+   });
+   assert.ok(result.root>0&&result.overflow<=2&&result.host>0&&result.hostOverflow<=2&&result.tableContained,JSON.stringify(result));
+   assert.equal(result.summary,true);assert.equal(result.metrics.length,6);assert.ok(result.metrics.every(Boolean),JSON.stringify(result));
+   assert.ok(result.table);assert.equal(result.rows,3);assert.equal(result.inputs,2);assert.equal(result.legacyCards,4);
+   assert.deepEqual(result.legacy,['none','none'],'obsolete cards and quick links stay hidden');
+   assert.ok(result.title.startsWith({en:'Monthly Budget',zh:'月度预算',my:'လစဉ် ဘတ်ဂျက်'}[lang]));assert.equal(result.writeEnabled,false);
+   const toggle=page.locator('.b25-toggle');await toggle.click();assert.equal(await page.locator('.b25-row').count(),2);await toggle.click();assert.equal(await page.locator('.b25-row').count(),3);
+   // Read-only parent total; real leaf input changes only the isolated draft, never persistence.
+   const field=page.locator('tr[data-b25-node]').filter({hasText:'Taxi'}).locator('.b25-input');
+   await field.fill('21000');await field.press('Tab');
+   const edited=await page.evaluate(()=>({monthly:window.fixtureB29.draft.read().view.monthly.budget,dirty:window.fixtureB29.draft.read().dirty,writeEnabled:window.fixtureB29.draft.read().writeEnabled}));
+   assert.deepEqual(edited,{monthly:23500,dirty:true,writeEnabled:false});
+   console.log('PASS isolated current B29 Budget fixture',width,lang,light?'light':'dark');
+  }finally{await page.close()}
  }
 }finally{await browser.close()}
