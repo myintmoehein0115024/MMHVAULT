@@ -1,5 +1,10 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R168 CI run 53168288565 follow-up — 2027-01-02
+
+- Candidate `10b9e584a1706939896782425e8b3176b980d093`, PR #307. Actual CI: Settings/Currency synthetic 39-group run passed. WebKit test `personal-settings-install-browser-v265.mjs` passed actual birthday interactions (12 cases), PWA icon hashes and 36 public locale/theme/viewport comparisons (zero horizontal overflow), plus quote-reference synthetic checks. Subsequent Settings home old fixture failed because the current main adds sessions and a fourth group (Help & guide). Synthetic-browser failed an older Budget save guard assertion; latest main independently verified exact same strengthened guard. Chromium font suite was still running at this checkpoint.
+- Follow-up test-only changes: Budget guard explicitly asserts all seven current conditions; Settings home fixture includes sessions and guide, uses production legacy-support hidden group, validates four groups / five entries / three visible groups. Both test scripts parse locally, exact guarded Budget assertion passes. Settings home and complete CI remain unverified until fresh runner checks finish; no gate bypass, no runtime code changes. Latest main remains unchanged. No release approval yet.
+
 ## R168 CI compatibility checkpoint — 2027-01-02
 
 - Main remains R167 `aa716bc9833001b7114104a0e0c7b1741bca85f9`. PR #307, branch `personal/r168-visible-work-efficiency`, initial candidate `156abe07eca4e6e72ee93c047ff72cd91892bc02`; this follow-up is test/handoff-only. Final candidate SHA is the PR head.
