@@ -2,12 +2,14 @@
  * The top display picker never calls the persistence transport.
  * No fallback to B28 writes when B29 capability or data is unavailable.
  */
-import {createIndependentCurrencyDraftB29,mountIndependentCurrencyB29} from './mmhvault-budget-b29-r6-currency-ui-candidate.mjs?v=b29-r56';
+import {createIndependentCurrencyDraftB29,mountIndependentCurrencyB29} from './mmhvault-budget-b29-r6-currency-ui-candidate.mjs?v=r169-budget-draft';
 import {projectLeafBudgetB24} from './mmhvault-budget-b24-leaf-rollup-candidate.mjs?v=b28-r11';
+import {createBudgetDraftCacheR169,createBudgetGroupPreferencesR169} from './mmhvault-budget-r169-local.mjs?v=r169-budget-draft';
 export function mountBudgetPageB29({host,controller,transport,current,scope,displayPicker,codes,displayRates,readSavedRates,reload,translate=en=>en,locale='en',retainedView=null,initialDisplay=null,onDisplayChange=()=>{}}={}){
  if(!host?.ownerDocument||!controller||!transport||!displayPicker||typeof current!=='function')return null;
  const doc=host.ownerDocument,t=translate;
- let disposed=false,working=false,draft=null,preview=null,phase='loading',epoch=0,retained=retainedView,approvedDisplay=scope()?.currency,lastRatesKey=null,lateRateRetries=0;
+ let disposed=false,working=false,draft=null,preview=null,phase='loading',epoch=0,retained=retainedView,approvedDisplay=scope()?.currency,lastRatesKey=null,lateRateRetries=0,draftBinding=null;
+ const cache=createBudgetDraftCacheR169(()=>doc.defaultView.sessionStorage),groupPreferences=createBudgetGroupPreferencesR169(scope()?.owner,()=>doc.defaultView.localStorage);
  if(Array.isArray(codes)&&codes.includes(initialDisplay))approvedDisplay=initialDisplay;
  const notifyDisplay=(explicit=false)=>{try{onDisplayChange(approvedDisplay,explicit)}catch{}};
  if(Array.isArray(codes)&&codes.includes(approvedDisplay))displayPicker.value=approvedDisplay;
@@ -81,11 +83,15 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
     const stamp={owner:projection.owner,month:projection.month,token:budget.budget_write_token,categoryRevision:projection.revision,accountingCurrency:projection.currency};
     // Capture rates again after the verified read; initial FX may have arrived meanwhile.
     const freshRates=ratesNow();lastRatesKey=rateKey(freshRates);
-    clearPreview();draft=createIndependentCurrencyDraftB29({scope:stamp,rollup,projection,metadata:r.row?.budget_originals_b29??null,codes,rates:freshRates,current:()=>live()&&c.current()===true,locale});
+    const binding={...stamp,token:r.row===null?null:stamp.token};
+    clearPreview();draftBinding=binding;draft=createIndependentCurrencyDraftB29({scope:stamp,rollup,projection,metadata:r.row?.budget_originals_b29??null,codes,rates:freshRates,current:()=>live()&&c.current()===true,locale,onDraftChange:edits=>{if(live()&&c.current()===true)cache.write(binding,edits)}});
     if(!draft)continue;
-    if(approvedDisplay!==projection.currency&&!draft.selectDisplay(approvedDisplay)){clearPreview();continue}
-    preview=mountIndependentCurrencyB29({host:slot,draft,translate:t,externalDisplay:true,showCandidateNotice:false});if(!preview){clearPreview();blocked();return}
-    displayPicker.value=approvedDisplay;notifyDisplay();show('ready');return;
+    const saved=cache.read(binding);
+    if(saved.status==='restored'&&!draft.restoreDraft(saved.edits)){clearPreview();show('blocked',t('Unsaved draft kept. Reload when exchange rates or categories are available.','未保存草稿已保留，汇率或分类可用后请重新加载。','မသိမ်းရသေးသော ဘတ်ဂျက် ရှိပါသည်။ ပြန်ဖွင့်ပါ။'));return}
+    let note=saved.status==='stale'?t('A previous draft belongs to an older budget version and was not restored.','旧版预算草稿未恢复，请核对当前数据。','မူလ ဘတ်ဂျက် ပြောင်းလဲသဖြင့် မူကြမ်း မဖွင့်ပါ။'):'';
+    if(approvedDisplay!==projection.currency&&!draft.selectDisplay(approvedDisplay)){approvedDisplay=projection.currency;note+=(note?' · ':'')+t('Preferred currency rate unavailable; showing accounting currency for now.','首选币种汇率暂不可用，当前展示账本币种。','နှစ်သက်သော ငွေကြေးနှုန်း မရရှိသေးပါ။')}
+    preview=mountIndependentCurrencyB29({host:slot,draft,translate:t,externalDisplay:true,showCandidateNotice:false,groupPreferences,onDiscardDraft:()=>{if(live())cache.clear(binding)}});if(!preview){clearPreview();blocked();return}
+    displayPicker.value=approvedDisplay;notifyDisplay();show('ready',note);return;
    }
    if(active())blocked();
   }catch{if(active())blocked()}finally{working=false;if(active()){recover.disabled=false;retry.disabled=phase==='pending';if(phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}}
@@ -113,7 +119,8 @@ export function mountBudgetPageB29({host,controller,transport,current,scope,disp
  async function commit(){
   if(!live()||working||phase!=='confirm')return;working=true;if(dialog.open)dialog.close();
   show('saving',t('Saving Budget…','正在保存预算…','ဘတ်ဂျက် သိမ်းနေသည်…'));
-  try{const r=await transport.submit({confirm:true});if(!live())return;if(['saved','saved-refresh-required'].includes(r.status))show('saved',t('Saved. Reload the budget.','保存已确认，请重新加载预算。','သိမ်းဆည်းပြီးပါပြီ။'));else if(['review-required','rate-unavailable'].includes(r.status))show('ready',t('The server rejected the save. Check the rate and try again manually; edits are kept.','服务器未保存，请检查汇率后手动重新确认；编辑内容已保留。','သိမ်းဆည်းမှု မအောင်မြင်ပါ။ ငွေလဲနှုန်း စစ်ဆေးပါ။'));else pending()}catch{if(live())pending()}finally{working=false;if(live()){recover.disabled=false;retry.disabled=phase==='pending';if(phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}}
+  const savedBinding=draftBinding;
+  try{const r=await transport.submit({confirm:true});if(['saved','saved-refresh-required'].includes(r.status)&&savedBinding)cache.clear(savedBinding);if(!live())return;if(['saved','saved-refresh-required'].includes(r.status))show('saved',t('Saved. Reload the budget.','保存已确认，请重新加载预算。','သိမ်းဆည်းပြီးပါပြီ။'));else if(['review-required','rate-unavailable'].includes(r.status))show('ready',t('The server rejected the save. Check the rate and try again manually; edits are kept.','服务器未保存，请检查汇率后手动重新确认；编辑内容已保留。','သိမ်းဆည်းမှု မအောင်မြင်ပါ။ ငွေလဲနှုန်း စစ်ဆေးပါ။'));else pending()}catch{if(live())pending()}finally{working=false;if(live()){recover.disabled=false;retry.disabled=phase==='pending';if(phase==='ready'){area.disabled=false;displayPicker.disabled=false;save.disabled=false}}}
  }
  async function recoverResult(){
   if(!live()||working||phase!=='pending')return;working=true;recover.disabled=true;
