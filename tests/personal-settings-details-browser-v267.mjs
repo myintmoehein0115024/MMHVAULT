@@ -13,7 +13,7 @@ const detailCss=app.match(/<style id="mmhvault-personal-settings-details-v267">(
 assert.ok(detailCss?.includes('>.st-page:not([hidden]) :is(.mmh-profile-photo-v1,.mmh-profile-name-v1){min-width:0!important}'),'profile name and photo stay inside active Settings scope');
 assert.ok(!detailCss.includes('.mmh-profile-photo-v1,.mmh-profile-name-v1{'),'no unscoped profile name selector');
 // Execute the exact Settings-only copy helper from app.html, including safe fallbacks.
-const copySource=app.match(/function personalSettingsCopyV268\(base,el,locale\)\{[\s\S]*?\n\}(?=\nconst mmhI18nTextStateV135)/)?.[0];
+const copySource=app.match(/function dataHealthCopyR1\(base,el,locale\)\{[\s\S]*?\n\}(?=\nconst mmhI18nTextStateV135)/)?.[0];
 assert.ok(copySource,'actual fixed copy helper is present');
 const copy=new Function(copySource+';return personalSettingsCopyV268;')();
 const label={matches:s=>s==='#settings .st-row > span:nth-child(2)'};
@@ -31,6 +31,8 @@ for(const key of ['Sign out other devices','Sign out all devices']){
 assert.match(copy('Signing out other devices keeps this device signed in. “Sign out all devices” also signs out this device.',note,'my'),/[\u1000-\u109f]/);
 assert.equal(copy('Sample user',label,'my'),null);
 assert.equal(copy('USD',label,'zh'),null);
+const healthStatus={matches:s=>s==='#settings #mmhDataHealthStatusV191'};
+for(const locale of ['en','zh','my']){const result=copy('Healthy / 健康 · 123 / 456',healthStatus,locale);assert.ok(result.endsWith('123 / 456'));assert.equal(copy('Healthy / 健康 · 123 / 456',unrelated,locale),null);}
 assert.ok(app.includes('const desired=personalSettingsCopyV268(rec.base,parent,lang)??('),'helper is wired into existing language-switch state');
 const ids=['profile','general','security','icon','data'];
 // Mirror the actual Settings register() movement of the Data & backup panel.
@@ -93,7 +95,7 @@ try{
  // Execute the actual translation text/attribute paths on the real profile DOM.
  // Unrelated workspace translators are stubs; no profile upload or save handler is loaded.
  const attrStart=app.indexOf('function translateAttributes(root){'),attrEnd=app.indexOf('function translateDynamicText(base){',attrStart);
- const textStart=app.indexOf('function personalSettingsCopyV268(base,el,locale){'),textEnd=app.indexOf('function syncLanguageChoices(){',textStart);
+ const textStart=app.indexOf('function dataHealthCopyR1(base,el,locale){'),textEnd=app.indexOf('function syncLanguageChoices(){',textStart);
  assert.ok(attrStart>=0&&attrEnd>attrStart&&textStart>=0&&textEnd>textStart,'actual translator boundaries');
  await page.addScriptTag({content:`(()=>{
   let lang='en';
@@ -137,10 +139,21 @@ try{
  assert.equal(await page.locator('#mmhSettingsAgeValueV34215').textContent(),'0');
  await page.locator('#mmhBirthDetailsCloseV271').click();
  await page.locator('#mmhBirthOpenV271').click();
- await page.locator('#mmhBirthYearV271').selectOption('2000');
- await page.locator('#mmhBirthMonthV271').selectOption('1');
+ const selectBirthPart=async(kind,value)=>{
+  const native=page.locator('#mmhBirth'+kind+'V271'),trigger=page.locator('#mmhBirth'+kind+'TriggerR1'),choices=page.locator('#mmhBirthChoicesR1');
+  assert.equal(await native.isHidden(),true);const label=await native.locator('option[value="'+value+'"]').textContent();
+  await trigger.click();await choices.waitFor({state:'visible'});assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+  await choices.getByRole('button',{name:label,exact:true}).click();await choices.waitFor({state:'hidden'});
+  assert.equal(await native.inputValue(),String(value));assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+ };
+ await selectBirthPart('Year',2000);await selectBirthPart('Month',1);
  await page.locator('#mmhBirthDaysV271 button').filter({hasText:/^29$/}).click();
- await page.locator('#mmhBirthTimeV271').fill('14:35');
+ await page.locator('#mmhBirthTimeTriggerR1').click();
+ const choices=page.locator('#mmhBirthChoicesR1');await choices.waitFor({state:'visible'});
+ await choices.locator('.mmh-birth-time-list-r2').nth(0).locator('button[data-value="14"]').click();
+ await choices.locator('.mmh-birth-time-list-r2').nth(1).locator('button[data-value="35"]').click();
+ await choices.locator('.mmh-birth-time-done-r3').click();await choices.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#mmhBirthTimeV271').inputValue(),'14:35');
  await page.locator('#mmhBirthConfirmV271').click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('mmhvault_birth_date_v34216_synthetic-profile-test')),'2000-02-29T14:35');
  await page.locator('#mmhBirthOpenV271').click();
