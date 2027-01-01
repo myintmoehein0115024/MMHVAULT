@@ -1,5 +1,12 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R168 CI 53174210969 and next Budget request — 2027-01-02
+
+- Exact PR candidate `d021ba7fb3f66515a5499e7285618f5025cbd186`: both complete settings-webkit and font-browser jobs succeeded; synthetic-browser 22 of 24 B29 layout cases passed before 1440px Myanmar dark fixture failed root/host scroll overflow 125px, no outer protruding element reported, table wrapped and scrollable. Earlier exact runtime passed 24/24. No gate waiver.
+- Test fixture discrepancy: production app starts with <!DOCTYPE html>, isolated B29 fragment omitted it (quirks mode) and sequentially injected styles. Correct fixture to standards-mode initial ordered style cascade; assert CSS1Compat; retain strict root/host overflow <=2px and all other assertions, add table/ancestor geometry diagnostics. Node syntax passed; no runtime CSS or Budget business logic changes. No physical iPhone or real-account test. New CI required.
+- User requested **after R168 completes and receives separate release approval**: Budget draft should retain unsaved amount and original currency when switching away/returning; display currency remembers last selection across all months; live sum of currently edited planned amounts, plus user-configurable category group totals (e.g. Personal, Fixed, Family) with no duplicate counting or invented FX. Confirm how existing owner/month/token guards and current B29 currency/leaf model support drafts and grouping; retain explicit Save, no production writes or schema changes without approval, isolate users and months, keep actual spend separate; use existing V2 UI and EN/ZH/MY. Do not implement these new Budget functions inside R168.
+- Main remained R167 aa716bc9833001b7114104a0e0c7b1741bca85f9 at comparison; no production release approval, no added paid resources.
+
 ## R168 CI run 53171309398 — nondeterministic Budget layout result
 
 - Candidate `704d3504c75954899b6dfab56adcdf32a7783de1`, previous CI 53170331182 passed all 24 current B29 Budget browser cases using exactly identical app and test blobs (app 5643839c2349637fa9e60f609ac86b859b560c17, test 6257e3aa1d562b8759952f3d1d52e51f8979d04d). Latest synthetic-browser run failed 768px Chinese light case: root scroll overflow 11px and host overflow 27px; table remains confined. This may indicate unstable initial measurement or genuine layout overflow; not waived or classified as confirmed fixture-only issue. Recurring and Details new changes still awaiting complete browser verification.

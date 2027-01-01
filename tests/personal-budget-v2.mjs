@@ -93,8 +93,11 @@ try{
   const page=await browser.newPage({viewport:{width,height:844}});
   await page.route('**/*',r=>r.abort());
   try{
-   await page.setContent('<html lang="'+lang+'"><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"')+'</main></body></html>');
-   for(const content of css)await page.addStyleTag({content});
+   // Match production standards mode and initial stylesheet cascade. The old
+   // fragment omitted the doctype (BackCompat) and injected styles one at a time.
+   const styles=css.map(content=>'<style>'+content+'</style>').join('');
+   await page.setContent('<!DOCTYPE html><html lang="'+lang+'"><head>'+styles+'</head><body class="mmh-workspace-active '+(light?'light':'')+'"><main class="wrap">'+markup.replace('class="page" id="budget"','class="page active" id="budget"')+'</main></body></html>');
+   assert.equal(await page.evaluate(()=>document.compatMode),'CSS1Compat');
    const mounted=await page.evaluate(({source,input,lang})=>{
     const root=document.querySelector('#budget'),host=root.querySelector('#mmhBudgetB28Host');
     const run=new Function('input','lang','host',source+`
@@ -115,7 +118,8 @@ try{
     const available=e=>{const r=rect(e);return r.width>0&&r.height>0};
     const boundary=rect(host);
     const protruding=[...host.querySelectorAll('*')].filter(e=>{const r=rect(e);return r.width>0&&r.height>0&&(!e.closest('.b25-table-wrap')||e===wrap)&&(r.right>boundary.right+2||r.left<boundary.left-2||e.scrollWidth-e.clientWidth>2&&getComputedStyle(e).overflowX==='visible')}).map(e=>{const r=rect(e),style=getComputedStyle(e);return {tag:e.tagName,className:String(e.className),width:r.width,left:r.left,right:r.right,clientWidth:e.clientWidth,scrollWidth:e.scrollWidth,overflowX:style.overflowX,font:style.fontFamily}}).slice(0,15);
-    return {viewport:innerWidth,fontStatus:document.fonts.status,root:rect(root).width,overflow:root.scrollWidth-root.clientWidth,host:rect(host).width,hostOverflow:host.scrollWidth-host.clientWidth,protruding,summary:available(host.querySelector('.b25-summary')),metrics:metrics.map(e=>available(e)),table:available(wrap),tableScroll:wrap.scrollWidth-wrap.clientWidth,tableContained:rect(wrap).right<=rect(host).right+2,
+    const geometry=[host,host.querySelector('.b25-preview'),host.querySelector('.b25-group'),wrap,wrap.querySelector('table')].map(e=>{const r=rect(e),c=getComputedStyle(e);return {className:e.className,width:r.width,clientWidth:e.clientWidth,scrollWidth:e.scrollWidth,overflowX:c.overflowX,position:c.position,boxSizing:c.boxSizing}});
+    return {viewport:innerWidth,compatMode:document.compatMode,fontStatus:document.fonts.status,geometry,root:rect(root).width,overflow:root.scrollWidth-root.clientWidth,host:rect(host).width,hostOverflow:host.scrollWidth-host.clientWidth,protruding,summary:available(host.querySelector('.b25-summary')),metrics:metrics.map(e=>available(e)),table:available(wrap),tableScroll:wrap.scrollWidth-wrap.clientWidth,tableContained:rect(wrap).right<=rect(host).right+2,
      legacy:getComputedStyle(root.querySelector('.budget-kpis-v110')).display,quickCount:root.querySelectorAll('.budget-quick-v147').length,legacyCards:root.querySelectorAll('.budget-kpi-v110').length,rows:host.querySelectorAll('.b25-row').length,inputs:host.querySelectorAll('.b25-input').length,title:host.querySelector('.b25-summary h2').textContent,writeEnabled:window.fixtureB29.draft.read().writeEnabled};
    });
    assert.ok(result.root>0&&result.overflow<=2&&result.host>0&&result.hostOverflow<=2&&result.tableContained,JSON.stringify(result));
