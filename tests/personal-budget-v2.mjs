@@ -137,12 +137,32 @@ try{
    const edited=await page.evaluate(()=>({monthly:window.fixtureB29.draft.read().view.monthly.budget,dirty:window.fixtureB29.draft.read().dirty,writeEnabled:window.fixtureB29.draft.read().writeEnabled}));
    assert.deepEqual(edited,{monthly:23500,dirty:true,writeEnabled:false});
    assert.ok(await page.locator('.b169-draft-hint').isVisible());assert.equal(await page.locator('.b169-edit-total strong').textContent(),await page.evaluate(()=>window.fixtureB29.draft.read().view.monthly.amountText));
+   // R170 group manager must be a bounded V2 modal in every viewport/locale/theme.
+   const manager=page.locator('.b170-manage'),dialog=page.locator('.b170-group-dialog');
+   // JSON array IDs contain quotes; use explicit DOM-escaped selectors.
+   const byNode=(cls,id)=>dialog.locator(cls+'[data-node="'+id.replaceAll('\\','\\\\').replaceAll('"','\\"')+'"]');
+   await manager.click();assert.equal(await dialog.evaluate(e=>e.open),true);
+   assert.equal(await dialog.locator('select').count(),0,'no OS-native dropdowns in group manager');
+   const geom=await dialog.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.querySelector('.b170-dialog-content'),tree=e.querySelector('.b170-tree');return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,w:innerWidth,h:innerHeight,dialog:e.scrollWidth-e.clientWidth,content:c.scrollWidth-c.clientWidth,tree:tree.scrollWidth-tree.clientWidth}});
+   assert.ok(geom.left>=-1&&geom.right<=geom.w+1&&geom.top>=-1&&geom.bottom<=geom.h+1&&geom.dialog<=2&&geom.content<=2&&geom.tree<=2,JSON.stringify(geom));
+   assert.equal(await dialog.locator('.b170-dialog-footer button').last().isDisabled(),true);
    if(width===393&&!light){
-    await page.locator('.b169-group-editor summary').click();await page.locator('.b169-group-controls select').nth(0).selectOption(key(eids));await page.locator('.b169-group-controls select').nth(1).selectOption('fixed');await page.locator('.b169-group-controls button').nth(0).click();
-    const expected=await page.evaluate(()=>window.fixtureB29.draft.read().view.formatAmount(21000).replace(/ THB$/,''));assert.equal(await page.locator('.b169-group-card strong').nth(1).textContent(),expected);
-    await page.locator('.b169-group-controls input').fill('Travel');await page.locator('.b169-group-controls button').nth(1).click();assert.equal(await page.locator('.b169-group-card').count(),5);
-    assert.equal(await page.evaluate(()=>window.fixtureB29.draft.read().view.monthly.budget),23500);assert.ok(await page.locator('.b169-group-editor').evaluate(e=>e.open));
-   }
+    const parent=byNode('input',key(eids)),child=byNode('input',expenseId),food=byNode('input',personalId);
+    await byNode('button',key(eids)).click();await parent.check();assert.equal(await child.isChecked(),true);
+    await child.uncheck();assert.equal(await parent.isChecked(),false);await child.check();await food.check();
+    const search=dialog.locator('input[type=search]');await search.fill('Taxi');assert.equal(await food.count(),0);assert.equal(await child.isChecked(),true);
+    await search.fill('');assert.equal(await food.isChecked(),true);
+    await dialog.locator('.b170-group-choice[data-group=fixed]').click();await dialog.locator('.b170-dialog-footer button').last().click();assert.equal(await dialog.evaluate(e=>e.open),false);
+    const expectedAll=await page.evaluate(()=>window.fixtureB29.draft.read().view.formatAmount(23500).replace(/ THB$/,''));assert.equal(await page.locator('.b169-group-card[data-group=fixed] strong').textContent(),expectedAll);
+    const badge=page.locator('tr[data-b25-node]').filter({hasText:'Food'}).locator('.b170-row-group');assert.equal(await badge.getAttribute('data-group'),'fixed');
+    await badge.click();assert.equal(await food.isChecked(),true);await dialog.locator('.b170-group-choice[data-group=personal]').click();await dialog.locator('.b170-dialog-footer button').last().click();
+    const expected=await page.evaluate(()=>window.fixtureB29.draft.read().view.formatAmount(21000).replace(/ THB$/,''));assert.equal(await page.locator('.b169-group-card[data-group=fixed] strong').textContent(),expected);assert.equal(await badge.getAttribute('data-group'),'personal');
+    await badge.click();await dialog.locator('.b170-name-row input').fill('Travel');await dialog.locator('.b170-name-row button').click();assert.equal(await page.locator('.b169-group-card').count(),5);assert.equal(await dialog.locator('.b170-group-choice[data-group=custom-1]').getAttribute('aria-pressed'),'true');
+    await dialog.locator('.b170-dialog-footer button').last().click();assert.equal(await badge.getAttribute('data-group'),'custom-1');
+    await badge.click();await dialog.locator('.b170-group-choice[data-group=family]').click();await page.keyboard.press('Escape');assert.equal(await badge.getAttribute('data-group'),'custom-1','cancel must not assign');
+    await manager.click();await dialog.locator('.b170-custom-row button').click();assert.equal(await page.locator('.b169-group-card').count(),5,'remove requires confirmation');await dialog.locator('.b170-custom-row button').click();
+    assert.equal(await page.locator('.b169-group-card').count(),4);assert.equal(await badge.getAttribute('data-group'),'');assert.equal(await page.evaluate(()=>window.fixtureB29.draft.read().view.monthly.budget),23500);
+   }else{await page.keyboard.press('Escape');assert.equal(await dialog.evaluate(e=>e.open),false)}
    console.log('PASS isolated current B29 Budget fixture',width,lang,light?'light':'dark');
   }finally{await page.close()}
  }
