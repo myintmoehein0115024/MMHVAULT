@@ -13384,7 +13384,7 @@ window.MMHPersonalDisplayCurrenciesV265=Object.freeze(["USD","THB","MMK","CNY","
 <span class="excel-drop-title-v318" id="excelDropTitleV318">Choose a workbook</span>
 <span class="excel-drop-sub-v318" id="excelDropSubV318">.XLSX, .XLS or .XLSM · select your finance workbook</span>
 </label>
-<div class="excel-preview-v318" id="excelPreview" style="display:none"></div>
+<div class="excel-preview-v318" id="excelPreview" role="status" aria-live="polite" style="display:none"></div>
 <div class="excel-import-footer-v318"><div class="excel-tip-v318">💡 Existing cloud records are preserved. Only new rows are imported.</div><div class="actions" style="margin:0"><button class="btn" onclick="clearExcelPreview()" type="button">Clear</button><button class="btn primary" disabled="" id="excelImportBtn" onclick="importSelectedExcel()" type="button">Import to My Account</button></div></div>
 </div>
 <div class="panel">
@@ -13447,7 +13447,6 @@ window.MMHPersonalDisplayCurrenciesV265=Object.freeze(["USD","THB","MMK","CNY","
 </section>
 </main>
 <div class="modal-backdrop" id="editModal" hidden onclick="if(event.target===this)closeEditModal()"><div class="modal"><div class="toolbar"><div class="modal-title" id="editModalTitle">Edit</div><button class="btn" onclick="closeEditModal()">Close</button></div><div id="editModalBody"></div></div></div>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
 <script src="js/mmh-r115-app-session-guard.js?v=r160-quiet-resume"></script>
 <script>if(!window.supabase){console.error("[MMHVAULT] Supabase SDK failed to load from the primary CDN; authentication will remain unavailable until reload.");}</script>
@@ -16942,6 +16941,43 @@ async function deleteInvestment(id){
   window.refreshInvestmentReceiptFlagsV3304?.();
 }
 let selectedExcelRows=null;
+let mmhExcelLibraryPromiseR172=null,mmhExcelPreviewTicketR172=0;
+const mmhExcelLibraryURLR172='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+function mmhExcelLibraryReadyR172(){
+ const lib=window.XLSX;
+ return !!lib&&typeof lib.read==='function'&&typeof lib.utils?.sheet_to_json==='function'&&typeof lib.SSF?.parse_date_code==='function';
+}
+function mmhExcelLoadLibraryR172(){
+ if(mmhExcelLibraryReadyR172())return Promise.resolve(window.XLSX);
+ if(mmhExcelLibraryPromiseR172)return mmhExcelLibraryPromiseR172;
+ const request=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');let done=false;
+   const finish=ok=>{
+     if(done)return;done=true;clearTimeout(timeout);script.onload=script.onerror=null;
+     if(ok&&mmhExcelLibraryReadyR172())resolve(window.XLSX);
+     else{script.remove();reject(new Error('Excel parser unavailable'));}
+   };
+   const timeout=setTimeout(()=>finish(false),20000);
+   script.src=mmhExcelLibraryURLR172;script.async=true;
+   script.onload=()=>finish(true);script.onerror=()=>finish(false);
+   try{document.head.appendChild(script);}catch(_){finish(false);}
+ });
+ mmhExcelLibraryPromiseR172=request;
+ request.catch(()=>{if(mmhExcelLibraryPromiseR172===request)mmhExcelLibraryPromiseR172=null;});
+ return request;
+}
+function mmhExcelTextR172(en,zh,my){
+ const language=(document.documentElement.lang||'en').toLowerCase();
+ return language.startsWith('zh')?zh:language.startsWith('my')?my:en;
+}
+function mmhExcelOwnerCurrentR172(owner,epoch){
+ return !!owner&&owner===currentSessionUser?.id&&epoch===Number(window.__mmhSessionEpochV1239||0);
+}
+function mmhExcelLoadMessageR172(preview,message,error=false){
+ preview.style.display='block';preview.textContent='';
+ const status=document.createElement('span');if(error)status.className='err';status.textContent=message;
+ preview.appendChild(status);
+}
 function normalizeAccountName(v){const s=String(v??'').trim();if(!s)return null;const m={Kpay:'KPay',kpay:'KPay',KPay:'KPay',Metamask:'MetaMask',metamask:'MetaMask',USDT:'OKX'};return m[s]||s;}
 function excelDate(v){
  if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);
@@ -17049,27 +17085,42 @@ async function mmhVaultInsertChunksV1235(table,rows,size=50){
   for(let i=0;i<rows.length;i+=size){const r=await db.from(table).insert(rows.slice(i,i+size));if(r.error)throw new Error(`${table} import failed: ${r.error.message}`);}
 }
 async function handleExcelFile(file){
- const preview=$('excelPreview');if(!file){selectedExcelRows=null;$('excelImportBtn').disabled=true;preview.style.display='none';return;}
+ const preview=$('excelPreview'),button=$('excelImportBtn'),ticket=++mmhExcelPreviewTicketR172;
+ const owner=currentSessionUser?.id,epoch=Number(window.__mmhSessionEpochV1239||0);
+ const current=()=>ticket===mmhExcelPreviewTicketR172&&mmhExcelOwnerCurrentR172(owner,epoch);
+ selectedExcelRows=null;button.disabled=true;preview.textContent='';
+ if(!file||!current()){preview.style.display='none';return;}
+ const failed=message=>{if(!current())return;selectedExcelRows=null;button.disabled=true;if($('excelFile'))$('excelFile').value='';mmhExcelLoadMessageR172(preview,message,true);};
+ if(navigator.onLine===false){failed(mmhExcelTextR172('You are offline. Reconnect and select the workbook again.','当前处于离线状态，请联网后重新选择工作簿。','အင်တာနက်မရှိပါ။ ပြန်ချိတ်ဆက်ပြီး ဖိုင်ကို ထပ်ရွေးပါ။'));return;}
+ mmhExcelLoadMessageR172(preview,mmhExcelTextR172('Preparing Excel preview…','正在准备 Excel 预览…','Excel အကြိုကြည့်ရှုမှု ပြင်ဆင်နေပါသည်…'));
+ let lib;
+ try{lib=await mmhExcelLoadLibraryR172();}
+ catch(_){failed(mmhExcelTextR172('Excel reader could not load. Check your connection and select the workbook again.','Excel 读取组件加载失败，请检查网络并重新选择工作簿。','Excel ဖတ်ရှုသည့် အစိတ်အပိုင်းကို မဖွင့်နိုင်ပါ။ အင်တာနက်ကို စစ်ဆေးပြီး ဖိုင်ကို ထပ်ရွေးပါ။'));return;}
+ if(!current())return;
  try{
-   const data=await file.arrayBuffer(),wb=XLSX.read(data,{type:'array',cellDates:false}),parsed=parseExcelWorkbook(wb);
+   const data=await file.arrayBuffer();if(!current())return;
+   const wb=lib.read(data,{type:'array',cellDates:false}),parsed=parseExcelWorkbook(wb);
    const newTx=mmhVaultMissingRowsV1235(parsed.tx,transactions,txFp),newInv=mmhVaultMissingRowsV1235(parsed.inv,investments,invFp);
-   selectedExcelRows={allTx:parsed.tx,allInv:parsed.inv,newTx,newInv,fileName:file.name};
+   selectedExcelRows={allTx:parsed.tx,allInv:parsed.inv,newTx,newInv,fileName:file.name,owner,epoch};
    preview.style.display='block';
    preview.innerHTML=`<b>${esc(file.name)}</b><br>Found <b>${parsed.tx.length}</b> real transaction rows and <b>${parsed.inv.length}</b> investment operations (<b>${parsed.meta.cryptoOps}</b> crypto + <b>${parsed.meta.goldOps}</b> gold).<br>New to your account: <b>${newTx.length}</b> transactions + <b>${newInv.length}</b> investments.<br><br><b>Calculated holdings preview</b><br>BTC ${parsed.meta.holdings.BTC.toFixed(10)} · ETH ${parsed.meta.holdings.ETH.toFixed(10)} · SOL ${parsed.meta.holdings.SOL.toFixed(10)} · BNB ${parsed.meta.holdings.BNB.toFixed(10)}<br>Gold ${parsed.meta.goldYwei.toFixed(2)} ရွေး = ${parsed.meta.goldKyattha.toFixed(8)} ကျပ်သား`;
    $('excelImportBtn').disabled=!(newTx.length||newInv.length);
- }catch(e){selectedExcelRows=null;$('excelImportBtn').disabled=true;preview.style.display='block';preview.innerHTML=`<span class="err">Excel read failed: ${esc(e.message)}</span>`;}
+ }catch(e){failed(mmhExcelTextR172("Excel read failed: ","Excel 读取失败：","Excel ဖတ်ရှုမှု မအောင်မြင်ပါ: ")+String(e?.message||e));}
 }
 async function importSelectedExcel(){
- if(!selectedExcelRows)return;
- const u=(await db.auth.getUser()).data.user;if(!u)return;
- const allTx=selectedExcelRows.allTx||selectedExcelRows.newTx||[],allInv=selectedExcelRows.allInv||selectedExcelRows.newInv||[],fileName=selectedExcelRows.fileName||'workbook';
+ const selection=selectedExcelRows;if(!selection)return;
+ const current=()=>selectedExcelRows===selection&&mmhExcelOwnerCurrentR172(selection.owner,selection.epoch);
+ if(!current())return;
+ const u=(await db.auth.getUser()).data.user;if(!u||u.id!==selection.owner||!current())return;
+ const allTx=selection.allTx||selection.newTx||[],allInv=selection.allInv||selection.newInv||[],fileName=selection.fileName||'workbook';
  try{
    const refreshed=await loadAll({force:true});
+   if(!current())return;
    if(refreshed?.ok===false)throw new Error('Cloud data could not be refreshed safely before import. Please check your connection and try again.');
    const newTx=mmhVaultMissingRowsV1235(allTx,transactions,txFp),newInv=mmhVaultMissingRowsV1235(allInv,investments,invFp);
    selectedExcelRows.newTx=newTx;selectedExcelRows.newInv=newInv;
    if(!(newTx.length||newInv.length)){mmhVaultNoticeV930('All workbook records already exist in your account.');clearExcelPreview();return;}
-   if(!await window.mmhVaultConfirmV740(`Import ${newTx.length} transactions and ${newInv.length} investments from ${fileName}?`,'Import data'))return;
+   if(!await window.mmhVaultConfirmV740(`Import ${newTx.length} transactions and ${newInv.length} investments from ${fileName}?`,'Import data')||!current())return;
    mmhVaultBeginBulkMutationV1235();
    try{
      await mmhVaultInsertChunksV1235('transactions',newTx.map(x=>mmhVaultTxImportPayloadV1235(x,u.id)),50);
@@ -17082,11 +17133,12 @@ async function importSelectedExcel(){
    mmhVaultNoticeV930('Excel import stopped: '+(err?.message||err)+'. Any completed chunks are already safe; retry will recheck the cloud and skip them.');
  }
 }
-function clearExcelPreview(){selectedExcelRows=null;const p=$('excelPreview');if(p){p.style.display='none';p.innerHTML='';}$('excelImportBtn').disabled=true;if($('excelFile'))$('excelFile').value='';const t=$('excelDropTitleV318');const s=$('excelDropSubV318');if(t)t.textContent='Choose a workbook';if(s)s.textContent='.XLSX, .XLS or .XLSM · select your finance workbook';}
+function clearExcelPreview(){++mmhExcelPreviewTicketR172;selectedExcelRows=null;const p=$('excelPreview');if(p){p.style.display='none';p.innerHTML='';}$('excelImportBtn').disabled=true;if($('excelFile'))$('excelFile').value='';const t=$('excelDropTitleV318');const s=$('excelDropSubV318');if(t)t.textContent='Choose a workbook';if(s)s.textContent='.XLSX, .XLS or .XLSM · select your finance workbook';}
 async function resetMyCloudData(){if(!await window.mmhEditDeleteUI.requirePhrase('Reset Cloud Data','Permanently delete Transactions, Investments and Exchange Rates?','RESET'))return;const u=(await db.auth.getUser()).data.user;if(!u)return;for(const table of ['transactions','investments','exchange_rates']){const r=await db.from(table).delete().eq('user_id',u.id);if(r.error){await window.mmhEditDeleteUI.message('Reset failed',`${table}: ${r.error.message}`);return;}}await loadAll({force:true});window.mmhvaultForceRenderAllV34421?.('cloud-reset');window.mmhEditDeleteUI.toast('Cloud data reset.');}
 
 autoBindExcel=()=>{const f=$('excelFile');const zone=$('excelDropzoneV318');const title=$('excelDropTitleV318');const sub=$('excelDropSubV318');if(!f)return;f.addEventListener('change',e=>{const file=e.target.files?.[0];if(file){if(title)title.textContent=file.name;if(sub)sub.textContent=`${(file.size/1024/1024).toFixed(2)} MB · ready to preview`; }else{if(title)title.textContent='Choose a workbook';if(sub)sub.textContent='.XLSX, .XLS or .XLSM · select your finance workbook';}handleExcelFile(file);});if(zone){['dragenter','dragover'].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.add('dragover')}));['dragleave','drop'].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.remove('dragover')}));zone.addEventListener('drop',e=>{const file=e.dataTransfer?.files?.[0];if(!file)return;try{const dt=new DataTransfer();dt.items.add(file);f.files=dt.files;}catch(_e){}if(title)title.textContent=file.name;if(sub)sub.textContent=`${(file.size/1024/1024).toFixed(2)} MB · ready to preview`;handleExcelFile(file);});}};
 autoBindExcel();
+window.addEventListener('mmhvault:config-owner-changed',clearExcelPreview);
 
 /* ===================== V2.8 functional upgrades ===================== */
 const V28_TARGETS={BTC:45,ETH:25,SOL:12,BNB:10,USDT:8}; CATS.Loans=[...CATS.LoanIncome,...CATS.LoanExpense];
@@ -18922,8 +18974,6 @@ function bind(){
         finally{goldBusy=false;busy(this,false);}
       };
     }
-    const excel=$$('excelFile');
-    if(excel)excel.addEventListener('change',function(){if(navigator.onLine===false){this.value='';const p=$$('excelPreview');if(p){p.style.display='block';p.innerHTML='<div class="notice err">You are offline. Excel import requires a cloud connection.</div>';}}});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
 })();

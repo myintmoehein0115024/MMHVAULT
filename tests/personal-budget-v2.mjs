@@ -5,6 +5,8 @@ import {projectIndependentBudgetB29} from '../js/mmhvault-budget-b29-r2-independ
 import {budgetCurrencyIconB25,buildBudgetPreviewB25} from '../js/mmhvault-budget-b25-preview.mjs';
 import {createIndependentCurrencyDraftB29,mountIndependentCurrencyB29} from '../js/mmhvault-budget-b29-r6-currency-ui-candidate.mjs';
 import './personal-budget-r169-local.mjs';
+import './personal-r172-excel-unit.mjs';
+import './personal-r172-excel-lazy.mjs';
 const app=readFileSync('app.html','utf8');
 const start=app.indexOf('<section class="page" id="budget"'),end=app.indexOf('<section class="page" id="goals"',start);
 assert.ok(start>=0&&end>start);
