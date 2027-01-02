@@ -1,5 +1,12 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R173 current navigation and diagnostic polish — 2027-01-02
+
+- R172 approved candidate `c731a8c8d6eae2b8b746f86850fb269072f6b122`, CI 53233078843 all three jobs passed, PR #311 merged `f78de168aac0cd08a65916449268435e6fd36a48`; Pages 53239477782 build/deploy/report passed. Exact candidate and main have zero file differences. Public app entry redirected unauthenticated to Landing; actual logged-in performance, workbook/CDN and physical PWA remain untested. Public reference prices showed unavailable in cloud browser; no market changes or conclusion about authenticated quotes. Existing isolated Worker failures retained.
+- R173 branch `personal/r173-current-navigation`, exact R172 main app blob 091b7b603e1abe117ff57ba144bb6cd018dc3d57. Retain existing Market & Planning hierarchy and shortcut to Future Assets. For Budget, Goals, Recurring show a localized Current subpage hint on the Future Assets parent in desktop rail/mobile menu, without incorrectly assigning aria-current=page to parent or More expander. Actual leaf retains aria-current; existing visual active state and route clicks preserved. Single active-page read and idempotent hint text/node reuse in navigation sync; no duplicate rail aria-current pass. Mobile diagnostic button only in existing explicit ios-layout-check=1 mode; standalone five-tap and local event preserved. No new menu destinations or changes to settings/admin/security/data/Market/Business/Landing. No paid resources. No new dependencies.
+- Local syntax and VM fixture passed exact route semantics, three locales, stale hint cleanup, duplicate hint prevention and diagnostic opt-in. Isolated real Chromium fixture added to existing CI to verify actual navigation script on desktop/mobile and all three languages; local Chromium binary missing, no installation. CI pending; no physical iPhone or real account/production performance measurements. New exact candidate release approval required.
+- Next: independently review global search legacy AI/assistant fallback, aliases and delayed focus. Profile large synthetic data only where justified; do not repeat R165–R168 work.
+
 ## R172 Excel reader on demand — 2027-01-02
 
 - R171 released via approved PR #310, main `efd0a8fd70a9e85909f5a3ee20a3a848c62513a3`; CI 53207508073 and Pages 53208816346 passed, user accepted the Budget UI. R171 post-release audit recorded in PR #310. User paused storage investigation and requested continued Personal optimization.
