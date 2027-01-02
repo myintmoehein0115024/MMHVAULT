@@ -42695,7 +42695,7 @@ html body.mmh-workspace-active:not(.auth-page-active) #stComboV272 button:focus-
   active=select;trigger=b;draw();dialog.showModal();b.setAttribute('aria-expanded','true');closeButton.focus({preventScroll:true});
  }
  function init(){
-  const page=$('stPage_general');if(!page||typeof HTMLDialogElement==='undefined'||!HTMLDialogElement.prototype.showModal)return;
+  const page=$('stPage_general');if(!page){refresh();return}if(typeof HTMLDialogElement==='undefined'||!HTMLDialogElement.prototype.showModal)return;
   for(const id of ids){
    const select=$(id);if(!select||!page.contains(select)||controls.has(select))continue;
    const b=document.createElement('button');b.type='button';b.className='st-combo-trigger-v272';b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-controls','stComboV272');b.setAttribute('aria-expanded','false');
@@ -42711,7 +42711,13 @@ html body.mmh-workspace-active:not(.auth-page-active) #stComboV272 button:focus-
  }
  function ready(){
   init();const root=$('settings');if(!root)return;
-  new MutationObserver(init).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']});
+  let general=$('stPage_general');
+  new MutationObserver(records=>{
+   const next=$('stPage_general'),changed=next!==general;general=next;
+   // R176: unrelated Settings subpages cannot affect these General controls.
+   // Keep root/ancestor visibility, General contents and replacement/removal.
+   if(changed||records.some(r=>r.target===root||(general&&(general.contains(r.target)||r.target.contains?.(general)))))init();
+  }).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
  document.addEventListener('mmhvault-language-change',()=>{refresh();if(dialog?.open)draw()});
