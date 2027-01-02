@@ -1,5 +1,14 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R178 APP transaction/investment dialog geometry — 2027-01-03
+
+- R177 approved candidate `524a4c87566041aabd954641f3601eff3b00101a`, PR #316 merged as `f6bff76602d37151c4aa75f46a4f739728701df2`. CI 53335365173 and Pages 53336818413 all 3 jobs passed. Candidate versus merged main: zero file differences. Public unauthenticated APP entry redirects to Landing; cloud reference quotes unavailable/expired, cause not investigated. Real member, physical iPhone, measured production latency and real Business workflow not tested. Prior isolated Worker failure retained.
+- User clarified future development must focus on logged-in Personal APP only, without modifying Landing, Business or Admin. Preserve MFA/RLS/auth, market services, financial calculations, production data, and zero extra cost.
+- Independent branch `personal/r178-dialog-geometry` based on exact R177 main app blob `393b91f4c932682f4c9ca0edffffd2f412440a04`. Transaction and investment dialog geometry previously scheduled full document lookup after visual viewport scroll/resize, hidden dialog subtree changes and header/nav resize events even with all dialogs closed. Gate those high-frequency sources by open state, prior bounded state and a boolean for the custom native investment editor (existing explicit call after showModal). Preserve direct update API, full discovery on navigation/window resize, active geometry, cleanup and shared-dialog content switching. No sensitive data retained; no CSS, data, database, market, Landing, Business, Admin or configuration changes.
+- Exact script syntax and VM fixture passed: closed-dialog geometry queries 90 -> 0 and post-close 90 -> 0, matching active bounds and cleanup. New isolated existing CI desktop/mobile Chromium fixture covers actual DOM, mutation signals, standard transaction/investment edits, native custom modal, viewport changes, unrelated dialog and retained draft input. CI pending. Local Chromium binary unavailable; no installation. Synthetic work counts are not actual production latency. No real member or physical device testing. Release only after exact approval, final CI check and latest main/scope verification.
+- Next: complete CI and formal review; after release, continue demonstrated logged-in APP performance/UX issues only.
+
+
 ## R177 legacy mobile history decoration — 2027-01-03
 
 - R176 approved candidate `96c7b83528a2e520f29bdc89478c0cbcf027c6be`, PR #315 merged as `542fef7a2d7351de27ff3e2ee305f8e21ff33a4e`; CI 53329119854 and Pages 53330400703 all three jobs succeeded. Exact candidate and merged main: zero file differences. Public unauthenticated app redirects to Landing; cloud reference quotes unavailable/expired as before, no provider diagnosis. Real member, actual latency, Business workflow and physical iPhone not tested. Existing isolated Worker failure retained.
