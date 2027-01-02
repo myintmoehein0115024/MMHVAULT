@@ -31402,13 +31402,19 @@ body.light #accounts-page .am-row-value,body.light #category-manage .mmh-manager
 <script id="mmhvault-transaction-visual-groups-v1">
 (function(){
   function decorate(){
+    const cards=document.querySelectorAll('#txMobileListV371 .tx-mobile-card-v371');
+    // R177: the current paginated history often leaves no legacy cards.
+    if(!cards.length)return;
     const records=Array.isArray(window.transactions)?window.transactions:(typeof transactions!=='undefined'?transactions:[]);
-    const lookup=new Map(records.map(t=>[String(t.id),t]));
-    document.querySelectorAll('#txMobileListV371 .tx-mobile-card-v371').forEach(card=>{
+    const wanted=new Set(Array.from(cards,card=>card.dataset.txId));
+    const lookup=new Map();
+    for(const record of records){const key=String(record.id);if(wanted.has(key))lookup.set(key,record);}
+    cards.forEach(card=>{
       const record=lookup.get(card.dataset.txId);if(!record)return;
       const group=record.category==='Data Adjustment'?'Data Adjustment':typeof inferTxGroup==='function'?inferTxGroup(record):typeof transactionGroupFor==='function'?transactionGroupFor(record):record.type;
       if(card.dataset.visualGroup!==group)card.dataset.visualGroup=group;
-      card.dataset.mmhHistoryDirection=record.category==='Data Adjustment'?'Adjustment':String(record.type||'');
+      const direction=record.category==='Data Adjustment'?'Adjustment':String(record.type||'');
+      if(card.dataset.mmhHistoryDirection!==direction)card.dataset.mmhHistoryDirection=direction;
     });
   }
   let visualRafV1533=0;
