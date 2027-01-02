@@ -1,5 +1,13 @@
 # MMHVAULT Personal handoff — 2026-11-28
 
+## R179 APP Dashboard exit / transaction tape — 2027-01-03
+
+- User reported renewed lag switching from Dashboard to other APP pages. Actual navigation latency on user's device has not been measured. Keep Landing, Business, Admin untouched. Current production R177 `f6bff76602d37151c4aa75f46a4f739728701df2`. R178 draft #317 `01f1d87cdb1943f0d9c58948f87a37fd40826d90` is retained unmerged; no-deploy CI 53355604371 synthetic-browser and font-browser passed; settings-webkit still installing at check. R179 is a combined successor candidate based on exact R178, so either review R179 with both fixes or release R178 separately only with exact approval. Never merge both blindly.
+- New scope: Dashboard recent transaction tape previously queried its track/viewport/set and read its layout height each animation frame. Cache only mounted DOM references and height; actual border-box ResizeObserver invalidates, signature/element replacement checks refresh; fallback without ResizeObserver retains per-frame height reads. Cancel on leaving Dashboard at existing page-presented event (normal page-visible restart retained), hidden/reduced motion/pagehide cleanup retains original offset/wrap/speed. No new polling, no network or market service changes, no accounting/layout/auth changes.
+- Exact old ticker reconstruction verified; all other R178 APP content byte-identical. VM: 120 steady frames yielded 120 -> 1 document lookups and 120 -> 1 height reads; same offset/transform, resize/wrap, replacement, reduced motion, hidden state, re-entry and fallback; queued frame at page presentation 1 -> 0. Counts are not production latency. Since local Chromium binary unavailable, added actual DOM/ResizeObserver desktop/mobile test to existing no-deploy QA. Final CI pending; real member/physical PWA and real Business workflow not tested. Existing isolated Worker failure retained.
+- Next: verify latest main and CI, present exact combined release scope for approval; do not publish either candidate without explicit approval. Further Dashboard investigation should be based on demonstrated bottlenecks and real-device feedback.
+
+
 ## R178 APP transaction/investment dialog geometry — 2027-01-03
 
 - R177 approved candidate `524a4c87566041aabd954641f3601eff3b00101a`, PR #316 merged as `f6bff76602d37151c4aa75f46a4f739728701df2`. CI 53335365173 and Pages 53336818413 all 3 jobs passed. Candidate versus merged main: zero file differences. Public unauthenticated APP entry redirects to Landing; cloud reference quotes unavailable/expired, cause not investigated. Real member, physical iPhone, measured production latency and real Business workflow not tested. Prior isolated Worker failure retained.

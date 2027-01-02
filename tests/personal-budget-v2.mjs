@@ -13,6 +13,7 @@ import './personal-r175-picker-history.mjs';
 import './personal-r176-settings-combo-scope.mjs';
 import './personal-r177-legacy-history-decoration.mjs';
 import './personal-r178-dialog-geometry.mjs';
+import './personal-r179-dashboard-ticker.mjs';
 const app=readFileSync('app.html','utf8');
 const start=app.indexOf('<section class="page" id="budget"'),end=app.indexOf('<section class="page" id="goals"',start);
 assert.ok(start>=0&&end>start);

@@ -32931,20 +32931,36 @@ function ensureSeamlessTransactionFlowV710(){
  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  const speed=()=>window.innerWidth<=620?12:15; // px/sec: restrained continuous financial tape
  const canRun=()=>!document.hidden&&!reduced?.matches&&pageActive();
+ // R179: retain only the currently mounted tape and measure on size/content
+ // changes, rather than forcing a DOM search and layout read on every frame.
+ let track=null,viewport=null,first=null,height=0,measureDirty=true;
+ const resize=typeof ResizeObserver==='function'?new ResizeObserver(()=>{measureDirty=true}):null;
+ const clearTape=()=>{
+   resize?.disconnect();track=null;viewport=null;first=null;height=0;measureDirty=true;
+ };
+ const syncTape=()=>{
+   if(track?.isConnected&&viewport?.isConnected&&first?.isConnected&&track.firstElementChild===first&&track.parentElement===viewport)return;
+   clearTape();
+   track=document.querySelector('#mmhPremiumDashboardV500 .pf-tx-track-v620');
+   if(!track)return;
+   viewport=track.closest('.pf-tx-viewport-v620');
+   first=track.querySelector('.pf-tx-set-v620');
+   if(first&&resize){try{resize.observe(first,{box:'border-box'})}catch(_){resize.observe(first)}}
+ };
  const stop=()=>{
    if(state.raf)cancelAnimationFrame(state.raf);
    state.raf=0;state.running=false;state.last=performance.now();
+   clearTape();
  };
  const tick=(now)=>{
    state.raf=0;
    if(!canRun()){stop();return;}
-   const track=document.querySelector('#mmhPremiumDashboardV500 .pf-tx-track-v620');
+   syncTape();
    if(track){
-     const viewport=track.closest('.pf-tx-viewport-v620');
-     const first=track.querySelector('.pf-tx-set-v620');
      const sig=track.dataset.flowSignature||'';
-     if(sig!==state.signature){state.signature=sig;state.offset=0;}
-     const h=first?.getBoundingClientRect().height||0;
+     if(sig!==state.signature){state.signature=sig;state.offset=0;measureDirty=true;}
+     if(measureDirty||!resize){height=first?.getBoundingClientRect().height||0;measureDirty=false;}
+     const h=height;
      const dt=Math.min(80,Math.max(0,now-state.last));
      if(h&&viewport){
        state.offset+=speed()*(dt/1000);
@@ -32963,6 +32979,8 @@ function ensureSeamlessTransactionFlowV710(){
    state.running=true;state.last=performance.now();state.raf=requestAnimationFrame(tick);
  };
  const sync=()=>canRun()?start():stop();
+ // Stop before the destination paint; start still follows the normal visible signal.
+ window.addEventListener('mmhvault:page-presented-r165',()=>{if(!canRun())stop()},{passive:true});
  window.addEventListener('mmhvault:page-visible',sync,{passive:true});
  document.addEventListener('visibilitychange',sync,{passive:true});
  window.addEventListener('pagehide',stop,{passive:true});
