@@ -32931,20 +32931,36 @@ function ensureSeamlessTransactionFlowV710(){
  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  const speed=()=>window.innerWidth<=620?12:15; // px/sec: restrained continuous financial tape
  const canRun=()=>!document.hidden&&!reduced?.matches&&pageActive();
+ // R179: retain only the currently mounted tape and measure on size/content
+ // changes, rather than forcing a DOM search and layout read on every frame.
+ let track=null,viewport=null,first=null,height=0,measureDirty=true;
+ const resize=typeof ResizeObserver==='function'?new ResizeObserver(()=>{measureDirty=true}):null;
+ const clearTape=()=>{
+   resize?.disconnect();track=null;viewport=null;first=null;height=0;measureDirty=true;
+ };
+ const syncTape=()=>{
+   if(track?.isConnected&&viewport?.isConnected&&first?.isConnected&&track.firstElementChild===first&&track.parentElement===viewport)return;
+   clearTape();
+   track=document.querySelector('#mmhPremiumDashboardV500 .pf-tx-track-v620');
+   if(!track)return;
+   viewport=track.closest('.pf-tx-viewport-v620');
+   first=track.querySelector('.pf-tx-set-v620');
+   if(first&&resize){try{resize.observe(first,{box:'border-box'})}catch(_){resize.observe(first)}}
+ };
  const stop=()=>{
    if(state.raf)cancelAnimationFrame(state.raf);
    state.raf=0;state.running=false;state.last=performance.now();
+   clearTape();
  };
  const tick=(now)=>{
    state.raf=0;
    if(!canRun()){stop();return;}
-   const track=document.querySelector('#mmhPremiumDashboardV500 .pf-tx-track-v620');
+   syncTape();
    if(track){
-     const viewport=track.closest('.pf-tx-viewport-v620');
-     const first=track.querySelector('.pf-tx-set-v620');
      const sig=track.dataset.flowSignature||'';
-     if(sig!==state.signature){state.signature=sig;state.offset=0;}
-     const h=first?.getBoundingClientRect().height||0;
+     if(sig!==state.signature){state.signature=sig;state.offset=0;measureDirty=true;}
+     if(measureDirty||!resize){height=first?.getBoundingClientRect().height||0;measureDirty=false;}
+     const h=height;
      const dt=Math.min(80,Math.max(0,now-state.last));
      if(h&&viewport){
        state.offset+=speed()*(dt/1000);
@@ -32963,6 +32979,8 @@ function ensureSeamlessTransactionFlowV710(){
    state.running=true;state.last=performance.now();state.raf=requestAnimationFrame(tick);
  };
  const sync=()=>canRun()?start():stop();
+ // Stop before the destination paint; start still follows the normal visible signal.
+ window.addEventListener('mmhvault:page-presented-r165',()=>{if(!canRun())stop()},{passive:true});
  window.addEventListener('mmhvault:page-visible',sync,{passive:true});
  document.addEventListener('visibilitychange',sync,{passive:true});
  window.addEventListener('pagehide',stop,{passive:true});
@@ -40561,8 +40579,10 @@ html body.mmh-workspace-active:has(#ledger-detail.active #ldBody .tx-mobile-card
 const detail=document.getElementById('mmhVaultDialogV449'),edit=document.getElementById('editModal');
 if(!detail||!edit)return;
 const px=n=>Math.max(0,Math.round(n))+'px';
+let customWasOpen=false;
 function update(){
  const custom=document.querySelector('dialog.mmh-history-edit.iw226-custom-edit[open]');
+ customWasOpen=!!custom;
  const hosts=[[detail,detail.classList.contains('show')&&!!detail.querySelector('.mmh-tx-detail-v800[data-mmh-tx-direction],.iw224-trade-dialog .mmh-wallet-detail-v177')],[edit,edit.classList.contains('open')&&!!edit.querySelector('#editTxForm,#editInvForm')]];
  if(custom)hosts.push([custom,true]);
  const b=hosts.some(([,active])=>active)?window.MMHWorkspaceDialogBoundsV2?.(null):null;
@@ -40578,12 +40598,19 @@ function update(){
 }
 window.MMHTransactionDialogLayoutV2=update;
 let raf=0;const schedule=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;update()})};
-for(const host of [detail,edit])new MutationObserver(schedule).observe(host,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
+// R178: closed dialogs need no viewport/hidden-content geometry work.
+// The custom investment editor explicitly calls update() after showModal().
+// Keep one final cleanup frame on close, plus full discovery on navigation/resize.
+function scheduleWhenNeeded(){
+ if(detail.classList.contains('show')||edit.classList.contains('open')||customWasOpen||
+    detail.classList.contains('mmh-tx-bounded-v2')||edit.classList.contains('mmh-tx-bounded-v2'))schedule();
+}
+for(const host of [detail,edit])new MutationObserver(scheduleWhenNeeded).observe(host,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
 window.addEventListener('resize',schedule,{passive:true});
-window.visualViewport?.addEventListener('resize',schedule,{passive:true});
-window.visualViewport?.addEventListener('scroll',schedule,{passive:true});
+window.visualViewport?.addEventListener('resize',scheduleWhenNeeded,{passive:true});
+window.visualViewport?.addEventListener('scroll',scheduleWhenNeeded,{passive:true});
 window.addEventListener('mmhvault:page-visible',schedule);
-if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(schedule);for(const id of ['header','bottomNav']){const e=document.getElementById(id);if(e)observer.observe(e)}}
+if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(scheduleWhenNeeded);for(const id of ['header','bottomNav']){const e=document.getElementById(id);if(e)observer.observe(e)}}
 })();
 </script>
 
