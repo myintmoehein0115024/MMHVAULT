@@ -11,7 +11,7 @@ assert.ok(start>=0&&end>start);
 const code=app.slice(start,end);
 const markup=app.slice(app.indexOf('<div class="panel excel-import-v318">'),app.indexOf('<div class="panel">\n<h2>Data Safety'));
 assert.ok(markup.includes('aria-live="polite"')&&markup.includes('id="excelImportBtn"'));
-const fixture=`<!DOCTYPE html><html lang="en"><head></head><body>${markup}<script>
+const fixture=`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"></head><body>${markup}<script>
 let currentSessionUser={id:'fixture-A'},transactions=[],investments=[],autoBindExcel;
 window.__mmhSessionEpochV1239=1;
 const $=id=>document.getElementById(id),n=Number,esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -30,7 +30,7 @@ try {
   let requestCount=0, pending=[];
   await context.route('**/*',async route=>{
     const target=route.request().url();
-    if(target==='https://excel-fixture.test/')return route.fulfill({contentType:'text/html',body:fixture});
+    if(target==='https://excel-fixture.test/')return route.fulfill({contentType:'text/html; charset=utf-8',body:fixture});
     if(target!==url)return route.abort();
     requestCount++;
     const response=await new Promise(resolve=>pending.push(resolve));
@@ -44,6 +44,7 @@ try {
   const respond=async result=>{await wait(()=>pending.length>0);pending.shift()(result)};
   const selected=async ()=>page.evaluate(()=>window.fixture.selection());
   await page.goto('https://excel-fixture.test/');
+  assert.equal(await page.evaluate(()=>document.characterSet),'UTF-8','fixture must decode multilingual app source as UTF-8');
   assert.equal(requestCount,0,'no workbook request at boot');
   await input.setInputFiles(file('first.xlsx',1));await wait(()=>requestCount===1);
   assert.equal(await button.isDisabled(),true);assert.match(await preview.textContent(),/Preparing Excel/);
@@ -80,7 +81,9 @@ try {
   // explicitly: headless context offline emulation did not reliably update it.
   await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
   assert.equal(await page.evaluate(()=>navigator.onLine),false);
-  await input.setInputFiles(file('offline.xlsx',1));await wait(async()=>/离线/.test(await preview.textContent()));assert.equal(requestCount,3);
+  await input.setInputFiles(file('offline.xlsx',1));
+  // The offline branch is synchronous; report the observed text on failure.
+  assert.equal(await preview.textContent(),'当前处于离线状态，请联网后重新选择工作簿。');assert.equal(requestCount,3);
   assert.equal(await selected(),null);assert.equal(await input.inputValue(),'');assert.equal(await button.isDisabled(),true);
   await page.evaluate(()=>{delete navigator.onLine;document.documentElement.lang='my'});
   assert.equal(await page.evaluate(()=>navigator.onLine),true);
