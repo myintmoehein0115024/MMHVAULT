@@ -8,6 +8,7 @@ import './personal-budget-r169-local.mjs';
 import './personal-r172-excel-unit.mjs';
 import './personal-r172-excel-lazy.mjs';
 import './personal-r173-current-nav.mjs';
+import './personal-r174-global-search.mjs';
 const app=readFileSync('app.html','utf8');
 const start=app.indexOf('<section class="page" id="budget"'),end=app.indexOf('<section class="page" id="goals"',start);
 assert.ok(start>=0&&end>start);

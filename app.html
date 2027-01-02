@@ -32682,16 +32682,14 @@ function addTopbar(){
  const searchHost=search.closest('.mmh-global-search-v500'),searchToggle=document.createElement('button');
  searchToggle.type='button';searchToggle.id='wvSearchToggleV2';searchToggle.className='wv-tool';searchToggle.setAttribute('aria-label','Search');searchToggle.setAttribute('title','Search');searchToggle.setAttribute('aria-expanded','false');searchToggle.setAttribute('aria-controls',search.id);
  searchToggle.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.5 4.5" stroke-linecap="round"/></svg>';searchHost.before(searchToggle);
- const closeSearchV2=()=>{if(searchHost.classList.contains('wv-search-open'))searchHost.classList.remove('wv-search-open');if(searchToggle.getAttribute('aria-expanded')!=='false')searchToggle.setAttribute('aria-expanded','false')};
+ const closeSearchV2=()=>{const wasOpen=searchHost.classList.contains('wv-search-open');if(wasOpen)searchHost.classList.remove('wv-search-open');if(searchToggle.getAttribute('aria-expanded')!=='false')searchToggle.setAttribute('aria-expanded','false');if(wasOpen)window.dispatchEvent(new Event('mmhvault:global-search-close-r174'))};
  const openSearchV2=()=>{searchHost.classList.add('wv-search-open');searchToggle.setAttribute('aria-expanded','true');search.focus();search.select()};
  searchToggle.addEventListener('click',()=>searchHost.classList.contains('wv-search-open')?closeSearchV2():openSearchV2());
  document.addEventListener('pointerdown',e=>{if((searchHost.classList.contains('wv-search-open')||searchToggle.getAttribute('aria-expanded')!=='false')&&!searchHost.contains(e.target)&&!searchToggle.contains(e.target))closeSearchV2()});
  searchHost.addEventListener('focusout',()=>queueMicrotask(()=>{if(!searchHost.contains(document.activeElement)&&document.activeElement!==searchToggle)closeSearchV2()}));
  window.addEventListener('mmhvault:page-visible',closeSearchV2);
- search.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSearchV2();searchToggle.focus()}},true);
+ search.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();search.value='';closeSearchV2();searchToggle.focus()}},true);
  const supportButton=$('mmhTopSupportV1520');if(supportButton)supportButton.onclick=()=>{try{setPage('settings')}catch(_){}setTimeout(()=>window.mmhOpenSupportV1518?.(),100)};
- const runSearch=()=>{const q=search.value.trim();if(!q)return;const key=q.toLowerCase();if(key.includes('support')||key.includes('customer service')||key.includes('客服')){supportButton?.click();return}if(key.includes('notification')||key.includes('通知')){document.getElementById('mmhTopBellV500')?.click();return}if(key==='ai'||key.includes('ai chat')||key.includes('assistant')||key.includes('financial assistant')||key.includes('财务助手')||key.includes('ai助手')){supportButton?.click();return}const pages={dashboard:'dashboard',home:'dashboard',transaction:'transactions',transactions:'transactions',invest:'invest',investment:'invest',accounts:'accounts-page',account:'accounts-page',setting:'settings',settings:'settings',feedback:'settings',exchange:'exchange',market:'exchange',currency:'exchange',analyze:'cashflow-analyze','cash flow':'cashflow-analyze',budget:'budget',预算:'budget',goal:'goals',goals:'goals',目标:'goals',recurring:'recurring',repeat:'recurring',subscription:'recurring',周期:'recurring',固定:'recurring',report:'cashflow-analyze',reports:'cashflow-analyze',monthly:'cashflow-analyze',月报:'cashflow-analyze',报告:'cashflow-analyze',forecast:'forecast',projection:'forecast',预测:'forecast',未来资产:'forecast'};const found=Object.keys(pages).find(k=>key.includes(k));if(found){setPage(pages[found]);if(pages[found]==='settings'&&key.includes('feedback'))setTimeout(()=>document.querySelector('#settings .fb-nav')?.click(),180);return}setPage('transactions');setTimeout(()=>{const tx=$('txSearch');if(tx){tx.value=q;tx.dispatchEvent(new Event('input',{bubbles:true}));tx.focus();}},160)};
- search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();runSearch()}if(e.key==='Escape')search.value=''});
  window.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearchV2()}});
  const clockEl=$('mmhTopDateV500');clockEl.classList.add('wvLiveClockV2');clockEl.setAttribute('aria-label','Local date and time');crumb.append(clockEl);
  const mobileBrand=document.createElement('b');mobileBrand.className='wv-mobile-brand-v2';mobileBrand.textContent='MMHVAULT';const mobileClock=document.createElement('span');mobileClock.className='wv-mobile-clock-v2';crumb.append(mobileBrand,mobileClock);
@@ -34818,152 +34816,142 @@ html body.mmh-workspace-active main.wrap .page.active :is(.empty,.mmh-ui-empty,.
   if(window.__mmhCommandSearchV140)return;window.__mmhCommandSearchV140=true;
   const $=id=>document.getElementById(id);
   const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-  const norm=s=>String(s??'').trim().toLocaleLowerCase();
-  let selected=-1,results=[];
-
-  function openPage(page,extra=''){
-    try{window.setPage?.(page);}catch(_){}
-    // Retired feedback search action.
+  // R174: one localized command-search path; never fall back to an unrelated route.
+  const norm=s=>String(s??'').normalize('NFC').trim().toLocaleLowerCase().replace(/\s+/g,' ');
+  const language=()=>{try{const l=localStorage.getItem('mmhvault_language_v3363');return l==='zh'?1:l==='my'?2:0}catch(_){return 0}};
+  const tr=(en,zh,my)=>[en,zh,my][language()];
+  const owner=()=>{try{return mmhPersonalSessionStampR139()}catch(_){return null}};
+  const verified=stamp=>{try{return mmhPersonalSessionCurrentR139(stamp)&&document.body.classList.contains('mmh-workspace-active')&&!document.documentElement.hasAttribute('data-mmh108-shield')}catch(_){return false}};
+  const dataVerified=stamp=>{try{return verified(stamp)&&mmhVaultRequireConfigOwner(stamp.owner)}catch(_){return false}};
+  const pageEpoch=()=>typeof mmhPageSwitchEpochR164==='number'?mmhPageSwitchEpochR164:-1;
+  const activePage=()=>document.querySelector('.page.active')?.id||'';
+  let selected=-1,results=[],actionEpoch=0;
+  const cancelAction=()=>{actionEpoch++};
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  function openPage(page,fast=false){try{if(fast)window.setPage?.(page,{mmhWorkspaceNavR165:true});else window.setPage?.(page)}catch(_){}}
+  function pageCatalog(){
+    const entries=[
+      ['dashboard',['Overview','总览','ခြုံငုံသုံးသပ်ချက်'],['Financial overview','财务总览','ငွေကြေးအခြေအနေ'],'dashboard|home|overview|首页|主页|总览|概览|ပင်မစာမျက်နှာ'],
+      ['transactions',['Transactions','交易记录','ငွေစာရင်းများ'],['History and calendar','记账、历史与日历','ငွေစာရင်းမှတ်တမ်းနှင့် ပြက္ခဒိန်'],'transaction|transactions|history|records|calendar|交易|记账|账单|记录|日历|ငွေစာရင်း|ငွေသွင်းငွေထုတ်|မှတ်တမ်း'],
+      ['invest',['Invest','投资','ရင်းနှီးမြှုပ်နှံမှု'],['Investment portfolio','投资组合','ရင်းနှီးမြှုပ်နှံမှုစာရင်း'],'invest|investment|portfolio|投资|投资组合|持仓|ရင်းနှီးမြှုပ်နှံမှု'],
+      ['accounts-page',['Accounts','账户','အကောင့်များ'],['Accounts and balances','账户与余额','အကောင့်နှင့် လက်ကျန်ငွေ'],'account|accounts|wallet|bank|余额|账户|账号|钱包|银行|အကောင့်|ပိုက်ဆံအိတ်|ဘဏ်|လက်ကျန်'],
+      ['exchange',['Market','市场行情','စျေးကွက်'],['Exchange rates, gold and crypto','汇率、黄金与加密货币','ငွေလဲနှုန်း၊ ရွှေနှင့် ခရစ်ပတို'],'market|exchange|currency|rate|rates|converter|gold|crypto|市场|行情|汇率|黄金|加密货币|货币换算|စျေးကွက်|ဈေးကွက်|ငွေလဲနှုန်း|ရွှေ'],
+      ['cashflow-analyze',['Cash Flow','现金流','ငွေဝင်ငွေထွက်'],['Income, expenses, analysis and reports','收入、支出、分析与报表','ဝင်ငွေ၊ အသုံးစရိတ်၊ ခွဲခြမ်းစိတ်ဖြာမှုနှင့် အစီရင်ခံစာ'],'cash flow|cashflow|analyze|analysis|report|reports|monthly report|monthly|expense|income|现金流|分析|收入|支出|报表|报告|月报|ငွေဝင်ငွေထွက်|ဝင်ငွေ|အသုံးစရိတ်|အစီရင်ခံစာ'],
+      ['budget',['Budget','预算','ဘတ်ဂျက်'],['Monthly spending plan','月度支出计划','လစဉ် အသုံးစရိတ်အစီအစဉ်'],'budget|spending plan|预算|消费预算|支出计划|ဘတ်ဂျက်|အသုံးစရိတ်အစီအစဉ်'],
+      ['goals',['Goals','财务目标','ငွေကြေးရည်မှန်းချက်များ'],['Financial goals','财务目标管理','ငွေကြေးရည်မှန်းချက်'],'goal|goals|target|目标|财务目标|储蓄目标|ရည်မှန်းချက်'],
+      ['recurring',['Recurring','定期交易','ပုံမှန်ငွေပေးချေမှု'],['Recurring transactions','周期交易与订阅','ပုံမှန်ငွေပေးချေမှုစာရင်း'],'recurring|repeat|subscription|schedule|周期|定期|固定支出|订阅|ပုံမှန်ငွေပေးချေမှု|စာရင်းသွင်းမှု'],
+      ['forecast',['Future Assets','未来资产','အနာဂတ်ပိုင်ဆိုင်မှု'],['Asset forecast','资产预测','ပိုင်ဆိုင်မှု ခန့်မှန်းချက်'],'future assets|forecast|projection|未来资产|资产预测|预测|အနာဂတ်ပိုင်ဆိုင်မှု|ခန့်မှန်းချက်'],
+      ['settings',['Settings','设置','ဆက်တင်များ'],['Preferences and data tools','偏好设置与数据工具','ဦးစားပေးဆက်တင်နှင့် ဒေတာကိရိယာ'],'settings|setting|preference|backup|设置|偏好|备份|ဆက်တင်|အရန်သိမ်း']
+    ];
+    return entries.map(([page,labels,metas,aliases])=>({kind:'page',page,label:labels[language()],meta:metas[language()],terms:[...labels,...aliases.split('|')]})).concat([
+      {kind:'notification',label:tr('Notifications','通知','အကြောင်းကြားချက်များ'),meta:tr('Open notification center','打开通知中心','အကြောင်းကြားချက်များ ဖွင့်ရန်'),terms:['notification','notifications','notice','通知','消息','အကြောင်းကြားချက်']},
+      {kind:'support',page:'settings',label:tr('Customer service','联系客服','ဖောက်သည်ဝန်ဆောင်မှု'),meta:tr('Open customer service','打开客服','ဖောက်သည်ဝန်ဆောင်မှု ဖွင့်ရန်'),terms:['customer service','customer support','live support','support','客服','联系客服','客户服务','ဖောက်သည်ဝန်ဆောင်မှု','အကူအညီ']}
+    ]);
   }
-  function findDataButton(selector,key,value){
-    return [...document.querySelectorAll(selector)].find(x=>String(x.dataset?.[key]??'')===String(value??''));
+  function score(terms,key){
+    const values=terms.map(norm).filter(Boolean);
+    return values.includes(key)?0:values.some(t=>t.startsWith(key))?1:values.some(t=>t.includes(key))?2:Infinity;
   }
-  async function openGoal(item){
-    openPage('goals');
-    await new Promise(r=>setTimeout(r,90));
-    try{await window.MMHGoalsV113?.load?.()}catch(_){}
-    try{if(window.MMHGoalsV113?.state){window.MMHGoalsV113.state.mode='all';window.MMHGoalsV113.render?.();}}catch(_){}
-    await new Promise(r=>setTimeout(r,25));
-    const b=findDataButton('[data-goal-detail]','goalDetail',item.id);
-    if(b){b.scrollIntoView({behavior:'smooth',block:'center'});b.click();}
+  const kindLabel=kind=>({
+    page:tr('Page','页面','စာမျက်နှာ'),notification:tr('Notice','通知','အကြောင်းကြားချက်'),support:tr('Support','客服','အကူအညီ'),
+    account:tr('Account','账户','အကောင့်'),goal:tr('Goal','目标','ရည်မှန်းချက်'),recurring:tr('Recurring','定期','ပုံမှန်'),
+    budget:tr('Budget','预算','ဘတ်ဂျက်'),transaction:tr('Transaction','交易','ငွေစာရင်း'),lookup:tr('Search','搜索','ရှာဖွေရန်')
+  }[kind]||kind);
+  const icon=kind=>({page:'↗',notification:'♢',support:'○',account:'▣',goal:'◎',recurring:'↻',budget:'◒',transaction:'≡',lookup:'⌕'}[kind]||'•');
+  function collect(q,stamp){
+    const key=norm(q);if(!key||!verified(stamp))return [];
+    const out=[],seen=new Set();
+    function push(item,terms){const rank=score(terms,key),id=item.kind+':'+(item.id??item.category??item.page??item.label);if(!Number.isFinite(rank)||seen.has(id))return;seen.add(id);out.push({...item,rank});}
+    for(const p of pageCatalog())push(p,p.terms);
+    const priority={page:0,notification:1,support:2,account:3,goal:4,recurring:5,budget:6,transaction:7};
+    const ordered=()=>out.sort((a,b)=>a.rank-b.rank||priority[a.kind]-priority[b.kind]).slice(0,10);
+    if(!dataVerified(stamp))return ordered();
+    const owned=row=>row&&(!row.user_id||row.user_id===stamp.owner);
+    try{for(const a of MMHVAULT_CONFIG.accounts||[]){if(!owned(a)||a.active===false||a.id==null)continue;push({kind:'account',id:a.id,label:a.name||kindLabel('account'),meta:[a.currency,window.mmhVaultAccountTypeLabel?.(a.type)||a.type].filter(Boolean).join(' · ')},[a.name,a.currency,a.type,a.note]);}}catch(_){}
+    try{const state=window.MMHGoalsV113?.state;if(state?.owner===stamp.owner)for(const g of state.rows||[]){if(!owned(g)||g.id==null)continue;push({kind:'goal',id:g.id,label:g.name||kindLabel('goal'),meta:[g.goal_type,g.currency,g.target_date].filter(Boolean).join(' · ')},[g.name,g.goal_type,g.currency,g.target_date,g.note]);}}catch(_){}
+    try{const state=window.MMHRecurringV114?.state;if(state?.owner===stamp.owner)for(const r of state.rows||[]){if(!owned(r)||r.id==null)continue;push({kind:'recurring',id:r.id,label:r.name||kindLabel('recurring'),meta:[r.category,r.frequency,r.next_due_date].filter(Boolean).join(' · ')},[r.name,r.tx_type,r.tx_group,r.category,r.from_account,r.to_account,r.frequency,r.next_due_date,r.note]);}}catch(_){}
+    // Legacy Budget rows may only open the current Budget page, never focus a retired editor.
+    try{const s=window.MMHBudgetV110?.state;if(s?.loadedOwner===stamp.owner&&s.loadedMonth===s.month&&!s.loading&&owned(s.row))for(const name of Object.keys(s.row.category_budgets||{}))push({kind:'budget',page:'budget',category:name,label:name,meta:tr('Open Budget','打开预算','ဘတ်ဂျက် ဖွင့်ရန်')},[name]);}catch(_){}
+    try{
+      const matches=[];
+      for(const t of Array.isArray(window.transactions)?window.transactions:[]){
+        if(!owned(t)||t.id==null)continue;
+        const terms=[t.tx_date,t.type,t.category,t.subcategory,t.sub_category,t.from_account,t.to_account,t.note].filter(Boolean);
+        const rank=score(terms,key);if(Number.isFinite(rank))matches.push({t,terms,rank});
+      }
+      matches.sort((a,b)=>a.rank-b.rank||String(b.t.tx_date||'').localeCompare(String(a.t.tx_date||'')));
+      for(const {t,terms} of matches.slice(0,6)){const acct=t.type==='Income'?t.to_account:t.from_account;push({kind:'transaction',id:t.id,label:t.category||t.type||kindLabel('transaction'),meta:[t.tx_date,t.type,acct].filter(Boolean).join(' · ')},terms);}
+    }catch(_){}
+    return ordered();
   }
-  async function openRecurring(item){
-    openPage('recurring');
-    await new Promise(r=>setTimeout(r,90));
-    try{await window.MMHRecurringV114?.load?.()}catch(_){}
-    try{if(window.MMHRecurringV114?.state){window.MMHRecurringV114.state.mode='all';window.MMHRecurringV114.render?.();}}catch(_){}
-    await new Promise(r=>setTimeout(r,25));
-    const b=findDataButton('[data-rec-detail]','recDetail',item.id);
-    if(b){b.scrollIntoView({behavior:'smooth',block:'center'});b.click();}
-  }
-  async function openBudgetCategory(item){
-    openPage('budget');
-    await new Promise(r=>setTimeout(r,90));
-    try{await window.MMHBudgetV110?.load?.()}catch(_){}
-    await new Promise(r=>setTimeout(r,25));
-    const row=[...document.querySelectorAll('[data-budget-category]')].find(x=>String(x.dataset.budgetCategory||'')===String(item.category||''));
-    if(row){
-      row.scrollIntoView({behavior:'smooth',block:'center'});
-      row.classList.add('mmh-search-focus-v145');
-      setTimeout(()=>row.classList.remove('mmh-search-focus-v145'),1800);
-      row.querySelector('input')?.focus({preventScroll:true});
-    }
-  }
-  function actionFor(item,q){
-    if(!item)return;
-    if(item.kind==='page'){openPage(item.page,item.extra);return;}
+  async function actionFor(item,q,stamp){
+    if(!item||!verified(stamp))return;
+    const privateItem=['account','goal','recurring','budget','transaction','lookup'].includes(item.kind);if(privateItem&&!dataVerified(stamp))return;
+    const ticket=++actionEpoch;
     if(item.kind==='notification'){$('mmhTopBellV500')?.click();return;}
-    if(item.kind==='account'){
-      openPage('accounts-page');
-      setTimeout(()=>{if(typeof window.mmhOpenAccountDetailV830==='function')window.mmhOpenAccountDetailV830(item.id);},130);
-      return;
+    const page=item.page||({account:'accounts-page',goal:'goals',recurring:'recurring',transaction:'transactions',lookup:'transactions'}[item.kind]);
+    if(!page||!$(page))return;
+    openPage(page,true);
+    const epoch=pageEpoch(),current=()=>ticket===actionEpoch&&(privateItem?dataVerified(stamp):verified(stamp))&&!document.hidden&&activePage()===page&&pageEpoch()===epoch;
+    if(!current())return;
+    if(item.kind==='page'||item.kind==='budget')return;
+    if(item.kind==='transaction'||item.kind==='lookup'){try{window.showTxTab?.('history')}catch(_){}}
+    await wait(130);if(!current())return;
+    if(item.kind==='support'){window.mmhOpenSupportV1518?.();return;}
+    if(item.kind==='account'){window.mmhOpenAccountDetailV830?.(item.id);return;}
+    if(item.kind==='transaction'&&typeof window.openTransactionDetailV800==='function'){window.openTransactionDetailV800(item.id);return;}
+    if(item.kind==='transaction'||item.kind==='lookup'){
+      const tx=$('txSearch');if(tx){tx.value=q;tx.dispatchEvent(new Event('input',{bubbles:true}));if(current())tx.focus();}return;
     }
-    if(item.kind==='goal'){openGoal(item);return;}
-    if(item.kind==='recurring'){openRecurring(item);return;}
-    if(item.kind==='budget'){openBudgetCategory(item);return;}
-    if(item.kind==='transaction'){
-      openPage('transactions');
-      try{window.showTxTab?.('history');}catch(_){try{showTxTab('history')}catch(__){}}
-      setTimeout(()=>{
-        if(typeof window.openTransactionDetailV800==='function'&&item.id!=null){window.openTransactionDetailV800(item.id);return;}
-        const tx=$('txSearch');if(tx){tx.value=q||item.label||'';tx.dispatchEvent(new Event('input',{bubbles:true}));tx.focus();}
-      },130);
-    }
+    const api=item.kind==='goal'?window.MMHGoalsV113:window.MMHRecurringV114;
+    if(api?.state?.owner!==stamp.owner||!api.state.rows?.some(r=>String(r.id)===String(item.id)))return;
+    api.state.mode='all';api.render?.();
+    await wait(25);if(!current()||api.state.owner!==stamp.owner)return;
+    const selector=item.kind==='goal'?'[data-goal-detail]':'[data-rec-detail]',key=item.kind==='goal'?'goalDetail':'recDetail';
+    const b=[...$(page).querySelectorAll(selector)].find(x=>String(x.dataset[key])===String(item.id));
+    if(b){b.scrollIntoView({block:'center'});b.click();}
   }
-  function pageCatalog(){return [
-    {label:'Dashboard',page:'dashboard',meta:'Financial overview',keys:'dashboard home overview'},
-    {label:'Transactions',page:'transactions',meta:'Add, history and calendar',keys:'transactions transaction history records calendar'},
-    {label:'Invest',page:'invest',meta:'Portfolio and markets',keys:'invest investment portfolio crypto gold'},
-    {label:'Accounts',page:'accounts-page',meta:'Cash accounts and portfolios',keys:'account accounts wallet bank cash'},
-    {label:'Market',page:'exchange',meta:'Market references, converter and saved rates',keys:'market exchange currency rate rates converter gold crypto fuel oil'},
-    {label:'Cash Flow Analyze',page:'cashflow-analyze',meta:'Income and spending analysis',keys:'analyze analysis cash flow spending expense'},
-    {label:'Budget',page:'budget',meta:'Monthly spending plan',keys:'budget spending plan'},
-    {label:'Goals',page:'goals',meta:'Financial goals',keys:'goal goals target'},
-    {label:'Recurring',page:'recurring',meta:'Recurring transactions',keys:'recurring repeat subscription schedule'},
-    {label:'Reports',page:'reports',meta:'Monthly financial reports',keys:'report reports monthly export pdf'},
-    {label:'Settings',page:'settings',meta:'Preferences and data tools',keys:'settings setting preference backup'}
-  ];}
-  function collect(q){
-    const key=norm(q);if(!key)return [];
-    const out=[];
-    for(const p of pageCatalog()){const hay=norm(p.label+' '+p.keys+' '+p.meta);if(hay.includes(key))out.push({...p,kind:'page'});}
-    if('notification notifications notice notices 通知'.includes(key)||norm('notification notifications notices').includes(key))out.push({kind:'notification',label:'Notifications',meta:'Open notification center'});
-    try{
-      const accts=(typeof MMHVAULT_CONFIG!=='undefined'&&Array.isArray(MMHVAULT_CONFIG.accounts))?MMHVAULT_CONFIG.accounts:[];
-      for(const a of accts){if(a?.active===false)continue;const hay=norm([a?.name,a?.currency,a?.type,a?.note].join(' '));if(hay.includes(key))out.push({kind:'account',id:a.id,label:a.name||'Account',meta:[a.currency,window.mmhVaultAccountTypeLabel?.(a.type)||a.type].filter(Boolean).join(' · ')});}
-    }catch(_){}
-    try{
-      const goals=window.MMHGoalsV113?.state?.rows||[];
-      for(const g of goals){
-        const hay=norm([g?.name,g?.goal_type,g?.currency,g?.target_date,g?.note,'goal'].join(' '));
-        if(hay.includes(key))out.push({kind:'goal',id:g.id,label:g.name||'Financial goal',meta:[g.goal_type,g.currency,g.target_date].filter(Boolean).join(' · ')});
-      }
-    }catch(_){}
-    try{
-      const recurring=window.MMHRecurringV114?.state?.rows||[];
-      for(const r of recurring){
-        const hay=norm([r?.name,r?.tx_type,r?.tx_group,r?.category,r?.from_account,r?.to_account,r?.frequency,r?.next_due_date,r?.note,'recurring'].join(' '));
-        if(hay.includes(key))out.push({kind:'recurring',id:r.id,label:r.name||'Recurring schedule',meta:[r.category,r.frequency,r.next_due_date].filter(Boolean).join(' · ')});
-      }
-    }catch(_){}
-    try{
-      const cats=window.MMHBudgetV110?.state?.row?.category_budgets||{};
-      for(const name of Object.keys(cats)){
-        const hay=norm([name,'budget category spending limit'].join(' '));
-        if(hay.includes(key))out.push({kind:'budget',category:name,label:name+' budget',meta:'Budget category limit'});
-      }
-    }catch(_){}
-    try{
-      const txs=Array.isArray(window.transactions)?window.transactions:[];
-      const matched=txs.filter(t=>norm([t?.tx_date,t?.type,t?.category,t?.from_account,t?.to_account,t?.note].join(' ')).includes(key)).slice().sort((a,b)=>String(b?.tx_date||'').localeCompare(String(a?.tx_date||''))).slice(0,6);
-      for(const t of matched){const acct=t?.type==='Income'?(t?.to_account||''):(t?.from_account||'');out.push({kind:'transaction',id:t?.id,label:t?.category||t?.type||'Transaction',meta:[t?.tx_date,t?.type,acct].filter(Boolean).join(' · ')});}
-    }catch(_){}
-    const priority={page:0,notification:1,account:2,goal:3,recurring:4,budget:5,transaction:6};
-    return out.sort((a,b)=>(priority[a.kind]??9)-(priority[b.kind]??9)).slice(0,10);
-  }
-  function icon(kind){return ({page:'↗',notification:'♢',account:'▣',goal:'◎',recurring:'↻',budget:'◒',transaction:'≡'}[kind]||'•');}
-  function kindLabel(kind){return ({page:'Page',notification:'Notice',account:'Account',goal:'Goal',recurring:'Recurring',budget:'Budget',transaction:'Transaction'}[kind]||kind);}
   function ensureSearch(){
     const input=$('mmhGlobalSearchV500');if(!input||input.dataset.commandV140==='1')return !!input;
-    input.dataset.commandV140='1';
     const host=input.closest('.mmh-global-search-v500');if(!host)return false;
-    host.classList.add('mmh-command-search-v140');
+    input.dataset.commandV140='1';host.classList.add('mmh-command-search-v140');
     const box=document.createElement('div');box.id='mmhGlobalSearchResultsV140';box.className='mmh-search-results-v140';box.hidden=true;box.setAttribute('role','listbox');host.append(box);
-    function close(){box.hidden=true;box.innerHTML='';results=[];selected=-1;input.removeAttribute('aria-activedescendant');}
+    let stamp=null;
+    function close(){box.hidden=true;box.replaceChildren();results=[];selected=-1;stamp=null;input.removeAttribute('aria-activedescendant');input.setAttribute('aria-expanded','false');}
     function paint(){
-      const q=input.value.trim();results=collect(q);selected=-1;
-      if(!q){close();return;}
-      box.hidden=false;
-      if(!results.length){box.innerHTML='<div class="mmh-search-empty-v140">No matching pages, accounts or transactions.</div>';return;}
-      box.innerHTML=results.map((r,i)=>`<button type="button" class="mmh-search-result-v140" id="mmhSearchResultV140_${i}" data-index="${i}" role="option" aria-selected="false"><span class="mmh-search-result-icon-v140" aria-hidden="true">${icon(r.kind)}</span><span class="mmh-search-result-copy-v140"><b>${esc(r.label)}</b><small>${esc(r.meta||r.kind)}</small></span><span class="mmh-search-result-kind-v140">${esc(kindLabel(r.kind))}</span></button>`).join('');
+      close();const q=input.value.trim();stamp=owner();if(!q||!host.classList.contains('wv-search-open')||!verified(stamp)){close();return;}
+      results=collect(q,stamp);
+      const empty=!results.length;
+      if(empty&&dataVerified(stamp))results=[{kind:'lookup',label:tr('Search transactions','搜索交易记录','ငွေစာရင်း ရှာရန်'),meta:q}];
+      box.hidden=false;input.setAttribute('aria-expanded','true');
+      box.innerHTML=(empty?'<div class="mmh-search-empty-v140" role="status">'+esc(tr('No direct matches.','没有直接匹配结果。','တိုက်ရိုက် ကိုက်ညီမှု မရှိပါ။'))+'</div>':'')+results.map((r,i)=>`<button type="button" class="mmh-search-result-v140" id="mmhSearchResultV140_${i}" data-index="${i}" role="option" aria-selected="false"><span class="mmh-search-result-icon-v140" aria-hidden="true">${icon(r.kind)}</span><span class="mmh-search-result-copy-v140"><b>${esc(r.label)}</b><small>${esc(r.meta||kindLabel(r.kind))}</small></span><span class="mmh-search-result-kind-v140">${esc(kindLabel(r.kind))}</span></button>`).join('');
     }
     function choose(i){
       if(!results.length)return;selected=Math.max(0,Math.min(results.length-1,i));
-      box.querySelectorAll('.mmh-search-result-v140').forEach((b,j)=>{const on=j===selected;b.classList.toggle('active',on);b.setAttribute('aria-selected',on?'true':'false');});
+      box.querySelectorAll('.mmh-search-result-v140').forEach((b,j)=>{const on=j===selected;b.classList.toggle('active',on);b.setAttribute('aria-selected',String(on));});
       const active=box.querySelector(`[data-index="${selected}"]`);if(active){input.setAttribute('aria-activedescendant',active.id);active.scrollIntoView({block:'nearest'});}
     }
-    input.setAttribute('aria-controls',box.id);input.setAttribute('aria-autocomplete','list');
-    input.addEventListener('input',paint);
-    input.addEventListener('focus',()=>{if(input.value.trim())paint()});
+    function activate(i){const item=results[i],q=input.value.trim(),s=stamp;if(!item||!verified(s)){close();return;}close();input.blur();void actionFor(item,q,s).catch(()=>{});}
+    function translate(){input.setAttribute('placeholder',tr('Search pages or records','搜索页面或记录','စာမျက်နှာ သို့မဟုတ် စာရင်း ရှာရန်'));input.setAttribute('aria-label',input.placeholder);const toggle=$('wvSearchToggleV2');if(toggle){toggle.setAttribute('aria-label',tr('Search','搜索','ရှာရန်'));toggle.title=tr('Search','搜索','ရှာရန်');}}
+    input.setAttribute('role','combobox');input.setAttribute('aria-controls',box.id);input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');translate();
+    input.addEventListener('input',e=>{cancelAction();if(!e.isComposing)paint()});
+    input.addEventListener('compositionstart',()=>{cancelAction();close()});
+    input.addEventListener('compositionend',paint);
+    input.addEventListener('focus',()=>{cancelAction();if(input.value.trim())paint()});
     input.addEventListener('keydown',e=>{
+      if(e.isComposing||e.keyCode===229)return;
       if(e.key==='ArrowDown'&&!box.hidden&&results.length){e.preventDefault();e.stopImmediatePropagation();choose(selected<0?0:selected+1);}
       else if(e.key==='ArrowUp'&&!box.hidden&&results.length){e.preventDefault();e.stopImmediatePropagation();choose(selected<0?results.length-1:selected-1);}
-      else if(e.key==='Enter'&&!box.hidden&&selected>=0&&results[selected]){e.preventDefault();e.stopImmediatePropagation();const q=input.value.trim(),item=results[selected];close();input.blur();actionFor(item,q);}
-      else if(e.key==='Escape'&&!box.hidden){e.preventDefault();e.stopImmediatePropagation();close();}
+      else if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();if(!box.hidden&&results.length&&(selected>=0||results[0].kind!=='lookup'))activate(selected<0?0:selected);}
+      else if(e.key==='Escape'){close();}
     },true);
-    box.addEventListener('pointerdown',e=>{const b=e.target.closest('.mmh-search-result-v140');if(!b)return;e.preventDefault();const i=Number(b.dataset.index);const q=input.value.trim(),item=results[i];close();input.blur();actionFor(item,q);});
-    document.addEventListener('pointerdown',e=>{if(!host.contains(e.target))close();});
-    window.addEventListener('mmhvault:data-loaded',()=>{if(document.activeElement===input&&input.value.trim())paint()});
+    box.addEventListener('pointerdown',e=>{if(e.target.closest('.mmh-search-result-v140'))e.preventDefault();});
+    box.addEventListener('click',e=>{const b=e.target.closest('.mmh-search-result-v140');if(b)activate(Number(b.dataset.index));});
+    window.addEventListener('mmhvault:global-search-close-r174',close);
+    window.addEventListener('mmhvault:config-owner-changed',()=>{cancelAction();input.value='';close();});
+    window.addEventListener('mmhvault-language-change',()=>{translate();if(!box.hidden)paint()});
+    window.addEventListener('mmhvault:data-loaded',()=>{if(document.activeElement===input&&!box.hidden)paint()});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAction();close();}});
     return true;
   }
 
