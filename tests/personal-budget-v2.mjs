@@ -11,6 +11,7 @@ import './personal-r173-current-nav.mjs';
 import './personal-r174-global-search.mjs';
 import './personal-r175-picker-history.mjs';
 import './personal-r176-settings-combo-scope.mjs';
+import './personal-r177-legacy-history-decoration.mjs';
 const app=readFileSync('app.html','utf8');
 const start=app.indexOf('<section class="page" id="budget"'),end=app.indexOf('<section class="page" id="goals"',start);
 assert.ok(start>=0&&end>start);
