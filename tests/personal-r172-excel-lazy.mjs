@@ -76,9 +76,14 @@ try {
   await input.setInputFiles(file('bad.xlsx',255));await wait(async()=>/invalid <fixture>/.test(await preview.textContent()));
   assert.equal(await preview.locator('fixture').count(),0);assert.equal(await input.inputValue(),'');assert.equal(await button.isDisabled(),true);
   await page.evaluate(()=>document.documentElement.lang='zh-CN');
-  await context.setOffline(true);
+  // Network traffic is already fully intercepted. Inject the browser's signal
+  // explicitly: headless context offline emulation did not reliably update it.
+  await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
+  assert.equal(await page.evaluate(()=>navigator.onLine),false);
   await input.setInputFiles(file('offline.xlsx',1));await wait(async()=>/离线/.test(await preview.textContent()));assert.equal(requestCount,3);
-  await context.setOffline(false);await page.evaluate(()=>document.documentElement.lang='my');
+  assert.equal(await selected(),null);assert.equal(await input.inputValue(),'');assert.equal(await button.isDisabled(),true);
+  await page.evaluate(()=>{delete navigator.onLine;document.documentElement.lang='my'});
+  assert.equal(await page.evaluate(()=>navigator.onLine),true);
   await page.evaluate(()=>{window.settleSlow=null;void handleExcelFile({name:'slow.xlsx',arrayBuffer:()=>new Promise(r=>window.settleSlow=r)})});
   await wait(()=>page.evaluate(()=>!!window.settleSlow));assert.match(await preview.textContent(),/ပြင်ဆင်/);
   await page.evaluate(()=>window.settleSlow(new Uint8Array([4]).buffer));await wait(async()=>!!(await selected()));
